@@ -1,0 +1,110 @@
+// The feature registry: the ONE place that lists every feature and knows which ones are switched on.
+//
+// Every feature is one file in features/ that exports an object (a "module"). All parts are optional:
+//
+//   id, name, emoji, group, about  who it is, shown in Settings → Features
+//   defaultOn                      on or off before anyone touches its switch (V1 features: on)
+//   toggle: false                  hides its switch (always on)
+//   owns(e)                        true for the records it owns (Activity, edit card, handoff, Today)
+//   filter: [key, label, order]    its chip in the Activity filter (features with the same key share one chip)
+//   describe(e)                    { ic, what } for its records in Activity
+//   edit(d)                        how its records look in the shared edit card:
+//                                  { title, kinds, hasEnd, hasMl, extra, after, keys, beforeSave, afterSave }
+//   tile(ctx)                      its status tile in the handoff summary at the top of home
+//   today(ctx)                     its lines in the Today box of the handoff summary
+//   card(ctx)                      its card on home, under the handoff summary
+//   button(ctx)                    its big button in the bottom bar
+//   nav                            its icon in the home top bar: { view, icon, label }
+//   views: { name: render(app) }   its full pages
+//   sheets: { kind: { body, keep, close } }   its cards; keep() saves typed input before a redraw,
+//                                  close() saves anything typed when the card closes
+//   actions: { name: fn }          what its data-act="name" buttons do
+//   tap(ds, list, helpers)         other taps (data-* attributes); return true when handled
+//   openRecord(e)                  tapping one of its records; return true to replace the edit card
+//   input(ev), change(ev)          typing / changed fields in its cards; input returns true when handled
+//
+// tile, today, button: return '' (nothing), an HTML string, or { slot, order, html }. Features that share
+// one thing on screen (Breast and Bottle share the Feed tile and button) give the same slot; it shows once.
+//
+// Switched-off features are only hidden: their records stay in the database, keep going to Notion,
+// and are all back when the switch goes on again. Their cards, actions and taps keep working inside
+// other features (a bottle can still take milk from stock with Milk Stock switched off).
+
+import * as db from './db.js';
+import { S, store } from './core.js';
+import breast from './features/breast.js';
+import bottle from './features/bottle.js';
+import pumping from './features/pumping.js';
+import milkStock from './features/milk-stock.js';
+import sleep from './features/sleep.js';
+import diaper from './features/diaper.js';
+import contacts from './features/contacts.js';
+
+// Order here = order in Settings. To add a feature: write features/<name>.js and add it to this list.
+export const FEATURES = [breast, bottle, pumping, milkStock, sleep, diaper, contacts];
+
+export const GROUPS = ['Activities', 'Baby care', 'Health', 'Tools'];
+
+// ---------- On / off ----------
+// Stored once for the family in the database (families/<id>/meta/features, field "on"), so both phones
+// show the same features. A copy is kept on the phone so the first screen is right even offline.
+//
+// Per-person layout (later, if wanted): keep a second map per person, e.g. field "people.Sergio.on",
+// and read it first in isOn() below. Nothing else needs to change.
+const saved = (() => { try { return JSON.parse(store.get('features') || 'null'); } catch { return null; } })();
+S.features = saved || { on: {} };
+
+export function isOn(id) {
+  const f = FEATURES.find(x => x.id === id);
+  if (!f) return false;
+  if (f.toggle === false) return true;
+  return S.features?.on?.[id] ?? f.defaultOn ?? false;
+}
+export const active = () => FEATURES.filter(f => isOn(f.id));
+
+export function setOn(id, on) {
+  S.features = { ...S.features, on: { ...S.features.on, [id]: on } };
+  store.set('features', JSON.stringify(S.features));
+  db.saveFeatures({ on: { [id]: on } });
+}
+
+// Called when the other phone (or this one) changes a switch.
+export function gotFeatures(doc) {
+  S.features = { on: { ...(doc?.on || {}) } };
+  store.set('features', JSON.stringify(S.features));
+}
+
+// ---------- Lookups ----------
+// The feature that owns a record (null when none does).
+export const ownerOf = e => FEATURES.find(f => f.owns?.(e)) || null;
+// Records of switched-on features only: what home and Activity show.
+export const shownRecords = list => list.filter(e => { const f = ownerOf(e); return !f || isOn(f.id); });
+
+export function sheetDef(kind) {
+  for (const f of FEATURES) if (f.sheets?.[kind]) return f.sheets[kind];
+  return null;
+}
+export function viewDef(name) {
+  for (const f of FEATURES) if (f.views?.[name]) return { render: f.views[name], feature: f };
+  return null;
+}
+export function actionFn(name) {
+  for (const f of FEATURES) if (f.actions?.[name]) return f.actions[name];
+  return null;
+}
+
+// Collects one part (tile, today, button, card) from the switched-on features, in order, once per slot.
+export function collect(part, ctx) {
+  const seen = new Set(), out = [];
+  active().forEach((f, i) => {
+    let r = f[part]?.(ctx);
+    if (!r) return;
+    if (typeof r === 'string') r = { html: r };
+    for (const item of [].concat(r.items || r)) {
+      if (!item?.html) continue;
+      if (item.slot) { if (seen.has(item.slot)) continue; seen.add(item.slot); }
+      out.push({ order: item.order ?? i * 10, html: item.html });
+    }
+  });
+  return out.sort((a, b) => a.order - b.order).map(x => x.html).join('');
+}

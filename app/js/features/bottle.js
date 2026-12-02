@@ -1,0 +1,238 @@
+// Bottle Feeding: pick milk from stock (or "Other"), start a timer, stop it and enter what was left over.
+// Records: type 'feed', kind 'bottle'. Shares the Feed tile, button and card with Breast Feeding (see feeding.js).
+//
+// The bottle panel: Breast milk / Other, the target ml, and the bags to take from. Start only
+// works once the bags picked cover the target. Starting takes the picked ml out of stock (the
+// bottle is now prepared) and starts a timer. "Stop bottle feeding" then asks how many ml the
+// baby left over (thrown away), and Save records eaten = prepared - leftover.
+
+import * as db from '../db.js';
+import * as L from '../logic.js';
+import {
+  S, $, esc, dur, clock, clockTimer, shortDate, untilText, buzz, toast, logEntry, closeSheet, drawSheet, openSheet,
+  openEdit, sheetStart, noteBlock, readNote, all, PLACE, defrostClass, fromInput,
+} from '../core.js';
+import { feedTile, feedButton, feedsToday, feedBody } from './feeding.js';
+
+// "Other" was called "Formula" before Nov 2026; old entries show as Other.
+export const isOther = e => e.source === 'other' || e.source === 'formula';
+function bottleSource(e) {
+  if (isOther(e)) return ' · other';
+  if (e.uses?.length) return ` · ${e.uses.map(u => u.code).join(' + ')}`;
+  return '';
+}
+function bottleWhat(e) {
+  if (e.end == null) return `Bottle feeding… · ${e.preparedMl ?? e.ml ?? 0} ml${bottleSource(e)}`;
+  const timed = e.preparedMl != null && e.end > e.start ? ` · ${dur(e.end - e.start)}` : '';
+  const left = e.leftoverMl > 0 ? ` (${e.leftoverMl} left over)` : '';
+  return `Bottle · ${e.ml || 0} ml${left}${timed}${bottleSource(e)}`;
+}
+
+// Keep typed values when the feed card redraws (a tap, or a change from the other phone).
+export function keepFeedInputs() {
+  if (S.sheet.showNote) S.sheet.note = readNote();
+  if (S.sheet.stopping) readLeftover();
+  if (S.sheet.startOffset === 'custom') S.sheet.customTime = fromInput($('#custom-time')?.value) || S.sheet.customTime;
+}
+// Closing the card while a bottle runs saves a changed note.
+export function saveRunningBottleNote(sh) {
+  if (!sh.runningId) return;
+  const e = all().find(x => x.id === sh.runningId), note = readNote();
+  if (e && e.end == null && note !== (e.note || '')) db.saveEntry(e.id, { note });
+}
+// The Feed card (shared with Breast Feeding).
+export const feedSheet = { body: () => feedBody(), keep: () => keepFeedInputs(), close: sh => saveRunningBottleNote(sh) };
+
+export function bottlePanel() {
+  const sh = S.sheet;
+  const srcChips = `<div class="seg src"><button class="chip ${sh.source !== 'other' ? 'on' : ''}" data-src="breast">Breast milk</button>
+    <button class="chip ${sh.source === 'other' ? 'on' : ''}" data-src="other">Other</button></div>`;
+  const target = `<div class="amount"><div class="top"><span class="label">${sh.source === 'other' ? 'Amount' : 'Target'}</span>
+      <div class="stepper"><button data-step="target:-10">−</button><span class="val">${sh.target} ml</span><button data-step="target:10">+</button></div></div></div>`;
+  if (sh.source === 'other') return `${srcChips}${target}`;
+  return `${srcChips}${target}${bagList()}`;
+}
+// The bag list for a breast-milk bottle. Tapping a bag picks it (taking only what's still needed);
+// a picked bag gets − / + to change how much comes from it. Tap the bag again to unpick it.
+function bagList() {
+  const sh = S.sheet;
+  const live = new Set(S.milk.filter(L.inStock).map(p => p.id));
+  sh.picks = (sh.picks || []).filter(x => live.has(x.id)); // a bag used up on the other phone drops out
+  const feedAt = sheetStart(), w = L.timeWindow(feedAt);
+  const rows = L.bottleStock(S.milk, feedAt);
+  const selected = L.pickedMl(sh.picks);
+  const counter = `<p class="counter ${selected >= sh.target ? '' : 'off'}" id="bottle-count">${selected} of ${sh.target} ml selected${selected >= sh.target ? ' ✓' : ''}</p>`;
+  if (!rows.length) return `<p class="fine">No milk in the fridge or at room temperature. Defrost a bag in Milk stock, or switch to Other.</p>${counter}`;
+  let html = '', group = null;
+  for (const { p, same, expired, defrosting } of rows) {
+    const g = expired ? 'expired' : defrosting ? 'defrosting' : same ? 'same' : 'other';
+    if (g !== group) {
+      group = g;
+      html += `<div class="section-label">${g === 'same' ? `Pumped in the ${L.WINDOWS[w].toLowerCase()} · use first` : g === 'other' ? 'Other times of day' : g === 'defrosting' ? `Defrosting · not ready yet (tap to use now)` : 'Expired · can\'t be used'}</div>`;
+    }
+    const pick = sh.picks.find(x => x.id === p.id);
+    const pf = L.milkFlag(p);
+    const extra = pick ? `<span class="num-in take-in"><button data-bstep="${p.id}:-5" aria-label="Less">−</button><b>${pick.ml} ml</b><button data-bstep="${p.id}:5" aria-label="More">+</button></span>` : '';
+    const dc = defrostClass(p);
+    html += `<div class="milkpick ${pick ? 'on' : ''} ${expired ? 'expired' : pf} ${dc}">
+      <button class="milkrow ${pick ? 'on' : ''} ${pf} ${dc}" ${expired ? 'disabled' : defrosting ? `data-usenow="${p.id}"` : `data-pick="${p.id}"`}>
+        <span class="code">${esc(p.code)}</span>
+        <span class="mid"><b>${p.left === p.ml ? `${p.left} ml` : `${p.left} of ${p.ml} ml`}</b> · ${PLACE[p.place]} · ${L.WINDOWS[L.timeWindow(p.pumpedAt)]}
+          <small>${defrosting ? `<b class="ready-in">ready in ${dur(L.readyAt(p) - Date.now())}</b> · ` : ''}pumped ${shortDate(p.pumpedAt)}, ${clock(p.pumpedAt)} · ${untilText(L.milkExpiry(p))}</small></span></button>${extra}</div>`;
+  }
+  return `${html}${counter}`;
+}
+export function startBottleButton() {
+  const sh = S.sheet, ok = L.canStartBottle(sh.source, sh.target, sh.picks || []);
+  const short = sh.target - L.pickedMl(sh.picks || []);
+  return `<button class="save bottle-go" data-act="startbottle" ${ok ? '' : 'disabled'}>▶ Start bottle feeding</button>
+    ${ok ? '' : `<p class="fine center">${sh.source === 'other' ? 'Set an amount first.' : `Pick ${short} ml more from the bags to start.`}</p>`}`;
+}
+// Pressing Stop freezes the timer: the moment is saved on the bottle as stoppedAt (so the other phone
+// and the home screen freeze too) and becomes the end time on Save. Back clears it and the timer carries on.
+export const bottleClock = e => e.stoppedAt
+  ? `<span>${clockTimer(e.stoppedAt - e.start)}</span>`
+  : `<span data-timer="${e.start}">${clockTimer(Date.now() - e.start)}</span>`;
+export function runningBottleBody(e) {
+  const sh = S.sheet;
+  sh.runningId = e.id;
+  if (sh.showNote == null || sh.noteFor !== e.id) { sh.noteFor = e.id; sh.note = e.note || ''; sh.showNote = !!e.note; }
+  if (sh.stopping == null) sh.stopping = !!e.stoppedAt; // reopened while stopped: straight to the leftover step
+  const prepared = e.preparedMl ?? e.ml ?? 0;
+  const from = isOther(e) ? 'Other' : (e.uses || []).map(u => `${u.ml} ml from ${esc(u.code)}`).join(' + ') || 'Breast milk';
+  const info = `<div class="bottle-running"><div class="label">🍼 Bottle feeding</div>
+      <div class="clock ${e.stoppedAt ? 'stopped' : ''}">${bottleClock(e)}</div>
+      <div class="fine">${e.stoppedAt ? `Stopped at ${clock(e.stoppedAt)} · ` : ''}${prepared} ml prepared · ${from}<br>started ${clock(e.start)} · target ${e.targetMl ?? prepared} ml</div></div>`;
+  if (!sh.stopping) return `${info}${noteBlock()}
+    <button class="save bottle-go running" data-act="stopbottle">⏹ Stop bottle feeding</button>`;
+  sh.leftover ??= 0;
+  const eaten = L.bottleResult(prepared, sh.leftover).ml;
+  return `${info}
+    <div class="amount"><div class="top"><span class="label">Left over, thrown away</span>
+      <span class="num-in big"><button data-lstep="-5">−</button><input type="number" inputmode="numeric" min="0" max="${prepared}" id="leftover" value="${sh.leftover}"><span>ml</span><button data-lstep="5">+</button></span></div>
+      <p class="fine" id="eaten" style="margin:8px 0 0">Baby ate <b>${eaten} ml</b> of ${prepared} ml.</p></div>
+    ${noteBlock()}
+    <div class="btn-row"><button class="btn" data-act="stopback">Back</button><button class="btn primary" data-act="savebottle">Save</button></div>`;
+}
+function readLeftover() {
+  const el = $('#leftover');
+  if (el) S.sheet.leftover = Math.max(0, Math.round(Number(el.value) || 0));
+  return S.sheet.leftover ?? 0;
+}
+function startBottle() {
+  const sh = S.sheet;
+  if (!L.canStartBottle(sh.source, sh.target, sh.picks || [])) return;
+  const startAt = sheetStart(), note = readNote(), source = sh.source === 'other' ? 'other' : 'breast';
+  const uses = source === 'breast' ? sh.picks.map(x => {
+    const p = S.milk.find(m => m.id === x.id);
+    return { id: x.id, code: p.code, ml: x.ml, place: p.place, pumpedAt: p.pumpedAt, window: L.timeWindow(p.pumpedAt) };
+  }) : [];
+  const preparedMl = source === 'breast' ? L.pickedMl(uses) : sh.target;
+  const backdated = Date.now() - startAt > L.MIN;
+  closeSheet();
+  logEntry({ type: 'feed', kind: 'bottle', start: startAt, note, source, uses, targetMl: sh.target, preparedMl, ml: preparedMl,
+    leftoverMl: null, window: L.timeWindow(startAt) },
+    { toastText: `Bottle started · ${preparedMl} ml${backdated ? ` at ${clock(startAt)}` : ''}`, extra: () => [] });
+}
+function saveBottle() {
+  const sh = S.sheet, e = all().find(x => x.id === sh.runningId);
+  if (!e) return closeSheet();
+  const prepared = e.preparedMl ?? e.ml ?? 0;
+  const { ml, leftoverMl } = L.bottleResult(prepared, readLeftover());
+  const end = Math.max(e.stoppedAt ?? Date.now(), e.start), note = readNote();
+  db.saveEntry(e.id, { end, ml, leftoverMl, note });
+  sh.runningId = null;
+  closeSheet();
+  buzz();
+  toast(`Bottle · ate ${ml} ml${leftoverMl ? `, ${leftoverMl} thrown away` : ''} · ${dur(end - e.start)}`, [
+    { label: 'Undo', fn: () => db.saveEntry(e.id, { end: null, ml: prepared, leftoverMl: null }) }, // stays stopped, leftover step again
+    { label: 'Edit', fn: () => openEdit(e.id) },
+  ]);
+}
+
+// How feed records (breast, bottle, and pumps logged before Pump had its own button) look in the edit card.
+export function feedEdit(d) {
+  const timed = L.isBottle(d) && d.preparedMl != null; // bottles from Nov 2026 on have a timer
+  const milkInfo = d.kind === 'bottle' && d.uses?.length
+    ? `<p class="fine">Took ${d.uses.map(u => `${u.ml} ml from ${esc(u.code)}`).join(', ')}. Changing amounts here doesn't change the stock; deleting puts the milk back.</p>`
+    : d.kind === 'bottle' && isOther(d) ? '<p class="fine">Other (not from stock)</p>' : '';
+  const bottleFields = timed ? `<p class="fine">Target ${d.targetMl ?? '–'} ml · prepared ${d.preparedMl} ml${d.window ? ` · ${L.WINDOWS[d.window]}` : ''}</p>
+    <label class="field"><span>Left over, thrown away (ml)</span><input type="number" inputmode="numeric" min="0" id="ed-leftover" value="${d.leftoverMl ?? 0}"></label>
+    <p class="fine">Baby ate ${L.bottleResult(d.preparedMl, d.leftoverMl).ml} ml.</p>` : '';
+  return {
+    title: 'Edit feed',
+    kinds: [['left', 'Left'], ['right', 'Right'], ['bottle', 'Bottle'], ...(d.kind === 'pump' ? [['pump', 'Pump']] : [])],
+    hasEnd: L.isBreast(d) || timed,
+    hasMl: (d.kind === 'bottle' || d.kind === 'pump') && !timed,
+    extra: milkInfo + bottleFields,
+    beforeSave(x) {
+      const t = L.isBottle(x) && x.preparedMl != null;
+      if (!L.isBreast(x) && !t) x.end = x.start;
+      if (t) x.window = L.timeWindow(x.start);
+    },
+  };
+}
+
+export default {
+  id: 'bottle', name: 'Bottle feeding', emoji: '🍼', group: 'Activities', defaultOn: true,
+  about: 'Bottles from the milk stock or other milk, with a timer and what was left over.',
+  owns: e => L.isBottle(e),
+  filter: ['feed', '🍼 Feed', 10], // one Feed chip for breast and bottle, as in V1
+  describe: e => ({ ic: '🍼', what: bottleWhat(e) }),
+  edit: feedEdit,
+  tile: ctx => feedTile(ctx),
+  button: ctx => feedButton(ctx),
+  today: ctx => [feedsToday(ctx), ctx.totals.bottleMl ? { order: 20, html: `<b>${ctx.totals.bottleMl}</b><span>ml bottle</span>` } : null],
+  sheets: { feed: feedSheet },
+  // A running bottle opens its card instead of the edit card.
+  openRecord: e => (e.end == null ? (openSheet('feed', { source: 'breast', picks: [], showNote: null }), true) : false),
+  actions: {
+    feed: () => openSheet('feed', { source: 'breast', picks: [], bottleOpen: false, showNote: null }),
+    bottle: () => { keepFeedInputs(); S.sheet.bottleOpen = !S.sheet.bottleOpen; drawSheet(); },
+    startbottle: () => startBottle(),
+    stopbottle: () => {
+      keepFeedInputs(); const at = Date.now(), id = S.sheet.runningId;
+      S.entries = S.entries.map(e => (e.id === id ? { ...e, stoppedAt: at } : e)); // freeze on screen at once
+      db.saveEntry(id, { stoppedAt: at }); S.sheet.stopping = true; S.sheet.leftover = 0; buzz(); drawSheet();
+    },
+    stopback: () => {
+      keepFeedInputs(); const id = S.sheet.runningId;
+      S.entries = S.entries.map(e => (e.id === id ? { ...e, stoppedAt: null } : e));
+      db.saveEntry(id, { stoppedAt: null }); S.sheet.stopping = false; drawSheet();
+    },
+    savebottle: () => saveBottle(),
+  },
+  tap(ds) {
+    if (ds.step) {
+      const [k, d] = ds.step.split(':');
+      keepFeedInputs();
+      S.sheet[k] = Math.max(0, S.sheet[k] + +d);
+      drawSheet(); return true;
+    }
+    if (ds.src) { keepFeedInputs(); S.sheet.source = ds.src; drawSheet(); return true; }
+    if (ds.pick) {
+      keepFeedInputs();
+      const sh = S.sheet, p = S.milk.find(x => x.id === ds.pick);
+      if (!p) { drawSheet(); return true; }
+      if (sh.picks.some(x => x.id === p.id)) sh.picks = sh.picks.filter(x => x.id !== p.id);
+      else sh.picks.push({ id: p.id, ml: L.takeFrom(p.left, sh.target, L.pickedMl(sh.picks)) });
+      drawSheet(); return true;
+    }
+    if (ds.bstep) {
+      keepFeedInputs();
+      const [id, d] = ds.bstep.split(':'), x = S.sheet.picks.find(y => y.id === id), p = S.milk.find(m => m.id === id);
+      if (x && p) x.ml = Math.max(1, Math.min(p.left, x.ml + +d));
+      drawSheet(); return true;
+    }
+    if (ds.lstep) { keepFeedInputs(); S.sheet.leftover = Math.max(0, (S.sheet.leftover || 0) + +ds.lstep); drawSheet(); return true; }
+    return false;
+  },
+  // Typing the left-over ml updates "Baby ate" without a redraw.
+  input(ev) {
+    if (S.sheet?.kind !== 'feed' || ev.target.id !== 'leftover') return false;
+    const e = all().find(x => x.id === S.sheet.runningId), prepared = e ? e.preparedMl ?? e.ml ?? 0 : 0;
+    const r = L.bottleResult(prepared, readLeftover());
+    const el = $('#eaten'); if (el) el.innerHTML = `Baby ate <b>${r.ml} ml</b> of ${prepared} ml.${r.leftoverMl !== S.sheet.leftover ? ' (left over can\'t be more than prepared)' : ''}`;
+    return true;
+  },
+};

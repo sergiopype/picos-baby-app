@@ -392,3 +392,19 @@ body.toast-on #sheet { padding-bottom: calc(96px + env(safe-area-inset-bottom));
 .pumped-page { display: flex; flex-direction: column; min-height: 100%; }
 .sheet-foot { margin-top: auto; position: sticky; bottom: 0; padding: 14px 0 4px; background: var(--bg); }
 .btn.danger.sure { background: color-mix(in srgb, var(--danger) 14%, var(--card)); }
+
+/* ---------- V2: features ---------- */
+/* With a feature switched off, an odd number of tiles or buttons is left: the last one takes the full width. */
+.now > .tile.today:nth-child(odd) { grid-column: 1 / -1; }
+.bar-inner > .act:last-child:nth-child(odd) { grid-column: 1 / -1; }
+/* Settings → Features: one row per feature with an on/off switch. */
+.panel.features .section-label { margin-top: 14px; }
+.feat-row { width: 100%; display: flex; align-items: center; gap: 12px; padding: 10px 0; text-align: left; border-top: 1px solid var(--line); min-height: 60px; }
+.feat-row .feat-emoji { font-size: 24px; width: 30px; text-align: center; }
+.feat-row .feat-text { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.feat-row .feat-text small { color: var(--muted); font-size: 13px; }
+.switch { flex: none; width: 50px; height: 30px; border-radius: 15px; background: var(--line); position: relative; transition: background .15s; }
+.switch span { position: absolute; top: 3px; left: 3px; width: 24px; height: 24px; border-radius: 50%; background: var(--card); box-shadow: 0 1px 3px rgb(0 0 0 / .25); transition: transform .15s; }
+.switch.on { background: var(--ok); }
+.switch.on span { transform: translateX(20px); }
+.version { color: var(--muted); margin-top: 18px; }

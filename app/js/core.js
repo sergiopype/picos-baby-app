@@ -1,0 +1,211 @@
+// Shared building blocks that every feature uses: the app's state, formatting, logging a record,
+// the toast at the bottom, and opening/closing cards ("sheets").
+// Features import from here. This file never imports a feature, so there are no loops.
+
+import * as db from './db.js';
+import * as L from './logic.js';
+
+export const APP_VERSION = 'V2';
+export const PEOPLE = ['Sergio', 'Ana Rita'];
+export const WINDOW_DAYS = 7; // the live view keeps the last week; older days load on request
+
+export const store = {
+  get: k => { try { return localStorage.getItem('picos.' + k); } catch { return null; } },
+  set: (k, v) => { try { localStorage.setItem('picos.' + k, v); } catch {} },
+};
+
+export const S = {
+  fid: store.get('family'),
+  me: store.get('me'),
+  baby: null,
+  entries: [], older: [], olderFrom: null,
+  pending: new Set(),
+  contacts: [], contactsPending: new Set(),
+  milk: [], milkPending: new Set(), // milk portions still holding milk
+  features: null, // the on/off switches, see features.js
+  view: 'home',
+  sheet: null, // { kind, ...data } while a sheet is open
+  af: null, // Activity screen filters; reset every time the screen opens
+};
+
+export const $ = sel => document.querySelector(sel);
+export const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+export const buzz = () => navigator.vibrate?.(25);
+
+// app.js fills these in, so features can redraw without importing app.js.
+export const hooks = { render: () => {}, drawSheet: () => {}, openEdit: () => {}, onSheetClose: () => {} };
+export const render = () => hooks.render();
+export const drawSheet = () => hooks.drawSheet();
+export const openEdit = (id, focusNote) => hooks.openEdit(id, focusNote);
+
+// ---------- Formatting ----------
+export const pad = n => String(n).padStart(2, '0');
+export function dur(ms) {
+  const m = Math.max(0, Math.round(ms / L.MIN));
+  if (m < 60) return `${m} min`;
+  const h = Math.floor(m / 60), r = m % 60;
+  return r ? `${h} h ${pad(r)}` : `${h} h`;
+}
+export function ago(t) {
+  const ms = Date.now() - t;
+  if (ms < L.MIN) return 'just now';
+  if (ms < L.DAY) return dur(ms);
+  return `${Math.floor(ms / L.DAY)} d`;
+}
+export const agoLong = t => { const a = ago(t); return a === 'just now' ? a : `${a} ago`; };
+export function clockTimer(ms) {
+  const s = Math.max(0, Math.floor(ms / 1000));
+  const h = Math.floor(s / 3600), m = Math.floor((s % 3600) / 60);
+  return h ? `${h}:${pad(m)}:${pad(s % 60)}` : `${pad(m)}:${pad(s % 60)}`;
+}
+export const clock = t => new Date(t).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+export function toInput(t) { const d = new Date(t); return new Date(t - d.getTimezoneOffset() * L.MIN).toISOString().slice(0, 16); }
+export function fromInput(v) { return v ? new Date(v).getTime() : null; }
+export function dayLabel(t) {
+  const d0 = L.startOfDay(t), today = L.startOfDay();
+  if (d0 === today) return 'Today';
+  if (d0 === L.startOfDay(today - 1)) return 'Yesterday';
+  return new Date(t).toLocaleDateString([], { weekday: 'long', day: 'numeric', month: 'short' });
+}
+export const side = k => (k === 'left' ? 'Left' : k === 'both' ? 'Left + Right' : 'Right');
+export const longDate = t => new Date(t).toLocaleString([], { weekday: 'long', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' });
+export const shortDate = t => new Date(t).toLocaleDateString([], { weekday: 'short', day: 'numeric', month: 'short' });
+// "in 3 d", "in 5 h", "expired 2 h ago", "in 4 months"
+export function untilText(t, now = Date.now()) {
+  const ms = t - now, a = Math.abs(ms);
+  const s = a < L.HOUR ? `${Math.max(1, Math.round(a / L.MIN))} min` : a < 2 * L.DAY ? `${Math.round(a / L.HOUR)} h`
+    : a < 60 * L.DAY ? `${Math.round(a / L.DAY)} d` : `${Math.round(a / (30.44 * L.DAY))} months`;
+  return ms > 0 ? `use within ${s}` : `expired ${s} ago`;
+}
+export const whoTag = by => by ? `<span class="who ${by === 'Sergio' ? 's' : 'a'}">${by === 'Sergio' ? 'S' : 'AR'}</span>` : '';
+
+// ---------- Milk labels (shared by Pumping, Bottle and Milk Stock) ----------
+export const PLACE = { room: 'Room temp', fridge: 'Fridge', freezer: 'Freezer', thawed: 'Defrosted' };
+export const PLACE_EMOJI = { room: '🏠', fridge: '❄️', freezer: '🧊', thawed: '💧' };
+export const PLACE_KEEP = { room: `use within ${L.MILK_RULES.roomHours} hours`, fridge: `use within ${L.MILK_RULES.fridgeDays} days`,
+  freezer: `use within ${L.MILK_RULES.freezerMonths} months`, thawed: `use within ${L.MILK_RULES.thawedHours} h of defrosting` };
+export const CONTAINER = { bag: 'Bag', bottle: 'Bottle' };
+// 'defrosting' (grey, not ready for 12 h), 'defrosted' (light blue, ready) or '' for other bags.
+export const defrostClass = p => (p.place !== 'thawed' ? '' : L.isDefrosting(p) ? 'defrosting' : 'defrosted');
+
+// ---------- Records ----------
+// Every record this phone knows about (the last week plus any older days loaded), newest first.
+export function all() { return L.visible([...S.entries, ...S.older.filter(o => !S.entries.some(e => e.id === o.id))]); }
+
+export function syncBadge() {
+  const n = S.pending.size + S.contactsPending.size + S.milkPending.size;
+  const offline = !navigator.onLine;
+  const text = n ? `${n} waiting to sync${offline ? ' (offline)' : ''}` : offline ? 'Offline · saved on phone' : 'Synced';
+  return `<span class="sync ${n || offline ? 'waiting' : ''}"><span class="dot"></span>${text}</span>`;
+}
+
+export function logEntry(fields, { toastText, undo = true, extra = [] } = {}) {
+  const id = db.newId();
+  const now = Date.now();
+  const e = { id, type: fields.type, kind: fields.kind ?? null, start: fields.start ?? now, end: fields.end ?? null,
+    ml: fields.ml ?? null, color: fields.color ?? null, note: fields.note ?? '', by: S.me, createdAt: now, deleted: false };
+  if (e.type === 'diaper' || (e.type === 'feed' && !['left', 'right', 'bottle'].includes(e.kind))) e.end = e.start;
+  if (e.type === 'sleep') for (const k of L.SLEEP_FIELDS) e[k] = fields[k] ?? null;
+  if (e.type === 'pump') { e.end = fields.end ?? e.start; Object.assign(e, { code: fields.code ?? null, seq: fields.seq ?? null, bags: fields.bags ?? [], portions: fields.portions ?? [], sessionId: fields.sessionId ?? null }); }
+  if (e.kind === 'bottle') for (const k of ['source', 'targetMl', 'preparedMl', 'leftoverMl', 'window']) e[k] = fields[k] ?? null;
+  if (e.kind === 'bottle') e.uses = fields.uses ?? [];
+  db.saveEntry(id, e);
+  if (e.uses?.length) for (const u of e.uses) db.adjustMilk(u.id, -u.ml);
+  buzz();
+  const actions = [];
+  if (undo) actions.push({ label: 'Undo', fn: () => { db.saveEntry(id, { deleted: true }); returnMilk(e); } });
+  actions.push(...extra(id));
+  if (e.type !== 'pump' && e.type !== 'pumpsession') actions.push({ label: 'Note', fn: () => openEdit(id, true) });
+  toast(toastText, actions);
+  return id;
+}
+
+// Undo/delete: a bottle puts its milk back; a pump removes its bags.
+export function returnMilk(e) {
+  if (e.type === 'pump') for (const id of e.portions || []) db.saveMilk(id, { deleted: true });
+  for (const u of e.uses || []) db.adjustMilk(u.id, u.ml);
+}
+export function retakeMilk(e) {
+  if (e.type === 'pump') for (const id of e.portions || []) db.saveMilk(id, { deleted: false });
+  for (const u of e.uses || []) db.adjustMilk(u.id, -u.ml);
+}
+
+// ---------- Toast ----------
+let toastTimer;
+export let toastActions = [];
+export function toast(text, actions = []) {
+  const el = $('#toast');
+  toastActions = actions;
+  el.innerHTML = `<span class="msg">${esc(text)}</span>${actions.map((a, i) => `<button data-toast="${i}">${esc(a.label)}</button>`).join('')}`;
+  el.style.transform = ''; el.style.opacity = ''; el.classList.remove('leaving');
+  el.hidden = false; document.body.classList.add('toast-on');
+  toastAutoHide(actions.length ? 7000 : 2500);
+}
+export function toastAutoHide(ms) { clearTimeout(toastTimer); toastTimer = setTimeout(hideToast, ms); }
+export function hideToast() {
+  clearTimeout(toastTimer);
+  $('#toast').hidden = true; document.body.classList.remove('toast-on');
+}
+export const stopToastTimer = () => clearTimeout(toastTimer);
+
+// A small in-app popup with Cancel and one action button.
+export function confirmBox(text, okLabel, onOk) {
+  const el = document.createElement('div');
+  el.className = 'confirm';
+  el.innerHTML = `<div class="confirm-box" role="dialog"><p>${esc(text)}</p>
+    <div class="btn-row"><button class="btn" data-cf="no">Cancel</button><button class="btn primary" data-cf="yes">${esc(okLabel)}</button></div></div>`;
+  el.addEventListener('click', ev => {
+    const b = ev.target.closest('[data-cf]');
+    ev.stopPropagation();
+    if (!b) return;
+    el.remove();
+    if (b.dataset.cf === 'yes') onOk();
+  });
+  document.body.appendChild(el);
+}
+export function alertBox(text, sub) {
+  const el = document.createElement('div');
+  el.className = 'confirm';
+  el.innerHTML = `<div class="confirm-box" role="alertdialog"><p>${esc(text)}</p>${sub ? `<p class="fine" style="margin:0 0 14px;font-weight:400;font-size:16px">${esc(sub)}</p>` : ''}
+    <div class="btn-row"><button class="btn primary" data-cf="ok">OK</button></div></div>`;
+  el.addEventListener('click', ev => { ev.stopPropagation(); if (ev.target.closest('[data-cf]')) el.remove(); });
+  document.body.appendChild(el);
+}
+
+// ---------- Sheets (the cards that open over the screen) ----------
+export function openSheet(kind, data = {}) {
+  const fresh = !S.sheet;
+  if (fresh) history.pushState({ sheet: true }, '');
+  S.sheet = { kind, start: null, color: null, note: '', showNote: false, ...data };
+  drawSheet();
+  $('#sheet').hidden = false; document.documentElement.classList.add('sheet-open');
+  if (fresh) $('#sheet').scrollTop = 0;
+}
+export function closeSheet(fromBack = false) {
+  if (!S.sheet) return;
+  hooks.onSheetClose(S.sheet); // lets the feature save anything still typed
+  S.sheet = null;
+  $('#sheet').hidden = true; document.documentElement.classList.remove('sheet-open');
+  if (!fromBack) { S.ignorePop = true; history.back(); }
+  render();
+}
+
+export function timeChips() {
+  const opts = [[null, 'Now'], [5, '5 min ago'], [10, '10 min ago'], [15, '15 min ago'], [30, '30 min ago'], [60, '1 h ago']];
+  const sel = S.sheet.startOffset ?? null;
+  const custom = S.sheet.startOffset === 'custom';
+  return `<div class="timeline-chips">${opts.map(([v, l]) => `<button class="chip ${sel === v ? 'on' : ''}" data-offset="${v ?? ''}">${l}</button>`).join('')}
+    <button class="chip ${custom ? 'on' : ''}" data-offset="custom">Other…</button></div>
+    ${custom ? `<label class="field"><span>Started at</span><input type="datetime-local" id="custom-time" value="${toInput(S.sheet.customTime || Date.now())}"></label>` : ''}`;
+}
+export function sheetStart() {
+  const o = S.sheet.startOffset;
+  if (o === 'custom') return fromInput($('#custom-time')?.value) || Date.now();
+  return o ? Date.now() - o * L.MIN : Date.now();
+}
+export function noteBlock() {
+  return S.sheet.showNote
+    ? `<label class="field"><span>Note (optional)</span><textarea id="note" placeholder="e.g. spit up a bit">${esc(S.sheet.note)}</textarea></label>`
+    : `<button class="notebtn" data-act="shownote">+ Add a note</button>`;
+}
+export const readNote = () => ($('#note')?.value ?? S.sheet.note ?? '').trim();

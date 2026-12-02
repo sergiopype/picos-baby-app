@@ -53,6 +53,8 @@ function write(name, id, fields) {
 export const saveEntry = (id, fields) => write('entries', id, fields);
 export const saveContact = (id, fields) => write('contacts', id, fields);
 export const saveBaby = fields => write('meta', 'baby', fields);
+// Which features are switched on, for the whole family (V2). V1 never reads this record.
+export const saveFeatures = fields => write('meta', 'features', fields);
 export const saveMilk = (id, fields) => write('milk', id, fields);
 export const newMilkId = () => doc(col('milk')).id;
 
@@ -112,6 +114,10 @@ export async function loadEntries(fromMs, toMs) {
 
 export function watchContacts(cb) {
   return onSnapshot(col('contacts'), { includeMetadataChanges: true }, snap => cb(toList(snap)));
+}
+
+export function watchFeatures(cb) {
+  return onSnapshot(doc(col('meta'), 'features'), snap => cb(snap.exists() ? snap.data() : null));
 }
 
 export function watchBaby(cb) {
