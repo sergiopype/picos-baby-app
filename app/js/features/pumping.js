@@ -1,0 +1,361 @@
+// Pumping: tap once to start a session timer, tap again to stop it and fill in the Pump page
+// (ml and minutes per breast, then the bags: Store separately or Combine all). Saving makes the
+// bags in Milk Stock and shows the codes to write on them.
+// Records: type 'pumpsession' (running or stopped, not saved yet) and type 'pump' (one per breast).
+// Pumps logged before Pump had its own button are type 'feed', kind 'pump'.
+
+import * as db from '../db.js';
+import * as L from '../logic.js';
+import {
+  S, $, store, esc, dur, agoLong, clockTimer, side, buzz, toast, logEntry, closeSheet, drawSheet, openSheet,
+  noteBlock, readNote, all, alertBox, PLACE, CONTAINER,
+} from '../core.js';
+import { feedEdit } from './bottle.js';
+
+// Tap 1 starts a session timer (no card). Tap 2 stops it and opens the card, where each breast gets
+// its ml, its own minutes and its bags. Closing the card without saving keeps the session as
+// "Finish pump" so nothing is lost.
+function pumpTap() {
+  const ps = L.openPumpSession(all());
+  if (!ps) {
+    const id = logEntry({ type: 'pumpsession' }, { toastText: 'Pumping started', extra: () => [] });
+    return id;
+  }
+  if (ps.end == null) {
+    const end = Date.now();
+    db.saveEntry(ps.id, { end });
+    buzz();
+    return openPumpCard({ ...ps, end });
+  }
+  openPumpCard(ps);
+}
+function newBag(ml) { return { ml, place: store.get('pumpPlace') || 'fridge', container: store.get('pumpContainer') || 'bag' }; }
+// Each side stores its milk separately ("Store separately") or both sides go into shared bags ("Combine all"),
+// never both. Combined bags: the first bag holds whatever the other bags don't, so they always add up to Left + Right.
+function openPumpCard(ps) {
+  const mins = Math.max(1, Math.round((ps.end - ps.start) / L.MIN));
+  const sideState = () => ({ ml: 0, min: mins, bags: [newBag(0)], open: false });
+  openSheet('pump', { sessionId: ps.id, pStart: ps.start, pEnd: ps.end, sides: { left: sideState(), right: sideState() },
+    combo: { open: false, bags: [newBag(0)] }, note: ps.note || '', showNote: !!ps.note, confirmDiscard: false });
+}
+const pumpTotal = sh => sh.sides.left.ml + sh.sides.right.ml;
+const pumpMode = sh => (sh.combo.open ? 'combined' : sh.sides.left.open || sh.sides.right.open ? 'separate' : null);
+// The first combined bag is the rest of the total.
+function fixCombo(sh) {
+  const total = pumpTotal(sh), bags = sh.combo.bags;
+  let rest = bags.slice(1).reduce((a, b) => a + (b.ml || 0), 0);
+  for (let i = bags.length - 1; i > 0 && rest > total; i--) { const cut = Math.min(bags[i].ml, rest - total); bags[i].ml -= cut; rest -= cut; }
+  bags[0].ml = total - rest;
+}
+function pumpProblem(sh) {
+  const mode = pumpMode(sh);
+  if (mode === 'combined') return L.comboProblem(sh.combo.bags);
+  if (mode === 'separate') return ['left', 'right'].map(k => sh.sides[k].open && L.sideProblem(sh.sides[k]) && `${side(k)}: ${L.sideProblem(sh.sides[k])}`).filter(Boolean)[0] || null;
+  return null;
+}
+const pumpHint = (sh, total) => !total ? 'Add the ml for at least one side.'
+  : !pumpMode(sh) ? 'Choose Store separately or Combine all.' : 'The codes to write on the bags show after saving.';
+const placeChips = (b, attr) => `<div class="seg">${['room', 'fridge', 'freezer'].map(v => `<button class="chip ${b.place === v ? 'on' : ''}" ${attr('place', v)}>${PLACE[v]}</button>`).join('')}</div>
+      <div class="seg" style="margin-top:6px">${['bag', 'bottle'].map(v => `<button class="chip ${b.container === v ? 'on' : ''}" ${attr('cont', v)}>${CONTAINER[v]}</button>`).join('')}</div>`;
+function pumpSideBlock(k) {
+  const sd = S.sheet.sides[k];
+  const many = sd.bags.length > 1;
+  const assigned = sd.bags.reduce((a, b) => a + (b.ml || 0), 0);
+  const bag = (b, i) => `<div class="bag">
+      <div class="bag-top"><b>${many ? `Bag ${i + 1}` : 'Storage'}</b>
+        ${many ? `<span class="num-in"><button data-pstep="${k}.bags.${i}.ml:-5">−</button><input type="number" inputmode="numeric" min="0" data-pin="${k}.bags.${i}.ml" value="${b.ml || 0}"><span>ml</span><button data-pstep="${k}.bags.${i}.ml:5">+</button></span>
+          <button class="rm" data-rmbag="${k}:${i}" aria-label="Remove bag">✕</button>` : ''}</div>
+      ${placeChips(b, (w, v) => `data-p${w}="${k}:${i}:${v}"`)}
+    </div>`;
+  const left = sd.ml - assigned;
+  return `<div class="amount pside ${sd.ml > 0 ? 'on' : ''}"><div class="top"><span class="label">${side(k)}</span>
+      <span class="num-in big"><button data-pstep="${k}.ml:-5">−</button><input type="number" inputmode="numeric" min="0" data-pin="${k}.ml" value="${sd.ml}"><span>ml</span><button data-pstep="${k}.ml:5">+</button></span></div>
+    ${sd.ml > 0 ? `<div class="top" style="margin-top:8px"><span class="fine" style="margin:0">Minutes</span>
+      <span class="num-in"><button data-pstep="${k}.min:-1">−</button><input type="number" inputmode="numeric" min="0" data-pin="${k}.min" value="${sd.min}"><span>min</span><button data-pstep="${k}.min:1">+</button></span></div>
+      <button class="storebtn ${sd.open ? 'on' : ''}" data-pstore="${k}" aria-expanded="${sd.open}">Store separately<span>${sd.open ? '▴' : '▾'}</span></button>
+      ${sd.open ? `${sd.bags.map(bag).join('')}
+      ${many ? `<p class="counter ${left ? 'off' : ''}" id="cnt-${k}">${left > 0 ? `${left} ml still to put in a bag` : left < 0 ? `${-left} ml too many` : 'All ml in bags ✓'}</p>` : ''}
+      <button class="notebtn" data-addbag="${k}">+ Add bag</button>` : ''}` : '<p class="fine" style="margin:6px 0 0">0 ml = not pumped</p>'}
+  </div>`;
+}
+function comboBlock() {
+  const sh = S.sheet, c = sh.combo, total = pumpTotal(sh);
+  if (!total) return '';
+  const many = c.bags.length > 1;
+  const bag = (b, i) => `<div class="bag">
+      <div class="bag-top"><b>${many ? `Bag ${i + 1}` : 'Quantity'}</b>
+        ${many || i > 0 ? `<span class="num-in"><button data-cstep="${i}:-5">−</button><input type="number" inputmode="numeric" min="0" data-cin="${i}" value="${b.ml || 0}"><span>ml</span><button data-cstep="${i}:5">+</button></span>
+          <button class="rm" data-crmbag="${i}" aria-label="Remove bag">✕</button>` : `<span class="combo-ml"><b data-cml="0">${b.ml}</b> ml</span>`}</div>
+      ${placeChips(b, (w, v) => `data-c${w}="${i}:${v}"`)}
+    </div>`;
+  return `<button class="btn wide storebtn-all ${c.open ? 'on' : ''}" data-act="combine" aria-expanded="${c.open}">Combine all${c.open ? ` · ${total} ml ▴` : ' ▾'}</button>
+    ${c.open ? `<div class="amount pside on combo"><div class="top"><span class="label">Left + Right</span><span class="label">${total} ml</span></div>
+      ${c.bags.map(bag).join('')}
+      ${many ? '<p class="fine" style="margin:8px 0 0">Bag 1 holds what the other bags don\'t, so the bags always add up to the total.</p>' : ''}
+      <button class="notebtn" data-caddbag="1">+ Add bag</button></div>` : ''}`;
+}
+function pumpBody() {
+  const sh = S.sheet;
+  sh.needsRedraw = false;
+  for (const k of ['left', 'right']) sh.sides[k].shown = sh.sides[k].ml > 0;
+  sh.comboShown = pumpTotal(sh) > 0;
+  fixCombo(sh);
+  const problem = pumpProblem(sh), total = pumpTotal(sh);
+  return `<div class="sheet-title"><h2>Pump · ${dur(sh.pEnd - sh.pStart)}</h2><button class="iconbtn" data-act="close" aria-label="Close">✕</button></div>
+    ${pumpSideBlock('left')}${pumpSideBlock('right')}
+    ${comboBlock()}
+    ${noteBlock()}
+    <p class="fine" id="pump-problem">${problem || pumpHint(sh, total)}</p>
+    <div class="btn-row end">${sh.saved
+      ? '<button class="btn" data-act="close">Cancel</button>' // after Back: keeps what was already saved
+      : `<button class="btn danger ${sh.confirmDiscard ? 'sure' : ''}" data-act="discardsession">${sh.confirmDiscard ? 'Tap again to discard' : 'Cancel'}</button>`}
+      <button class="btn primary pumpsave" data-act="savepump" ${sh.saving || problem || !total ? 'disabled' : ''}>${sh.saving ? 'Saving…' : `Save · ${total} ml`}</button></div>`;
+}
+// Number fields in the pump card update the state as you type (no redraw, so the keyboard stays up).
+function pumpInput(el) {
+  const sh = S.sheet;
+  const v = Math.max(0, Math.round(Number(el.value) || 0));
+  if (el.dataset.cin != null) return setComboMl(sh, +el.dataset.cin, v);
+  const path = el.dataset.pin.split('.');
+  let o = sh.sides;
+  for (const k of path.slice(0, -1)) o = o[k];
+  o[path.at(-1)] = v;
+  const [k, f] = path;
+  if (f === 'ml' && path.length === 2) {
+    const sd = sh.sides[k];
+    if (sd.bags.length === 1) sd.bags[0].ml = v;
+    if ((v > 0) !== !!sd.shown || (pumpTotal(sh) > 0) !== !!sh.comboShown) sh.needsRedraw = true; // bags appear/disappear
+    fixCombo(sh);
+  }
+}
+// Setting a combined bag: bag 1 takes the difference. Setting bag 1 itself moves the difference to the last bag.
+function setComboMl(sh, i, v) {
+  const bags = sh.combo.bags, total = pumpTotal(sh);
+  if (i === 0) {
+    if (bags.length < 2) return fixCombo(sh);
+    const last = bags.at(-1), others = bags.slice(1, -1).reduce((a, b) => a + (b.ml || 0), 0);
+    last.ml = Math.max(0, total - others - Math.min(v, total - others));
+  } else {
+    const others = bags.slice(1).reduce((a, b, j) => a + (j + 1 === i ? 0 : b.ml || 0), 0);
+    bags[i].ml = Math.min(v, Math.max(0, total - others));
+  }
+  fixCombo(sh);
+}
+// Saving with no storage chosen: say so and open Store separately on each side that has milk.
+function needStorage(sh) {
+  const missing = ['left', 'right'].filter(k => sh.sides[k].ml > 0 && !sh.sides[k].open);
+  if (pumpMode(sh) === 'combined' || !missing.length) return false;
+  sh.combo.open = false;
+  for (const k of ['left', 'right']) if (sh.sides[k].ml > 0) sh.sides[k].open = true;
+  drawSheet();
+  alertBox('Choose how to store the milk', missing.length === 2 || !pumpMode(sh) ? 'Pick the storage for Left and Right under Store separately, or use Combine all.' : `Pick the storage for ${side(missing[0])} too.`);
+  return true;
+}
+// Saves the pump. After Back on the codes page, saving again updates the same records, bags and codes.
+async function savePump() {
+  const sh = S.sheet;
+  if (sh.saving) return;
+  sh.note = readNote();
+  if (needStorage(sh)) return;
+  sh.saving = true; drawSheet();
+  const prev = sh.saved || { entry: {}, milk: [], seq: {} };
+  const pool = [...prev.milk];
+  const saved = { entry: {}, milk: [], seq: { ...prev.seq } };
+  const labels = [], made = [];
+  let offline = false;
+  const seqFor = async k => {
+    if (saved.seq[k]) return saved.seq[k];
+    const r = await db.nextPumpSeq(k, L.maxSeq(all())[k]);
+    offline ||= r.offline;
+    return (saved.seq[k] = r.seq);
+  };
+  const makeBags = (code, bags, sideKey, pumpedAt) => {
+    const codes = L.bagCodes(code, bags);
+    const portions = bags.map((b, i) => {
+      const id = pool.shift() || db.newMilkId();
+      db.saveMilk(id, { code: codes[i], pumpCode: code, side: sideKey, place: b.place, container: b.container, ml: b.ml, left: b.ml, pumpedAt,
+        thawedAt: null, by: S.me, note: '', deleted: false, discarded: false, createdAt: Date.now() });
+      labels.push({ side: sideKey, code: codes[i], place: b.place, container: b.container, ml: b.ml });
+      saved.milk.push(id);
+      return id;
+    });
+    return { portions, bags: bags.map((b, i) => ({ code: codes[i], place: b.place, container: b.container, ml: b.ml })) };
+  };
+  const sideEnd = k => Math.min(sh.pEnd, sh.pStart + sh.sides[k].min * L.MIN);
+  const sidesWithMilk = ['left', 'right'].filter(k => sh.sides[k].ml > 0);
+  const saveSide = (k, fields) => {
+    const sd = sh.sides[k], id = prev.entry[k] || db.newId();
+    db.saveEntry(id, { id, type: 'pump', kind: k, start: sh.pStart, end: sideEnd(k), ml: sd.ml, sessionId: sh.sessionId,
+      note: sh.note, by: S.me, createdAt: Date.now(), deleted: false, color: null, ...fields });
+    saved.entry[k] = id;
+    made.push({ id, portions: fields.portions });
+  };
+  if (pumpMode(sh) === 'combined') {
+    fixCombo(sh);
+    const seq = await seqFor('both'), code = L.pumpCode('both', seq), total = pumpTotal(sh);
+    const { portions, bags } = makeBags(code, sh.combo.bags, 'both', Math.max(...sidesWithMilk.map(sideEnd)));
+    for (const k of sidesWithMilk) saveSide(k, { code, seq: null, lrSeq: seq, combined: true, combinedMl: total, bags, portions });
+    const last = sh.combo.bags.at(-1); store.set('pumpPlace', last.place); store.set('pumpContainer', last.container);
+  } else {
+    for (const k of sidesWithMilk) {
+      const sd = sh.sides[k];
+      if (sd.bags.length === 1) sd.bags[0].ml = sd.ml;
+      const seq = await seqFor(k), code = L.pumpCode(k, seq);
+      const { portions, bags } = makeBags(code, sd.bags, k, sideEnd(k));
+      saveSide(k, { code, seq, lrSeq: null, combined: false, combinedMl: null, bags, portions });
+      const last = sd.bags.at(-1); store.set('pumpPlace', last.place); store.set('pumpContainer', last.container);
+    }
+  }
+  // Bags and records from the earlier save that aren't needed any more.
+  for (const id of pool) db.saveMilk(id, { deleted: true });
+  for (const k of ['left', 'right']) if (prev.entry[k] && !saved.entry[k]) db.saveEntry(prev.entry[k], { deleted: true });
+  db.saveEntry(sh.sessionId, { deleted: true });
+  buzz();
+  toast(`Pump saved · ${labels.map(l => l.code).join(', ')}`, [{ label: 'Undo', fn: () => {
+    for (const m of made) { db.saveEntry(m.id, { deleted: true }); for (const pid of m.portions) db.saveMilk(pid, { deleted: true }); }
+    db.saveEntry(sh.sessionId, { deleted: false });
+  } }]);
+  if (!S.sheet) return; // closed while saving
+  const form = { ...sh, saving: false, saved };
+  S.sheet = { kind: 'pumped', labels, offline, total: pumpTotal(sh), minutes: Math.round((sh.pEnd - sh.pStart) / L.MIN), form };
+  drawSheet();
+}
+function pumpedBody() {
+  const sh = S.sheet;
+  const group = k => sh.labels.filter(l => l.side === k);
+  return `<div class="pumped-page"><div class="sheet-title"><h2>Saved · ${sh.total} ml</h2><button class="iconbtn" data-act="close" aria-label="Close">✕</button></div>
+    <div class="section-label">Write on the bag${sh.labels.length > 1 ? 's' : ''}</div>
+    ${['left', 'right', 'both'].filter(k => group(k).length).map(k => `<div class="fine" style="margin:8px 0 4px"><b>${k === 'both' ? 'Left + Right combined' : side(k)}</b></div>
+      ${group(k).map(l => `<div class="label-card ${l.place}"><span class="code">${esc(l.code)}</span><span>${PLACE[l.place]} · ${CONTAINER[l.container]} · ${l.ml} ml</span></div>`).join('')}`).join('')}
+    ${sh.offline ? '<p class="fine">No signal, so the numbers were given on this phone. They only clash if the other phone saved the same breast while offline too.</p>' : ''}
+    <div class="btn-row sheet-foot"><button class="btn" data-act="pumpback">Back</button><button class="btn primary" data-act="close">Done</button></div></div>`;
+}
+// Back on the codes page: the Pump page again, as it was, to change the storage.
+function pumpBack() {
+  const form = S.sheet?.form;
+  if (!form) return;
+  S.sheet = form;
+  drawSheet();
+  $('#sheet').scrollTop = 0;
+}
+function discardSession() {
+  const id = S.sheet.sessionId;
+  db.saveEntry(id, { deleted: true });
+  closeSheet();
+  toast('Pump session discarded', [{ label: 'Undo', fn: () => db.saveEntry(id, { deleted: false }) }]);
+}
+
+function pumpButton({ list, now }) {
+  const lastP = L.lastPump(list), ps = L.openPumpSession(list);
+  const html = ps && ps.end == null
+    ? `<button class="act pump running" data-act="pump"><span class="emoji">⏹️</span>Stop pump<span class="hint" data-timer="${ps.start}">${clockTimer(now - ps.start)}</span></button>`
+    : ps ? `<button class="act pump running" data-act="pump"><span class="emoji">🫙</span>Finish pump<span class="hint">not saved · ${dur(ps.end - ps.start)}</span></button>`
+    : `<button class="act pump" data-act="pump"><span class="emoji">🫙</span>Pump<span class="hint">${lastP ? agoLong(lastP.end ?? lastP.start) : 'starts timer'}</span></button>`;
+  return { order: 20, html };
+}
+
+function describe(e) {
+  if (e.type === 'feed') return { ic: '🫙', what: `Pumped · ${e.ml || 0} ml` }; // logged before Pump had its own button
+  if (e.type === 'pumpsession') return { ic: '🫙', what: e.end == null ? 'Pumping…' : `Pump ${dur(e.end - e.start)} · not saved yet, tap to finish` };
+  const m = e.end > e.start ? ` · ${dur(e.end - e.start)}` : '';
+  return { ic: '🫙', what: `Pumped ${side(e.kind)} · ${e.ml || 0} ml${m}${e.code ? ` · ${e.code}` : ''}` };
+}
+
+function pumpEdit(d) {
+  if (d.type === 'feed') return feedEdit(d);
+  return {
+    title: `Edit pump${d.code ? ` · ${d.code}` : ''}`,
+    hasEnd: d.end != null && d.end !== d.start,
+    extra: `<p class="fine">${side(d.kind)} breast · ${d.ml || 0} ml${d.bags?.length ? ` · ${d.bags.map(b => `${esc(b.code)} ${PLACE[b.place]} ${b.ml} ml`).join(', ')}`
+        : `${d.fridgeMl ? ` · fridge ${d.fridgeMl} ml (${esc(d.code)})` : ''}${d.freezerMl ? ` · freezer ${d.freezerMl} ml (${esc(d.code)}-F)` : ''}`}.
+        Changing the end time also moves the use-by dates. To change amounts, open the bag in Milk stock. Deleting this removes its bags from stock.</p>`,
+    // Moving a pump's time moves its bags' pumped time (and so their use-by dates).
+    afterSave(x, changed) { if ('start' in changed || 'end' in changed) for (const pid of x.portions || []) db.saveMilk(pid, { pumpedAt: x.end ?? x.start }); },
+  };
+}
+
+export default {
+  id: 'pumping', name: 'Pumping', emoji: '🫙', group: 'Activities', defaultOn: true,
+  about: 'Pump sessions per breast, and the bags they go into.',
+  owns: e => e.type === 'pump' || e.type === 'pumpsession' || (e.type === 'feed' && e.kind === 'pump'),
+  filter: ['pump', '🫙 Pump', 40],
+  describe,
+  edit: pumpEdit,
+  button: pumpButton,
+  today: ({ totals: t }) => (t.pumpMl ? { order: 30, html: `<b>${t.pumpMl}</b><span>ml pumped</span>` } : ''),
+  sheets: { pump: { body: () => pumpBody() }, pumped: { body: () => pumpedBody() } },
+  // A pump session opens the Pump page (once stopped) instead of the edit card.
+  openRecord: e => (e.type === 'pumpsession' ? (e.end != null && openPumpCard(e), true) : false),
+  actions: {
+    pump: () => pumpTap(),
+    savepump: () => savePump(),
+    pumpback: () => pumpBack(),
+    combine: () => {
+      const sh = S.sheet; if (sh.showNote) sh.note = readNote();
+      sh.combo.open = !sh.combo.open;
+      if (sh.combo.open) for (const k of ['left', 'right']) sh.sides[k].open = false;
+      drawSheet();
+    },
+    discardsession: () => {
+      if (!S.sheet.confirmDiscard) { S.sheet.note = readNote(); S.sheet.confirmDiscard = true; return drawSheet(); }
+      discardSession();
+    },
+  },
+  tap(ds) {
+    if (!(ds.pstep || ds.pplace || ds.pcont || ds.addbag || ds.rmbag || ds.pstore || ds.cstep || ds.cplace || ds.ccont || ds.caddbag || ds.crmbag)) return false;
+    const sh = S.sheet; if (sh.showNote) sh.note = readNote();
+    if (ds.pstep) {
+      const [path, d] = ds.pstep.split(':'), parts = path.split('.');
+      let o = sh.sides; for (const k of parts.slice(0, -1)) o = o[k];
+      const f = parts.at(-1); o[f] = Math.max(0, (o[f] || 0) + +d);
+      if (parts.length === 2 && f === 'ml' && sh.sides[parts[0]].bags.length === 1) sh.sides[parts[0]].bags[0].ml = o[f];
+    }
+    if (ds.pstore) { const sd = sh.sides[ds.pstore]; sd.open = !sd.open; if (sd.open) sh.combo.open = false; }
+    if (ds.cstep) { const [i, d] = ds.cstep.split(':').map(Number); setComboMl(sh, i, Math.max(0, (sh.combo.bags[i].ml || 0) + d)); }
+    if (ds.cplace) { const [i, v] = ds.cplace.split(':'); sh.combo.bags[+i].place = v; }
+    if (ds.ccont) { const [i, v] = ds.ccont.split(':'); sh.combo.bags[+i].container = v; }
+    if (ds.caddbag) { const prev = sh.combo.bags.at(-1); sh.combo.bags.push({ ml: 0, place: prev.place, container: prev.container }); }
+    if (ds.crmbag) sh.combo.bags.splice(+ds.crmbag, 1);
+    if (ds.pplace) { const [k, i, v] = ds.pplace.split(':'); sh.sides[k].bags[+i].place = v; }
+    if (ds.pcont) { const [k, i, v] = ds.pcont.split(':'); sh.sides[k].bags[+i].container = v; }
+    if (ds.addbag) {
+      const sd = sh.sides[ds.addbag], used = sd.bags.reduce((a, b) => a + (b.ml || 0), 0);
+      const prev = sd.bags.at(-1);
+      sd.bags.push({ ml: Math.max(0, sd.ml - used), place: prev.place, container: prev.container });
+    }
+    if (ds.rmbag) {
+      const [k, i] = ds.rmbag.split(':'), sd = sh.sides[k];
+      sd.bags.splice(+i, 1);
+      if (sd.bags.length === 1) sd.bags[0].ml = sd.ml;
+    }
+    drawSheet();
+    return true;
+  },
+  // Number fields in the Pump page update counters, combined bags and the Save button as you type
+  // (no redraw, so the keyboard stays up).
+  input(ev) {
+    const isPin = ev.target.dataset.pin || ev.target.dataset.cin != null;
+    if (!S.sheet || S.sheet.kind !== 'pump' || !isPin) return false;
+    pumpInput(ev.target);
+    const sh = S.sheet;
+    for (const k of ['left', 'right']) {
+      const el = document.getElementById('cnt-' + k), sd = sh.sides[k];
+      if (el) { const l = sd.ml - sd.bags.reduce((a, b) => a + (b.ml || 0), 0); el.textContent = l > 0 ? `${l} ml still to put in a bag` : l < 0 ? `${-l} ml too many` : 'All ml in bags ✓'; el.classList.toggle('off', !!l); }
+    }
+    sh.combo.bags.forEach((b, i) => {
+      const inp = document.querySelector(`[data-cin="${i}"]`); if (inp && inp !== ev.target) inp.value = b.ml;
+      const t = document.querySelector(`[data-cml="${i}"]`); if (t) t.textContent = b.ml;
+    });
+    const problem = pumpProblem(sh), total = pumpTotal(sh), btn = $('[data-act="savepump"]');
+    if (btn) { btn.disabled = !!problem || !total; btn.textContent = `Save · ${total} ml`; }
+    const pr = $('#pump-problem'); if (pr) pr.textContent = problem || pumpHint(sh, total);
+    return true;
+  },
+  // A side's ml going from 0 to more (or back) shows/hides its bags, and a typed combined bag may have been capped:
+  // redraw when the field is left.
+  change(ev) {
+    if (S.sheet?.kind !== 'pump') return false;
+    if ((ev.target.dataset.pin && S.sheet.needsRedraw) || ev.target.dataset.cin != null || (ev.target.dataset.pin && S.sheet.combo.open)) { if (S.sheet.showNote) S.sheet.note = readNote(); drawSheet(); }
+    return true;
+  },
+};

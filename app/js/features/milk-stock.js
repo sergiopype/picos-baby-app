@@ -1,0 +1,131 @@
+// Milk Stock (milk bank): the bags in the fridge, freezer and at room temperature, oldest first,
+// with use-by dates, Defrost, Use now and Discard. Bags are made by Pumping and used by Bottle Feeding.
+// V2 only moved this code into its own file: its behaviour and look are exactly as in V1.
+// Data: the "milk" collection (one document per bag), not entries.
+
+import * as db from '../db.js';
+import * as L from '../logic.js';
+import {
+  S, $, esc, dur, clock, shortDate, longDate, untilText, side, toast, closeSheet, drawSheet, openSheet, render,
+  confirmBox, PLACE, PLACE_EMOJI, PLACE_KEEP, CONTAINER, defrostClass,
+} from '../core.js';
+import { keepFeedInputs } from './bottle.js';
+
+// The Milk stock line on home: title on top, then the amounts side by side in columns:
+// (🏠 Room) ❄️ Fridge 🧊 Freezer, each with its ml.
+function stockLine({ now }) {
+  const st = L.stockTotals(S.milk, now);
+  const flag = st.expired ? `<span class="flag bad">${st.expired} expired</span>` : st.soon ? `<span class="flag soon">${st.soon} use soon</span>` : '';
+  const amounts = st.room || st.fridge || st.freezer
+    ? [st.room ? ['room', 'Room', st.room] : null, ['fridge', 'Fridge', st.fridge], ['freezer', 'Freezer', st.freezer]].filter(Boolean)
+      .map(([k, l, ml]) => `<span class="sl-col"><small>${PLACE_EMOJI[k]} ${l}</small> <b>${ml} ml</b></span>`).join('')
+    : '<span>Empty</span>';
+  return `<button class="stockline" data-nav="stock"><span class="sl-body"><small class="sl-title">Milk stock</small>
+    <span class="sl-row">${amounts}</span></span>${flag}<span class="chev">›</span></button>`;
+}
+
+function milkRow(p, attrs, on, extra = '') {
+  const f = L.milkFlag(p), dc = defrostClass(p);
+  return `<button class="milkrow ${on ? 'on' : ''} ${f} ${dc}" ${attrs}>
+    <span class="code">${esc(p.code)}</span>
+    <span class="mid"><b>${p.left === p.ml ? `${p.left} ml` : `${p.left} of ${p.ml} ml`}</b> · ${PLACE[p.place]}${p.container ? ` · ${CONTAINER[p.container]}` : ''}
+      <small>${dc === 'defrosting' ? `<b class="ready-in">ready in ${dur(L.readyAt(p) - Date.now())}</b> · ` : ''}pumped ${shortDate(p.pumpedAt)}, ${clock(p.pumpedAt)} · ${untilText(L.milkExpiry(p))}</small></span>${extra}</button>`;
+}
+// "Use now" on a bag that is still defrosting: asks first, then marks it ready.
+export function askUseNow(id) {
+  const p = S.milk.find(x => x.id === id);
+  if (!p) return;
+  confirmBox(`Use ${p.code} before the ${L.MILK_RULES.defrostHours} h defrost is over?`, 'Use', () => {
+    const at = Date.now();
+    S.milk = S.milk.map(x => (x.id === id ? { ...x, readyAt: at, usedEarly: true } : x));
+    db.saveMilk(id, { readyAt: at, usedEarly: true });
+    if (S.sheet?.kind === 'milk') { S.sheet.draft = { ...S.sheet.draft, readyAt: at, usedEarly: true }; }
+    if (S.sheet) { if (S.sheet.kind === 'feed') keepFeedInputs(); drawSheet(); }
+    render();
+    toast(`${p.code} ready to use`, []);
+  });
+}
+
+function renderStock(app) {
+  const stock = L.stockList(S.milk), st = L.stockTotals(S.milk);
+  const room = stock.filter(p => p.place === 'room'), fridge = stock.filter(p => L.inFridge(p) && p.place !== 'room'), frozen = stock.filter(p => !L.inFridge(p));
+  const section = (name, list, empty) => `<div class="day">${PLACE_EMOJI[{ 'Room temp': 'room', Fridge: 'fridge', Freezer: 'freezer' }[name]]} ${name} · ${list.reduce((a, p) => a + p.left, 0)} ml</div>
+    ${list.length ? list.map(p => milkRow(p, `data-milk="${p.id}"`, false, `${S.milkPending.has(p.id) ? '<span class="waiting-mark">⏳</span>' : ''}<span class="chev">›</span>`)).join('') : `<div class="empty" style="padding:12px">${empty}</div>`}`;
+  app.innerHTML = `<div class="screen" style="padding-bottom:40px">
+    <div class="topbar"><button class="iconbtn" data-nav="home" aria-label="Back">←</button><div class="grow"><h1>Milk stock</h1>
+      <div class="sub">${st.fridge + st.freezer} ml in ${stock.length} bag${stock.length === 1 ? '' : 's'}${st.expired ? ` · <span class="flag bad">${st.expired} expired</span>` : ''}${st.soon ? ` · <span class="flag soon">${st.soon} use soon</span>` : ''}</div></div></div>
+    ${room.length ? section('Room temp', room, '') : ''}
+    ${section('Fridge', fridge, 'Nothing in the fridge.')}
+    ${section('Freezer', frozen, 'Nothing in the freezer.')}
+    <p class="fine" style="margin-top:18px">Oldest first. Room temperature milk keeps ${L.MILK_RULES.roomHours} hours, fridge milk ${L.MILK_RULES.fridgeDays} days from pumping, frozen milk ${L.MILK_RULES.freezerMonths} months, and defrosted milk ${L.MILK_RULES.thawedHours} hours from defrosting. A defrosted bag is grey for its first ${L.MILK_RULES.defrostHours} hours while it defrosts, then light blue when ready. Tap a bag to defrost it, change what's left, or discard it.</p>
+  </div>`;
+}
+// The bag card: code, place, pumped, side and container, expiry, milk left, note, Defrost, Discard / Save.
+function milkBody() {
+  const sh = S.sheet, p = sh.draft, f = L.milkFlag(p), dc = defrostClass(p);
+  const defrostLine = p.place === 'thawed'
+    ? `<p class="mk-line defrost-state ${dc}">${dc === 'defrosting'
+        ? `⏳ Defrosting since ${clock(p.thawedAt)} · ready in <b>${dur(L.readyAt(p) - Date.now())}</b>`
+        : `✅ Ready to use${p.usedEarly ? ' (used before the 12 h)' : ''} · defrosted ${shortDate(p.thawedAt)}, ${clock(p.thawedAt)}`}</p>` : '';
+  const note = sh.showNote
+    ? `<label class="field"><span>Note (optional)</span><textarea id="mk-note">${esc(sh.note)}</textarea></label>`
+    : `<button class="notebtn" data-act="mknote">+ Add note</button>`;
+  return `<div class="sheet-title"><h2 class="code-title">${esc(p.code)}</h2><button class="iconbtn" data-act="close" aria-label="Close">✕</button></div>
+    <p class="mk-line mk-place"><span class="emoji">${PLACE_EMOJI[p.place]}</span> <b>${PLACE[p.place]}</b> <span class="muted">(${PLACE_KEEP[p.place]})</span></p>
+    <p class="mk-line mk-pumped">🫙 Pumped ${shortDate(p.pumpedAt)}, ${clock(p.pumpedAt)}</p>
+    <p class="mk-line mk-side">🤱 ${side(p.side)} breast${p.container ? ` · ${CONTAINER[p.container]}` : ''}</p>
+    ${defrostLine}
+    <div class="expiry ${f}"><span>${f === 'expired' ? 'Expired:' : 'Expiry:'}</span><b>${longDate(L.milkExpiry(p))}</b></div>
+    <label class="field"><span>Milk left (ml, of ${p.ml})</span><input type="number" inputmode="numeric" id="mk-left" value="${sh.leftVal ?? p.left}"></label>
+    ${note}
+    ${p.place === 'freezer' ? '<button class="btn wide defrost-btn" data-act="defrost">💧 Defrost · move to fridge</button>' : ''}
+    ${dc === 'defrosting' ? `<button class="btn wide defrost-btn" data-usenow="${p.id}">Use now</button>` : ''}
+    <div class="btn-row"><button class="btn danger" data-act="discard">${S.sheet.confirmDiscard ? 'Tap again to discard' : 'Discard'}</button>
+      <button class="btn primary" data-act="savemilk">Save</button></div>`;
+}
+function saveMilkEdit() {
+  const p = S.sheet.draft, fields = {};
+  const left = Math.max(0, Math.round(Number($('#mk-left').value) || 0));
+  if (left !== p.left) fields.left = left;
+  const note = ($('#mk-note')?.value ?? p.note ?? '').trim(); if (note !== (p.note || '')) fields.note = note;
+  if (Object.keys(fields).length) db.saveMilk(p.id, fields);
+  closeSheet();
+  if (Object.keys(fields).length) toast(left === 0 ? `${p.code} used up` : 'Saved', []);
+}
+function defrostMilk() {
+  const p = S.sheet.draft, now = Date.now();
+  db.saveMilk(p.id, { place: 'thawed', thawedAt: now, readyAt: null, usedEarly: false });
+  closeSheet();
+  toast(`${p.code} defrosting · ready in ${L.MILK_RULES.defrostHours} h, use within ${L.MILK_RULES.thawedHours} h`, [{ label: 'Undo', fn: () => db.saveMilk(p.id, { place: 'freezer', thawedAt: null }) }]);
+}
+function discardMilk() {
+  const p = S.sheet.draft;
+  db.saveMilk(p.id, { discarded: true, discardedAt: Date.now() });
+  closeSheet();
+  toast(`${p.code} discarded`, [{ label: 'Undo', fn: () => db.saveMilk(p.id, { discarded: false, discardedAt: null }) }]);
+}
+
+export default {
+  id: 'milkstock', name: 'Milk stock', emoji: '🥛', group: 'Tools', defaultOn: true,
+  about: 'The milk bank: bags in the fridge and freezer, use-by dates, defrosting.',
+  card: stockLine,
+  views: { stock: renderStock },
+  sheets: { milk: { body: () => milkBody() } },
+  actions: {
+    defrost: () => defrostMilk(),
+    mknote: () => { S.sheet.leftVal = $('#mk-left')?.value; S.sheet.showNote = true; drawSheet(); $('#mk-note')?.focus(); },
+    discard: () => {
+      if (!S.sheet.confirmDiscard) {
+        if (S.sheet.kind === 'milk') { S.sheet.leftVal = $('#mk-left')?.value; S.sheet.note = $('#mk-note')?.value ?? S.sheet.note; }
+        S.sheet.confirmDiscard = true; return drawSheet();
+      }
+      discardMilk();
+    },
+    savemilk: () => saveMilkEdit(),
+  },
+  tap(ds) {
+    if (ds.usenow) { askUseNow(ds.usenow); return true; }
+    if (ds.milk) { const p = S.milk.find(x => x.id === ds.milk); if (p) openSheet('milk', { id: p.id, draft: { ...p }, confirmDiscard: false, showNote: !!p.note, note: p.note || '' }); return true; }
+    return false;
+  },
+};

@@ -1,0 +1,99 @@
+// V2 feature switches, on two simulated phones (local emulator, like app.test.mjs):
+// Settings → Features, home and Activity follow the switches on both phones, and records survive off/on.
+import { chromium, devices } from 'playwright';
+import fs from 'node:fs';
+const URL0 = 'http://localhost:5173/?emu=1';
+const shots = process.env.SHOTS || '/tmp/shots'; fs.mkdirSync(shots, { recursive: true });
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+let fails = 0; const check = (ok, m) => { console.log((ok ? 'PASS ' : 'FAIL ') + m); if (!ok) fails++; };
+const phone = { ...devices['Galaxy S9+'], viewport: { width: 384, height: 832 }, deviceScaleFactor: 2, colorScheme: 'light' };
+const browser = await chromium.launch();
+const A = await (await browser.newContext(phone)).newPage(), B = await (await browser.newContext(phone)).newPage();
+for (const [n, p] of [['A', A], ['B', B]]) p.on('pageerror', e => { console.log(n, 'pageerror', e.message); fails++; });
+const until = async (fn, ms = 8000) => { const t = Date.now(); while (Date.now() - t < ms) { if (await fn()) return true; await sleep(200); } return false; };
+const toSettings = p => p.click('[data-nav="settings"]');
+const toHome = async p => { await p.click('.topbar [data-nav="home"]'); await p.locator('.now').waitFor(); };
+const flip = async (p, id) => { await toSettings(p); await p.click(`[data-feat="${id}"]`); await toHome(p); };
+const visible = (p, sel) => p.locator(sel).count().then(n => n > 0);
+
+// Setup: A makes the family, B joins with the invite link.
+await A.goto(URL0); await A.fill('#su-name', 'Test baby'); await A.click('[data-setup="Sergio"]');
+await toSettings(A);
+const link = (await A.textContent('#invite')).trim();
+await B.goto(link.replace('localhost:5173/', 'localhost:5173/?emu=1')); await B.click('[data-setup="Ana Rita"]');
+await B.locator('.now').waitFor();
+
+// Settings → Features lists every V1 feature, all on.
+const rows = await A.locator('[data-feat]').evaluateAll(els => els.map(e => [e.dataset.feat, e.getAttribute('aria-checked')]));
+check(JSON.stringify(rows.map(r => r[0]).sort()) === JSON.stringify(['bottle', 'breast', 'contacts', 'diaper', 'milkstock', 'pumping', 'sleep']), `Features panel lists the 7 V1 features (${rows.map(r => r[0]).join(', ')})`);
+check(rows.every(r => r[1] === 'true'), 'All features start switched on');
+check(await A.isVisible('text=Picos Baby App V2'), 'Settings shows the app version V2');
+for (let i = 0; i < 5; i++) { try { await A.locator('.panel.features').screenshot({ path: shots + '/v2-features-panel.png' }); break; } catch { await sleep(300); } } // the screen redraws when data arrives
+await toHome(A);
+
+// With everything on, home is the V1 home: 4 tiles, 4 buttons, contacts icon, milk stock line.
+check(await A.locator('.now > .tile').count() === 4 && await A.locator('.bar .act').count() === 4, 'All on: 4 tiles and 4 buttons, as in V1');
+check(await visible(A, '[data-nav="contacts"]') && await visible(A, '.stockline'), 'All on: contacts icon and milk stock line');
+
+// Log a diaper, then switch Diaper off on A.
+await A.click('[data-act="diaper"]'); await A.click('[data-diaper="wet"]');
+await sleep(800);
+await flip(A, 'diaper');
+check(!(await visible(A, '.tile.diaper')) && !(await visible(A, '.act.diaper')), 'Diaper off: its tile and button are gone on A');
+check(await until(async () => !(await visible(B, '.tile.diaper')) && !(await visible(B, '.act.diaper'))), 'Diaper off: gone on B too (shared switches)');
+check(!(await A.textContent('.today')).includes('wet / dirty'), 'Diaper off: no wet / dirty line in Today');
+const todaySpan = await A.locator('.tile.today').evaluate(el => getComputedStyle(el).gridColumnStart + '/' + getComputedStyle(el).gridColumnEnd);
+check(todaySpan === '1/-1', `Three tiles left: Today takes the full width (${todaySpan})`);
+const lastBtn = await A.locator('.bar .act').last().evaluate(el => getComputedStyle(el).gridColumnStart);
+check(lastBtn === '1', 'Three buttons left: the last one takes the full width');
+await A.screenshot({ path: shots + '/v2-home-diaper-off.png' });
+await A.click('[data-nav="activity"]'); await A.locator('.activity-screen').waitFor();
+check(!(await A.locator('.row .ic').allTextContents()).includes('🧷'), 'Diaper off: its records are hidden in Activity');
+await A.click('[data-act="filters"]');
+check(!(await visible(A, '[data-ftype="diaper"]')), 'Diaper off: no Diaper chip in the Activity filter');
+await A.click('.activity-screen [data-nav="home"]');
+
+// Switch it back on: the record is still there.
+await flip(A, 'diaper');
+check(await visible(A, '.tile.diaper') && (await A.textContent('.tile.diaper')).includes('Wet'), 'Diaper on again: tile shows the earlier wet diaper');
+check(await until(() => visible(B, '.tile.diaper')), 'Diaper on again: back on B too');
+await A.click('[data-nav="activity"]'); await A.locator('.activity-screen').waitFor();
+check((await A.locator('.row .ic').allTextContents()).includes('🧷'), 'Diaper on again: its record is back in Activity');
+await A.click('.activity-screen [data-nav="home"]');
+
+// Breast off: the Feed card is the bottle only.
+await flip(A, 'breast');
+check((await A.textContent('.act.feed')).includes('bottle') && !(await A.textContent('.act.feed')).includes('next:'), 'Breast off: Feed button no longer says the next side');
+await A.click('[data-act="feed"]');
+check(!(await visible(A, '[data-feed]')) && await visible(A, '[data-src]') && !(await visible(A, '.bottle-btn')), 'Breast off: Feed card has no Left / Right, opens straight on the bottle');
+await A.click('[data-act="close"]');
+await flip(A, 'breast');
+await A.click('[data-act="feed"]');
+check(await visible(A, '[data-feed="left"]') && await visible(A, '.bottle-btn'), 'Breast on again: Left / Right and Bottle are back');
+await A.click('[data-act="close"]');
+
+// Bottle off: the Feed card is Left / Right only.
+await flip(A, 'bottle');
+await A.click('[data-act="feed"]');
+check(await visible(A, '[data-feed="left"]') && !(await visible(A, '.bottle-btn')), 'Bottle off: Feed card has Left / Right only');
+await A.click('[data-act="close"]');
+await flip(A, 'bottle');
+
+// Contacts, Milk stock, Pumping, Sleep off.
+for (const id of ['contacts', 'milkstock', 'pumping', 'sleep']) await flip(A, id);
+check(!(await visible(A, '[data-nav="contacts"]')), 'Contacts off: no 📞 in the top bar');
+check(!(await visible(A, '.stockline')), 'Milk stock off: no milk stock line');
+check(!(await visible(A, '.act.pump')) && !(await visible(A, '.act.sleep')) && !(await visible(A, '.tile.sleep')), 'Pumping and Sleep off: their tile and buttons are gone');
+await A.screenshot({ path: shots + '/v2-home-few-on.png' });
+for (const id of ['contacts', 'milkstock', 'pumping', 'sleep']) await flip(A, id);
+check(await A.locator('.now > .tile').count() === 4 && await A.locator('.bar .act').count() === 4 && await visible(A, '.stockline') && await visible(A, '[data-nav="contacts"]'), 'All on again: home is back to the V1 layout');
+check(await until(async () => (await B.locator('.bar .act').count()) === 4), 'All on again on B');
+
+// The switch survives a reload (kept on the phone and in the database).
+await flip(A, 'diaper'); await A.reload(); await A.locator('.now').waitFor(); await sleep(800);
+check(!(await visible(A, '.tile.diaper')), 'Switch still off after reopening the app');
+await flip(A, 'diaper');
+
+console.log(fails ? `\n${fails} FAILED` : '\nALL FEATURE TESTS PASSED');
+await browser.close();
+process.exit(fails ? 1 : 0);

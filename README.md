@@ -29,6 +29,35 @@ Built for one-handed use at 3 AM. Works offline. Copies everything to Notion eve
   and changed entries. Edit in the app, and the Notion page updates. Delete in the app, and the Notion page goes to the trash.
   Edits made directly in Notion are not copied back.
 
+## Features (V2)
+
+The app is built from features. Each one is a single file in `app/js/features/` that holds everything about it:
+its status tile and its line in the Today box at the top of home, its big button, its card on home, its page,
+its cards, and how its records look in Activity and in the edit card. `app/js/features.js` lists them all.
+
+```
+ features.js (the list + the switches)
+   ├─ breast.js ─┐
+   ├─ bottle.js ─┴─ share feeding.js (the Feed tile, button and card)
+   ├─ pumping.js
+   ├─ milk-stock.js
+   ├─ sleep.js
+   ├─ diaper.js
+   └─ contacts.js
+ app.js asks the switched-on ones for their pieces and puts the screens together.
+```
+
+- **Settings → Features** has an on/off switch per feature. The switches are shared: both phones show the same features.
+- **Off only hides.** Records stay in the database, keep going to Notion and to the CSV backup, and all come back when the
+  feature is switched on again. Nothing is ever deleted by a switch.
+- **The handoff summary** (the tiles and the Today box at the top of home) is always there. Each switched-on feature adds
+  its own tile and its own Today line.
+- **Breast and Bottle** share the Feed button and card: with one switched off, the card shows only the other.
+- **Adding a feature**: write `app/js/features/<name>.js` (copy a small one like `diaper.js`), add it to the list in
+  `features.js`, and add the file to `app/sw.js`. The comment at the top of `features.js` lists every part a feature can have.
+- **Per-person layout** (not built): the switches live in one shared record (`meta/features`). A second map per person can be
+  added and read first in `isOn()` in `features.js`; nothing else needs to change.
+
 ## Pump and milk stock
 
 - **Pump** has its own button. Tap once to start the session timer, tap again to stop it: the Pump page opens with
@@ -54,7 +83,10 @@ Built for one-handed use at 3 AM. Works offline. Copies everything to Notion eve
 | Path | What it is |
 |---|---|
 | `app/index.html`, `app/styles.css` | The page and its look |
-| `app/js/app.js` | Screens and buttons |
+| `app/js/app.js` | The shell: home dashboard, Activity, the edit card, Settings, and routing taps to features |
+| `app/js/features.js` | The feature registry: the list of features and their on/off switches |
+| `app/js/features/*.js` | One file per feature (Breast, Bottle, Pumping, Milk stock, Sleep, Diaper, Contacts) |
+| `app/js/core.js` | Shared helpers every feature uses (formatting, logging a record, cards, the toast) |
 | `app/js/logic.js` | The maths: time since last feed, next side, today's totals |
 | `app/js/db.js` | Saving and syncing |
 | `app/config.js` | Your Firebase settings (the one file you edit) |
@@ -138,6 +170,7 @@ npm test
 - `tests/logic.test.mjs`: the bottle-feeding maths on its own (no browser or database).
 - `tests/sync.test.mjs`: two phones, offline writes, closing the app while offline, edits from both phones, deletes, no duplicates.
 - `tests/app.test.mjs`: the real screens on two simulated Android phones, end to end.
+- `tests/features.test.mjs`: the V2 feature switches on two phones: home, Feed card and Activity follow them, records survive off and on.
 - `tests/notion.test.mjs`: the Notion copy against a fake Notion that checks every property name and option against the real databases.
 
 While `projectId` in `app/config.js` is `REPLACE_ME` (or the URL has `?emu=1`), the app uses the local test database.
@@ -146,6 +179,8 @@ While `projectId` in `app/config.js` is `REPLACE_ME` (or the URL has `?emu=1`), 
 
 - **V1 ("Baby App V1")** is tagged `v1.0`, with a Release on GitHub listing its features. It is the app as used before the
   feature-module restructure. To go back to it, see the Release notes or ask Claude to "roll back to v1.0".
+- **V2** splits the app into features with on/off switches (see Features above). Records are stored exactly as in V1, so
+  rolling back to V1 keeps every record; V1 just ignores the switches record.
 
 ## Rule for this public repository
 
