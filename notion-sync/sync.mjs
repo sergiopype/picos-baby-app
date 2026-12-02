@@ -24,6 +24,7 @@ const DS = {
   contact: '420f1d38-5f63-81c8-acd7-000b249f81a9',
   pump: '422f1d38-5f63-8111-bcef-000b1d389622',
   milk: '422f1d38-5f63-81a2-95af-000b2ddeb25b',
+  supplement: '42af1d38-5f63-817d-b194-000b27cc41c7',
 };
 
 const sleep = ms => new Promise(r => setTimeout(r, ms));
@@ -127,6 +128,10 @@ function entryToNotion(e) {
       ...(e.kind === 'bottle' && { Source: sel(SOURCE[e.source]), 'Milk used': txt((e.uses || []).map(u => `${u.code} (${u.ml} ml)`).join(', ')) }),
       ...(timedBottle && { 'Target (ml)': num(e.targetMl), 'Prepared (ml)': num(e.preparedMl), 'Left over (ml)': num(e.leftoverMl ?? 0),
         'Time of day': sel(WINDOW[e.window]), End: date(e.end) }) } };
+  }
+  if (e.type === 'supplement') {
+    return { ds: DS.supplement, props: { Entry: title(`${e.name || 'Supplement'}${e.dose ? ` · ${e.dose}` : ''}`), Time: date(e.start),
+      Supplement: txt(e.name), Dose: txt(e.dose), 'Logged by': who(e.by), Notes: txt(e.note) } };
   }
   if (e.type === 'diaper') {
     const kind = { wet: 'Wet', dirty: 'Dirty', both: 'Both' }[e.kind];

@@ -15,6 +15,7 @@ const SCHEMA = { // property names and options from Sergio's Notion databases
   '420f1d38-5f63-814a-ab7b-000b67b7af62': { Entry: 0, Start: 0, End: 0, 'Logged by': ['Sergio', 'Ana Rita'], Notes: 0,
     'Day/Night': ['Day', 'Night'], Cover: ['Swaddle', 'Sleeping bag', 'Blanket'], Location: ['Bedside bassinet', 'Crib', 'Cot', 'Other'],
     Sound: ['Silence', 'White noise', 'Music'], 'Night light': 0, 'Room temp (°C)': 0 },
+  '42af1d38-5f63-817d-b194-000b27cc41c7': { Entry: 0, Time: 0, Supplement: 0, Dose: 0, 'Logged by': ['Sergio', 'Ana Rita'], Notes: 0 },
   '420f1d38-5f63-81c8-acd7-000b249f81a9': { Name: 0, Role: ['Pediatrician', 'Hospital', 'Emergency', 'Nurse line', 'Pharmacy', 'Family', 'Babysitter', 'Other'], Phone: 0, Email: 0, 'When to call': 0, Notes: 0 },
 };
 let fails = 0; const check = (ok, m) => { console.log((ok ? 'PASS ' : 'FAIL ') + m); if (!ok) fails++; };
@@ -115,8 +116,12 @@ await put('entries', 'f2', { ml: 120 });              // edited
 await put('entries', 'd1', { deleted: true });        // deleted
 await put('milk', 'm1', { left: 0 });                 // used up
 await put('milk', 'm2', { place: 'thawed', thawedAt: now }); // thawed
+await put('entries', 'v1', { type: 'supplement', supId: 'sup1', name: 'Vitamin D', dose: '1 drop', start: now, end: now, by: 'Ana Rita', note: '' }); // Supplement (V2)
 console.log((await run()).trim().replace(/^/gm, '     '));
-check(Object.keys(pages).length === 16, 'Stopped feed and bottle get copied');
+check(Object.keys(pages).length === 17, 'Stopped feed and bottle get copied, and the supplement dose');
+const v1 = Object.values(pages).find(p => p.ds === '42af1d38-5f63-817d-b194-000b27cc41c7')?.props;
+check(v1?.Entry.title[0].text.content === 'Vitamin D · 1 drop' && v1.Supplement.rich_text[0].text.content === 'Vitamin D' && v1.Dose.rich_text[0].text.content === '1 drop'
+  && v1['Logged by'].select.name === 'Ana Rita' && v1.Time.date, 'Supplement dose goes to the Supplements table (name, dose, time, who)');
 check(Object.values(pages).find(p => p.props['Prepared (ml)']?.number === 70)?.props.Source.select.name === 'Other', 'Other bottle shows Source = Other');
 check(mk('BPL-001').props.Status.select.name === 'Used' && mk('BPL-001-F').props.Place.select.name === 'Thawed', 'Used-up and thawed portions update in Notion');
 check(Object.values(pages).find(p => p.props.Type?.select?.name === 'Bottle' && !p.props['Prepared (ml)'])?.props['Amount (ml)'].number === 120, 'Edit updates the same Notion page (90 → 120 ml)');
