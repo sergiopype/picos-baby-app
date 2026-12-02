@@ -17,7 +17,8 @@ Built for one-handed use at 3 AM. Works offline. Copies everything to Notion eve
                   │   Notion: Feeds,      │
                   │   Pumps, Milk Stock,  │
                   │   Diapers, Sleep,     │
-                  │   Contacts            │
+                  │   Contacts,           │
+                  │   Supplements         │
 ```
 
 - **The app** is a web page installed to the home screen (a PWA). It lives in `app/`.
@@ -43,7 +44,8 @@ its cards, and how its records look in Activity and in the edit card. `app/js/fe
    ├─ milk-stock.js
    ├─ sleep.js
    ├─ diaper.js
-   └─ contacts.js
+   ├─ contacts.js
+   └─ supplement.js  (first V2 feature; keeps its set-up in its own "supplements" collection)
  app.js asks the switched-on ones for their pieces and puts the screens together.
 ```
 
@@ -150,6 +152,11 @@ in Firebase, and in GitHub's encrypted secrets.
 - **Activity**: the 📋 button at the top opens every record, grouped by day. Tap a record to edit it, add a note, or delete it. **Filter** narrows by type (one or more), when (Today, Last 24 h, 7 days, All), who logged it, and order. Filters reset each time you open it. Swipe down on its top bar, or use back, to return.
 - **Closing a card**: logging cards open as full pages. Tap ✕ or use Android back. The home screen fits on one screen and doesn't scroll.
 - **Contacts**: the 📞 button. Each contact has a "When to call" line and a big Call button.
+- **Supplements** (💊, Settings → Features → Health): set each one up once under **Manage**: name, dose, once / 2 / 3 times a day,
+  and an optional due time per dose (kept for reminders later). Home shows one line per supplement with a **Give** button;
+  one tap logs the dose with the time and who gave it, and the line turns green once today's doses are given. Tap the green ✓
+  to fix or delete the last dose. **Paused** hides one from home and keeps its history. Doses show in Activity and go to the
+  Notion **💊 Supplements** table.
 - **Look**: light by default. Settings → Look has "Dark at night" (8 PM to 7 AM) and "Dark".
 - **Backup**: Settings → Download CSV.
 
@@ -171,6 +178,7 @@ npm test
 - `tests/sync.test.mjs`: two phones, offline writes, closing the app while offline, edits from both phones, deletes, no duplicates.
 - `tests/app.test.mjs`: the real screens on two simulated Android phones, end to end.
 - `tests/features.test.mjs`: the V2 feature switches on two phones: home, Feed card and Activity follow them, records survive off and on.
+- `tests/supplement.test.mjs`: Supplement on two phones: set-up, Give, green when done, Activity, edit, pause, switch off.
 - `tests/notion.test.mjs`: the Notion copy against a fake Notion that checks every property name and option against the real databases.
 
 While `projectId` in `app/config.js` is `REPLACE_ME` (or the URL has `?emu=1`), the app uses the local test database.
@@ -181,6 +189,8 @@ While `projectId` in `app/config.js` is `REPLACE_ME` (or the URL has `?emu=1`), 
   feature-module restructure. To go back to it, see the Release notes or ask Claude to "roll back to v1.0".
 - **V2** splits the app into features with on/off switches (see Features above). Records are stored exactly as in V1, so
   rolling back to V1 keeps every record; V1 just ignores the switches record.
+  Features added in V2 (Supplement so far) are not in V1: after a rollback their set-up is ignored, and their past doses
+  would show in V1's Activity as "Slept 0 min" rows. Nothing breaks and nothing is lost; going forward again brings them back.
 
 ## Rule for this public repository
 

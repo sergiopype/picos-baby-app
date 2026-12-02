@@ -57,6 +57,9 @@ export const saveBaby = fields => write('meta', 'baby', fields);
 export const saveFeatures = fields => write('meta', 'features', fields);
 export const saveMilk = (id, fields) => write('milk', id, fields);
 export const newMilkId = () => doc(col('milk')).id;
+// Supplement set-up (name, dose, how often, due times). V1 never reads this collection.
+export const saveSupplement = (id, fields) => write('supplements', id, fields);
+export const newSupplementId = () => doc(col('supplements')).id;
 
 // Take ml out of (negative) or put ml back into (positive) a milk portion.
 // "increment" adds on the server, so two phones using the same portion never overwrite each other.
@@ -114,6 +117,10 @@ export async function loadEntries(fromMs, toMs) {
 
 export function watchContacts(cb) {
   return onSnapshot(col('contacts'), { includeMetadataChanges: true }, snap => cb(toList(snap)));
+}
+
+export function watchSupplements(cb) {
+  return onSnapshot(col('supplements'), { includeMetadataChanges: true }, snap => cb(toList(snap)));
 }
 
 export function watchFeatures(cb) {

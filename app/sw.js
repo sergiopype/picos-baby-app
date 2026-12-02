@@ -1,10 +1,10 @@
 // Offline support: the app's own files are kept on the phone so it opens with no signal.
 // Strategy: show the saved copy instantly, fetch a fresh copy in the background for next time.
 // That's how updates arrive by themselves. Bump VERSION when files are added or removed.
-const VERSION = 'picos-v19'; // V2: feature modules
+const VERSION = 'picos-v20'; // V2: Supplement
 const FILES = ['./', 'index.html', 'styles.css', 'config.js', 'js/app.js', 'js/core.js', 'js/features.js', 'js/db.js', 'js/logic.js',
   'js/features/breast.js', 'js/features/bottle.js', 'js/features/feeding.js', 'js/features/pumping.js',
-  'js/features/milk-stock.js', 'js/features/sleep.js', 'js/features/diaper.js', 'js/features/contacts.js',
+  'js/features/milk-stock.js', 'js/features/sleep.js', 'js/features/diaper.js', 'js/features/contacts.js', 'js/features/supplement.js',
   'vendor/firebase.js', 'manifest.webmanifest', 'icons/icon-192.png', 'icons/icon-512.png'];
 
 self.addEventListener('install', e => {

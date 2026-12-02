@@ -22,6 +22,7 @@
 //   tap(ds, list, helpers)         other taps (data-* attributes); return true when handled
 //   openRecord(e)                  tapping one of its records; return true to replace the edit card
 //   input(ev), change(ev)          typing / changed fields in its cards; input returns true when handled
+//   watch()                        starts listening to its own data in the database; returns the stop function
 //
 // tile, today, button: return '' (nothing), an HTML string, or { slot, order, html }. Features that share
 // one thing on screen (Breast and Bottle share the Feed tile and button) give the same slot; it shows once.
@@ -39,9 +40,10 @@ import milkStock from './features/milk-stock.js';
 import sleep from './features/sleep.js';
 import diaper from './features/diaper.js';
 import contacts from './features/contacts.js';
+import supplement from './features/supplement.js';
 
 // Order here = order in Settings. To add a feature: write features/<name>.js and add it to this list.
-export const FEATURES = [breast, bottle, pumping, milkStock, sleep, diaper, contacts];
+export const FEATURES = [breast, bottle, pumping, milkStock, sleep, diaper, contacts, supplement];
 
 export const GROUPS = ['Activities', 'Baby care', 'Health', 'Tools'];
 
