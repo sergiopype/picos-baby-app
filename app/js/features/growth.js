@@ -1,0 +1,214 @@
+// Growth: weight, length and head size, typed in after a check-up (or weighed at home).
+//
+// Each measurement is an ordinary record (type 'growth') in "entries", like a diaper:
+//   weightG (grams), lengthCm, headCm (cm, one decimal), place ('clinic' | 'home'). Any of the three numbers can be empty.
+// start = when it was measured (a past day is stored at 12:00 that day), end = start.
+//
+// Check-ups are weeks apart, but the app only keeps the last 7 days of records live. So this feature also
+// listens to every growth record ever (one small query, see db.watchGrowth); the home card and the
+// Growth page read from that, so the latest measurement shows even when it's a month old.
+//
+// Home: one card with the latest measurement, how long ago, and the change since the one before.
+// Its page (opens from the card) lists every measurement, newest first, each with its change.
+
+import * as L from '../logic.js';
+import * as db from '../db.js';
+import { S, $, esc, toast, logEntry, closeSheet, drawSheet, openSheet, render, toInput, fromInput } from '../core.js';
+
+export const PLACES = [['clinic', 'Clinic'], ['home', 'Home']];
+const placeName = p => PLACES.find(x => x[0] === p)?.[1] || '';
+
+// ---------- Reading what's typed ----------
+// Weight in kg ("4.12" or "4,12"). A number of 100 or more is read as grams ("4120").
+// Returns grams, null when empty, or NaN when it can't be a baby's weight.
+export function parseWeight(v) {
+  const s = String(v ?? '').trim().replace(',', '.');
+  if (!s) return null;
+  const n = Number(s);
+  if (!(n > 0)) return NaN;
+  const g = Math.round(n >= 100 ? n : n * 1000);
+  return g >= 300 && g <= 40000 ? g : NaN;
+}
+// Length or head size in cm, kept to one decimal. null when empty, NaN when it can't be right.
+export function parseCm(v) {
+  const s = String(v ?? '').trim().replace(',', '.');
+  if (!s) return null;
+  const n = Number(s);
+  return n >= 10 && n <= 150 ? Math.round(n * 10) / 10 : NaN;
+}
+
+// ---------- Showing numbers ----------
+export const kg = g => `${(g / 1000).toFixed(2)} kg`;
+export const cm = n => `${Number(n.toFixed(1))} cm`;
+const sign = n => (n > 0 ? '+' : n < 0 ? '−' : '±');
+// "+120 g", "−40 g", "+1.5 cm", "no change"
+export function deltaText(field, d) {
+  if (!d) return 'no change';
+  return field === 'weightG' ? `${sign(d)}${Math.abs(d)} g` : `${sign(d)}${Number(Math.abs(d).toFixed(1))} cm`;
+}
+// "4.12 kg · 55 cm · head 37.5 cm"
+export function summary(m) {
+  return [m.weightG != null && kg(m.weightG), m.lengthCm != null && cm(m.lengthCm), m.headCm != null && `head ${cm(m.headCm)}`]
+    .filter(Boolean).join(' · ') || 'No numbers';
+}
+
+// ---------- The measurements ----------
+// Every measurement, newest first: the all-time list, plus any just logged on this phone that the
+// all-time list hasn't seen yet. Deleted ones are left out.
+export function measurements(list = [], growth = S.growth || []) {
+  const byId = new Map(growth.map(m => [m.id, m]));
+  for (const e of list) if (e.type === 'growth' && !byId.has(e.id)) byId.set(e.id, e);
+  return L.visible([...byId.values()].filter(m => m.type === 'growth'));
+}
+
+// Change of one field since the previous measurement that has it.
+// { d: +120, days: 4 } or null when this one or every earlier one has no value.
+export function change(ms, i, field) {
+  const m = ms[i];
+  if (m?.[field] == null) return null;
+  const prev = ms.slice(i + 1).find(x => x[field] != null);
+  if (!prev) return null;
+  const d = field === 'weightG' ? m[field] - prev[field] : Math.round((m[field] - prev[field]) * 10) / 10;
+  return { d, days: Math.max(0, Math.round((L.startOfDay(m.start) - L.startOfDay(prev.start)) / L.DAY)) };
+}
+
+// The line under the latest measurement on home: "+120 g since last time".
+// Uses weight when there is a weight change; otherwise length, then head.
+export function changeLine(ms) {
+  for (const f of ['weightG', 'lengthCm', 'headCm']) {
+    const c = change(ms, 0, f);
+    if (c) return `${deltaText(f, c.d)}${f === 'headCm' ? ' head' : ''} since last time`;
+  }
+  return ms.length ? 'First measurement' : '';
+}
+
+// "today", "yesterday", "3 days ago"
+export function daysAgo(t, now = Date.now()) {
+  const n = Math.round((L.startOfDay(now) - L.startOfDay(t)) / L.DAY);
+  return n <= 0 ? 'today' : n === 1 ? 'yesterday' : `${n} days ago`;
+}
+const dateText = t => new Date(t).toLocaleDateString([], { day: 'numeric', month: 'short', year: 'numeric' });
+
+// ---------- Home ----------
+function card({ list, now }) {
+  const ms = measurements(list);
+  if (!ms.length) {
+    return `<button class="growline" data-act="addgrowth"><span class="emoji">📏</span><span class="gl-body"><small class="gl-title">Growth</small>
+      <span>Add a measurement after a check-up</span></span><span class="chev">›</span></button>`;
+  }
+  const m = ms[0];
+  return `<button class="growline" data-nav="growth"><span class="emoji">📏</span><span class="gl-body">
+      <small class="gl-title">Growth · ${esc(daysAgo(m.start, now))}</small>
+      <span class="gr-main">${esc(summary(m))}</span><small class="gr-change">${esc(changeLine(ms))}</small></span><span class="chev">›</span></button>`;
+}
+
+// ---------- Growth page ----------
+function renderPage(app) {
+  const ms = measurements(S.entries);
+  const line = (m, i, f, label) => {
+    if (m[f] == null) return '';
+    const c = change(ms, i, f), perDay = f === 'weightG' && c?.days ? ` · ${sign(c.d)}${Math.round(Math.abs(c.d) / c.days)} g a day` : '';
+    const val = f === 'weightG' ? kg(m[f]) : cm(m[f]);
+    return `<div class="gr-line"><span>${label}</span><b>${val}</b>${c ? `<small>${deltaText(f, c.d)} in ${c.days} d${perDay}</small>` : ''}</div>`;
+  };
+  app.innerHTML = `<div class="screen" style="padding-bottom:40px">
+    <div class="topbar"><button class="iconbtn" data-nav="home" aria-label="Back">←</button><div class="grow"><h1>Growth</h1></div>
+      <button class="btn primary" data-act="addgrowth">+ Add</button></div>
+    ${ms.map((m, i) => `<button class="contact gr-row" data-gedit="${m.id}"><div class="head"><span class="name">${esc(dateText(m.start))}</span>
+        <span class="role">${esc([placeName(m.place), m.by].filter(Boolean).join(' · '))}</span></div>
+        ${line(m, i, 'weightG', 'Weight')}${line(m, i, 'lengthCm', 'Length')}${line(m, i, 'headCm', 'Head')}
+        ${m.note ? `<div class="note">${esc(m.note)}</div>` : ''}</button>`).join('')
+      || `<div class="empty">No measurements yet. After a check-up, add what the doctor read out.</div>`}
+    <p class="fine">Newest first. Each change is since the measurement before it. Tap one to fix or delete it. Charts come later with Reports.</p>
+  </div>`;
+}
+
+// ---------- Add a measurement ----------
+const today = () => toInput(Date.now()).slice(0, 10);
+
+function addBody() {
+  const d = S.sheet.draft;
+  return `<div class="sheet-title"><h2>Add measurement</h2><button class="iconbtn" data-act="close" aria-label="Close">✕</button></div>
+    <label class="field"><span>Date</span><input type="date" id="gr-date" value="${esc(d.date)}" max="${today()}"></label>
+    <label class="field"><span>Weight (kg)</span><input id="gr-weight" inputmode="decimal" value="${esc(d.weight)}" placeholder="e.g. 4.12" autocomplete="off"></label>
+    <label class="field"><span>Length (cm)</span><input id="gr-length" inputmode="decimal" value="${esc(d.length)}" placeholder="e.g. 55.5" autocomplete="off"></label>
+    <label class="field"><span>Head size (cm)</span><input id="gr-head" inputmode="decimal" value="${esc(d.head)}" placeholder="e.g. 37.5" autocomplete="off"></label>
+    <div class="section-label">Measured at</div>
+    <div class="timeline-chips">${PLACES.map(([k, l]) => `<button class="chip ${d.place === k ? 'on' : ''}" data-gplace="${k}">${l}</button>`).join('')}</div>
+    <p class="fine" style="margin:4px 0 12px">Fill in only what was measured. You can add a note afterwards.</p>
+    <div class="btn-row"><button class="btn primary" data-act="savegrowth">Save</button></div>`;
+}
+
+// Keeps what's typed when the card redraws (e.g. after picking Home).
+function keepAdd() {
+  const d = S.sheet?.draft;
+  if (!d || !$('#gr-weight')) return;
+  d.date = $('#gr-date').value; d.weight = $('#gr-weight').value; d.length = $('#gr-length').value; d.head = $('#gr-head').value;
+}
+
+// A measurement from today gets the time now; one from an earlier day gets 12:00 that day.
+export function startFor(date, now = Date.now()) {
+  if (!date || date >= toInput(now).slice(0, 10)) return now;
+  return fromInput(`${date}T12:00`);
+}
+
+function saveAdd() {
+  keepAdd();
+  const d = S.sheet.draft;
+  const weightG = parseWeight(d.weight), lengthCm = parseCm(d.length), headCm = parseCm(d.head);
+  if (Number.isNaN(weightG)) return toast('Weight looks wrong. Type it in kg, e.g. 4.12', []);
+  if (Number.isNaN(lengthCm)) return toast('Length looks wrong. Type it in cm, e.g. 55.5', []);
+  if (Number.isNaN(headCm)) return toast('Head size looks wrong. Type it in cm, e.g. 37.5', []);
+  if (weightG == null && lengthCm == null && headCm == null) return toast('Type at least one number', []);
+  closeSheet();
+  const m = { weightG, lengthCm, headCm };
+  logEntry({ type: 'growth', start: startFor(d.date), ...m, place: d.place }, { toastText: `Saved · ${summary(m)}`, extra: () => [] });
+}
+
+const newDraft = () => {
+  const last = measurements(S.entries)[0];
+  return { date: today(), weight: '', length: '', head: '', place: last?.place || 'clinic' };
+};
+
+// ---------- The module ----------
+export default {
+  id: 'growth', name: 'Growth', emoji: '📏', group: 'Health', defaultOn: true,
+  about: 'Weight, length and head size after each check-up, with the change since last time.',
+  owns: e => e.type === 'growth',
+  filter: ['growth', '📏 Growth', 60],
+  describe: e => ({ ic: '📏', what: `Growth · ${summary(e)}` }),
+  edit: d => ({
+    title: 'Edit growth',
+    hasEnd: false,
+    extra: `<label class="field"><span>Weight (kg)</span><input id="ed-weight" inputmode="decimal" value="${d.weightG != null ? (d.weightG / 1000).toFixed(2) : ''}" autocomplete="off"></label>
+      <label class="field"><span>Length (cm)</span><input id="ed-length" inputmode="decimal" value="${d.lengthCm ?? ''}" autocomplete="off"></label>
+      <label class="field"><span>Head size (cm)</span><input id="ed-head" inputmode="decimal" value="${d.headCm ?? ''}" autocomplete="off"></label>
+      <label class="field"><span>Measured at</span><select id="ed-place">${PLACES.map(([k, l]) => `<option value="${k}" ${d.place === k ? 'selected' : ''}>${l}</option>`).join('')}</select></label>`,
+    keys: ['weightG', 'lengthCm', 'headCm', 'place'],
+    beforeSave(x) {
+      x.end = x.start;
+      // A number that can't be right keeps the old value; an emptied box clears it.
+      const read = (id, parse, k) => { if (!$(id)) return; const v = parse($(id).value); if (!Number.isNaN(v)) x[k] = v; };
+      read('#ed-weight', parseWeight, 'weightG'); read('#ed-length', parseCm, 'lengthCm'); read('#ed-head', parseCm, 'headCm');
+      if ($('#ed-place')) x.place = $('#ed-place').value;
+    },
+  }),
+  card,
+  watch: () => db.watchGrowth(({ list }) => { S.growth = list; render(); }),
+  views: { growth: renderPage },
+  sheets: { growthadd: { body: addBody, keep: keepAdd } },
+  actions: {
+    addgrowth: () => openSheet('growthadd', { draft: newDraft() }),
+    savegrowth: () => saveAdd(),
+  },
+  tap(ds) {
+    if (ds.gplace) { keepAdd(); S.sheet.draft.place = ds.gplace; drawSheet(); return true; }
+    if (ds.gedit) {
+      // Older measurements aren't in the live week, so open the edit card from the all-time list.
+      const m = measurements(S.entries).find(x => x.id === ds.gedit);
+      if (m) openSheet('edit', { id: m.id, draft: { ...m }, focusNote: false, confirmDelete: false });
+      return true;
+    }
+    return false;
+  },
+};

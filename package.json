@@ -11,7 +11,8 @@
     "test:features": "node tests/features.test.mjs",
     "test:logic": "node tests/logic.test.mjs",
     "test:supplement": "node tests/supplement.test.mjs",
-    "test": "node tests/logic.test.mjs && node tests/sync.test.mjs && node tests/app.test.mjs && node tests/features.test.mjs && node tests/supplement.test.mjs && node tests/notion.test.mjs"
+    "test:growth": "node tests/growth.test.mjs",
+    "test": "node tests/logic.test.mjs && node tests/sync.test.mjs && node tests/app.test.mjs && node tests/features.test.mjs && node tests/supplement.test.mjs && node tests/growth.test.mjs && node tests/notion.test.mjs"
   },
   "keywords": [],
   "author": "",

@@ -25,7 +25,7 @@ await B.locator('.now').waitFor();
 
 // Settings → Features lists every V1 feature, all on.
 const rows = await A.locator('[data-feat]').evaluateAll(els => els.map(e => [e.dataset.feat, e.getAttribute('aria-checked')]));
-check(JSON.stringify(rows.map(r => r[0]).sort()) === JSON.stringify(['bottle', 'breast', 'contacts', 'diaper', 'milkstock', 'pumping', 'sleep', 'supplement']), `Features panel lists the 7 V1 features (${rows.map(r => r[0]).join(', ')})`);
+check(JSON.stringify(rows.map(r => r[0]).sort()) === JSON.stringify(['bottle', 'breast', 'contacts', 'diaper', 'growth', 'milkstock', 'pumping', 'sleep', 'supplement']), `Features panel lists the 7 V1 features (${rows.map(r => r[0]).join(', ')})`);
 check(rows.every(r => r[1] === 'true'), 'All features start switched on');
 check(await A.isVisible('text=Picos Baby App V2'), 'Settings shows the app version V2');
 for (let i = 0; i < 5; i++) { try { await A.locator('.panel.features').screenshot({ path: shots + '/v2-features-panel.png' }); break; } catch { await sleep(300); } } // the screen redraws when data arrives

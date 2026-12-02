@@ -266,14 +266,14 @@ function renderSettings(app) {
 function exportCsv() {
   const rows = [['type', 'kind', 'start', 'end', 'minutes', 'ml', 'color', 'note', 'logged_by',
     'day_night', 'cover', 'location', 'sound', 'night_light', 'room_temp_c', 'pump_code', 'bottle_source', 'milk_used',
-    'bottle_target_ml', 'bottle_prepared_ml', 'bottle_leftover_ml', 'time_of_day']];
+    'bottle_target_ml', 'bottle_prepared_ml', 'bottle_leftover_ml', 'time_of_day', 'weight_g', 'length_cm', 'head_cm', 'measured_at']];
   for (const e of all()) {
     rows.push([e.type, e.kind || '', new Date(e.start).toISOString(), e.end ? new Date(e.end).toISOString() : '',
       e.end ? Math.round((e.end - e.start) / L.MIN) : '', e.ml ?? '', e.color || '', e.note || '', e.by || '',
       e.period || '', optLabel('cover', e.cover), optLabel('location', e.location), optLabel('sound', e.sound),
       e.type === 'sleep' && e.nightLight != null ? (e.nightLight ? 'yes' : 'no') : '', e.tempC ?? '',
       e.code || '', isOther(e) ? 'other' : e.source || '', (e.uses || []).map(u => `${u.code} ${u.ml} ml`).join('; '),
-      e.targetMl ?? '', e.preparedMl ?? '', e.leftoverMl ?? '', e.window || '']);
+      e.targetMl ?? '', e.preparedMl ?? '', e.leftoverMl ?? '', e.window || '', e.weightG ?? '', e.lengthCm ?? '', e.headCm ?? '', e.place && e.type === 'growth' ? e.place : '']);
   }
   const csv = rows.map(r => r.map(v => `"${String(v).replace(/"/g, '""')}"`).join(',')).join('\n');
   const a = document.createElement('a');

@@ -23,6 +23,7 @@ export const S = {
   contacts: [], contactsPending: new Set(),
   milk: [], milkPending: new Set(), // milk portions still holding milk
   supplements: [], // supplement set-up (Supplement feature)
+  growth: [], // every growth measurement ever, not just the last week (Growth feature)
   features: null, // the on/off switches, see features.js
   view: 'home',
   sheet: null, // { kind, ...data } while a sheet is open
@@ -111,6 +112,7 @@ export function logEntry(fields, { toastText, undo = true, extra = [] } = {}) {
   if (e.kind === 'bottle') for (const k of ['source', 'targetMl', 'preparedMl', 'leftoverMl', 'window']) e[k] = fields[k] ?? null;
   if (e.kind === 'bottle') e.uses = fields.uses ?? [];
   if (e.type === 'supplement') { e.end = e.start; Object.assign(e, { supId: fields.supId ?? null, name: fields.name ?? '', dose: fields.dose ?? '' }); }
+  if (e.type === 'growth') { e.end = e.start; Object.assign(e, { weightG: fields.weightG ?? null, lengthCm: fields.lengthCm ?? null, headCm: fields.headCm ?? null, place: fields.place ?? null }); }
   db.saveEntry(id, e);
   if (e.uses?.length) for (const u of e.uses) db.adjustMilk(u.id, -u.ml);
   buzz();

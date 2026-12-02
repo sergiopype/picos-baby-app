@@ -41,9 +41,10 @@ import sleep from './features/sleep.js';
 import diaper from './features/diaper.js';
 import contacts from './features/contacts.js';
 import supplement from './features/supplement.js';
+import growth from './features/growth.js';
 
 // Order here = order in Settings. To add a feature: write features/<name>.js and add it to this list.
-export const FEATURES = [breast, bottle, pumping, milkStock, sleep, diaper, contacts, supplement];
+export const FEATURES = [breast, bottle, pumping, milkStock, sleep, diaper, contacts, supplement, growth];
 
 export const GROUPS = ['Activities', 'Baby care', 'Health', 'Tools'];
 
