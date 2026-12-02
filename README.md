@@ -31,21 +31,23 @@ Built for one-handed use at 3 AM. Works offline. Copies everything to Notion eve
 
 ## Pump and milk stock
 
-- **Pump** has its own button. Tap once to start the session timer, tap again to stop it: the card opens with
-  the session length on top and a **Left** and a **Right** section. Each side has its ml (0 = not pumped),
-  its own minutes (starts at the full session) and one or more bags. **+ Add bag** splits a side any way you
-  like; a counter shows the ml still to put in a bag. Each bag has a place (Room temp, Fridge, Freezer) and a
-  container (Bag, Bottle). Closing the card without saving keeps the session as "Finish pump".
+- **Pump** has its own button. Tap once to start the session timer, tap again to stop it: the Pump page opens with
+  the session length on top and a **Left** and a **Right** section, each with its ml (0 = not pumped) and its own minutes.
+  Then choose how to store the milk: **Store separately** (per side: one or more bags, each with a place, Room temp,
+  Fridge or Freezer, and a container, Bag or Bottle) or **Combine all** (Left + Right go into shared bags with `LR` codes).
+  Save asks for storage if none is chosen. **Cancel** discards the session. Closing the page any other way keeps it as
+  "Finish pump". After saving, the codes page shows what to write on each bag; **Back** reopens the Pump page to fix it.
 - **Codes**: side, number, place letter: `L-004-B`. A = room temp, B = fridge, C = freezer. When a side has
   two or more bags in the same place, those are numbered instead: `L-004-1`, `L-004-2`, `L-004-C`.
   Records made before this rework keep their old `BPL-`/`BPR-` codes; numbering carries on from them.
 - Numbers come from a counter in the database (`meta/milk`) taken inside a transaction, so both phones can save
   at once without clashing. With no signal the phone uses the highest number it knows + 1.
-- **Milk stock** (the line above the big buttons) lists every bag oldest first with its use-by time:
-  room temp 4 hours, fridge 4 days, freezer 6 months, thawed 24 hours from thawing. Bags close to it are flagged.
-  Tap a bag to thaw it, change what's left, or discard it. Bags are stored in the `milk` collection.
-- **Bottle** feeds take from stock: the bag that expires first is preselected, part of a bag can be used,
-  and any other bag can be picked. Formula is a small option for when it's needed.
+- **Milk stock** (the box under the tiles on the home screen, with Fridge, Freezer and Room temp side by side) opens a page
+  listing every bag with its use-by time: room temp 4 hours, fridge 4 days, freezer 6 months, defrosted 24 hours from
+  **Defrost**. Bags close to it are flagged. A defrosting bag is grey for 12 hours ("ready in ..."), then ready;
+  **Use now** marks it ready early. Tap a bag to defrost it, change what's left, add a note, or discard it.
+  Bags are stored in the `milk` collection.
+- **Bottle** feeds take from stock (see Feed below). Formula is now called **Other**; older bottles keep working.
 
 ## Files
 
@@ -73,9 +75,9 @@ Built for one-handed use at 3 AM. Works offline. Copies everything to Notion eve
 5. Copy the `firebaseConfig` block it shows you and send it to Claude, or paste it into `app/config.js`. These values are not secret.
 
 ### 2. GitHub (hosting and the hourly job)
-1. Create a new **public** repository called `picos-baby` with nothing in it, and tell Claude. Claude pushes the code.
+1. Create a new **public** repository called `picos-baby-app` with nothing in it, and tell Claude. Claude pushes the code.
 2. In the repository: **Settings → Pages → Source: GitHub Actions**.
-3. The app appears at `https://<your-username>.github.io/picos-baby/`.
+3. The app appears at `https://<your-username>.github.io/picos-baby-app/`.
 
 **What being public shows, and what it doesn't.** Anyone can read the code, the Firebase settings in `app/config.js`
 (these are public by design, since every visitor's browser downloads them anyway), and the first names Sergio and Ana Rita.
@@ -101,17 +103,20 @@ in Firebase, and in GitHub's encrypted secrets.
 
 - **Feed**: tap Feed, then Left or Right. The timer starts and the big button becomes **Stop feed**.
   After stopping, the message offers **Start Right** (or Left) to switch sides in one tap.
-  The suggested side is the opposite of the last breast used. Bottle and Pump remember the last amount.
+  The suggested side is the opposite of the last breast used.
+  **Bottle** (under Left/Right) opens a panel: Breast milk or Other, a target in ml, and the stock bags (same part of the day
+  first, then soonest to expire). Tapping a bag takes only what is still needed. **Start bottle feeding** takes that milk
+  out of stock and starts a timer. **Stop** freezes the timer and asks for the leftover; eaten = prepared - leftover.
 - **Diaper**: tap Diaper, then Wet, Dirty or Both. Pick a colour first if you want one.
 - **Sleep**: one tap on Sleep starts the timer and opens the sleep card, so you set the details while it counts:
   Day ☀️ / Night 🌙 (preset from the clock, 7 AM to 7 PM is day), Cover (Swaddle, Sleeping bag, Blanket), Where (Bedside bassinet, Crib, Cot, Other),
   Sound (Silence, White noise, Music), Night light, and Room temperature (always starts at 23 °C). Cover, place, sound and night light repeat the last sleep.
   Fell asleep earlier? Tap "5 / 15 / 30 min earlier" in the card. Close the card any time; the sleep keeps counting.
-  To stop, tap the home button (now **Woke up**) to reopen the card, then **Woke up · stop**.
-- **Forgot to log?** Every sheet has "5 / 15 / 30 min ago" and "Other…" at the top.
+  To stop, tap the home button (now **Woke up**): the sleep is saved straight away, with Undo and Edit in the popup.
+- **Forgot to log?** Every card has "5 / 10 / 15 / 30 min ago", "1 h ago" and "Other…" at the top.
 - **Mistake?** Every save shows **Undo** for 7 seconds at the bottom of the screen. Swipe it left or right to dismiss it sooner.
 - **Activity**: the 📋 button at the top opens every record, grouped by day. Tap a record to edit it, add a note, or delete it. **Filter** narrows by type (one or more), when (Today, Last 24 h, 7 days, All), who logged it, and order. Filters reset each time you open it. Swipe down on its top bar, or use back, to return.
-- **Closing a card**: tap ✕, use Android back, or swipe down from the top strip with the grey handle (or the dimmed area above it). Tapping the dimmed area does nothing, so a mistap can't lose an entry. The home screen fits on one screen and doesn't scroll.
+- **Closing a card**: logging cards open as full pages. Tap ✕ or use Android back. The home screen fits on one screen and doesn't scroll.
 - **Contacts**: the 📞 button. Each contact has a "When to call" line and a big Call button.
 - **Look**: light by default. Settings → Look has "Dark at night" (8 PM to 7 AM) and "Dark".
 - **Backup**: Settings → Download CSV.
@@ -130,11 +135,17 @@ npm run serve                                                          # in a se
 npm test
 ```
 
+- `tests/logic.test.mjs`: the bottle-feeding maths on its own (no browser or database).
 - `tests/sync.test.mjs`: two phones, offline writes, closing the app while offline, edits from both phones, deletes, no duplicates.
 - `tests/app.test.mjs`: the real screens on two simulated Android phones, end to end.
 - `tests/notion.test.mjs`: the Notion copy against a fake Notion that checks every property name and option against the real databases.
 
 While `projectId` in `app/config.js` is `REPLACE_ME` (or the URL has `?emu=1`), the app uses the local test database.
+
+## Versions
+
+- **V1 ("Baby App V1")** is tagged `v1.0`, with a Release on GitHub listing its features. It is the app as used before the
+  feature-module restructure. To go back to it, see the Release notes or ask Claude to "roll back to v1.0".
 
 ## Rule for this public repository
 
