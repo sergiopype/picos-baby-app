@@ -123,6 +123,11 @@ export function watchSupplements(cb) {
   return onSnapshot(col('supplements'), { includeMetadataChanges: true }, snap => cb(toList(snap)));
 }
 
+// Every growth measurement ever (check-ups are weeks apart, older than the live week). Growth feature.
+export function watchGrowth(cb) {
+  return onSnapshot(query(col('entries'), where('type', '==', 'growth')), { includeMetadataChanges: true }, snap => cb(toList(snap)));
+}
+
 export function watchFeatures(cb) {
   return onSnapshot(doc(col('meta'), 'features'), snap => cb(snap.exists() ? snap.data() : null));
 }

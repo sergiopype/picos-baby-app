@@ -16,6 +16,7 @@ const SCHEMA = { // property names and options from Sergio's Notion databases
     'Day/Night': ['Day', 'Night'], Cover: ['Swaddle', 'Sleeping bag', 'Blanket'], Location: ['Bedside bassinet', 'Crib', 'Cot', 'Other'],
     Sound: ['Silence', 'White noise', 'Music'], 'Night light': 0, 'Room temp (°C)': 0 },
   '42af1d38-5f63-817d-b194-000b27cc41c7': { Entry: 0, Time: 0, Supplement: 0, Dose: 0, 'Logged by': ['Sergio', 'Ana Rita'], Notes: 0 },
+  '42af1d38-5f63-819e-b20d-000be82bc619': { Entry: 0, Date: 0, 'Weight (kg)': 0, 'Length (cm)': 0, 'Head (cm)': 0, Place: ['Clinic', 'Home'], 'Logged by': ['Sergio', 'Ana Rita'], Notes: 0 },
   '420f1d38-5f63-81c8-acd7-000b249f81a9': { Name: 0, Role: ['Pediatrician', 'Hospital', 'Emergency', 'Nurse line', 'Pharmacy', 'Family', 'Babysitter', 'Other'], Phone: 0, Email: 0, 'When to call': 0, Notes: 0 },
 };
 let fails = 0; const check = (ok, m) => { console.log((ok ? 'PASS ' : 'FAIL ') + m); if (!ok) fails++; };
@@ -117,8 +118,13 @@ await put('entries', 'd1', { deleted: true });        // deleted
 await put('milk', 'm1', { left: 0 });                 // used up
 await put('milk', 'm2', { place: 'thawed', thawedAt: now }); // thawed
 await put('entries', 'v1', { type: 'supplement', supId: 'sup1', name: 'Vitamin D', dose: '1 drop', start: now, end: now, by: 'Ana Rita', note: '' }); // Supplement (V2)
+await put('entries', 'g1', { type: 'growth', weightG: 4120, lengthCm: 55.5, headCm: null, place: 'clinic', start: now - 86400e3, end: now - 86400e3, by: 'Sergio', note: 'Check-up' }); // Growth (V2)
 console.log((await run()).trim().replace(/^/gm, '     '));
-check(Object.keys(pages).length === 17, 'Stopped feed and bottle get copied, and the supplement dose');
+check(Object.keys(pages).length === 18, 'Stopped feed and bottle get copied, the supplement dose and the growth measurement');
+const g1 = Object.values(pages).find(p => p.ds === '42af1d38-5f63-819e-b20d-000be82bc619')?.props;
+check(g1?.Entry.title[0].text.content === '4.12 kg · 55.5 cm' && g1['Weight (kg)'].number === 4.12 && g1['Length (cm)'].number === 55.5 && g1['Head (cm)'].number === null
+  && g1.Place.select.name === 'Clinic' && g1['Logged by'].select.name === 'Sergio' && g1.Date.date && g1.Notes.rich_text[0].text.content === 'Check-up',
+  'Growth measurement goes to the Growth table (weight in kg, length, empty head, place, who, note)');
 const v1 = Object.values(pages).find(p => p.ds === '42af1d38-5f63-817d-b194-000b27cc41c7')?.props;
 check(v1?.Entry.title[0].text.content === 'Vitamin D · 1 drop' && v1.Supplement.rich_text[0].text.content === 'Vitamin D' && v1.Dose.rich_text[0].text.content === '1 drop'
   && v1['Logged by'].select.name === 'Ana Rita' && v1.Time.date, 'Supplement dose goes to the Supplements table (name, dose, time, who)');

@@ -25,6 +25,7 @@ const DS = {
   pump: '422f1d38-5f63-8111-bcef-000b1d389622',
   milk: '422f1d38-5f63-81a2-95af-000b2ddeb25b',
   supplement: '42af1d38-5f63-817d-b194-000b27cc41c7',
+  growth: '42af1d38-5f63-819e-b20d-000be82bc619',
 };
 
 const sleep = ms => new Promise(r => setTimeout(r, ms));
@@ -132,6 +133,12 @@ function entryToNotion(e) {
   if (e.type === 'supplement') {
     return { ds: DS.supplement, props: { Entry: title(`${e.name || 'Supplement'}${e.dose ? ` · ${e.dose}` : ''}`), Time: date(e.start),
       Supplement: txt(e.name), Dose: txt(e.dose), 'Logged by': who(e.by), Notes: txt(e.note) } };
+  }
+  if (e.type === 'growth') {
+    const parts = [e.weightG != null && `${(e.weightG / 1000).toFixed(2)} kg`, e.lengthCm != null && `${e.lengthCm} cm`, e.headCm != null && `head ${e.headCm} cm`].filter(Boolean);
+    return { ds: DS.growth, props: { Entry: title(parts.join(' · ') || 'Growth'), Date: date(e.start),
+      'Weight (kg)': num(e.weightG != null ? e.weightG / 1000 : null), 'Length (cm)': num(e.lengthCm), 'Head (cm)': num(e.headCm),
+      Place: sel({ clinic: 'Clinic', home: 'Home' }[e.place]), 'Logged by': who(e.by), Notes: txt(e.note) } };
   }
   if (e.type === 'diaper') {
     const kind = { wet: 'Wet', dirty: 'Dirty', both: 'Both' }[e.kind];
