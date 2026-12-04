@@ -598,3 +598,12 @@ body.toast-on #sheet { padding-bottom: calc(96px + env(safe-area-inset-bottom));
 .vac-row .note { font-size: 14px; color: var(--muted); margin: -4px 0 10px; }
 .li.late small { color: var(--warn); font-weight: 700; }
 .list.soon { margin-bottom: 12px; }
+
+/* ---------- Tummy time card (Daily checks) ---------- */
+.dc.tummycard { text-align: left; font: inherit; color: inherit; }
+.dc.tummycard .dc-s b { color: var(--text); font-variant-numeric: tabular-nums; }
+.dc .dc-st.tt-left { background: color-mix(in srgb, var(--warn) 18%, var(--card)); color: var(--warn); }
+.dc .dc-st.tt-done { background: var(--ok); color: #10200f; }
+.dc .dc-st.tt-run { background: var(--text); color: var(--bg); }
+.dc.tummycard.running { background: color-mix(in srgb, var(--warn) 12%, var(--card)); }
+.dc.tummycard.done { background: color-mix(in srgb, var(--ok) 16%, var(--card)); }
