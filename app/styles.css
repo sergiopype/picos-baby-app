@@ -525,3 +525,25 @@ body.toast-on #sheet { padding-bottom: calc(96px + env(safe-area-inset-bottom));
 .li .m b { font-size: 15px; }
 .li .m small { color: var(--muted); font-size: 13px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .li .chev { font-size: 20px; }
+
+/* Baby care row on Today: Bath · Massage · Nails, one tap logs; amber once due. */
+.tab-screen .section-label .sl-hint { font-weight: 600; text-transform: none; letter-spacing: 0; margin-left: 4px; opacity: .8; }
+.weekly { background: var(--card); border-radius: 16px; display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); padding: 4px; }
+.wk { display: flex; flex-direction: column; align-items: center; gap: 1px; padding: 8px 2px; font-size: 13px; border-right: 1px solid var(--line); border-radius: 0; text-align: center; }
+.wk:last-child { border-right: 0; }
+.wk:active { background: var(--card-2); border-radius: 12px; }
+.wk .wk-e { font-size: 18px; line-height: 1.2; }
+.wk b { font-size: 14px; }
+.wk small { font-size: 12px; color: var(--muted); }
+.wk.done small { color: var(--diaper); font-weight: 700; }
+.wk.due small { color: var(--warn); font-weight: 700; }
+
+/* Settings → Features: the name opens the feature's page, the switch turns it on or off. */
+.feat-row { cursor: default; }
+.feat-row .feat-name { flex: 1; min-width: 0; display: flex; align-items: center; gap: 12px; text-align: left; padding: 0; min-height: 44px; }
+.feat-row .feat-name .chev { font-size: 16px; color: var(--muted); font-weight: 400; }
+.feat-row button.switch { padding: 0; }
+.feat-row.solo { border-top: 0; padding: 0; min-height: 0; }
+.gap-opts { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; margin: 10px 0 4px; }
+.gap-opts .chip { background: var(--card-2); white-space: nowrap; padding: 10px 4px; text-align: center; }
+.gap-opts .chip.on { background: var(--text); color: var(--bg); border-color: var(--text); }

@@ -12,7 +12,9 @@
 //                                  { title, kinds, hasEnd, hasMl, extra, after, keys, beforeSave, afterSave }
 //   tile(ctx)                      its status tile in the handoff summary at the top of home
 //   today(ctx)                     its lines in the Today box of the handoff summary
-//   card(ctx)                      its card on home, under the handoff summary
+//   card(ctx)                      its card in Daily checks on Today, under the handoff summary
+//   care(ctx)                      its cell in the Baby care row on Today (Bath, Massage, Nails)
+//   settings()                     its own settings (HTML) on its page: Settings → tap the feature's name
 //   health(ctx)                    its card on the Health tab (the tab only shows when one is on)
 //   button(ctx)                    its big button in the bottom bar (above the tabs)
 //   nav                            its row on the More tab: { view, icon, label }
@@ -43,9 +45,10 @@ import diaper from './features/diaper.js';
 import contacts from './features/contacts.js';
 import supplement from './features/supplement.js';
 import growth from './features/growth.js';
+import { bath, massage, nails } from './features/care.js';
 
 // Order here = order in Settings. To add a feature: write features/<name>.js and add it to this list.
-export const FEATURES = [breast, bottle, pumping, milkStock, sleep, diaper, contacts, supplement, growth];
+export const FEATURES = [breast, bottle, pumping, milkStock, sleep, diaper, contacts, supplement, growth, bath, massage, nails];
 
 export const GROUPS = ['Activities', 'Baby care', 'Health', 'Tools'];
 
@@ -72,9 +75,17 @@ export function setOn(id, on) {
   db.saveFeatures({ on: { [id]: on } });
 }
 
+// A feature's gap in days (Baby care: how often before it shows "due"), shared like the switches.
+export const gapOf = (id, fallback) => S.features?.gap?.[id] ?? fallback;
+export function setGap(id, days) {
+  S.features = { ...S.features, gap: { ...(S.features.gap || {}), [id]: days } };
+  store.set('features', JSON.stringify(S.features));
+  db.saveFeatures({ gap: { [id]: days } });
+}
+
 // Called when the other phone (or this one) changes a switch.
 export function gotFeatures(doc) {
-  S.features = { on: { ...(doc?.on || {}) } };
+  S.features = { on: { ...(doc?.on || {}) }, gap: { ...(doc?.gap || {}) } };
   store.set('features', JSON.stringify(S.features));
 }
 

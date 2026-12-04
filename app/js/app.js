@@ -80,6 +80,7 @@ hooks.render = function renderApp() {
   if (S.view === 'more') return renderMore(app);
   if (S.view === 'activity') return renderActivity(app);
   if (S.view === 'settings') return renderSettings(app);
+  if (S.view === 'feature') return renderFeaturePage(app);
   const v = viewDef(S.view);
   if (v && isOn(v.feature.id)) return v.render(app);
   if (S.view !== 'home') S.view = S.tab = 'home'; // its feature was switched off
@@ -103,13 +104,14 @@ function renderHome(app) {
   // Each feature's total ("<b>7</b><span>feeds</span>") becomes one small chip.
   const totals = collect('today', ctx).replace(/<b>([\s\S]*?)<\/b><span>([\s\S]*?)<\/span>/g, '<div class="chip-t"><b>$1</b>$2</div>');
   const today = `<div class="tile today"><div class="label">Today</div><div class="today-grid">${totals}</div></div>`;
-  const cards = collect('card', ctx);
+  const cards = collect('card', ctx), care = collect('care', ctx);
   app.innerHTML = `<div class="screen tab-screen">
     <div class="topbar"><div class="grow"><h1>${esc(S.baby?.name || 'Baby')}</h1>
       <div class="sub">${syncBadge()}${S.baby?.birth ? `<span>· ${esc(babyAge(S.baby.birth))}</span>` : ''}</div></div></div>
     <div class="section-label">Handoff</div>
     <div class="now handoff">${collect('tile', ctx)}${today}</div>
     ${cards ? `<div class="section-label">Daily checks</div><div class="daily">${cards}</div>` : ''}
+    ${care ? `<div class="section-label">Baby care <span class="sl-hint">tap to log</span></div><div class="weekly">${care}</div>` : ''}
   </div>
   ${dock(ctx)}`;
 }
@@ -272,12 +274,13 @@ function inviteLink() { return `${location.origin}${location.pathname}#join=${S.
 
 // Settings → Features: one switch per feature, grouped. Shared by both phones.
 function featuresPanel() {
-  const row = f => `<button class="feat-row" role="switch" aria-checked="${isOn(f.id)}" data-feat="${f.id}">
-      <span class="feat-emoji">${f.emoji}</span><span class="feat-text"><b>${esc(f.name)}</b><small>${esc(f.about || '')}</small></span>
-      <span class="switch ${isOn(f.id) ? 'on' : ''}"><span></span></span></button>`;
+  // Tap the name for the feature's own page (its settings); tap the switch to turn it on or off.
+  const row = f => `<div class="feat-row"><button class="feat-name" data-featpage="${f.id}">
+      <span class="feat-emoji">${f.emoji}</span><span class="feat-text"><b>${esc(f.name)} <span class="chev">›</span></b><small>${esc(f.about || '')}</small></span></button>
+      <button class="switch ${isOn(f.id) ? 'on' : ''}" role="switch" aria-checked="${isOn(f.id)}" aria-label="${esc(f.name)} on or off" data-feat="${f.id}"><span></span></button></div>`;
   const groups = GROUPS.map(g => [g, FEATURES.filter(f => f.group === g && f.toggle !== false)]).filter(([, l]) => l.length);
   return `<div class="panel features"><h3>Features</h3>
-      <p>Switch features on or off for both phones. Switching one off only hides it: its records are kept, still go to Notion, and come back when you switch it on again.</p>
+      <p>Switch features on or off for both phones. Tap a name for that feature's settings. Switching one off only hides it: its records are kept, still go to Notion, and come back when you switch it on again.</p>
       ${groups.map(([g, l]) => `<div class="section-label">${g}</div>${l.map(row).join('')}`).join('')}</div>`;
 }
 
@@ -303,6 +306,19 @@ function renderSettings(app) {
     <div class="panel"><h3>Sync</h3><p>${syncBadge()}</p><p>Entries are saved on this phone first and sent as soon as there's signal. Closing the app doesn't lose them.</p>
       <p>Family ID (for the Notion copy): <span class="mono" style="display:block;margin-top:6px">${esc(S.fid)}</span></p></div>
     <p class="fine center version">Picos Baby App ${APP_VERSION}</p>
+  </div>`;
+}
+
+// A feature's own page (Settings → tap its name): its switch, what it does, and its settings.
+function renderFeaturePage(app) {
+  const f = FEATURES.find(x => x.id === S.featPage);
+  if (!f) { S.view = 'settings'; return renderSettings(app); }
+  app.innerHTML = `<div class="screen" style="padding-bottom:40px">
+    <div class="topbar"><button class="iconbtn" data-nav="home" aria-label="Back">←</button><div class="grow"><h1>${f.emoji} ${esc(f.name)}</h1>
+      <div class="sub">${esc(f.group)}</div></div></div>
+    <div class="panel"><div class="feat-row solo"><span class="feat-text"><b>${isOn(f.id) ? 'On' : 'Off'}</b><small>${esc(f.about || '')}</small></span>
+      <button class="switch ${isOn(f.id) ? 'on' : ''}" role="switch" aria-checked="${isOn(f.id)}" aria-label="${esc(f.name)} on or off" data-feat="${f.id}"><span></span></button></div></div>
+    ${f.settings?.() || '<div class="panel"><p class="fine" style="margin:0">More settings for this feature are coming.</p></div>'}
   </div>`;
 }
 
@@ -430,6 +446,7 @@ document.addEventListener('click', ev => {
   }
   if (ds.themePick) { store.set('theme', ds.themePick); applyTheme(); return render(); }
   if (ds.me) { S.me = ds.me; store.set('me', ds.me); return render(); }
+  if (ds.featpage) { S.featPage = ds.featpage; history.pushState({ view: 'feature' }, ''); S.view = 'feature'; window.scrollTo(0, 0); return render(); }
   if (ds.feat) { const on = !isOn(ds.feat); setOn(ds.feat, on); toast(`${FEATURES.find(f => f.id === ds.feat).name} ${on ? 'on' : 'off'}`, []); return render(); }
 
   // Inside cards
@@ -489,6 +506,7 @@ function goTab(id) {
 window.addEventListener('popstate', () => {
   if (S.ignorePop) { S.ignorePop = false; return; }
   if (S.sheet) return closeSheet(true);
+  if (S.view === 'feature') { S.view = 'settings'; return render(); } // a feature's page goes back to Settings
   if (!isTab(S.view)) { S.view = S.tab; window.scrollTo(0, 0); return render(); }
   if (S.view !== 'home') { S.view = S.tab = 'home'; render(); }
 });

@@ -24,6 +24,7 @@ export const S = {
   milk: [], milkPending: new Set(), // milk portions still holding milk
   supplements: [], // supplement set-up (Supplement feature)
   growth: [], // every growth measurement ever, not just the last week (Growth feature)
+  care: [], // every bath, massage and nail trim ever (Baby care features)
   features: null, // the on/off switches, see features.js
   view: 'home',
   sheet: null, // { kind, ...data } while a sheet is open

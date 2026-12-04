@@ -166,6 +166,13 @@ in Firebase, and in GitHub's encrypted secrets.
   and the change since the one before ("+120 g since last time"). The Growth page lists every measurement with its change
   (and grams a day for weight); tap one to fix or delete it. Measurements show in Activity and go to the Notion **📏 Growth** table.
   Charts come later with Reports.
+- **Baby care** (🛁 Bath, 💆 Massage, ✂️ Nails, Settings → Features → Baby care, each with its own switch): a row on Today
+  shows when each was last done ("today ✓", "yesterday", "3 days ago"). One tap logs it now, with Undo and Note (the note card
+  also changes the time). A cell turns amber with "due" once its gap has passed: Bath every 2 days, Massage every day,
+  Nails every 3 days by default (AAP guidance), shared by both phones. Records show in Reports and go to the Notion
+  **🛁 Baby care** table.
+- **Feature pages**: in Settings → Features, the switch turns a feature on or off; tapping its name opens its own page
+  with its settings (Baby care: how often). Other features' pages are ready for their settings later.
 - **Look**: light by default. Settings → Look has "Dark at night" (8 PM to 7 AM) and "Dark".
 - **Backup**: Settings → Download CSV.
 
@@ -189,6 +196,7 @@ npm test
 - `tests/features.test.mjs`: the V2 feature switches on two phones: home, Feed card and Activity follow them, records survive off and on.
 - `tests/supplement.test.mjs`: Supplement on two phones: set-up, Give, green when done, Activity, edit, pause, switch off.
 - `tests/growth.test.mjs`: Growth on two phones: number reading, a measurement older than the live week, change since last time, page, edit, delete, switch off.
+- `tests/care.test.mjs`: Baby care on two phones: the Today row, one-tap log and Undo, due after the gap, an old bath outside the live week, the feature page and its gap (shared), Reports chip and edit, switches.
 - `tests/notion.test.mjs`: the Notion copy against a fake Notion that checks every property name and option against the real databases.
 
 While `projectId` in `app/config.js` is `REPLACE_ME` (or the URL has `?emu=1`), the app uses the local test database.
