@@ -1,0 +1,109 @@
+// Allergies: what the baby reacts to (a food, a medicine, something else), what happens and how serious it is.
+//
+// One item per allergy in the "allergies" collection: name, kind ('food' | 'medicine' | 'other'), reaction (text),
+// serious (true/false), since ("YYYY-MM-DD" or ''), note, deleted.
+//
+// Health tab: "Allergies · None known", or "2 known · Penicillin" with a red "serious" badge when one is.
+// Also shown: on top of the Medicine cabinet (medicine allergies and serious ones), as a warning when a medicine
+// given in Illness matches one, and in the Pediatrician report.
+
+import * as db from '../db.js';
+import { S, $, esc, toast, closeSheet, drawSheet, openSheet, render } from '../core.js';
+import { chips, healthRow, pageTop, delBtn, dateText } from './kit.js';
+import { isOn } from '../features.js';
+
+export const KINDS = [['food', 'Food'], ['medicine', 'Medicine'], ['other', 'Other']];
+const kindName = k => KINDS.find(x => x[0] === k)?.[1] || '';
+
+// Serious first, then by name.
+export const allergies = () => (isOn('allergies') ? S.allergies : []).filter(a => !a.deleted)
+  .sort((a, b) => (b.serious ? 1 : 0) - (a.serious ? 1 : 0) || a.name.localeCompare(b.name));
+// The ones to show next to medicines: medicine allergies and every serious one.
+export const forMedicines = () => allergies().filter(a => a.kind === 'medicine' || a.serious);
+// An allergy whose name matches a medicine name ("Amoxicillin" and "amoxicillin syrup"), or null.
+export function matchMedicine(name) {
+  const n = (name || '').trim().toLowerCase();
+  if (n.length < 3) return null;
+  return allergies().find(a => { const x = a.name.trim().toLowerCase(); return x.length >= 3 && (n.includes(x) || x.includes(n)); }) || null;
+}
+const line = a => `${a.name}${a.reaction ? `: ${a.reaction}` : ''}`;
+// The red banner used on the cabinet and in the report.
+export const banner = (list = forMedicines()) => list.length
+  ? `<div class="allergy-banner"><b>⚠️ Allergies</b>${list.map(a => `<span>${esc(line(a))}${a.serious ? ' <em>serious</em>' : ''}</span>`).join('')}</div>` : '';
+
+// ---------- Health tab ----------
+function card() {
+  const list = allergies(), serious = list.filter(a => a.serious);
+  const sub = list.length ? `${list.length} known · ${list.slice(0, 2).map(a => a.name).join(', ')}${list.length > 2 ? '…' : ''}` : 'None known';
+  return { order: 70, html: healthRow('allergies', '⚠️', 'Allergies', sub, { badge: serious.length ? '<span class="badge danger">serious</span>' : '' }) };
+}
+
+// ---------- Page ----------
+function renderPage(app) {
+  const list = allergies();
+  app.innerHTML = `<div class="screen" style="padding-bottom:40px">${pageTop('Allergies', list.length ? `${list.length} known` : 'None known', 'addallergy')}
+    ${list.map(a => `<button class="contact rec-row allergy-row ${a.serious ? 'serious' : ''}" data-allergy="${a.id}"><div class="head"><span class="name">${esc(a.name)}</span>
+        <span class="role">${esc([kindName(a.kind), a.serious ? 'Serious' : ''].filter(Boolean).join(' · '))}</span></div>
+        ${a.reaction ? `<div class="when">${esc(a.reaction)}</div>` : ''}
+        ${a.since || a.note ? `<div class="note">${esc([a.since ? `Since ${dateText(new Date(`${a.since}T12:00`).getTime())}` : '', a.note].filter(Boolean).join(' · '))}</div>` : ''}</button>`).join('')
+      || '<div class="empty">None known. If the baby reacts to a food or a medicine, add it here so both of you, and the pediatrician, can see it.</div>'}
+    <p class="fine">Serious ones are red. Medicine allergies and serious ones also show on the Medicine cabinet, warn you when you add that medicine in Illness, and are in the Pediatrician report.</p>
+  </div>`;
+}
+
+// ---------- Add / edit ----------
+function body() {
+  const d = S.sheet.draft;
+  return `<div class="sheet-title"><h2>${d.isNew ? 'Add allergy' : 'Edit allergy'}</h2><button class="iconbtn" data-act="close" aria-label="Close">✕</button></div>
+    <label class="field"><span>Allergic to</span><input id="al-name" value="${esc(d.name)}" placeholder="e.g. Cow's milk, Amoxicillin" autocomplete="off"></label>
+    <div class="flabel">Type</div>${chips(KINDS, d.kind, 'alkind')}
+    <label class="field"><span>What happens</span><input id="al-reaction" value="${esc(d.reaction)}" placeholder="e.g. rash, vomiting, swelling" autocomplete="off"></label>
+    <div class="flabel">How serious</div>${chips([['mild', 'Mild'], ['serious', 'Serious']], d.serious ? 'serious' : 'mild', 'alsev')}
+    <label class="field"><span>Since (optional)</span><input type="date" id="al-since" value="${esc(d.since)}"></label>
+    <label class="field"><span>Note (optional)</span><textarea id="al-note" placeholder="e.g. confirmed by the pediatrician">${esc(d.note)}</textarea></label>
+    <div class="btn-row">${d.isNew ? '' : delBtn('delallergy', S.sheet.confirmDelete, 'Remove')}<button class="btn primary" data-act="saveallergy">Save</button></div>`;
+}
+function keep() {
+  const d = S.sheet?.draft;
+  if (!d || !$('#al-name')) return;
+  d.name = $('#al-name').value; d.reaction = $('#al-reaction').value; d.since = $('#al-since').value; d.note = $('#al-note').value;
+}
+function save() {
+  keep();
+  const d = S.sheet.draft;
+  const fields = { name: d.name.trim(), kind: d.kind || 'other', reaction: d.reaction.trim(), serious: !!d.serious, since: d.since || '', note: d.note.trim(), deleted: false };
+  if (!fields.name) return toast('Add what the baby is allergic to', []);
+  if (d.isNew) Object.assign(fields, { createdAt: Date.now(), by: S.me });
+  db.saveItem('allergies', d.id, fields);
+  closeSheet();
+  toast(d.isNew ? `${fields.name} added` : 'Saved', []);
+}
+
+export default {
+  id: 'allergies', name: 'Allergies', emoji: '⚠️', group: 'Health', defaultOn: true,
+  about: 'What the baby is allergic to and how serious it is, also shown with the medicines.',
+  health: card,
+  watch: () => db.watchCol('allergies', ({ list }) => { S.allergies = list; render(); }),
+  views: { allergies: renderPage },
+  sheets: { allergy: { body, keep } },
+  actions: {
+    addallergy: () => openSheet('allergy', { draft: { id: db.newItemId('allergies'), isNew: true, name: '', kind: 'food', reaction: '', serious: false, since: '', note: '' }, confirmDelete: false }),
+    saveallergy: () => save(),
+    delallergy: () => {
+      if (!S.sheet.confirmDelete) { keep(); S.sheet.confirmDelete = true; return drawSheet(); }
+      const { id, name } = S.sheet.draft;
+      db.saveItem('allergies', id, { deleted: true }); closeSheet();
+      toast(`${name} removed`, [{ label: 'Undo', fn: () => db.saveItem('allergies', id, { deleted: false }) }]);
+    },
+  },
+  tap(ds) {
+    if (ds.alkind) { keep(); S.sheet.draft.kind = ds.alkind; drawSheet(); return true; }
+    if (ds.alsev) { keep(); S.sheet.draft.serious = ds.alsev === 'serious'; drawSheet(); return true; }
+    if (ds.allergy) {
+      const a = S.allergies.find(x => x.id === ds.allergy);
+      if (a) openSheet('allergy', { draft: { ...a, reaction: a.reaction || '', since: a.since || '', note: a.note || '', serious: !!a.serious }, confirmDelete: false });
+      return true;
+    }
+    return false;
+  },
+};

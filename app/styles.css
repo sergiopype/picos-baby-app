@@ -667,3 +667,11 @@ body.toast-on #sheet { padding-bottom: calc(96px + env(safe-area-inset-bottom));
   .report-doc { box-shadow: none; padding: 0; }
 }
 .list + .fine { margin-top: 10px; }
+/* Allergies */
+.badge.danger { background: var(--danger); color: #fff; }
+.allergy-row.serious { background: color-mix(in srgb, var(--danger) 10%, var(--card)); border-color: var(--danger); }
+.allergy-row.serious .role { color: var(--danger); font-weight: 700; }
+.allergy-banner { display: flex; flex-direction: column; gap: 2px; padding: 10px 14px; margin: 0 0 12px; border-radius: 14px; border: 1px solid var(--danger);
+  background: color-mix(in srgb, var(--danger) 10%, var(--card)); font-size: 15px; }
+.allergy-banner b { color: var(--danger); }
+.allergy-banner em { font-style: normal; font-weight: 700; color: var(--danger); }

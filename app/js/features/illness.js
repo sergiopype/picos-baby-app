@@ -16,6 +16,7 @@ import { S, $, esc, toast, closeSheet, drawSheet, openSheet, render, logEntry, c
 import { today, dayOf, dateText, daysFromNow, agoText, allOf, chips, healthRow, pageTop, delBtn } from './kit.js';
 import { items as cabinetItems, status as medStatus } from './cabinet.js';
 import { isOn } from '../features.js';
+import { matchMedicine } from './allergies.js';
 
 export const SYMPTOMS = [['fever', 'Fever'], ['cough', 'Cough'], ['nose', 'Runny or blocked nose'], ['vomit', 'Vomiting'], ['diarrhoea', 'Diarrhoea'],
   ['rash', 'Rash'], ['feeding', 'Not feeding well'], ['fussy', 'Fussy'], ['sleepy', 'Very sleepy']];
@@ -43,7 +44,7 @@ export function under3Months(now = Date.now(), birth = S.baby?.birth) {
 const medChoices = () => [...new Set([...(isOn('cabinet') ? cabinetItems().filter(m => medStatus(m) !== 'expired').map(m => m.name) : []),
   ...records().filter(e => e.kind === 'med').map(e => e.medName).filter(Boolean)])];
 // "Paracetamol · last given 3 h 20 min ago"
-const sinceText = t => { const m = Math.max(0, Math.round((Date.now() - t) / L.MIN)); return m < 1 ? 'just now' : m < 60 ? `${m} min ago` : `${Math.floor(m / 60)} h${m % 60 ? ` ${m % 60} min` : ''} ago`; };
+const sinceText = t => { const m = Math.max(0, Math.floor((Date.now() - t) / L.MIN)); return m < 1 ? 'just now' : m < 60 ? `${m} min ago` : `${Math.floor(m / 60)} h${m % 60 ? ` ${m % 60} min` : ''} ago`; };
 
 const recIcon = e => (e.kind === 'temp' ? '🌡️' : '💊');
 const recWhat = e => e.kind === 'temp' ? `${tempText(e.tempC)}${e.site ? ` · ${siteName(e.site)}` : ''}` : `${e.medName || 'Medicine'}${e.dose ? ` · ${e.dose}` : ''}`;
@@ -131,6 +132,7 @@ function illSave() {
 }
 
 // ---------- Temperature / medicine card ----------
+const allergyWarn = name => { const a = matchMedicine(name); return a ? `<div class="allergy-banner"><b>⚠️ Allergy: ${esc(a.name)}</b>${a.reaction ? `<span>${esc(a.reaction)}</span>` : ''}${a.serious ? '<span><em>serious</em></span>' : ''}</div>` : ''; };
 function recBody() {
   const d = S.sheet.draft, temp = d.kind === 'temp', ill = d.illnessId ? illnesses().find(i => i.id === d.illnessId) : null;
   const names = medChoices();
@@ -141,6 +143,7 @@ function recBody() {
     : `<label class="field"><span>Medicine</span><input id="ir-med" value="${esc(d.medName)}" list="ir-meds" placeholder="${names.length ? 'Pick or type a name' : 'e.g. Paracetamol'}" autocomplete="off">
         <datalist id="ir-meds">${names.map(n => `<option value="${esc(n)}">`).join('')}</datalist></label>
       ${names.length ? chips(names.slice(0, 6).map(n => [n, n]), d.medName, 'irmed') : ''}
+      <div id="ir-allergy">${allergyWarn(d.medName)}</div>
       <label class="field"><span>Dose given</span><input id="ir-dose" value="${esc(d.dose)}" placeholder="e.g. 2.5 ml" autocomplete="off"></label>`}
     <label class="field"><span>When</span><input type="datetime-local" id="ir-when" value="${esc(d.when)}"></label>
     <label class="field"><span>Note (optional)</span><textarea id="ir-note" placeholder="${temp ? 'e.g. after the bath' : 'e.g. as the doctor said'}">${esc(d.note)}</textarea></label>
@@ -212,6 +215,11 @@ export default {
       db.saveEntry(id, { deleted: true }); closeSheet();
       toast('Deleted', [{ label: 'Undo', fn: () => db.saveEntry(id, { deleted: false }) }]);
     },
+  },
+  input(ev) {
+    if (ev.target.id !== 'ir-med' || !$('#ir-allergy')) return false;
+    $('#ir-allergy').innerHTML = allergyWarn(ev.target.value);
+    return true;
   },
   tap(ds) {
     if (ds.ilsym) { illKeep(); const s = S.sheet.draft.symptoms; S.sheet.draft.symptoms = s.includes(ds.ilsym) ? s.filter(x => x !== ds.ilsym) : [...s, ds.ilsym]; drawSheet(); return true; }

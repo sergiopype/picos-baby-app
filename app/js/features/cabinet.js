@@ -9,6 +9,7 @@
 import * as db from '../db.js';
 import { S, $, esc, toast, closeSheet, drawSheet, openSheet, render } from '../core.js';
 import { chips, healthRow, pageTop, delBtn } from './kit.js';
+import { banner as allergyBanner, matchMedicine } from './allergies.js';
 
 export const FORMS = [['syrup', 'Syrup'], ['drops', 'Drops'], ['suppository', 'Suppository'], ['cream', 'Cream'], ['spray', 'Spray'], ['tablet', 'Tablet'], ['other', 'Other']];
 const formName = f => FORMS.find(x => x[0] === f)?.[1] || '';
@@ -51,7 +52,8 @@ function card({ now }) {
 function renderPage(app) {
   const list = items(), now = Date.now();
   app.innerHTML = `<div class="screen" style="padding-bottom:40px">${pageTop('Medicine cabinet', list.length ? `${list.length} item${list.length === 1 ? '' : 's'}` : '', 'addmed')}
-    ${list.map(m => `<button class="contact rec-row med-row ${status(m, now)}" data-med="${m.id}"><div class="head"><span class="name">${esc(m.name)}</span>
+    ${allergyBanner()}
+    ${list.map(m => `<button class="contact rec-row med-row ${status(m, now)}" data-med="${m.id}"><div class="head"><span class="name">${matchMedicine(m.name) ? '⚠️ ' : ''}${esc(m.name)}</span>
         <span class="role">${esc([m.strength, formName(m.form)].filter(Boolean).join(' · '))}</span></div>
         <div class="when">${esc(expiryText(m, now))}</div>${m.note ? `<div class="note">${esc(m.note)}</div>` : ''}</button>`).join('')
       || '<div class="empty">Nothing yet. Add the medicines you keep for the baby, e.g. paracetamol syrup, saline drops, nappy cream.</div>'}

@@ -192,6 +192,9 @@ in Firebase, and in GitHub's encrypted secrets.
   date). Its page suggests what usually comes next for the baby's age (CDC milestones; tap one to add it) and takes your
   own too. **Reports → Milestone report** lists them oldest first with the age, to share as text or print / save as PDF.
   Milestones go to the Notion **⭐ Milestones** table.
+- **Allergies** (⚠️, Settings → Features → Health): what the baby is allergic to (food, medicine, other), what happens and
+  whether it's serious (red, serious ones first). Medicine allergies and serious ones show on top of the Medicine cabinet
+  (with ⚠️ next to a matching medicine) and warn you as you type that medicine in Illness. Stored in `allergies`.
 - **Vaccines** (💉, Settings → Features → Health): the list starts empty; you add the vaccines you choose. **+ Add** offers
   the recommended ones (UAE national schedule, with the usual age; check the ages with your pediatrician) to tick, or type your
   own with an age or an exact date. Due dates come from the birth date. The Vaccines page (Health tab) shows what's to give
@@ -236,6 +239,7 @@ npm test
 - `tests/cabinet.test.mjs`: Medicine cabinet on two phones: expiry maths, add, sorted by expiry with expired ones amber, Health row and badge, edit, remove and Undo, switch.
 - `tests/illness.test.mjs`: Illness on two phones: start, temperatures (amber, under-3-months warning), a medicine from the cabinet, the Today card, Reports, edit, delete and Undo, Better now, past illnesses, switch.
 - `tests/milestones.test.mjs`: Milestones on two phones: age maths, suggestions by age, add from a suggestion and their own, edit, delete and Undo, Reports, the Milestone report and its share text, switch.
+- `tests/allergies.test.mjs`: Allergies on two phones: add, serious first and red, the badge, the cabinet banner, the warning in Illness, edit, remove and Undo, switch.
 - `tests/notion.test.mjs`: the Notion copy against a fake Notion that checks every property name and option against the real databases.
 
 While `projectId` in `app/config.js` is `REPLACE_ME` (or the URL has `?emu=1`), the app uses the local test database.
