@@ -36,7 +36,7 @@ await A.click('[data-act="savesup"]');
 await A.locator('.suprow').waitFor();
 check((await A.textContent('.suprow')).includes('Vitamin D') && (await A.textContent('.suprow')).includes('not given today · due 09:00'), 'Home: "Vitamin D · not given today · due 09:00"');
 check(await until(() => visible(B, '.suprow')), 'The other phone sees the new supplement');
-check((await A.textContent('.tile.today')).includes('✗'), 'Today box: ✗ Vitamin D');
+check(!(await A.textContent('.tile.today')).includes('Vitamin D'), 'Handoff totals stay feeds / diapers / sleep (the supplement shows in its own card)');
 await A.screenshot({ path: shots + '/sup-home-due.png' });
 
 // B gives the first dose: A sees it.
@@ -46,7 +46,7 @@ check(!(await visible(A, '.suprow.done')), 'Not green yet with 1 of 2');
 await A.click('[data-give]');
 check(await until(() => visible(A, '.suprow.done')), 'Second dose: the line turns green');
 check(await until(() => visible(B, '.suprow.done')), 'Green on the other phone too');
-check((await A.textContent('.tile.today')).includes('✓'), 'Today box: ✓ Vitamin D');
+check((await A.textContent('.suprow')).includes('Given'), 'Done: the button reads ✓ Given');
 await sleep(500); await A.screenshot({ path: shots + '/sup-home-given.png' });
 
 // Activity: both doses show with 💊 and a filter chip; edit the dose.

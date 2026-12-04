@@ -93,13 +93,12 @@ const dateText = t => new Date(t).toLocaleDateString([], { day: 'numeric', month
 function card({ list, now }) {
   const ms = measurements(list);
   if (!ms.length) {
-    return `<button class="growline" data-act="addgrowth"><span class="emoji">📏</span><span class="gl-body"><small class="gl-title">Growth</small>
-      <span>Add a measurement after a check-up</span></span><span class="chev">›</span></button>`;
+    return `<button class="li growline" data-act="addgrowth"><span class="ic">📏</span><span class="m"><b>Growth</b>
+      <small>Add a measurement after a check-up</small></span><span class="chev">›</span></button>`;
   }
   const m = ms[0];
-  return `<button class="growline" data-nav="growth"><span class="emoji">📏</span><span class="gl-body">
-      <small class="gl-title">Growth · ${esc(daysAgo(m.start, now))}</small>
-      <span class="gr-main">${esc(summary(m))}</span><small class="gr-change">${esc(changeLine(ms))}</small></span><span class="chev">›</span></button>`;
+  return `<button class="li growline" data-nav="growth"><span class="ic">📏</span><span class="m"><b>Growth</b>
+      <small class="gr-main">${esc(summary(m))} · ${esc(daysAgo(m.start, now))}</small><small class="gr-change">${esc(changeLine(ms))}</small></span><span class="chev">›</span></button>`;
 }
 
 // ---------- Growth page ----------

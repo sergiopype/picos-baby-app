@@ -3,7 +3,7 @@
 // and only shows the parts of the one(s) that are on.
 
 import * as L from '../logic.js';
-import { S, esc, side, ago, clockTimer, timeChips, noteBlock, all } from '../core.js';
+import { S, esc, side, ago, agoLong, clockTimer, timeChips, noteBlock, all, whoTag } from '../core.js';
 import { isOn } from '../features.js';
 import { bottleClock, bottlePanel, startBottleButton, runningBottleBody } from './bottle.js';
 
@@ -13,16 +13,19 @@ export function feedTile({ list, now }) {
   const feedRun = breastOn ? L.runningFeed(list) : null, bottleRun = bottleOn ? L.runningBottle(list) : null;
   const next = L.nextSide(list);
   const nextTxt = breastOn ? `next: <b>${side(next)}</b>` : '';
+  // One line in the handoff card: dot · "Last feed 1h 50m ago · Right · next: Left" · who logged it.
+  const row = (tag, attrs, cls, text, who) => `<${tag} class="tile feed hrow ${cls}" ${attrs}><span class="hdot"></span>
+      <span class="htext">${text}</span>${whoTag(who)}</${tag}>`;
   let html;
-  if (feedRun) html = `<button class="tile feed running" data-edit="${feedRun.id}"><div class="label">Feeding now</div>
-      <div class="big" data-timer="${feedRun.start}">${clockTimer(now - feedRun.start)}</div><div class="small">${side(feedRun.kind)} breast</div></button>`;
-  else if (bottleRun) html = `<button class="tile feed running" data-act="feed"><div class="label">${bottleRun.stoppedAt ? 'Bottle stopped' : 'Bottle feeding'}</div>
-      <div class="big">${bottleClock(bottleRun)}</div><div class="small">${bottleRun.stoppedAt ? 'tap to enter left over' : `${bottleRun.preparedMl ?? bottleRun.ml ?? 0} ml prepared`}</div></button>`;
+  if (feedRun) html = row('button', `data-edit="${feedRun.id}"`, 'running',
+    `Feeding now <b data-timer="${feedRun.start}">${clockTimer(now - feedRun.start)}</b> <span class="m">· ${side(feedRun.kind)} breast</span>`, feedRun.by);
+  else if (bottleRun) html = row('button', 'data-act="feed"', 'running',
+    `${bottleRun.stoppedAt ? 'Bottle stopped' : 'Bottle feeding'} <b>${bottleClock(bottleRun)}</b> <span class="m">· ${bottleRun.stoppedAt ? 'tap to enter left over' : `${bottleRun.preparedMl ?? bottleRun.ml ?? 0} ml prepared`}</span>`, bottleRun.by);
   else if (sess) {
     const sides = sess.parts.map(p => L.isBreast(p) ? side(p.kind) : p.kind === 'bottle' ? `${p.ml} ml` : '').filter(Boolean).join(' + ');
-    html = `<div class="tile feed"><div class="label">Last feed</div><div class="big" data-ago="${sess.start}">${ago(sess.start)}</div>
-      <div class="small">${esc(sides)}${nextTxt ? ` · ${nextTxt}` : ''}</div></div>`;
-  } else html = `<div class="tile feed"><div class="label">Last feed</div><div class="big">–</div><div class="small">${breastOn ? `next: ${side(next)}` : 'none yet'}</div></div>`;
+    const mins = sess.parts.filter(L.isBreast).reduce((n, p) => n + ((p.end ?? p.start) - p.start), 0);
+    html = row('div', '', '', `Last feed <b>${agoLong(sess.start)}</b> <span class="m">· ${esc(sides)}${mins >= L.MIN ? `, ${Math.round(mins / L.MIN)} min` : ''}${nextTxt ? ` · ${nextTxt}` : ''}</span>`, sess.parts[sess.parts.length - 1].by);
+  } else html = row('div', '', '', `Last feed <b>–</b> <span class="m">· ${breastOn ? `next: ${side(next)}` : 'none yet'}</span>`);
   return { slot: 'feed', order: 10, html };
 }
 

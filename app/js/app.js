@@ -100,14 +100,16 @@ function dock(ctx) {
 // daily checks (feature cards), then the big buttons. Every piece comes from the switched-on features.
 function renderHome(app) {
   const ctx = ctxNow();
-  const today = `<div class="tile today"><div class="label">Today</div><div class="today-grid">${collect('today', ctx)}</div></div>`;
+  // Each feature's total ("<b>7</b><span>feeds</span>") becomes one small chip.
+  const totals = collect('today', ctx).replace(/<b>([\s\S]*?)<\/b><span>([\s\S]*?)<\/span>/g, '<div class="chip-t"><b>$1</b>$2</div>');
+  const today = `<div class="tile today"><div class="label">Today</div><div class="today-grid">${totals}</div></div>`;
   const cards = collect('card', ctx);
   app.innerHTML = `<div class="screen tab-screen">
     <div class="topbar"><div class="grow"><h1>${esc(S.baby?.name || 'Baby')}</h1>
-      <div class="sub">${esc(babyAge(S.baby?.birth))} ${syncBadge()}</div></div></div>
+      <div class="sub">${syncBadge()}${S.baby?.birth ? `<span>· ${esc(babyAge(S.baby.birth))}</span>` : ''}</div></div></div>
     <div class="section-label">Handoff</div>
     <div class="now handoff">${collect('tile', ctx)}${today}</div>
-    ${cards ? `<div class="section-label">Daily checks</div><div class="cards">${cards}</div>` : ''}
+    ${cards ? `<div class="section-label">Daily checks</div><div class="daily">${cards}</div>` : ''}
   </div>
   ${dock(ctx)}`;
 }
@@ -117,20 +119,20 @@ function renderHealth(app) {
   const ctx = ctxNow();
   app.innerHTML = `<div class="screen tab-screen">
     <div class="topbar"><div class="grow"><h1>Health</h1><div class="sub">Records for the pediatrician</div></div></div>
-    <div class="cards">${collect('health', ctx)}</div>
+    <div class="list">${collect('health', ctx)}</div>
   </div>
   ${dock(ctx)}`;
 }
 
 // More = the pages that aren't used every day: features' own pages (Contacts) and Settings.
 function renderMore(app) {
-  const row = (nav, icon, title, note) => `<button class="row more-row" data-nav="${nav}"><span class="ic">${icon}</span>
-      <span class="main"><div class="what">${esc(title)}</div><div class="note">${esc(note)}</div></span><span class="chev">›</span></button>`;
+  const row = (nav, icon, title, note) => `<button class="li" data-nav="${nav}"><span class="ic">${icon}</span>
+      <span class="m"><b>${esc(title)}</b><small>${esc(note)}</small></span><span class="chev">›</span></button>`;
   const pages = active().filter(f => f.nav).map(f => row(f.nav.view, f.nav.icon, f.nav.label, f.about || ''));
   app.innerHTML = `<div class="screen tab-screen">
-    <div class="topbar"><div class="grow"><h1>More</h1></div></div>
-    ${pages.join('')}
-    ${row('settings', '⚙️', 'Settings', 'Baby, features on or off, look, the other phone, backup')}
+    <div class="topbar"><div class="grow"><h1>More</h1><div class="sub">Setup and people</div></div></div>
+    <div class="list">${pages.join('')}
+    ${row('settings', '⚙️', 'Settings', 'Features on or off, look, the other phone, backup')}</div>
   </div>
   ${dock(ctxNow())}`;
 }

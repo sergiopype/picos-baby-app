@@ -1,7 +1,7 @@
 // Diaper: wet, dirty or both, with an optional colour. Records: type 'diaper'.
 
 import * as L from '../logic.js';
-import { S, esc, ago, agoLong, logEntry, closeSheet, drawSheet, openSheet, timeChips, noteBlock, readNote, sheetStart } from '../core.js';
+import { S, esc, ago, agoLong, whoTag, logEntry, closeSheet, drawSheet, openSheet, timeChips, noteBlock, readNote, sheetStart } from '../core.js';
 
 export const COLORS = { Yellow: '#e8c547', Green: '#6b8e3a', Brown: '#8a5a2b', Black: '#222', Red: '#c0392b', White: '#f4f4f4' };
 const KIND = { wet: 'Wet', dirty: 'Dirty', both: 'Wet + dirty' };
@@ -27,9 +27,9 @@ function diaperBody() {
 
 function diaperTile({ list }) {
   const diaper = L.lastDiaper(list);
-  return { order: 20, html: `<div class="tile diaper"><div class="label">Last diaper</div>
-    <div class="big" ${diaper ? `data-ago="${diaper.start}"` : ''}>${diaper ? ago(diaper.start) : '–'}</div>
-    <div class="small">${diaper ? esc(describe(diaper).what) : 'none yet'}</div></div>` };
+  // One line in the handoff card: "Last diaper 40m ago · Wet" · who changed it.
+  return { order: 20, html: `<div class="tile diaper hrow"><span class="hdot"></span>
+    <span class="htext">Last diaper <b>${diaper ? agoLong(diaper.start) : '–'}</b> <span class="m">· ${diaper ? esc(describe(diaper).what) : 'none yet'}</span></span>${whoTag(diaper?.by)}</div>` };
 }
 
 function diaperButton({ list }) {

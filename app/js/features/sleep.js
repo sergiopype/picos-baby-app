@@ -3,7 +3,7 @@
 
 import * as db from '../db.js';
 import * as L from '../logic.js';
-import { S, $, dur, ago, clock, buzz, toast, logEntry, closeSheet, drawSheet, openSheet, openEdit, noteBlock, readNote, all } from '../core.js';
+import { S, $, dur, ago, clock, whoTag, buzz, toast, logEntry, closeSheet, drawSheet, openSheet, openEdit, noteBlock, readNote, all } from '../core.js';
 
 // Sleep options: [stored value, label]. Labels also go to Notion as-is.
 export const SLEEP_OPTS = {
@@ -93,9 +93,13 @@ function describe(e) {
 
 function sleepTile({ list, now }) {
   const sl = L.sleepState(list, now);
-  return { order: 30, html: `<div class="tile sleep ${sl?.asleep ? 'running' : ''}"><div class="label">${sl ? (sl.asleep ? 'Asleep for' : 'Awake for') : 'Sleep'}</div>
-    <div class="big" ${sl ? `data-ago="${sl.since}"` : ''}>${sl ? ago(sl.since) : '–'}</div>
-    <div class="small">${sl ? `since ${clock(sl.since)}` : 'none yet'}</div></div>` };
+  // One line in the handoff card: "Asleep since 13:55 · 37 min" or "Awake for 1h 10m · since 12:45".
+  const last = list.find(e => e.type === 'sleep');
+  const text = !sl ? 'Sleep <b>–</b> <span class="m">· none yet</span>'
+    : sl.asleep ? `Asleep <b>since ${clock(sl.since)}</b> <span class="m">· ${ago(sl.since)}</span>`
+    : `Awake <b>for ${ago(sl.since)}</b> <span class="m">· since ${clock(sl.since)}</span>`;
+  return { order: 30, html: `<div class="tile sleep hrow ${sl?.asleep ? 'running' : ''}"><span class="hdot"></span>
+    <span class="htext">${text}</span>${whoTag(last?.by)}</div>` };
 }
 
 function sleepButton({ list, now }) {
