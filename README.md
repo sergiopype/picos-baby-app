@@ -53,8 +53,11 @@ its cards, and how its records look in Activity and in the edit card. `app/js/fe
 - **Settings → Features** has an on/off switch per feature. The switches are shared: both phones show the same features.
 - **Off only hides.** Records stay in the database, keep going to Notion and to the CSV backup, and all come back when the
   feature is switched on again. Nothing is ever deleted by a switch.
-- **The handoff summary** (the tiles and the Today box at the top of home) is always there. Each switched-on feature adds
-  its own tile and its own Today line.
+- **Four tabs at the bottom**: **Today** (the handoff card, then the daily checks), **Health** (Growth for now; the tab only
+  shows when a health feature is on), **Reports** (every record, with filters) and **More** (Contacts, Settings). The big
+  buttons (Feed, Diaper, Sleep, Pump) sit in one row just above the tabs, on every tab, in thumb reach.
+- **The handoff card** (top of Today: last feed, last diaper, sleep, and today's totals) is always there. Each switched-on
+  feature adds its own row and its own total.
 - **Breast and Bottle** share the Feed button and card: with one switched off, the card shows only the other.
 - **Adding a feature**: write `app/js/features/<name>.js` (copy a small one like `diaper.js`), add it to the list in
   `features.js`, and add the file to `app/sw.js`. The comment at the top of `features.js` lists every part a feature can have.
@@ -86,7 +89,7 @@ its cards, and how its records look in Activity and in the edit card. `app/js/fe
 | Path | What it is |
 |---|---|
 | `app/index.html`, `app/styles.css` | The page and its look |
-| `app/js/app.js` | The shell: home dashboard, Activity, the edit card, Settings, and routing taps to features |
+| `app/js/app.js` | The shell: the tabs (Today, Health, Reports, More), Activity, the edit card, Settings, and routing taps to features |
 | `app/js/features.js` | The feature registry: the list of features and their on/off switches |
 | `app/js/features/*.js` | One file per feature (Breast, Bottle, Pumping, Milk stock, Sleep, Diaper, Contacts) |
 | `app/js/core.js` | Shared helpers every feature uses (formatting, logging a record, cards, the toast) |
@@ -122,7 +125,7 @@ in Firebase, and in GitHub's encrypted secrets.
 ### 3. Phones
 1. On Sergio's phone, open the app link in **Chrome**. Enter the baby's name and birth (or due) date, and tap **Sergio**.
 2. Chrome menu **⋮ → Add to home screen → Install**.
-3. In the app: **⚙️ Settings → Share link**, and send it to Ana Rita.
+3. In the app: **More → Settings → Share link**, and send it to Ana Rita.
 4. Ana Rita opens it in Chrome, taps **Ana Rita**, and installs it the same way.
 
 ### 4. Notion copy
@@ -150,16 +153,16 @@ in Firebase, and in GitHub's encrypted secrets.
   To stop, tap the home button (now **Woke up**): the sleep is saved straight away, with Undo and Edit in the popup.
 - **Forgot to log?** Every card has "5 / 10 / 15 / 30 min ago", "1 h ago" and "Other…" at the top.
 - **Mistake?** Every save shows **Undo** for 7 seconds at the bottom of the screen. Swipe it left or right to dismiss it sooner.
-- **Activity**: the 📋 button at the top opens every record, grouped by day. Tap a record to edit it, add a note, or delete it. **Filter** narrows by type (one or more), when (Today, Last 24 h, 7 days, All), who logged it, and order. Filters reset each time you open it. Swipe down on its top bar, or use back, to return.
-- **Closing a card**: logging cards open as full pages. Tap ✕ or use Android back. The home screen fits on one screen and doesn't scroll.
-- **Contacts**: the 📞 button. Each contact has a "When to call" line and a big Call button.
+- **Reports**: the Reports tab shows every record, grouped by day. Tap a record to edit it, add a note, or delete it. **Filter** narrows by type (one or more), when (Today, Last 24 h, 7 days, All), who logged it, and order. Filters reset each time you open it.
+- **Closing a card**: logging cards open as full pages. Tap ✕ or use Android back. Back on a page returns to its tab, and back on a tab returns to Today.
+- **Contacts**: More → Contacts. Each contact has a "When to call" line and a big Call button.
 - **Supplements** (💊, Settings → Features → Health): set each one up once under **Manage**: name, dose, once / 2 / 3 times a day,
   and an optional due time per dose (kept for reminders later). Home shows one line per supplement with a **Give** button;
   one tap logs the dose with the time and who gave it, and the line turns green once today's doses are given. Tap the green ✓
   to fix or delete the last dose. **Paused** hides one from home and keeps its history. Doses show in Activity and go to the
   Notion **💊 Supplements** table.
-- **Growth** (📏, Settings → Features → Health): after a check-up, tap the Growth card on home and add the date, weight (kg),
-  length and head size (cm), and Clinic or Home. Fill in only what was measured. Home shows the latest measurement, how long ago,
+- **Growth** (📏, Settings → Features → Health): after a check-up, tap the Growth card on the Health tab and add the date, weight (kg),
+  length and head size (cm), and Clinic or Home. Fill in only what was measured. Health shows the latest measurement, how long ago,
   and the change since the one before ("+120 g since last time"). The Growth page lists every measurement with its change
   (and grams a day for weight); tap one to fix or delete it. Measurements show in Activity and go to the Notion **📏 Growth** table.
   Charts come later with Reports.

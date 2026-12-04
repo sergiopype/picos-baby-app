@@ -38,32 +38,26 @@ export function statusText(s, doses) {
   return `${n} of ${want} today · last ${clock(last.start)} ${short(last.by)}`;
 }
 
-function card({ list, now }) {
+// First of the daily checks on Today (order 25, before Milk stock).
+const card = ctx => ({ order: 25, html: cardHtml(ctx) });
+// A small card in Daily checks: 💊, "Supplement" (tap it to manage), then each supplement with its
+// dose, its status and a Give button (a green ✓ once today's doses are given; tap it to fix the last one).
+function cardHtml({ list, now }) {
   const sups = active();
   if (!sups.length) {
-    return `<button class="supline" data-act="addsup"><span class="emoji">💊</span><span class="sl-body"><small class="sl-title">Supplements</small>
-      <span>Add a supplement, e.g. Vitamin D</span></span><span class="chev">›</span></button>`;
+    return `<button class="dc supline" data-act="addsup"><span class="dc-e">💊</span><span class="dc-t sl-title">Supplement</span>
+      <span class="dc-s">Add one, e.g. Vitamin D</span><span class="dc-st">+ Add</span></button>`;
   }
   const rows = sups.map(s => {
     const doses = dosesToday(list, s.id, now), done = doses.length >= perDay(s);
     const btn = done
-      ? `<button class="sup-btn done" data-edit="${doses[0].id}" aria-label="Given · tap to edit">✓</button>`
+      ? `<button class="sup-btn done" data-edit="${doses[0].id}" aria-label="Given · tap to edit">✓ Given</button>`
       : `<button class="sup-btn" data-give="${s.id}">Give</button>`;
-    return `<div class="suprow ${done ? 'done' : ''}" data-sup-row="${s.id}"><span class="sup-text"><b>${esc(s.name)}</b>${s.dose ? ` <span class="sup-dose">${esc(s.dose)}</span>` : ''}
+    return `<div class="suprow ${done ? 'done' : ''}" data-sup-row="${s.id}"><span class="sup-text"><b>${esc(s.name)}</b>${s.dose ? ` <span class="sup-dose">· ${esc(s.dose)}</span>` : ''}
       <small>${esc(statusText(s, doses))}</small></span>${btn}</div>`;
   }).join('');
-  return `<div class="supcard"><div class="sup-head"><small class="sl-title">💊 Supplements</small><button class="sup-manage" data-nav="supplements">Manage ›</button></div>${rows}</div>`;
-}
-
-// One line in the Today box: ✓ when everything due today is given.
-function today({ list, now }) {
-  const sups = active();
-  if (!sups.length) return '';
-  const done = sups.filter(s => dosesToday(list, s.id, now).length >= perDay(s)).length;
-  const html = sups.length === 1
-    ? `<b>${done ? '✓' : '✗'}</b><span>${esc(sups[0].name)}</span>`
-    : `<b>${done}/${sups.length}</b><span>supplements</span>`;
-  return { order: 60, html };
+  return `<div class="dc supcard"><button class="sup-manage" data-nav="supplements" aria-label="Manage supplements"><span class="dc-e">💊</span>
+    <span class="dc-t">${sups.length > 1 ? 'Supplements' : 'Supplement'}</span></button>${rows}</div>`;
 }
 
 function give(id) {
@@ -138,7 +132,6 @@ export default {
     beforeSave(x) { x.end = x.start; if ($('#ed-dose')) x.dose = $('#ed-dose').value.trim(); },
   }),
   card,
-  today,
   watch: () => db.watchSupplements(({ list }) => { S.supplements = list; render(); }),
   views: { supplements: renderPage },
   sheets: { supsetup: { body: setupBody, keep: keepSetup } },

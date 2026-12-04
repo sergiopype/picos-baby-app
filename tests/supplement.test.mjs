@@ -12,10 +12,10 @@ const A = await (await browser.newContext(phone)).newPage(), B = await (await br
 for (const [n, p] of [['A', A], ['B', B]]) p.on('pageerror', e => { console.log(n, 'pageerror', e.message); fails++; });
 const until = async (fn, ms = 8000) => { const t = Date.now(); while (Date.now() - t < ms) { if (await fn()) return true; await sleep(200); } return false; };
 const visible = (p, sel) => p.locator(sel).count().then(n => n > 0);
-const toHome = async p => { await p.click('.topbar [data-nav="home"]'); await p.locator('.now').waitFor(); };
+const toHome = async p => { if (await p.isVisible('.topbar [data-nav="home"]')) { await p.click('.topbar [data-nav="home"]'); await p.locator('.tabbar').waitFor(); } if (!(await p.isVisible('.now'))) await p.click('[data-tab="home"]'); await p.locator('.now').waitFor(); };
 
 await A.goto(URL0); await A.fill('#su-name', 'Test baby'); await A.click('[data-setup="Sergio"]');
-await A.click('[data-nav="settings"]');
+await A.click('[data-tab="more"]'); await A.click('[data-nav="settings"]');
 const link = (await A.textContent('#invite')).trim();
 check(await A.locator('[data-feat="supplement"]').getAttribute('aria-checked') === 'true', 'Supplement is in Settings → Features, switched on');
 await toHome(A);
@@ -36,7 +36,7 @@ await A.click('[data-act="savesup"]');
 await A.locator('.suprow').waitFor();
 check((await A.textContent('.suprow')).includes('Vitamin D') && (await A.textContent('.suprow')).includes('not given today · due 09:00'), 'Home: "Vitamin D · not given today · due 09:00"');
 check(await until(() => visible(B, '.suprow')), 'The other phone sees the new supplement');
-check((await A.textContent('.tile.today')).includes('✗'), 'Today box: ✗ Vitamin D');
+check(!(await A.textContent('.tile.today')).includes('Vitamin D'), 'Handoff totals stay feeds / diapers / sleep (the supplement shows in its own card)');
 await A.screenshot({ path: shots + '/sup-home-due.png' });
 
 // B gives the first dose: A sees it.
@@ -46,11 +46,11 @@ check(!(await visible(A, '.suprow.done')), 'Not green yet with 1 of 2');
 await A.click('[data-give]');
 check(await until(() => visible(A, '.suprow.done')), 'Second dose: the line turns green');
 check(await until(() => visible(B, '.suprow.done')), 'Green on the other phone too');
-check((await A.textContent('.tile.today')).includes('✓'), 'Today box: ✓ Vitamin D');
+check((await A.textContent('.suprow')).includes('Given'), 'Done: the button reads ✓ Given');
 await sleep(500); await A.screenshot({ path: shots + '/sup-home-given.png' });
 
 // Activity: both doses show with 💊 and a filter chip; edit the dose.
-await A.click('[data-nav="activity"]'); await A.locator('.activity-screen').waitFor();
+await A.click('[data-tab="reports"]'); await A.locator('.activity-screen').waitFor();
 const icons = await A.locator('.row .ic').allTextContents();
 check(icons.filter(x => x === '💊').length === 2, 'Activity shows the 2 doses');
 await A.click('[data-act="filters"]');
@@ -60,7 +60,7 @@ check((await A.locator('.row .ic').allTextContents()).every(x => x === '💊'), 
 await A.locator('.row').first().click();
 await A.fill('#ed-dose', '2 drops'); await A.click('[data-act="saveedit"]');
 check(await until(async () => (await A.textContent('.activity-screen')).includes('Vitamin D · 2 drops')), 'Editing a dose changes it in Activity');
-await A.click('.activity-screen [data-nav="home"]');
+await A.click('[data-tab="home"]');
 
 // Tapping ✓ opens the last dose to fix a wrong tap; delete it -> back to 1 of 2.
 await A.click('.sup-btn.done'); await A.click('[data-act="delete"]'); await A.click('[data-act="delete"]');
@@ -72,12 +72,12 @@ await A.check('#sp-paused'); await A.click('[data-act="savesup"]');
 check(await until(async () => (await A.textContent('.screen')).includes('Paused')), 'Manage page shows it as Paused');
 await toHome(A);
 check(!(await visible(A, '.suprow')) && await visible(A, '.supline'), 'Paused: gone from home');
-await A.click('[data-nav="activity"]'); await A.locator('.activity-screen').waitFor();
+await A.click('[data-tab="reports"]'); await A.locator('.activity-screen').waitFor();
 check((await A.locator('.row .ic').allTextContents()).includes('💊'), 'Paused: doses stay in Activity');
-await A.click('.activity-screen [data-nav="home"]');
+await A.click('[data-tab="home"]');
 
 // Switch the feature off: card and records hidden, V1 home again.
-await A.click('[data-nav="settings"]'); await A.click('[data-feat="supplement"]'); await toHome(A);
+await A.click('[data-tab="more"]'); await A.click('[data-nav="settings"]'); await A.click('[data-feat="supplement"]'); await toHome(A);
 check(!(await visible(A, '.supline')) && !(await visible(A, '.supcard')), 'Supplement off: no card on home');
 check(await A.locator('.now > .tile').count() === 4 && await A.locator('.bar .act').count() === 4, 'Supplement off: V1 home layout');
 

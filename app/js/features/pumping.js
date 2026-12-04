@@ -251,7 +251,7 @@ function pumpButton({ list, now }) {
     ? `<button class="act pump running" data-act="pump"><span class="emoji">⏹️</span>Stop pump<span class="hint" data-timer="${ps.start}">${clockTimer(now - ps.start)}</span></button>`
     : ps ? `<button class="act pump running" data-act="pump"><span class="emoji">🫙</span>Finish pump<span class="hint">not saved · ${dur(ps.end - ps.start)}</span></button>`
     : `<button class="act pump" data-act="pump"><span class="emoji">🫙</span>Pump<span class="hint">${lastP ? agoLong(lastP.end ?? lastP.start) : 'starts timer'}</span></button>`;
-  return { order: 20, html };
+  return { order: 40, html };
 }
 
 function describe(e) {

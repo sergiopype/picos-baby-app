@@ -23,10 +23,10 @@ const drag = (p, sel, dx, dy) => p.evaluate(({ sel, dx, dy }) => {
   fire('touchend', x0 + dx, y0 + dy);
 }, { sel, dx, dy });
 const has = async (p, text, ms = 8000) => { try { await p.getByText(text, { exact: false }).first().waitFor({ timeout: ms }); return true; } catch { return false; } };
-// Records live on the Activity screen (📋 in the top bar).
+// Records live on the Reports tab (the Activity list).
 const onAct = p => p.isVisible('.activity-screen');
-const toAct = async p => { if (!(await onAct(p))) await p.click('[data-nav="activity"]'); await p.locator('.activity-screen').waitFor(); };
-const toHome = async p => { if (await onAct(p)) await p.click('.activity-screen [data-nav="home"]'); await p.locator('.bar').waitFor(); };
+const toAct = async p => { if (!(await onAct(p))) await p.click('[data-tab="reports"]'); await p.locator('.activity-screen').waitFor(); };
+const toHome = async p => { if (await p.isVisible('.topbar [data-nav="home"]')) { await p.click('.topbar [data-nav="home"]'); await p.locator('.tabbar').waitFor(); } if (!(await p.isVisible('.now'))) await p.click('[data-tab="home"]'); await p.locator('.now').waitFor(); };
 const hasRow = async (p, text) => { await toAct(p); const r = await has(p, text); await toHome(p); return r; };
 
 // Setup on A
@@ -37,20 +37,22 @@ check(await has(A, 'Pico'), 'A: setup done, home shows baby name');
 await A.screenshot({ path: shots + '/1-empty.png' });
 
 // Invite link → B
-await A.click('[data-nav="settings"]');
+await A.click('[data-tab="more"]'); await A.click('[data-nav="settings"]');
 const link = (await A.textContent('#invite')).trim();
 check(link.includes('#join='), 'Settings shows an invite link');
-await A.click('[data-nav="home"]');
+await toHome(A);
 await B.goto(link.replace('?', '') .replace('localhost:5173/', 'localhost:5173/?emu=1'));
 check(await has(B, 'Join the baby log'), 'B: join screen');
 await B.click('[data-setup="Ana Rita"]');
 check(await has(B, 'Pico'), 'B: joined and sees baby name from A');
 
 // Records are not on the home screen; the 📋 button opens the Activity screen
-check(await A.locator('#app .row').count() === 0 && await A.isVisible('.topbar [data-nav="activity"]'), 'Home has no record list, Activity button in the top bar');
-await toAct(A); check(await has(A, 'Nothing logged yet'), 'Activity screen opens (empty)');
-await drag(A, '.activity-screen .topbar', 0, 200); await sleep(400);
-check(await A.isVisible('.bar') && !(await onAct(A)), 'Swiping down on the Activity top bar goes back home');
+check(await A.locator('#app .row').count() === 0 && await A.isVisible('.tabbar [data-tab="reports"]'), 'Today has no record list; Reports is in the tab bar');
+check(JSON.stringify(await A.locator('.tabbar .tab').evaluateAll(els => els.map(e => e.getAttribute('aria-label')))) === JSON.stringify(['Today', 'Health', 'Reports', 'More']), 'Tab bar: Today, Health, Reports, More');
+await toAct(A); check(await has(A, 'Nothing logged yet'), 'Reports tab opens the Activity list (empty)');
+check(await A.isVisible('.bar .act.feed'), 'The big buttons stay on the Reports tab');
+await A.goBack(); await sleep(300);
+check(await A.isVisible('.now') && !(await onAct(A)), 'Phone back button on a tab goes back to Today');
 
 // A starts left feed (2 taps)
 const t0 = Date.now();
@@ -160,13 +162,17 @@ await A.click('#toast [data-toast="0"]');
 check(await has(B, 'Bottle · 80 ml'), 'B: undo brings it back');
 await toHome(A); await toHome(B);
 
-// Home is one fixed screen: no scrolling, milk stock line right under the tiles, on both phone sizes
+// Today: handoff card, then the daily checks; the big buttons sit in one row just above the tab bar,
+// and the last card can always scroll clear of them. Both phone sizes.
 for (const [w, hgt] of [[384, 832], [412, 915]]) {
   await A.setViewportSize({ width: w, height: hgt }); await sleep(200);
   const m = await A.evaluate(() => { const r = s => document.querySelector(s).getBoundingClientRect();
-    window.scrollTo(0, 500); return { y: window.scrollY, tiles: r('.now').bottom, stock: r('.stockline'), bar: r('.bar-inner').top, h: innerHeight }; });
-  check(m.y === 0 && m.stock.top > m.tiles && m.stock.top - m.tiles < 20 && m.stock.bottom < m.bar && m.bar < m.h, `Home ${w}x${hgt}: no scroll, stock line under the tiles and above the buttons`);
+    window.scrollTo(0, 99999); const acts = [...document.querySelectorAll('.bar .act')].map(e => Math.round(e.getBoundingClientRect().top));
+    return { tiles: r('.now').bottom, stock: r('.stockline'), bar: r('.bar-inner'), tabs: r('.tabbar').top, h: innerHeight, acts }; });
+  check(m.stock.top > m.tiles && m.stock.bottom <= m.bar.top && m.bar.bottom <= m.tabs && Math.round(m.tabs) < m.h && m.acts.length === 4 && m.acts.every(t => t === m.acts[0]),
+    `Today ${w}x${hgt}: cards under the handoff, clear of the buttons; 4 buttons in one row above the tab bar`);
 }
+check(JSON.stringify(await A.locator('.bar .act').evaluateAll(els => els.map(e => e.className.split(' ')[1]))) === JSON.stringify(['feed', 'diaper', 'sleep', 'pump']), 'Buttons in order: Feed, Diaper, Sleep, Pump');
 await A.setViewportSize({ width: 384, height: 832 });
 await A.click('[data-act="diaper"]');
 check(await A.evaluate(() => document.querySelector('[data-diaper="wet"]').getBoundingClientRect().top > document.querySelector('.notebtn').getBoundingClientRect().bottom), 'Diaper card: Wet/Dirty/Both sit below + Add a note');
@@ -176,7 +182,7 @@ await A.click('[data-act="close"]');
 const stockText = async p => (await p.textContent('.stockline')).replace(/\s+/g, ' ').trim();
 const waitStock = async (p, txt) => { let l = ''; for (let i = 0; i < 25; i++) { l = await stockText(p); if (l.includes(txt)) return l; await sleep(300); } return l; };
 check(await A.textContent('.stockline .sl-title') === 'Milk stock' && (await stockText(A)).includes('Empty'), 'Home: milk stock line has its title and shows Empty');
-check(await A.locator('.bar-inner .act').count() === 4, 'Home: four big buttons (Feed, Pump, Sleep, Diaper)');
+check(await A.locator('.bar-inner .act').count() === 4, 'Today: four big buttons');
 await B.click('[data-act="pump"]');
 check(await B.locator('.act.pump.running:has-text("Stop pump")').waitFor({ timeout: 8000 }).then(() => true, () => false) && await B.locator('#sheet').isHidden(), 'First tap on Pump starts the timer without a card');
 check(await has(A, 'Stop pump'), 'A: sees the pump session running');
@@ -254,9 +260,10 @@ check(ca !== cb && [ca, cb].sort().join() === 'L-002-B,L-003-B', `Two phones sav
 await A.click('[data-act="close"]'); await B.click('[data-act="close"]');
 let line = await waitStock(A, 'Fridge 160 ml');
 check(line.includes('Room 60 ml') && line.includes('Fridge 160 ml') && line.includes('Freezer 20 ml'), `Stock line totals room, fridge and freezer (${line})`);
-{ const m = await A.evaluate(() => { const r = document.querySelector('.stockline .sl-row'), t = document.querySelector('.stockline .sl-title');
-    return { h: r.getBoundingClientRect().height, over: r.scrollWidth > r.clientWidth + 1, title: t.getBoundingClientRect().bottom <= r.getBoundingClientRect().top + 1 }; });
-  check(m.h < 48 && !m.over && m.title, `Stock line: title on top, amounts side by side, nothing cut off (${JSON.stringify(m)})`); }
+{ const m = await A.evaluate(() => { const c = document.querySelector('.stockline').getBoundingClientRect(), t = document.querySelector('.stockline .sl-title').getBoundingClientRect();
+    const cols = [...document.querySelectorAll('.stockline .sl-col')].map(e => e.getBoundingClientRect());
+    return { n: cols.length, stacked: cols.every((r, i) => !i || r.top >= cols[i - 1].bottom - 1), inside: cols.every(r => r.right <= c.right + 1 && r.bottom <= c.bottom + 1), title: cols.every(r => r.top >= t.bottom - 1) }; });
+  check(m.n === 3 && m.stacked && m.inside && m.title, `Milk stock card: title on top, one line per place, nothing cut off (${JSON.stringify(m)})`); }
 await A.screenshot({ path: shots + '/15-home-stock.png' });
 // Closing the card without saving keeps the session
 await A.click('[data-act="pump"]'); await sleep(300); await A.click('[data-act="pump"]'); await A.click('[data-act="close"]');
@@ -365,19 +372,21 @@ check(await A.locator('.milkrow:has-text("R-001-A")').waitFor({ state: 'detached
 await A.goBack(); await has(A, 'Last feed');
 
 // Contacts
-await B.click('[data-nav="contacts"]'); await B.click('[data-act="addcontact"]');
+await B.click('[data-tab=\"more\"]'); await B.click('[data-nav=\"contacts\"]'); await B.click('[data-act="addcontact"]');
 await B.fill('#c-name', 'Dr. Test'); await B.fill('#c-phone', '+1 555 0100'); await B.fill('#c-when', 'Fever over 38 °C');
 await B.click('[data-act="savecontact"]');
 check(await B.locator('a[href="tel:+15550100"]').waitFor({ timeout: 8000 }).then(() => true, () => false), 'Contact has tap-to-call link');
-await A.click('[data-nav="contacts"]');
+await A.click('[data-tab=\"more\"]'); await A.click('[data-nav=\"contacts\"]');
 check(await has(A, 'Dr. Test'), 'A: sees contact added on B');
 await A.screenshot({ path: shots + '/3-contacts.png' });
 await A.goBack(); // Android back
-check(await has(A, 'Last feed'), 'Back button returns home');
+check(await A.locator('.tab.on[data-tab="more"]').waitFor({ timeout: 5000 }).then(() => true, () => false), 'Back button returns to the More tab');
+await A.goBack();
+check(await has(A, 'Last feed'), 'Back again returns to Today');
 
 // Offline: A loses signal, logs a diaper, closes app, reopens offline
 await sleep(1500); // let the service worker cache files
-await B.goBack(); await has(B, 'Last feed'); await toAct(B); // B watches the list during the offline test
+await B.goBack(); await sleep(300); await B.goBack(); await has(B, 'Last feed'); await toAct(B); // B watches the list during the offline test
 const wetRows = p => p.locator('.row .what').filter({ hasText: /^Wet(?! \+)/ }).count();
 const bWetBefore = await wetRows(B); console.log('     B wet rows before:', bWetBefore);
 await ctxA.setOffline(true);

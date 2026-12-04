@@ -11,8 +11,10 @@ const browser = await chromium.launch();
 const A = await (await browser.newContext(phone)).newPage(), B = await (await browser.newContext(phone)).newPage();
 for (const [n, p] of [['A', A], ['B', B]]) p.on('pageerror', e => { console.log(n, 'pageerror', e.message); fails++; });
 const until = async (fn, ms = 8000) => { const t = Date.now(); while (Date.now() - t < ms) { if (await fn()) return true; await sleep(200); } return false; };
-const toSettings = p => p.click('[data-nav="settings"]');
-const toHome = async p => { await p.click('.topbar [data-nav="home"]'); await p.locator('.now').waitFor(); };
+const toSettings = async p => { await p.click('[data-tab="more"]'); await p.click('[data-tab="more"]'); await p.click('[data-nav="settings"]'); };
+const toHome = async p => { if (await p.isVisible('.topbar [data-nav="home"]')) { await p.click('.topbar [data-nav="home"]'); await p.locator('.tabbar').waitFor(); } if (!(await p.isVisible('.now'))) await p.click('[data-tab="home"]'); await p.locator('.now').waitFor(); };
+// Pages like Contacts are rows on the More tab.
+const onMore = async (p, sel) => { await p.click('[data-tab="more"]'); await p.locator('.tab.on[data-tab="more"]').waitFor(); const v = await p.locator(sel).count() > 0; await p.click('[data-tab="home"]'); await p.locator('.now').waitFor(); return v; };
 const flip = async (p, id) => { await toSettings(p); await p.click(`[data-feat="${id}"]`); await toHome(p); };
 const visible = (p, sel) => p.locator(sel).count().then(n => n > 0);
 
@@ -31,9 +33,9 @@ check(await A.isVisible('text=Picos Baby App V2'), 'Settings shows the app versi
 for (let i = 0; i < 5; i++) { try { await A.locator('.panel.features').screenshot({ path: shots + '/v2-features-panel.png' }); break; } catch { await sleep(300); } } // the screen redraws when data arrives
 await toHome(A);
 
-// With everything on, home is the V1 home: 4 tiles, 4 buttons, contacts icon, milk stock line.
-check(await A.locator('.now > .tile').count() === 4 && await A.locator('.bar .act').count() === 4, 'All on: 4 tiles and 4 buttons, as in V1');
-check(await visible(A, '[data-nav="contacts"]') && await visible(A, '.stockline'), 'All on: contacts icon and milk stock line');
+// With everything on, Today has 4 handoff rows (feed, diaper, sleep, today's totals), 4 buttons, the milk stock line; Contacts is on More.
+check(await A.locator('.now > .tile').count() === 4 && await A.locator('.bar .act').count() === 4, 'All on: 4 handoff rows and 4 buttons');
+check(await onMore(A, '[data-nav="contacts"]') && await visible(A, '.stockline'), 'All on: Contacts on the More tab and milk stock line on Today');
 
 // Log a diaper, then switch Diaper off on A.
 await A.click('[data-act="diaper"]'); await A.click('[data-diaper="wet"]');
@@ -42,24 +44,23 @@ await flip(A, 'diaper');
 check(!(await visible(A, '.tile.diaper')) && !(await visible(A, '.act.diaper')), 'Diaper off: its tile and button are gone on A');
 check(await until(async () => !(await visible(B, '.tile.diaper')) && !(await visible(B, '.act.diaper'))), 'Diaper off: gone on B too (shared switches)');
 check(!(await A.textContent('.today')).includes('wet / dirty'), 'Diaper off: no wet / dirty line in Today');
-const todaySpan = await A.locator('.tile.today').evaluate(el => getComputedStyle(el).gridColumnStart + '/' + getComputedStyle(el).gridColumnEnd);
-check(todaySpan === '1/-1', `Three tiles left: Today takes the full width (${todaySpan})`);
-const lastBtn = await A.locator('.bar .act').last().evaluate(el => getComputedStyle(el).gridColumnStart);
-check(lastBtn === '1', 'Three buttons left: the last one takes the full width');
+const btns = await A.locator('.bar .act').evaluateAll(els => els.map(e => { const r = e.getBoundingClientRect(); return [Math.round(r.top), Math.round(r.width)]; }));
+const barW = await A.locator('.bar-inner').evaluate(e => e.getBoundingClientRect().width);
+check(btns.length === 3 && btns.every(b => b[0] === btns[0][0]) && btns.every(b => b[1] > barW / 3 - 12), `Three buttons left: one row, each a third of the width (${JSON.stringify(btns)})`);
 await A.screenshot({ path: shots + '/v2-home-diaper-off.png' });
-await A.click('[data-nav="activity"]'); await A.locator('.activity-screen').waitFor();
+await A.click('[data-tab="reports"]'); await A.locator('.activity-screen').waitFor();
 check(!(await A.locator('.row .ic').allTextContents()).includes('🧷'), 'Diaper off: its records are hidden in Activity');
 await A.click('[data-act="filters"]');
 check(!(await visible(A, '[data-ftype="diaper"]')), 'Diaper off: no Diaper chip in the Activity filter');
-await A.click('.activity-screen [data-nav="home"]');
+await A.click('[data-tab="home"]');
 
 // Switch it back on: the record is still there.
 await flip(A, 'diaper');
 check(await visible(A, '.tile.diaper') && (await A.textContent('.tile.diaper')).includes('Wet'), 'Diaper on again: tile shows the earlier wet diaper');
 check(await until(() => visible(B, '.tile.diaper')), 'Diaper on again: back on B too');
-await A.click('[data-nav="activity"]'); await A.locator('.activity-screen').waitFor();
+await A.click('[data-tab="reports"]'); await A.locator('.activity-screen').waitFor();
 check((await A.locator('.row .ic').allTextContents()).includes('🧷'), 'Diaper on again: its record is back in Activity');
-await A.click('.activity-screen [data-nav="home"]');
+await A.click('[data-tab="home"]');
 
 // Breast off: the Feed card is the bottle only.
 await flip(A, 'breast');
@@ -81,12 +82,12 @@ await flip(A, 'bottle');
 
 // Contacts, Milk stock, Pumping, Sleep off.
 for (const id of ['contacts', 'milkstock', 'pumping', 'sleep']) await flip(A, id);
-check(!(await visible(A, '[data-nav="contacts"]')), 'Contacts off: no 📞 in the top bar');
+check(!(await onMore(A, '[data-nav="contacts"]')), 'Contacts off: no Contacts row on More');
 check(!(await visible(A, '.stockline')), 'Milk stock off: no milk stock line');
 check(!(await visible(A, '.act.pump')) && !(await visible(A, '.act.sleep')) && !(await visible(A, '.tile.sleep')), 'Pumping and Sleep off: their tile and buttons are gone');
 await A.screenshot({ path: shots + '/v2-home-few-on.png' });
 for (const id of ['contacts', 'milkstock', 'pumping', 'sleep']) await flip(A, id);
-check(await A.locator('.now > .tile').count() === 4 && await A.locator('.bar .act').count() === 4 && await visible(A, '.stockline') && await visible(A, '[data-nav="contacts"]'), 'All on again: home is back to the V1 layout');
+check(await A.locator('.now > .tile').count() === 4 && await A.locator('.bar .act').count() === 4 && await visible(A, '.stockline') && await onMore(A, '[data-nav="contacts"]'), 'All on again: everything is back');
 check(await until(async () => (await B.locator('.bar .act').count()) === 4), 'All on again on B');
 
 // The switch survives a reload (kept on the phone and in the database).

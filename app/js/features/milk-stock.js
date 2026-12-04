@@ -11,17 +11,18 @@ import {
 } from '../core.js';
 import { keepFeedInputs } from './bottle.js';
 
-// The Milk stock line on home: title on top, then the amounts side by side in columns:
-// (🏠 Room) ❄️ Fridge 🧊 Freezer, each with its ml.
+// The Milk stock card in Daily checks on Today: 🥛, the title, then one line per place with milk
+// ((Room) Fridge, Freezer, each with its ml), and a flag when bags expire soon or have expired.
+// Tap it for the Milk stock page.
 function stockLine({ now }) {
   const st = L.stockTotals(S.milk, now);
-  const flag = st.expired ? `<span class="flag bad">${st.expired} expired</span>` : st.soon ? `<span class="flag soon">${st.soon} use soon</span>` : '';
+  const flag = st.expired ? `<span class="dc-st flag bad">${st.expired} expired</span>` : st.soon ? `<span class="dc-st flag soon">${st.soon} use soon</span>` : '';
   const amounts = st.room || st.fridge || st.freezer
     ? [st.room ? ['room', 'Room', st.room] : null, ['fridge', 'Fridge', st.fridge], ['freezer', 'Freezer', st.freezer]].filter(Boolean)
-      .map(([k, l, ml]) => `<span class="sl-col"><small>${PLACE_EMOJI[k]} ${l}</small> <b>${ml} ml</b></span>`).join('')
-    : '<span>Empty</span>';
-  return `<button class="stockline" data-nav="stock"><span class="sl-body"><small class="sl-title">Milk stock</small>
-    <span class="sl-row">${amounts}</span></span>${flag}<span class="chev">›</span></button>`;
+      .map(([, l, ml]) => `<span class="sl-col"><small>${l}</small> <b>${ml} ml</b></span>`).join('')
+    : '<span class="sl-col"><small>Empty</small></span>';
+  return { order: 30, html: `<button class="dc stockline" data-nav="stock"><span class="dc-e">🥛</span><span class="dc-t sl-title">Milk stock</span>
+    <span class="sl-row">${amounts}</span>${flag}</button>` };
 }
 
 function milkRow(p, attrs, on, extra = '') {

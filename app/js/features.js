@@ -13,8 +13,9 @@
 //   tile(ctx)                      its status tile in the handoff summary at the top of home
 //   today(ctx)                     its lines in the Today box of the handoff summary
 //   card(ctx)                      its card on home, under the handoff summary
-//   button(ctx)                    its big button in the bottom bar
-//   nav                            its icon in the home top bar: { view, icon, label }
+//   health(ctx)                    its card on the Health tab (the tab only shows when one is on)
+//   button(ctx)                    its big button in the bottom bar (above the tabs)
+//   nav                            its row on the More tab: { view, icon, label }
 //   views: { name: render(app) }   its full pages
 //   sheets: { kind: { body, keep, close } }   its cards; keep() saves typed input before a redraw,
 //                                  close() saves anything typed when the card closes
@@ -96,7 +97,7 @@ export function actionFn(name) {
   return null;
 }
 
-// Collects one part (tile, today, button, card) from the switched-on features, in order, once per slot.
+// Collects one part (tile, today, button, card, health) from the switched-on features, in order, once per slot.
 export function collect(part, ctx) {
   const seen = new Set(), out = [];
   active().forEach((f, i) => {
