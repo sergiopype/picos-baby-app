@@ -104,7 +104,7 @@ function renderHome(app) {
   // Each feature's total ("<b>7</b><span>feeds</span>") becomes one small chip.
   const totals = collect('today', ctx).replace(/<b>([\s\S]*?)<\/b><span>([\s\S]*?)<\/span>/g, '<div class="chip-t"><b>$1</b>$2</div>');
   const today = `<div class="tile today"><div class="label">Today</div><div class="today-grid">${totals}</div></div>`;
-  const cards = collect('card', ctx), care = collect('care', ctx);
+  const cards = collect('card', ctx), care = collect('care', ctx), soon = collect('soon', ctx);
   app.innerHTML = `<div class="screen tab-screen">
     <div class="topbar"><div class="grow"><h1>${esc(S.baby?.name || 'Baby')}</h1>
       <div class="sub">${syncBadge()}${S.baby?.birth ? `<span>· ${esc(babyAge(S.baby.birth))}</span>` : ''}</div></div></div>
@@ -112,6 +112,7 @@ function renderHome(app) {
     <div class="now handoff">${collect('tile', ctx)}${today}</div>
     ${cards ? `<div class="section-label">Daily checks</div><div class="daily">${cards}</div>` : ''}
     ${care ? `<div class="section-label">Baby care <span class="sl-hint">tap to log</span></div><div class="weekly">${care}</div>` : ''}
+    ${soon ? `<div class="section-label">Coming up</div><div class="list soon">${soon}</div>` : ''}
   </div>
   ${dock(ctx)}`;
 }

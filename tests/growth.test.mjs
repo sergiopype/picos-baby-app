@@ -94,7 +94,9 @@ check(await until(async () => (await text(A, '.growline')).includes('3.90 kg') &
 
 // Switch off: card gone, V1 home layout.
 await A.click('[data-tab="more"]'); await A.click('[data-nav="settings"]'); await A.click('[data-feat="growth"]'); await toHome(A);
-check(!(await visible(A, '.growline')) && !(await visible(A, '[data-tab="health"]')), 'Growth off: no card and no Health tab (nothing in it yet)');
+check(!(await visible(A, '.growline')) && await visible(A, '[data-tab="health"]'), 'Growth off: no Growth card (Health stays for Vaccines)');
+await A.click('[data-tab="more"]'); await A.click('[data-nav="settings"]'); await A.click('[data-feat="vaccines"]'); await toHome(A);
+check(!(await visible(A, '[data-tab="health"]')), 'Growth and Vaccines off: no Health tab (nothing in it)');
 check(await A.locator('.now > .tile').count() === 4 && await A.locator('.bar .act').count() === 4, 'Growth off: Today layout unchanged');
 
 console.log(fails ? `\n${fails} FAILED` : '\nALL GROWTH TESTS PASSED');
