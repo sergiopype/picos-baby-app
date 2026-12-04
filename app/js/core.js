@@ -29,6 +29,7 @@ export const S = {
   vacDoses: [], // every vaccine given, ever (Vaccines feature)
   visits: [], // every doctor visit ever (Doctor visits feature)
   medicines: [], // the medicine cabinet (Medicine cabinet feature)
+  milestones: [], // every milestone ever (Milestones feature)
   illnesses: [], illnessRecs: [], // illnesses, and every temperature and medicine ever (Illness feature)
   features: null, // the on/off switches, see features.js
   view: 'home',

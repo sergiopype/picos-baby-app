@@ -653,3 +653,17 @@ body.toast-on #sheet { padding-bottom: calc(96px + env(safe-area-inset-bottom));
 .btn.ill-end { margin-top: 10px; min-height: 48px; font-size: 15px; background: var(--card-2); }
 .row.fever .what { color: var(--warn); }
 .row .time small { font-size: 13px; }
+/* Milestones and the reports to share or print */
+.report-doc h2 { margin: 0 0 4px; font-size: 22px; }
+.mile-timeline { list-style: none; margin: 12px 0 0; padding: 0 0 0 18px; border-left: 3px solid var(--line); }
+.mile-timeline li { position: relative; padding: 0 0 14px 4px; display: flex; flex-direction: column; }
+.mile-timeline li::before { content: '⭐'; position: absolute; left: -30px; top: 0; font-size: 16px; }
+.mile-timeline .age { font-size: 13px; color: var(--muted); text-transform: uppercase; letter-spacing: .04em; }
+.mile-timeline b { font-size: 17px; }
+.mile-timeline small { color: var(--muted); font-size: 14px; }
+@media print {
+  body { background: #fff !important; }
+  .tabbar, .bar, .topbar .iconbtn, .topbar .btn, .noprint, #toast { display: none !important; }
+  .report-doc { box-shadow: none; padding: 0; }
+}
+.list + .fine { margin-top: 10px; }

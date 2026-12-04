@@ -31,6 +31,7 @@ const DS = {
   tummy: '42cf1d38-5f63-810d-b9d2-000b5246208a', // 🧸 Tummy Time: each session
   visit: '42cf1d38-5f63-813d-af39-000babd354b9', // 🩺 Doctor Visits
   illness: '42cf1d38-5f63-8130-907a-000b5c2d6097', // 🤒 Illness
+  milestone: '42cf1d38-5f63-812d-98cc-000b4ee38cad', // ⭐ Milestones
 };
 
 const sleep = ms => new Promise(r => setTimeout(r, ms));
@@ -157,6 +158,9 @@ function entryToNotion(e) {
       Time: date(e.start), Type: sel(temp ? 'Temperature' : 'Medicine'), Illness: txt(e.illnessName),
       'Temperature (°C)': num(temp ? e.tempC : null), Measured: sel(temp ? SITE[e.site] : null),
       Medicine: txt(temp ? '' : e.medName), Dose: txt(temp ? '' : e.dose), 'Logged by': who(e.by), Notes: txt(e.note) } };
+  }
+  if (e.type === 'milestone') {
+    return { ds: DS.milestone, props: { Entry: title(e.title || 'Milestone'), Date: date(e.start), Age: txt(e.age), 'Logged by': who(e.by), Notes: txt(e.note) } };
   }
   if (e.type === 'tummy') {
     return { ds: DS.tummy, props: { Entry: title(`Tummy time · ${fmtDur(mins(e))}`), Start: date(e.start), End: date(e.end), Minutes: num(mins(e)),
