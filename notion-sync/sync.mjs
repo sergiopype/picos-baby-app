@@ -26,6 +26,7 @@ const DS = {
   milk: '422f1d38-5f63-81a2-95af-000b2ddeb25b',
   supplement: '42af1d38-5f63-817d-b194-000b27cc41c7',
   growth: '42af1d38-5f63-819e-b20d-000be82bc619',
+  care: '42cf1d38-5f63-81ea-b8c4-000b8838807d', // 🛁 Baby care: bath, massage, nails
 };
 
 const sleep = ms => new Promise(r => setTimeout(r, ms));
@@ -139,6 +140,11 @@ function entryToNotion(e) {
     return { ds: DS.growth, props: { Entry: title(parts.join(' · ') || 'Growth'), Date: date(e.start),
       'Weight (kg)': num(e.weightG != null ? e.weightG / 1000 : null), 'Length (cm)': num(e.lengthCm), 'Head (cm)': num(e.headCm),
       Place: sel({ clinic: 'Clinic', home: 'Home' }[e.place]), 'Logged by': who(e.by), Notes: txt(e.note) } };
+  }
+  if (e.type === 'care') {
+    const care = { bath: 'Bath', massage: 'Massage', nails: 'Nails' }[e.kind];
+    return { ds: DS.care, props: { Entry: title(care === 'Nails' ? 'Nails trimmed' : care || 'Baby care'), Time: date(e.start), Care: sel(care),
+      'Logged by': who(e.by), Notes: txt(e.note) } };
   }
   if (e.type === 'diaper') {
     const kind = { wet: 'Wet', dirty: 'Dirty', both: 'Both' }[e.kind];

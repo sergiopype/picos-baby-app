@@ -128,6 +128,11 @@ export function watchGrowth(cb) {
   return onSnapshot(query(col('entries'), where('type', '==', 'growth')), { includeMetadataChanges: true }, snap => cb(toList(snap)));
 }
 
+// Every record of one type ever (e.g. 'care': baths are days apart, older than the live week). Baby care.
+export function watchType(type, cb) {
+  return onSnapshot(query(col('entries'), where('type', '==', type)), { includeMetadataChanges: true }, snap => cb(toList(snap)));
+}
+
 export function watchFeatures(cb) {
   return onSnapshot(doc(col('meta'), 'features'), snap => cb(snap.exists() ? snap.data() : null));
 }
