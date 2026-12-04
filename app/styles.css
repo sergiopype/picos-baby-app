@@ -630,3 +630,6 @@ body.toast-on #sheet { padding-bottom: calc(96px + env(safe-area-inset-bottom));
 .rec-row .note { margin-top: 6px; font-size: 15px; white-space: pre-wrap; }
 .two { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
 .list .li .m small { overflow: hidden; text-overflow: ellipsis; }
+/* Medicine cabinet: expired amber, expiring soon in amber text */
+.med-row.expired { background: color-mix(in srgb, var(--warn) 14%, var(--card)); border-color: var(--warn); }
+.med-row.expired .when, .med-row.soon .when { color: var(--warn); font-weight: 700; }

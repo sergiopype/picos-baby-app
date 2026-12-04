@@ -52,9 +52,10 @@ import stats from './features/stats.js';
 import vaccines from './features/vaccines.js';
 import tummy from './features/tummy.js';
 import visits from './features/visits.js';
+import cabinet from './features/cabinet.js';
 
 // Order here = order in Settings. To add a feature: write features/<name>.js and add it to this list.
-export const FEATURES = [breast, bottle, pumping, milkStock, sleep, diaper, tummy, contacts, supplement, growth, visits, vaccines, bath, massage, nails, stats];
+export const FEATURES = [breast, bottle, pumping, milkStock, sleep, diaper, tummy, contacts, supplement, growth, visits, vaccines, cabinet, bath, massage, nails, stats];
 
 export const GROUPS = ['Activities', 'Baby care', 'Health', 'Reports', 'Tools'];
 
