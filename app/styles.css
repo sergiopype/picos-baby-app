@@ -675,3 +675,11 @@ body.toast-on #sheet { padding-bottom: calc(96px + env(safe-area-inset-bottom));
   background: color-mix(in srgb, var(--danger) 10%, var(--card)); font-size: 15px; }
 .allergy-banner b { color: var(--danger); }
 .allergy-banner em { font-style: normal; font-weight: 700; color: var(--danger); }
+/* Pediatrician report */
+.ped-period { font-weight: 700; color: var(--text) !important; }
+.ped-sec { padding: 10px 0; border-top: 1px solid var(--line); }
+.ped-sec h3 { margin: 0 0 4px; font-size: 16px; }
+.ped-sec ul { margin: 0; padding-left: 20px; }
+.ped-sec li { font-size: 15px; margin: 2px 0; }
+.ped-sec.warn h3 { color: var(--danger); }
+@media print { .ped-sec { break-inside: avoid; } }

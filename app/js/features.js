@@ -56,9 +56,10 @@ import cabinet from './features/cabinet.js';
 import illness from './features/illness.js';
 import milestones from './features/milestones.js';
 import allergies from './features/allergies.js';
+import pedreport from './features/pedreport.js';
 
 // Order here = order in Settings. To add a feature: write features/<name>.js and add it to this list.
-export const FEATURES = [breast, bottle, pumping, milkStock, sleep, diaper, tummy, contacts, supplement, growth, visits, vaccines, illness, cabinet, milestones, allergies, bath, massage, nails, stats];
+export const FEATURES = [breast, bottle, pumping, milkStock, sleep, diaper, tummy, contacts, supplement, growth, visits, vaccines, illness, cabinet, milestones, allergies, bath, massage, nails, stats, pedreport];
 
 export const GROUPS = ['Activities', 'Baby care', 'Health', 'Reports', 'Tools'];
 

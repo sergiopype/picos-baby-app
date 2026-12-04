@@ -195,6 +195,10 @@ in Firebase, and in GitHub's encrypted secrets.
 - **Allergies** (⚠️, Settings → Features → Health): what the baby is allergic to (food, medicine, other), what happens and
   whether it's serious (red, serious ones first). Medicine allergies and serious ones show on top of the Medicine cabinet
   (with ⚠️ next to a matching medicine) and warn you as you type that medicine in Illness. Stored in `allergies`.
+- **Pediatrician report** (🩺, Reports, Settings → Features → Reports): one page for check-ups, for the last 7 days, the
+  last 30 days or since the last doctor visit: allergies, latest growth, feeds / sleep / diapers per day (full days only),
+  supplements given, vaccines, illness (highest temperature, medicines), new milestones, and the last visit with the next
+  appointment. Sections only show for features that are on and have records. Share it as text or print / save as PDF.
 - **Vaccines** (💉, Settings → Features → Health): the list starts empty; you add the vaccines you choose. **+ Add** offers
   the recommended ones (UAE national schedule, with the usual age; check the ages with your pediatrician) to tick, or type your
   own with an age or an exact date. Due dates come from the birth date. The Vaccines page (Health tab) shows what's to give
@@ -240,6 +244,7 @@ npm test
 - `tests/illness.test.mjs`: Illness on two phones: start, temperatures (amber, under-3-months warning), a medicine from the cabinet, the Today card, Reports, edit, delete and Undo, Better now, past illnesses, switch.
 - `tests/milestones.test.mjs`: Milestones on two phones: age maths, suggestions by age, add from a suggestion and their own, edit, delete and Undo, Reports, the Milestone report and its share text, switch.
 - `tests/allergies.test.mjs`: Allergies on two phones: add, serious first and red, the badge, the cabinet banner, the warning in Illness, edit, remove and Undo, switch.
+- `tests/pedreport.test.mjs`: the Pediatrician report with 12 seeded days: every section, per-day averages, Last 30 days loading older days, Since last visit, share text, switches.
 - `tests/notion.test.mjs`: the Notion copy against a fake Notion that checks every property name and option against the real databases.
 
 While `projectId` in `app/config.js` is `REPLACE_ME` (or the URL has `?emu=1`), the app uses the local test database.
