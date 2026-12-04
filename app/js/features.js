@@ -50,9 +50,10 @@ import growth from './features/growth.js';
 import { bath, massage, nails } from './features/care.js';
 import stats from './features/stats.js';
 import vaccines from './features/vaccines.js';
+import tummy from './features/tummy.js';
 
 // Order here = order in Settings. To add a feature: write features/<name>.js and add it to this list.
-export const FEATURES = [breast, bottle, pumping, milkStock, sleep, diaper, contacts, supplement, growth, vaccines, bath, massage, nails, stats];
+export const FEATURES = [breast, bottle, pumping, milkStock, sleep, diaper, tummy, contacts, supplement, growth, vaccines, bath, massage, nails, stats];
 
 export const GROUPS = ['Activities', 'Baby care', 'Health', 'Reports', 'Tools'];
 
@@ -87,9 +88,17 @@ export function setGap(id, days) {
   db.saveFeatures({ gap: { [id]: days } });
 }
 
+// A feature's goal (Tummy Time: minutes a day; 0 or missing = its own default), shared the same way.
+export const goalOf = (id, fallback) => S.features?.goal?.[id] || fallback;
+export function setGoal(id, n) {
+  S.features = { ...S.features, goal: { ...(S.features.goal || {}), [id]: n } };
+  store.set('features', JSON.stringify(S.features));
+  db.saveFeatures({ goal: { [id]: n } });
+}
+
 // Called when the other phone (or this one) changes a switch.
 export function gotFeatures(doc) {
-  S.features = { on: { ...(doc?.on || {}) }, gap: { ...(doc?.gap || {}) } };
+  S.features = { on: { ...(doc?.on || {}) }, gap: { ...(doc?.gap || {}) }, goal: { ...(doc?.goal || {}) } };
   store.set('features', JSON.stringify(S.features));
 }
 

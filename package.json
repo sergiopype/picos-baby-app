@@ -15,7 +15,8 @@
     "test:care": "node tests/care.test.mjs",
     "test:stats": "node tests/stats.test.mjs",
     "test:vaccines": "node tests/vaccines.test.mjs",
-    "test": "node tests/logic.test.mjs && node tests/sync.test.mjs && node tests/app.test.mjs && node tests/features.test.mjs && node tests/supplement.test.mjs && node tests/growth.test.mjs && node tests/care.test.mjs && node tests/stats.test.mjs && node tests/vaccines.test.mjs && node tests/notion.test.mjs"
+    "test:tummy": "node tests/tummy.test.mjs",
+    "test": "node tests/logic.test.mjs && node tests/sync.test.mjs && node tests/app.test.mjs && node tests/features.test.mjs && node tests/supplement.test.mjs && node tests/growth.test.mjs && node tests/care.test.mjs && node tests/stats.test.mjs && node tests/vaccines.test.mjs && node tests/tummy.test.mjs && node tests/notion.test.mjs"
   },
   "keywords": [],
   "author": "",

@@ -28,6 +28,7 @@ const DS = {
   growth: '42af1d38-5f63-819e-b20d-000be82bc619',
   care: '42cf1d38-5f63-81ea-b8c4-000b8838807d', // 🛁 Baby care: bath, massage, nails
   vaccine: '42cf1d38-5f63-8117-a704-000bd1e4463e', // 💉 Vaccines: each vaccine given
+  tummy: '42cf1d38-5f63-810d-b9d2-000b5246208a', // 🧸 Tummy Time: each session
 };
 
 const sleep = ms => new Promise(r => setTimeout(r, ms));
@@ -142,6 +143,10 @@ function entryToNotion(e) {
       'Weight (kg)': num(e.weightG != null ? e.weightG / 1000 : null), 'Length (cm)': num(e.lengthCm), 'Head (cm)': num(e.headCm),
       Place: sel({ clinic: 'Clinic', home: 'Home' }[e.place]), 'Logged by': who(e.by), Notes: txt(e.note) } };
   }
+  if (e.type === 'tummy') {
+    return { ds: DS.tummy, props: { Entry: title(`Tummy time · ${fmtDur(mins(e))}`), Start: date(e.start), End: date(e.end), Minutes: num(mins(e)),
+      'Logged by': who(e.by), Notes: txt(e.note) } };
+  }
   if (e.type === 'vaccine') {
     return { ds: DS.vaccine, props: { Entry: title(`${e.name || 'Vaccine'} given`), Date: date(e.start), Vaccine: txt(e.name),
       Place: sel({ clinic: 'Clinic', home: 'Home' }[e.place]), 'Logged by': who(e.by), Notes: txt(e.note) } };
@@ -203,7 +208,7 @@ async function syncCollection(collectionId, toNotion, isReady, state) {
 }
 
 const state = await fs('GET', '/meta/notion').then(fromDoc).catch(() => ({}));
-const hasTimer = e => e.type === 'sleep' || (e.type === 'feed' && (e.kind === 'left' || e.kind === 'right' || e.kind === 'bottle'));
+const hasTimer = e => e.type === 'sleep' || e.type === 'tummy' || (e.type === 'feed' && (e.kind === 'left' || e.kind === 'right' || e.kind === 'bottle'));
 // Pump sessions are only the timer; the Left/Right pump records made from them are what gets copied.
 const entryReady = e => e.type !== 'pumpsession' && typeof e.start === 'number' && (!hasTimer(e) || e.end != null);
 await syncCollection('entries', entryToNotion, entryReady, state);
