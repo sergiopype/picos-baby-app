@@ -80,11 +80,11 @@ check(await until(async () => (await A.locator('.gr-row').first().textContent())
 await toHome(A);
 
 // Activity: today's measurement (the 7-day default) with a 📏 chip.
-await A.click('[data-tab="reports"]'); await A.locator('.activity-screen').waitFor();
+await A.click('[data-tab="reports"]'); await A.click('[data-nav="activity"]'); await A.locator('.activity-screen').waitFor();
 check((await A.locator('.row .ic').allTextContents()).filter(x => x === '📏').length === 1, 'Activity shows the measurement from this week');
 await A.click('[data-act="filters"]');
 check(await visible(A, '[data-ftype="growth"]'), 'Activity filter has a 📏 Growth chip');
-await A.click('[data-tab="health"]');
+await toHealth(A);
 
 // Delete the newest: home falls back to the older one.
 await A.click('.growline'); await A.locator('.gr-row').first().click();

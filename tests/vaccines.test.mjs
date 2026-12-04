@@ -55,7 +55,7 @@ await B.goto(link.replace('localhost:5173/', 'localhost:5173/?emu=1')); await B.
 await B.locator('.now').waitFor();
 
 // Empty to start with.
-check(!(await visible(A, '.list.soon')), 'Nothing under "Coming up" yet');
+check(!(await visible(A, '.reminds')), 'Nothing under "Coming up" yet');
 await A.click('[data-tab="health"]');
 check((await text(A, '.vacline')).includes('Add the vaccines you choose'), 'Health tab: Vaccines row says "Add the vaccines you choose"');
 await A.click('.vacline');
@@ -82,13 +82,13 @@ check(await A.locator('.vs.added').count() === 4 && !(await visible(A, '[data-vs
 await A.click('#sheet [data-act="close"]');
 
 // The other phone: Coming up on Today.
-check(await until(async () => (await B.locator('.list.soon .li').count()) === 2), 'Other phone, Today: two "Coming up" lines');
-check((await text(B, '.list.soon .li:first-child')).includes('overdue') && await B.locator('.list.soon .li.late').count() === 1, 'First line: the birth vaccines, overdue');
-check((await text(B, '.list.soon .li:nth-child(2)')).includes('2-month vaccines'), `Second line: "${await text(B, '.list.soon .li:nth-child(2)')}"`);
+check(await until(async () => (await B.locator('.reminds .remind').count()) === 2), 'Other phone, Today: two "Coming up" lines');
+check((await text(B, '.reminds .remind:first-child')).includes('overdue') && await B.locator('.reminds .remind.late').count() === 1, 'First line: the birth vaccines, overdue');
+check((await text(B, '.reminds .remind:nth-child(2)')).includes('2-month vaccines'), `Second line: "${await text(B, '.reminds .remind:nth-child(2)')}"`);
 await hideToast(B); await sleep(300); await B.screenshot({ path: shots + '/vaccines-today.png' });
 
 // Mark BCG given on the other phone.
-await B.click('.list.soon .li:first-child');
+await B.click('.reminds .remind:first-child');
 await B.locator('h1:has-text("Vaccines")').waitFor();
 await B.click('.vac-row:has-text("BCG") [data-vgive]');
 check(await B.isVisible('#sheet h2:has-text("BCG")') && await B.isVisible('[data-vplace="clinic"].on'), 'Mark given: date (today) and Clinic');
@@ -106,7 +106,7 @@ await A.evaluate(async () => {
   db.saveEntry('oldhepb', { type: 'vaccine', vacId: v.id, name: v.name, place: 'clinic', start: t, end: t, by: 'Ana Rita', note: '', deleted: false });
 });
 check(await until(async () => (await text(A, '.vac-row:has-text("Hepatitis B") .when')).startsWith('✓ Given')), 'A dose from 40 days ago shows as given');
-check(await until(async () => !(await visible(B, '.list.soon .li.late'))), 'Nothing overdue now');
+check(await until(async () => !(await visible(B, '.reminds .remind.late'))), 'Nothing overdue now');
 await A.click('.vac-row:has-text("Hepatitis B") [data-vdose]');
 check(await A.isVisible('#sheet h2:has-text("Edit vaccine given")') && await A.isVisible('#ed-vplace'), 'Edit given opens the edit card (date, where, note)');
 await A.click('#sheet [data-act="close"]');
@@ -125,19 +125,21 @@ await A.click('#toast [data-toast="0"]');
 check(await until(async () => (await A.locator('.vac-row').count()) === 5), 'Undo brings it back');
 
 // Reports: the dose given, with its own chip.
-await toHome(A); await A.click('[data-tab="reports"]'); await A.locator('.activity-screen').waitFor();
+await toHome(A); await A.click('[data-tab="reports"]'); await A.click('[data-nav="activity"]'); await A.locator('.activity-screen').waitFor();
 check(await until(async () => (await A.locator('.row:has-text("BCG (tuberculosis) given")').count()) === 1), 'Reports shows "BCG (tuberculosis) given"');
 await A.click('[data-act="filters"]');
 check(await visible(A, '[data-ftype="vaccine"]'), 'Reports filter has a 💉 Vaccines chip');
 await A.click('[data-act="filters"]');
 
-// Health row says what's next.
-await A.click('[data-tab="health"]');
-check((await text(A, '.vacline')).includes('Next: Pneumococcal'), `Health row: "${await text(A, '.vacline small')}"`);
+// Health: the next vaccines on top (like the mockup), and the row says what's next.
+await toHome(A); await A.click('[data-tab="health"]');
+check(await until(async () => (await A.locator('.reminds .remind').count()) === 1 && (await text(A, '.reminds .remind')).includes('2-month vaccines')), 'Health tab: "2-month vaccines" card on top');
+check(await visible(A, '.vacline .badge.soon'), 'Vaccines row has the "soon" badge');
+check(/^2 given · next in \d+ days$/.test(await text(A, '.vacline small')), `Health row: "${await text(A, '.vacline small')}"`);
 
 // Switch off: no row on Health, nothing under Coming up.
 await toSettings(A); await A.click('[data-feat="vaccines"]'); await toHome(A);
-check(!(await visible(A, '.list.soon')), 'Switched off: no "Coming up"');
+check(!(await visible(A, '.reminds')), 'Switched off: no "Coming up"');
 check(!(await visible(A, '[data-tab="health"]')) || !(await A.click('[data-tab="health"]').then(() => visible(A, '.vacline'))), 'Switched off: no Vaccines row on Health');
 
 console.log(fails ? `\n${fails} FAILED` : '\nALL VACCINE TESTS PASSED');

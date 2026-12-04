@@ -82,6 +82,9 @@ export function untilText(t, now = Date.now()) {
     : a < 60 * L.DAY ? `${Math.round(a / L.DAY)} d` : `${Math.round(a / (30.44 * L.DAY))} months`;
   return ms > 0 ? `use within ${s}` : `expired ${s} ago`;
 }
+// A list row that opens a page (More, Reports): icon, title, note, ›.
+export const navRow = (nav, icon, title, note, extra = '') => `<button class="li" data-nav="${nav}"><span class="ic">${icon}</span>
+      <span class="m"><b>${esc(title)}</b><small>${esc(note)}</small></span>${extra}<span class="chev">›</span></button>`;
 export const whoTag = by => by ? `<span class="who ${by === 'Sergio' ? 's' : 'a'}">${by === 'Sergio' ? 'S' : 'AR'}</span>` : '';
 
 // ---------- Milk labels (shared by Pumping, Bottle and Milk Stock) ----------

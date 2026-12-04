@@ -48,19 +48,19 @@ const btns = await A.locator('.bar .act').evaluateAll(els => els.map(e => { cons
 const barW = await A.locator('.bar-inner').evaluate(e => e.getBoundingClientRect().width);
 check(btns.length === 3 && btns.every(b => b[0] === btns[0][0]) && btns.every(b => b[1] > barW / 3 - 12), `Three buttons left: one row, each a third of the width (${JSON.stringify(btns)})`);
 await A.screenshot({ path: shots + '/v2-home-diaper-off.png' });
-await A.click('[data-tab="reports"]'); await A.locator('.activity-screen').waitFor();
+await A.click('[data-tab="reports"]'); await A.click('[data-nav="activity"]'); await A.locator('.activity-screen').waitFor();
 check(!(await A.locator('.row .ic').allTextContents()).includes('🧷'), 'Diaper off: its records are hidden in Activity');
 await A.click('[data-act="filters"]');
 check(!(await visible(A, '[data-ftype="diaper"]')), 'Diaper off: no Diaper chip in the Activity filter');
-await A.click('[data-tab="home"]');
+await toHome(A);
 
 // Switch it back on: the record is still there.
 await flip(A, 'diaper');
 check(await visible(A, '.tile.diaper') && (await A.textContent('.tile.diaper')).includes('Wet'), 'Diaper on again: tile shows the earlier wet diaper');
 check(await until(() => visible(B, '.tile.diaper')), 'Diaper on again: back on B too');
-await A.click('[data-tab="reports"]'); await A.locator('.activity-screen').waitFor();
+await A.click('[data-tab="reports"]'); await A.click('[data-nav="activity"]'); await A.locator('.activity-screen').waitFor();
 check((await A.locator('.row .ic').allTextContents()).includes('🧷'), 'Diaper on again: its record is back in Activity');
-await A.click('[data-tab="home"]');
+await toHome(A);
 
 // Breast off: the Feed card is the bottle only.
 await flip(A, 'breast');

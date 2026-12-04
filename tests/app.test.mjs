@@ -25,7 +25,7 @@ const drag = (p, sel, dx, dy) => p.evaluate(({ sel, dx, dy }) => {
 const has = async (p, text, ms = 8000) => { try { await p.getByText(text, { exact: false }).first().waitFor({ timeout: ms }); return true; } catch { return false; } };
 // Records live on the Reports tab (the Activity list).
 const onAct = p => p.isVisible('.activity-screen');
-const toAct = async p => { if (!(await onAct(p))) await p.click('[data-tab="reports"]'); await p.locator('.activity-screen').waitFor(); };
+const toAct = async p => { if (!(await onAct(p))) { await p.click('[data-tab="reports"]'); await p.click('[data-nav="activity"]'); } await p.locator('.activity-screen').waitFor(); };
 const toHome = async p => { if (await p.isVisible('.topbar [data-nav="home"]')) { await p.click('.topbar [data-nav="home"]'); await p.locator('.tabbar').waitFor(); } if (!(await p.isVisible('.now'))) await p.click('[data-tab="home"]'); await p.locator('.now').waitFor(); };
 const hasRow = async (p, text) => { await toAct(p); const r = await has(p, text); await toHome(p); return r; };
 
@@ -49,10 +49,15 @@ check(await has(B, 'Pico'), 'B: joined and sees baby name from A');
 // Records are not on the home screen; the 📋 button opens the Activity screen
 check(await A.locator('#app .row').count() === 0 && await A.isVisible('.tabbar [data-tab="reports"]'), 'Today has no record list; Reports is in the tab bar');
 check(JSON.stringify(await A.locator('.tabbar .tab').evaluateAll(els => els.map(e => e.getAttribute('aria-label')))) === JSON.stringify(['Today', 'Health', 'Reports', 'More']), 'Tab bar: Today, Health, Reports, More');
-await toAct(A); check(await has(A, 'Nothing logged yet'), 'Reports tab opens the Activity list (empty)');
-check(await A.isVisible('.bar .act.feed'), 'The big buttons stay on the Reports tab');
+await A.click('[data-tab="reports"]');
+check(await A.isVisible('.reports-screen [data-nav="activity"]') && await A.isVisible('.bar .act.feed'), 'Reports tab: an Activity detail row, and the big buttons stay');
+await A.click('.reports-screen [data-nav="activity"]'); check(await has(A, 'Nothing logged yet'), 'Activity detail opens the list (empty)');
+await A.goBack(); await sleep(300);
+check(await A.isVisible('.reports-screen'), 'Phone back from Activity detail returns to Reports');
 await A.goBack(); await sleep(300);
 check(await A.isVisible('.now') && !(await onAct(A)), 'Phone back button on a tab goes back to Today');
+await A.click('.topbar [data-nav="activity"]'); check(await onAct(A), 'The 📋 button on Today opens Activity detail (like the mockup)');
+await A.goBack(); await sleep(300); await A.locator('.now').waitFor();
 
 // A starts left feed (2 taps)
 const t0 = Date.now();

@@ -153,7 +153,7 @@ in Firebase, and in GitHub's encrypted secrets.
   To stop, tap the home button (now **Woke up**): the sleep is saved straight away, with Undo and Edit in the popup.
 - **Forgot to log?** Every card has "5 / 10 / 15 / 30 min ago", "1 h ago" and "Other…" at the top.
 - **Mistake?** Every save shows **Undo** for 7 seconds at the bottom of the screen. Swipe it left or right to dismiss it sooner.
-- **Reports**: the Reports tab shows every record, grouped by day. Tap a record to edit it, add a note, or delete it. **Filter** narrows by type (one or more), when (Today, Last 24 h, 7 days, All), who logged it, and order. Filters reset each time you open it.
+- **Reports**: the Reports tab shows the Last 7 days card, then **Activity detail** (also the 📋 button on Today): every record, grouped by day. Tap a record to edit it, add a note, or delete it. **Filter** narrows by type (one or more), when (Today, Last 24 h, 7 days, All), who logged it, and order. Filters reset each time you open it.
 - **Closing a card**: logging cards open as full pages. Tap ✕ or use Android back. Back on a page returns to its tab, and back on a tab returns to Today.
 - **Contacts**: More → Contacts. Each contact has a "When to call" line and a big Call button.
 - **Supplements** (💊, Settings → Features → Health): set each one up once under **Manage**: name, dose, once / 2 / 3 times a day,

@@ -50,7 +50,7 @@ check((await A.textContent('.suprow')).includes('Given'), 'Done: the button read
 await sleep(500); await A.screenshot({ path: shots + '/sup-home-given.png' });
 
 // Activity: both doses show with 💊 and a filter chip; edit the dose.
-await A.click('[data-tab="reports"]'); await A.locator('.activity-screen').waitFor();
+await A.click('[data-tab="reports"]'); await A.click('[data-nav="activity"]'); await A.locator('.activity-screen').waitFor();
 const icons = await A.locator('.row .ic').allTextContents();
 check(icons.filter(x => x === '💊').length === 2, 'Activity shows the 2 doses');
 await A.click('[data-act="filters"]');
@@ -60,7 +60,7 @@ check((await A.locator('.row .ic').allTextContents()).every(x => x === '💊'), 
 await A.locator('.row').first().click();
 await A.fill('#ed-dose', '2 drops'); await A.click('[data-act="saveedit"]');
 check(await until(async () => (await A.textContent('.activity-screen')).includes('Vitamin D · 2 drops')), 'Editing a dose changes it in Activity');
-await A.click('[data-tab="home"]');
+await toHome(A);
 
 // Tapping ✓ opens the last dose to fix a wrong tap; delete it -> back to 1 of 2.
 await A.click('.sup-btn.done'); await A.click('[data-act="delete"]'); await A.click('[data-act="delete"]');
@@ -72,9 +72,9 @@ await A.check('#sp-paused'); await A.click('[data-act="savesup"]');
 check(await until(async () => (await A.textContent('.screen')).includes('Paused')), 'Manage page shows it as Paused');
 await toHome(A);
 check(!(await visible(A, '.suprow')) && await visible(A, '.supline'), 'Paused: gone from home');
-await A.click('[data-tab="reports"]'); await A.locator('.activity-screen').waitFor();
+await A.click('[data-tab="reports"]'); await A.click('[data-nav="activity"]'); await A.locator('.activity-screen').waitFor();
 check((await A.locator('.row .ic').allTextContents()).includes('💊'), 'Paused: doses stay in Activity');
-await A.click('[data-tab="home"]');
+await toHome(A);
 
 // Switch the feature off: card and records hidden, V1 home again.
 await A.click('[data-tab="more"]'); await A.click('[data-nav="settings"]'); await A.click('[data-feat="supplement"]'); await toHome(A);
