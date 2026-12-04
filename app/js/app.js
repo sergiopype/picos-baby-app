@@ -56,7 +56,7 @@ function start() {
     db.watchMilk(({ list, pending }) => { S.milk = list; S.milkPending = pending; if (S.sheet?.kind === 'feed' && S.sheet.bottleOpen && !S.sheet.runningId && document.activeElement?.id !== 'note') { keepFeedInputs(); drawSheet(); } render(); }),
     db.watchMilkCounter(),
     db.watchFeatures(f => { gotFeatures(f); if (!S.sheet) render(); }),
-    ...FEATURES.filter(f => f.watch).map(f => f.watch()), // features that keep their own data (V2 on)
+    ...FEATURES.filter(f => f.watch).flatMap(f => [f.watch()].flat()), // features that keep their own data (V2 on)
   ];
 }
 

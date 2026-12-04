@@ -1,0 +1,224 @@
+// Illness: when the baby is unwell, one place for the temperatures taken and the medicines given.
+//
+// - An illness ("Cold", "Ear infection") is an item in the "illnesses" collection: name, symptoms (list), startDay and
+//   endDay ("YYYY-MM-DD"; endDay '' while it's still going), note, deleted. At most one is "active" (no endDay).
+// - Each temperature or medicine is a record in "entries" (type 'illness'), so it shows in Reports, Notion and the
+//   Pediatrician report: kind 'temp' (tempC, site) or 'med' (medName, dose, medId from the Medicine cabinet), and
+//   illnessId / illnessName of the illness active when it was logged ('' if none).
+//
+// Health tab: "Illness · Nothing active", or "Cold · day 2 · 38.2 °C at 14:10" with an amber "ill" badge.
+// Today: while one is active, a Daily checks card with the last temperature (amber from 38 °C).
+// Its page: the active illness on top with + Temperature / + Medicine / Better now, its records, then past ones.
+
+import * as db from '../db.js';
+import * as L from '../logic.js';
+import { S, $, esc, toast, closeSheet, drawSheet, openSheet, render, logEntry, clock, toInput, fromInput } from '../core.js';
+import { today, dayOf, dateText, daysFromNow, agoText, allOf, chips, healthRow, pageTop, delBtn } from './kit.js';
+import { items as cabinetItems, status as medStatus } from './cabinet.js';
+import { isOn } from '../features.js';
+
+export const SYMPTOMS = [['fever', 'Fever'], ['cough', 'Cough'], ['nose', 'Runny or blocked nose'], ['vomit', 'Vomiting'], ['diarrhoea', 'Diarrhoea'],
+  ['rash', 'Rash'], ['feeding', 'Not feeding well'], ['fussy', 'Fussy'], ['sleepy', 'Very sleepy']];
+export const SITES = [['armpit', 'Armpit'], ['ear', 'Ear'], ['forehead', 'Forehead'], ['rectal', 'Rectal']];
+export const FEVER_C = 38;
+const symName = k => SYMPTOMS.find(x => x[0] === k)?.[1] || k;
+const siteName = k => SITES.find(x => x[0] === k)?.[1] || '';
+
+export const illnesses = () => S.illnesses.filter(i => !i.deleted).sort((a, b) => b.startDay.localeCompare(a.startDay) || (b.createdAt || 0) - (a.createdAt || 0));
+export const active = () => illnesses().find(i => !i.endDay) || null;
+export const records = (list = S.entries) => allOf('illness', list, S.illnessRecs || []);
+export const recordsOf = (id, list) => records(list).filter(e => e.illnessId === id);
+export const lastTemp = recs => recs.find(e => e.kind === 'temp' && e.tempC != null) || null;
+export const isFever = c => c != null && c >= FEVER_C;
+export const tempText = c => `${Number(c).toFixed(1)} °C`;
+// Day 1 = the day it started.
+export const dayNum = (ill, now = Date.now()) => -daysFromNow(new Date(`${ill.startDay}T12:00`).getTime(), now) + 1;
+// Under 3 months old (or no birth date: be careful).
+export function under3Months(now = Date.now(), birth = S.baby?.birth) {
+  if (!birth) return false;
+  const d = new Date(`${birth}T00:00`); d.setMonth(d.getMonth() + 3);
+  return now < d.getTime();
+}
+// Medicine names to pick from: the cabinet (not expired), then names given before.
+const medChoices = () => [...new Set([...(isOn('cabinet') ? cabinetItems().filter(m => medStatus(m) !== 'expired').map(m => m.name) : []),
+  ...records().filter(e => e.kind === 'med').map(e => e.medName).filter(Boolean)])];
+// "Paracetamol · last given 3 h 20 min ago"
+const sinceText = t => { const m = Math.max(0, Math.round((Date.now() - t) / L.MIN)); return m < 1 ? 'just now' : m < 60 ? `${m} min ago` : `${Math.floor(m / 60)} h${m % 60 ? ` ${m % 60} min` : ''} ago`; };
+
+const recIcon = e => (e.kind === 'temp' ? '🌡️' : '💊');
+const recWhat = e => e.kind === 'temp' ? `${tempText(e.tempC)}${e.site ? ` · ${siteName(e.site)}` : ''}` : `${e.medName || 'Medicine'}${e.dose ? ` · ${e.dose}` : ''}`;
+
+// ---------- Health tab, Today ----------
+function summary(ill, list, now) {
+  const t = lastTemp(recordsOf(ill.id, list));
+  return `${ill.name} · day ${dayNum(ill, now)}${t ? ` · ${tempText(t.tempC)} at ${clock(t.start)}` : ''}`;
+}
+function card({ list, now }) {
+  const ill = active();
+  return { order: 40, html: healthRow('illness', '🤒', 'Illness', ill ? summary(ill, list, now) : 'Nothing active', { badge: ill ? '<span class="badge late">ill</span>' : '' }) };
+}
+function todayCard({ list, now }) {
+  const ill = active();
+  if (!ill) return '';
+  const t = lastTemp(recordsOf(ill.id, list)), fever = t && isFever(t.tempC);
+  return { order: 5, html: `<button class="dc illcard" data-nav="illness"><span class="dc-e">🤒</span><span class="dc-t">${esc(ill.name)}</span>
+    <span class="dc-s">Day ${dayNum(ill, now)}${t ? ` · at ${clock(t.start)}` : ''}</span>
+    <span class="dc-st ${fever ? 'fever' : 'ok'}">${t ? tempText(t.tempC) : '+ Temp'}</span></button>` };
+}
+
+// ---------- Page ----------
+function recRows(recs) {
+  return recs.map(e => `<button class="row ill-rec ${e.kind === 'temp' && isFever(e.tempC) ? 'fever' : ''}" data-illrec="${e.id}"><span class="ic">${recIcon(e)}</span>
+    <span class="main"><div class="what">${esc(recWhat(e))}</div>${e.note ? `<div class="note">${esc(e.note)}</div>` : ''}</span>
+    <span class="time">${esc(clock(e.start))}<br><small>${esc(dateText(e.start, false))}</small></span></button>`).join('');
+}
+function renderPage(app) {
+  const ill = active(), now = Date.now(), past = illnesses().filter(i => i.endDay);
+  const recs = ill ? recordsOf(ill.id) : [], t = lastTemp(recs);
+  const meds = [...new Map(recs.filter(e => e.kind === 'med').map(e => [e.medName, e])).values()]; // last dose of each medicine
+  const loose = records().filter(e => !e.illnessId).slice(0, 10);
+  app.innerHTML = `<div class="screen" style="padding-bottom:40px">${pageTop('Illness', ill ? `Day ${dayNum(ill, now)}` : 'Nothing active', ill ? '' : 'addill')}
+    ${ill ? `<div class="panel ill-active">
+        <button class="ill-head" data-illedit="${ill.id}"><b>${esc(ill.name)}</b><span>since ${esc(dateText(new Date(`${ill.startDay}T12:00`).getTime(), false))} · day ${dayNum(ill, now)}</span></button>
+        ${ill.symptoms?.length ? `<div class="ill-sym">${ill.symptoms.map(s => `<span class="tag">${esc(symName(s))}</span>`).join('')}</div>` : ''}
+        ${t ? `<div class="ill-temp ${isFever(t.tempC) ? 'fever' : ''}"><b>${tempText(t.tempC)}</b><span>${esc(agoText(t.start, now) === 'today' ? `at ${clock(t.start)}` : dateText(t.start, false))}</span></div>` : ''}
+        ${meds.map(m => `<div class="ill-med">💊 ${esc(m.medName)}${m.dose ? ` · ${esc(m.dose)}` : ''} · last given <b>${esc(sinceText(m.start))}</b></div>`).join('')}
+        ${t && isFever(t.tempC) && under3Months(now) ? `<div class="ill-warn">Under 3 months with ${FEVER_C} °C or more: call your pediatrician now.</div>` : ''}
+        <div class="btn-row ill-btns"><button class="btn" data-act="addtemp">🌡️ Temperature</button><button class="btn" data-act="addmedgiven">💊 Medicine</button></div>
+        <button class="btn wide ill-end" data-act="illend">Better now: end this illness</button>
+      </div>
+      <div class="section-label">Temperatures and medicines</div>
+      ${recRows(recs) || '<div class="empty">Nothing yet. Add a temperature or a medicine.</div>'}`
+    : `<div class="btn-row ill-btns"><button class="btn" data-act="addtemp">🌡️ Temperature</button><button class="btn" data-act="addmedgiven">💊 Medicine</button></div>
+      ${loose.length ? `<div class="section-label">Not part of an illness</div>${recRows(loose)}` : ''}`}
+    ${past.length ? `<div class="section-label">Past</div>${past.map(i => {
+      const r = recordsOf(i.id), peak = Math.max(...r.filter(e => e.kind === 'temp').map(e => e.tempC));
+      const days = Math.round((new Date(`${i.endDay}T12:00`) - new Date(`${i.startDay}T12:00`)) / L.DAY) + 1;
+      return `<button class="contact rec-row" data-illedit="${i.id}"><div class="head"><span class="name">${esc(i.name)}</span><span class="role">${esc(dateText(new Date(`${i.startDay}T12:00`).getTime()))}</span></div>
+        <div class="when">${days} day${days === 1 ? '' : 's'}${Number.isFinite(peak) ? ` · highest ${tempText(peak)}` : ''}${r.some(e => e.kind === 'med') ? ` · ${[...new Set(r.filter(e => e.kind === 'med').map(e => e.medName))].map(esc).join(', ')}` : ''}</div>
+        ${i.symptoms?.length ? `<div class="note">${esc(i.symptoms.map(symName).join(', '))}</div>` : ''}</button>`;
+    }).join('')}` : ''}
+    <p class="fine">${ill ? '' : 'When the baby is unwell, tap + Add to start an illness: the temperatures and medicines then group under it. '}A temperature of ${FEVER_C} °C or more shows amber. Under 3 months old, ${FEVER_C} °C or more means call your pediatrician straight away. Always follow their advice on medicines and doses.</p>
+  </div>`;
+}
+
+// ---------- Illness card (start / edit) ----------
+function illBody() {
+  const d = S.sheet.draft;
+  return `<div class="sheet-title"><h2>${d.isNew ? 'Start an illness' : 'Edit illness'}</h2><button class="iconbtn" data-act="close" aria-label="Close">✕</button></div>
+    <label class="field"><span>What is it?</span><input id="il-name" value="${esc(d.name)}" placeholder="e.g. Cold, Ear infection, Fever" autocomplete="off"></label>
+    <div class="flabel">Symptoms</div>${chips(SYMPTOMS, d.symptoms, 'ilsym')}
+    <div class="two"><label class="field"><span>Started</span><input type="date" id="il-start" value="${esc(d.startDay)}"></label>
+      <label class="field"><span>Ended</span><input type="date" id="il-end" value="${esc(d.endDay)}"></label></div>
+    <label class="field"><span>Note (optional)</span><textarea id="il-note" placeholder="e.g. caught it at day care">${esc(d.note)}</textarea></label>
+    <div class="btn-row">${d.isNew ? '' : delBtn('delill', S.sheet.confirmDelete)}<button class="btn primary" data-act="saveill">Save</button></div>`;
+}
+function illKeep() {
+  const d = S.sheet?.draft;
+  if (!d || !$('#il-name')) return;
+  d.name = $('#il-name').value; d.startDay = $('#il-start').value; d.endDay = $('#il-end').value; d.note = $('#il-note').value;
+}
+function illSave() {
+  illKeep();
+  const d = S.sheet.draft;
+  const fields = { name: d.name.trim() || 'Unwell', symptoms: d.symptoms, startDay: d.startDay || today(), endDay: d.endDay || '', note: d.note.trim(), deleted: false };
+  if (fields.endDay && fields.endDay < fields.startDay) return toast('It ended before it started', []);
+  if (!fields.endDay && illnesses().some(i => !i.endDay && i.id !== d.id)) return toast('Another illness is still going: end it first', []);
+  if (d.isNew) Object.assign(fields, { createdAt: Date.now(), by: S.me });
+  db.saveItem('illnesses', d.id, fields);
+  closeSheet();
+  toast(d.isNew ? `${fields.name} started` : 'Saved', []);
+}
+
+// ---------- Temperature / medicine card ----------
+function recBody() {
+  const d = S.sheet.draft, temp = d.kind === 'temp', ill = d.illnessId ? illnesses().find(i => i.id === d.illnessId) : null;
+  const names = medChoices();
+  return `<div class="sheet-title"><h2>${d.id ? 'Edit' : 'Add'} ${temp ? 'temperature' : 'medicine'}</h2><button class="iconbtn" data-act="close" aria-label="Close">✕</button></div>
+    ${ill ? `<div class="fine" style="margin-top:0">For: <b>${esc(ill.name)}</b></div>` : ''}
+    ${temp ? `<label class="field"><span>Temperature (°C)</span><input id="ir-temp" inputmode="decimal" autocomplete="off" value="${esc(d.tempC ?? '')}" placeholder="e.g. 37.8"></label>
+      <div class="flabel">Measured at</div>${chips(SITES, d.site, 'irsite')}`
+    : `<label class="field"><span>Medicine</span><input id="ir-med" value="${esc(d.medName)}" list="ir-meds" placeholder="${names.length ? 'Pick or type a name' : 'e.g. Paracetamol'}" autocomplete="off">
+        <datalist id="ir-meds">${names.map(n => `<option value="${esc(n)}">`).join('')}</datalist></label>
+      ${names.length ? chips(names.slice(0, 6).map(n => [n, n]), d.medName, 'irmed') : ''}
+      <label class="field"><span>Dose given</span><input id="ir-dose" value="${esc(d.dose)}" placeholder="e.g. 2.5 ml" autocomplete="off"></label>`}
+    <label class="field"><span>When</span><input type="datetime-local" id="ir-when" value="${esc(d.when)}"></label>
+    <label class="field"><span>Note (optional)</span><textarea id="ir-note" placeholder="${temp ? 'e.g. after the bath' : 'e.g. as the doctor said'}">${esc(d.note)}</textarea></label>
+    <div class="btn-row">${d.id ? delBtn('delillrec', S.sheet.confirmDelete) : ''}<button class="btn primary" data-act="saveillrec">Save</button></div>`;
+}
+function recKeep() {
+  const d = S.sheet?.draft;
+  if (!d || !$('#ir-when')) return;
+  if (d.kind === 'temp') d.tempC = $('#ir-temp').value; else { d.medName = $('#ir-med').value; d.dose = $('#ir-dose').value; }
+  d.when = $('#ir-when').value; d.note = $('#ir-note').value;
+}
+function recSave() {
+  recKeep();
+  const d = S.sheet.draft, start = Math.min(fromInput(d.when) || Date.now(), Date.now());
+  let more;
+  if (d.kind === 'temp') {
+    const c = Math.round(parseFloat(String(d.tempC).replace(',', '.')) * 10) / 10;
+    if (!(c >= 34 && c <= 43)) return toast('Type the temperature in °C, e.g. 37.8', []);
+    more = { kind: 'temp', tempC: c, site: d.site || '' };
+  } else {
+    const name = d.medName.trim();
+    if (!name) return toast('Add the medicine first', []);
+    const m = S.medicines.find(x => !x.deleted && x.name === name);
+    more = { kind: 'med', medName: name, dose: d.dose.trim(), medId: m?.id || '' };
+  }
+  closeSheet();
+  if (d.id) { db.saveEntry(d.id, { ...more, start, end: start, note: d.note.trim() }); return toast('Saved', []); }
+  const ill = active();
+  Object.assign(more, { illnessId: ill?.id || '', illnessName: ill?.name || '' });
+  logEntry({ type: 'illness', start, end: start, note: d.note.trim(), more },
+    { toastText: more.kind === 'temp' ? `${tempText(more.tempC)} saved` : `${more.medName} given`, extra: () => [] });
+}
+const newRec = kind => ({ kind, tempC: '', site: S.illSite || 'armpit', medName: '', dose: '', when: toInput(Date.now()), note: '', illnessId: active()?.id || '' });
+const openRec = e => openSheet('illrec', { draft: { ...e, tempC: e.tempC ?? '', site: e.site || '', medName: e.medName || '', dose: e.dose || '', when: toInput(e.start), note: e.note || '' }, confirmDelete: false });
+const openIll = i => openSheet('ill', { draft: { ...i, symptoms: [...(i.symptoms || [])], note: i.note || '', endDay: i.endDay || '' }, confirmDelete: false });
+
+export default {
+  id: 'illness', name: 'Illness', emoji: '🤒', group: 'Health', defaultOn: true,
+  about: 'When the baby is unwell: temperatures and medicines given, in one place.',
+  owns: e => e.type === 'illness',
+  filter: ['illness', '🤒 Illness', 63],
+  describe: e => ({ ic: recIcon(e), what: recWhat(e) }),
+  openRecord: e => (openRec(e), true),
+  health: card,
+  card: todayCard,
+  watch: () => [db.watchCol('illnesses', ({ list }) => { S.illnesses = list; render(); }), db.watchType('illness', ({ list }) => { S.illnessRecs = list; render(); })],
+  views: { illness: renderPage },
+  sheets: { ill: { body: illBody, keep: illKeep }, illrec: { body: recBody, keep: recKeep } },
+  actions: {
+    addill: () => openSheet('ill', { draft: { id: db.newItemId('illnesses'), isNew: true, name: '', symptoms: [], startDay: today(), endDay: '', note: '' }, confirmDelete: false }),
+    saveill: () => illSave(),
+    illend: () => {
+      const ill = active(); if (!ill) return;
+      db.saveItem('illnesses', ill.id, { endDay: today() });
+      toast(`${ill.name} ended. Hope everyone sleeps well tonight`, [{ label: 'Undo', fn: () => db.saveItem('illnesses', ill.id, { endDay: '' }) }]);
+    },
+    delill: () => {
+      if (!S.sheet.confirmDelete) { illKeep(); S.sheet.confirmDelete = true; return drawSheet(); }
+      const { id, name } = S.sheet.draft;
+      db.saveItem('illnesses', id, { deleted: true }); closeSheet();
+      toast(`${name} deleted (its temperatures and medicines stay in Reports)`, [{ label: 'Undo', fn: () => db.saveItem('illnesses', id, { deleted: false }) }]);
+    },
+    addtemp: () => openSheet('illrec', { draft: newRec('temp'), confirmDelete: false }),
+    addmedgiven: () => openSheet('illrec', { draft: newRec('med'), confirmDelete: false }),
+    saveillrec: () => recSave(),
+    delillrec: () => {
+      if (!S.sheet.confirmDelete) { recKeep(); S.sheet.confirmDelete = true; return drawSheet(); }
+      const { id } = S.sheet.draft;
+      db.saveEntry(id, { deleted: true }); closeSheet();
+      toast('Deleted', [{ label: 'Undo', fn: () => db.saveEntry(id, { deleted: false }) }]);
+    },
+  },
+  tap(ds) {
+    if (ds.ilsym) { illKeep(); const s = S.sheet.draft.symptoms; S.sheet.draft.symptoms = s.includes(ds.ilsym) ? s.filter(x => x !== ds.ilsym) : [...s, ds.ilsym]; drawSheet(); return true; }
+    if (ds.irsite) { recKeep(); S.sheet.draft.site = S.illSite = ds.irsite; drawSheet(); return true; }
+    if (ds.irmed) { recKeep(); S.sheet.draft.medName = ds.irmed; drawSheet(); return true; }
+    if (ds.illedit) { const i = illnesses().find(x => x.id === ds.illedit); if (i) openIll(i); return true; }
+    if (ds.illrec) { const e = records().find(x => x.id === ds.illrec); if (e) openRec(e); return true; }
+    return false;
+  },
+};

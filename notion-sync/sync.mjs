@@ -30,6 +30,7 @@ const DS = {
   vaccine: '42cf1d38-5f63-8117-a704-000bd1e4463e', // 💉 Vaccines: each vaccine given
   tummy: '42cf1d38-5f63-810d-b9d2-000b5246208a', // 🧸 Tummy Time: each session
   visit: '42cf1d38-5f63-813d-af39-000babd354b9', // 🩺 Doctor Visits
+  illness: '42cf1d38-5f63-8130-907a-000b5c2d6097', // 🤒 Illness
 };
 
 const sleep = ms => new Promise(r => setTimeout(r, ms));
@@ -149,6 +150,13 @@ function entryToNotion(e) {
     const kind = { checkup: 'Check-up', sick: 'Sick visit', vaccines: 'Vaccines', other: 'Other' }[e.kind];
     return { ds: DS.visit, props: { Entry: title(e.title || kind || 'Visit'), Date: date(e.start), Type: sel(kind), Doctor: txt(e.doctor),
       'Next appointment': day(e.nextDate), 'Logged by': who(e.by), Notes: txt(e.note) } };
+  }
+  if (e.type === 'illness') {
+    const temp = e.kind === 'temp', SITE = { armpit: 'Armpit', ear: 'Ear', forehead: 'Forehead', rectal: 'Rectal' };
+    return { ds: DS.illness, props: { Entry: title(temp ? `${Number(e.tempC).toFixed(1)} °C` : `${e.medName || 'Medicine'}${e.dose ? ` · ${e.dose}` : ''}`),
+      Time: date(e.start), Type: sel(temp ? 'Temperature' : 'Medicine'), Illness: txt(e.illnessName),
+      'Temperature (°C)': num(temp ? e.tempC : null), Measured: sel(temp ? SITE[e.site] : null),
+      Medicine: txt(temp ? '' : e.medName), Dose: txt(temp ? '' : e.dose), 'Logged by': who(e.by), Notes: txt(e.note) } };
   }
   if (e.type === 'tummy') {
     return { ds: DS.tummy, props: { Entry: title(`Tummy time · ${fmtDur(mins(e))}`), Start: date(e.start), End: date(e.end), Minutes: num(mins(e)),

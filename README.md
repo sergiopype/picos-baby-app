@@ -182,6 +182,12 @@ in Firebase, and in GitHub's encrypted secrets.
 - **Medicine cabinet** (🧴, Settings → Features → Health): what you keep at home for the baby (name, strength, form,
   month of expiry, note). Its page is sorted by expiry: expired ones amber, the ones expiring in the next 2 months in
   amber text. The Health row says "4 items · 1 expires in March" (or "1 expired" with a badge). Stored in `medicines`.
+- **Illness** (🤒, Settings → Features → Health): start an illness (name, symptoms, start date) when the baby is unwell,
+  then add temperatures (°C, where measured) and medicines given (picked from the Medicine cabinet, with the dose). While
+  it's active: a card first in Daily checks with the last temperature, amber from 38 °C; its page shows when each medicine
+  was last given, and for a baby under 3 months a reading of 38 °C or more says to call the pediatrician. **Better now**
+  ends it; past illnesses show days, highest temperature and medicines. Records show in Reports and go to the Notion
+  **🤒 Illness** table.
 - **Vaccines** (💉, Settings → Features → Health): the list starts empty; you add the vaccines you choose. **+ Add** offers
   the recommended ones (UAE national schedule, with the usual age; check the ages with your pediatrician) to tick, or type your
   own with an age or an exact date. Due dates come from the birth date. The Vaccines page (Health tab) shows what's to give
@@ -224,6 +230,7 @@ npm test
 - `tests/tummy.test.mjs`: Tummy Time on two phones: goal by age, minutes today, start and stop across phones, the card, its page, edit, switch.
 - `tests/visits.test.mjs`: Doctor visits on two phones: add with the doctor from Contacts, next appointment under Coming up, an old visit, edit, delete and Undo, Reports, switch.
 - `tests/cabinet.test.mjs`: Medicine cabinet on two phones: expiry maths, add, sorted by expiry with expired ones amber, Health row and badge, edit, remove and Undo, switch.
+- `tests/illness.test.mjs`: Illness on two phones: start, temperatures (amber, under-3-months warning), a medicine from the cabinet, the Today card, Reports, edit, delete and Undo, Better now, past illnesses, switch.
 - `tests/notion.test.mjs`: the Notion copy against a fake Notion that checks every property name and option against the real databases.
 
 While `projectId` in `app/config.js` is `REPLACE_ME` (or the URL has `?emu=1`), the app uses the local test database.
