@@ -114,8 +114,8 @@ function card({ list, now }) {
   else if (next) sub = `${given} given · next ${relDays(next.days)}`;
   else if (todo.length) sub = `${given} given · ${todo.length} to give`;
   const badge = late ? '<span class="badge late">overdue</span>' : next?.status === 'soon' ? '<span class="badge soon">soon</span>' : '';
-  return `<button class="li vacline ${late ? 'late' : ''}" data-nav="vaccines"><span class="ic">💉</span><span class="m"><b>Vaccines</b>
-    <small>${esc(sub)}</small></span>${badge}<span class="chev">›</span></button>`;
+  return { order: 30, html: `<button class="li vacline ${late ? 'late' : ''}" data-nav="vaccines"><span class="ic">💉</span><span class="m"><b>Vaccines</b>
+    <small>${esc(sub)}</small></span>${badge}<span class="chev">›</span></button>` };
 }
 
 // ---------- Today: Coming up ----------
@@ -129,7 +129,7 @@ function soon({ list, now }) {
     const ages = new Set(rs.map(x => x.date ? null : x.ageM));
     const title = rs.length > 1 && ages.size === 1 && !ages.has(null) ? `${ageLabel(r.ageM).replace(' months', '-month').replace('At birth', 'Birth')} vaccines` : rs.map(x => x.name).join(', ');
     const when = late ? `overdue · was due ${dateText(r.due, false)}` : `${relDays(r.days)} · ${dateText(r.due, false)}`;
-    return { order: i, html: `<button class="remind ${late ? 'late' : ''}" data-nav="vaccines"><span class="ic">💉</span><span class="m"><b>${esc(title)}</b>
+    return { order: r.due, html: `<button class="remind ${late ? 'late' : ''}" data-nav="vaccines"><span class="ic">💉</span><span class="m"><b>${esc(title)}</b>
       <small>${esc(when)}${rs.length > 1 ? ` · ${rs.length} vaccines` : ''}</small></span><span class="chev">›</span></button>` };
   });
 }

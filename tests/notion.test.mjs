@@ -17,6 +17,7 @@ const SCHEMA = { // property names and options from Sergio's Notion databases
     Sound: ['Silence', 'White noise', 'Music'], 'Night light': 0, 'Room temp (°C)': 0 },
   '42af1d38-5f63-817d-b194-000b27cc41c7': { Entry: 0, Time: 0, Supplement: 0, Dose: 0, 'Logged by': ['Sergio', 'Ana Rita'], Notes: 0 },
   '42cf1d38-5f63-81ea-b8c4-000b8838807d': { Entry: 0, Time: 0, Care: ['Bath', 'Massage', 'Nails'], 'Logged by': ['Sergio', 'Ana Rita'], Notes: 0 },
+  '42cf1d38-5f63-813d-af39-000babd354b9': { Entry: 0, Date: 0, Type: ['Check-up', 'Sick visit', 'Vaccines', 'Other'], Doctor: 0, 'Next appointment': 0, 'Logged by': ['Sergio', 'Ana Rita'], Notes: 0 },
   '42cf1d38-5f63-810d-b9d2-000b5246208a': { Entry: 0, Start: 0, End: 0, Minutes: 0, 'Logged by': ['Sergio', 'Ana Rita'], Notes: 0 },
   '42cf1d38-5f63-8117-a704-000bd1e4463e': { Entry: 0, Date: 0, Vaccine: 0, Place: ['Clinic', 'Home'], 'Logged by': ['Sergio', 'Ana Rita'], Notes: 0 },
   '42af1d38-5f63-819e-b20d-000be82bc619': { Entry: 0, Date: 0, 'Weight (kg)': 0, 'Length (cm)': 0, 'Head (cm)': 0, Place: ['Clinic', 'Home'], 'Logged by': ['Sergio', 'Ana Rita'], Notes: 0 },
@@ -126,8 +127,12 @@ await put('entries', 'c1', { type: 'care', kind: 'nails', start: now, end: now, 
 await put('entries', 'x1', { type: 'vaccine', vacId: 'vac1', name: 'BCG (tuberculosis)', place: 'clinic', start: now, end: now, by: 'Sergio', note: 'Left arm' }); // Vaccines (V2)
 await put('entries', 't1', { type: 'tummy', start: now - 6 * 60e3, end: now, by: 'Ana Rita', note: '' }); // Tummy Time (V2)
 await put('entries', 't2', { type: 'tummy', start: now, end: null, by: 'Ana Rita', note: '' }); // still running: not copied yet
+await put('entries', 'dv1', { type: 'visit', kind: 'checkup', title: '1-month check-up', doctor: 'Dr. Example', nextDate: '2027-01-05', nextTime: '10:30', start: now, end: now, by: 'Sergio', note: 'All good' }); // Doctor visits (V2)
 console.log((await run()).trim().replace(/^/gm, '     '));
-check(Object.keys(pages).length === 21, 'Stopped feed and bottle get copied, the supplement dose, the growth measurement, the nail trim, the vaccine and the finished tummy time');
+check(Object.keys(pages).length === 22, 'Stopped feed and bottle get copied, the supplement dose, the growth measurement, the nail trim, the vaccine, the finished tummy time and the visit');
+const dv = Object.values(pages).find(p => p.ds === '42cf1d38-5f63-813d-af39-000babd354b9')?.props;
+check(dv?.Entry.title[0].text.content === '1-month check-up' && dv.Type.select.name === 'Check-up' && dv.Doctor.rich_text[0].text.content === 'Dr. Example'
+  && dv['Next appointment'].date.start === '2027-01-05' && dv.Notes.rich_text[0].text.content === 'All good', 'Doctor visit goes to its table (title, type, doctor, next appointment, note)');
 const t1 = Object.values(pages).find(p => p.ds === '42cf1d38-5f63-810d-b9d2-000b5246208a')?.props;
 check(t1?.Entry.title[0].text.content === 'Tummy time · 6 min' && t1.Minutes.number === 6 && t1.Start.date && t1.End.date && t1['Logged by'].select.name === 'Ana Rita',
   'Tummy time goes to its own table (minutes, start, end, who); a running one waits');

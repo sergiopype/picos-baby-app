@@ -192,7 +192,7 @@ export default {
       if ($('#ed-place')) x.place = $('#ed-place').value;
     },
   }),
-  health: card, // its line on the Health tab
+  health: ctx => ({ order: 10, html: card(ctx) }), // its line on the Health tab (first, like the mockup)
   watch: () => db.watchGrowth(({ list }) => { S.growth = list; render(); }),
   views: { growth: renderPage },
   sheets: { growthadd: { body: addBody, keep: keepAdd } },

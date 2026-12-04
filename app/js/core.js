@@ -27,6 +27,7 @@ export const S = {
   care: [], // every bath, massage and nail trim ever (Baby care features)
   vaccines: [], // the vaccines the parents chose (Vaccines feature)
   vacDoses: [], // every vaccine given, ever (Vaccines feature)
+  visits: [], // every doctor visit ever (Doctor visits feature)
   features: null, // the on/off switches, see features.js
   view: 'home',
   sheet: null, // { kind, ...data } while a sheet is open
@@ -120,6 +121,7 @@ export function logEntry(fields, { toastText, undo = true, extra = [] } = {}) {
   if (e.type === 'supplement') { e.end = e.start; Object.assign(e, { supId: fields.supId ?? null, name: fields.name ?? '', dose: fields.dose ?? '' }); }
   if (e.type === 'vaccine') { e.end = e.start; Object.assign(e, { vacId: fields.vacId ?? null, name: fields.name ?? '', place: fields.place ?? null }); }
   if (e.type === 'growth') { e.end = e.start; Object.assign(e, { weightG: fields.weightG ?? null, lengthCm: fields.lengthCm ?? null, headCm: fields.headCm ?? null, place: fields.place ?? null }); }
+  if (fields.more) Object.assign(e, fields.more); // a feature's own fields (Doctor visits, Illness, Milestones…)
   db.saveEntry(id, e);
   if (e.uses?.length) for (const u of e.uses) db.adjustMilk(u.id, -u.ml);
   buzz();

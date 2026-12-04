@@ -29,6 +29,7 @@ const DS = {
   care: '42cf1d38-5f63-81ea-b8c4-000b8838807d', // 🛁 Baby care: bath, massage, nails
   vaccine: '42cf1d38-5f63-8117-a704-000bd1e4463e', // 💉 Vaccines: each vaccine given
   tummy: '42cf1d38-5f63-810d-b9d2-000b5246208a', // 🧸 Tummy Time: each session
+  visit: '42cf1d38-5f63-813d-af39-000babd354b9', // 🩺 Doctor Visits
 };
 
 const sleep = ms => new Promise(r => setTimeout(r, ms));
@@ -84,6 +85,7 @@ const title = s => ({ title: [{ text: { content: s } }] });
 const sel = s => ({ select: s ? { name: s } : null });
 const num = n => ({ number: n ?? null });
 const date = ms => ({ date: ms ? { start: new Date(ms).toISOString() } : null });
+const day = ymd => ({ date: ymd ? { start: ymd } : null }); // a calendar day, "2027-01-05"
 const who = by => sel(by === 'Sergio' || by === 'Ana Rita' ? by : null);
 const mins = e => Math.round((e.end - e.start) / 60000);
 const fmtDur = m => (m >= 60 ? `${Math.floor(m / 60)} h ${String(m % 60).padStart(2, '0')}` : `${m} min`);
@@ -142,6 +144,11 @@ function entryToNotion(e) {
     return { ds: DS.growth, props: { Entry: title(parts.join(' · ') || 'Growth'), Date: date(e.start),
       'Weight (kg)': num(e.weightG != null ? e.weightG / 1000 : null), 'Length (cm)': num(e.lengthCm), 'Head (cm)': num(e.headCm),
       Place: sel({ clinic: 'Clinic', home: 'Home' }[e.place]), 'Logged by': who(e.by), Notes: txt(e.note) } };
+  }
+  if (e.type === 'visit') {
+    const kind = { checkup: 'Check-up', sick: 'Sick visit', vaccines: 'Vaccines', other: 'Other' }[e.kind];
+    return { ds: DS.visit, props: { Entry: title(e.title || kind || 'Visit'), Date: date(e.start), Type: sel(kind), Doctor: txt(e.doctor),
+      'Next appointment': day(e.nextDate), 'Logged by': who(e.by), Notes: txt(e.note) } };
   }
   if (e.type === 'tummy') {
     return { ds: DS.tummy, props: { Entry: title(`Tummy time · ${fmtDur(mins(e))}`), Start: date(e.start), End: date(e.end), Minutes: num(mins(e)),

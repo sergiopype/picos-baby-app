@@ -175,6 +175,10 @@ in Firebase, and in GitHub's encrypted secrets.
   Tap it to start (both phones see the timer), tap again to stop. The daily goal follows the baby's age (10 min in the first
   month, 20 min at 1–2 months, then 30 min, from AAP and WHO guidance) or your own on its page; the card turns green when it's
   reached. Sessions show in Reports and go to the Notion **🧸 Tummy Time** table.
+- **Doctor visits** (🩺, Settings → Features → Health): add each check-up or doctor's visit with the date, type (Check-up,
+  Sick visit, Vaccines, Other), a title, the doctor (from Contacts or typed), what the doctor said and the next appointment.
+  The next appointment shows under **Coming up** on Today and on top of the Health tab from 14 days before. Visits show in
+  Reports and go to the Notion **🩺 Doctor Visits** table.
 - **Vaccines** (💉, Settings → Features → Health): the list starts empty; you add the vaccines you choose. **+ Add** offers
   the recommended ones (UAE national schedule, with the usual age; check the ages with your pediatrician) to tick, or type your
   own with an age or an exact date. Due dates come from the birth date. The Vaccines page (Health tab) shows what's to give
@@ -215,6 +219,7 @@ npm test
 - `tests/stats.test.mjs`: Stats & Trends: the day totals and averages, the card on Reports, switching Feeds / Sleep / Wet diapers, tapping a bar, switches.
 - `tests/vaccines.test.mjs`: Vaccines on two phones: due dates, empty start, add suggested and own, Coming up, mark given, an old dose, edit, remove and Undo, Reports, switch.
 - `tests/tummy.test.mjs`: Tummy Time on two phones: goal by age, minutes today, start and stop across phones, the card, its page, edit, switch.
+- `tests/visits.test.mjs`: Doctor visits on two phones: add with the doctor from Contacts, next appointment under Coming up, an old visit, edit, delete and Undo, Reports, switch.
 - `tests/notion.test.mjs`: the Notion copy against a fake Notion that checks every property name and option against the real databases.
 
 While `projectId` in `app/config.js` is `REPLACE_ME` (or the URL has `?emu=1`), the app uses the local test database.

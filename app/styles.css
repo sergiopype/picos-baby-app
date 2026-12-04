@@ -622,3 +622,11 @@ body.toast-on #sheet { padding-bottom: calc(96px + env(safe-area-inset-bottom));
 .badge { font-size: 12px; font-weight: 800; border-radius: 999px; padding: 3px 10px; flex: none; }
 .badge.soon, .badge.late { background: var(--warn); color: #fff; }
 .reports-screen .panel.stats { margin-bottom: 12px; }
+
+/* ---------- Health feature pages (Doctor visits, Illness, Cabinet, Milestones, Allergies) ---------- */
+.rec-row { display: block; width: 100%; text-align: left; font: inherit; color: inherit; }
+.rec-row .when { margin: 4px 0 0; color: var(--muted); font-size: 15px; }
+.rec-row .when.small { font-size: 14px; }
+.rec-row .note { margin-top: 6px; font-size: 15px; white-space: pre-wrap; }
+.two { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.list .li .m small { overflow: hidden; text-overflow: ellipsis; }
