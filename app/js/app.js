@@ -6,7 +6,7 @@ import * as db from './db.js';
 import * as L from './logic.js';
 import {
   S, store, $, esc, hooks, render, drawSheet, openSheet, closeSheet, toast, hideToast, toastAutoHide, stopToastTimer,
-  toastActions, all, syncBadge, dur, clockTimer, ago, clock, toInput, fromInput, dayLabel, whoTag, returnMilk, retakeMilk,
+  toastActions, all, syncBadge, dur, clockTimer, ago, clock, toInput, fromInput, dayLabel, shortDate, whoTag, returnMilk, retakeMilk,
   readNote, PEOPLE, WINDOW_DAYS, APP_VERSION,
 } from './core.js';
 import {
@@ -162,14 +162,15 @@ hooks.openEdit = openEdit;
 
 // ---------- Activity ----------
 // Every record of the switched-on features, grouped by day, with filters. Tap a record to edit it.
-const afDefaults = () => ({ types: [], when: '7d', who: 'any', order: 'new', open: false });
+const afDefaults = () => ({ types: [], when: '7d', who: 'any', order: 'new', open: false, day: null }); // day: a bar tapped in Stats & Trends
 const AF_WHEN = [['today', 'Today'], ['24h', 'Last 24 h'], ['7d', '7 days'], ['all', 'All']];
 const AF_WHO = [['any', 'Anyone'], ...PEOPLE.map(p => [p, p])];
 const AF_ORDER = [['new', 'Newest first'], ['old', 'Oldest first']];
-const afActive = f => { const d = afDefaults(); return f.types.length > 0 || f.when !== d.when || f.who !== d.who || f.order !== d.order; };
+const afActive = f => { const d = afDefaults(); return f.types.length > 0 || !!f.day || f.when !== d.when || f.who !== d.who || f.order !== d.order; };
 function afFilter(list, f, now = Date.now()) {
-  const from = { today: L.startOfDay(now), '24h': now - L.DAY, '7d': L.startOfDay(now) - 6 * L.DAY, all: -Infinity }[f.when];
-  const out = list.filter(e => e.start >= from && (!f.types.length || f.types.includes(ownerOf(e)?.filter?.[0])) && (f.who === 'any' || e.by === f.who));
+  const from = f.day || { today: L.startOfDay(now), '24h': now - L.DAY, '7d': L.startOfDay(now) - 6 * L.DAY, all: -Infinity }[f.when];
+  const to = f.day ? L.nextDay(f.day) : Infinity;
+  const out = list.filter(e => e.start >= from && e.start < to && (!f.types.length || f.types.includes(ownerOf(e)?.filter?.[0])) && (f.who === 'any' || e.by === f.who));
   return out.sort((a, b) => (f.order === 'old' ? a.start - b.start : b.start - a.start));
 }
 function recordRows(list) {
@@ -204,7 +205,9 @@ function renderActivity(app, tab = false) {
       <div class="sub">${list.length} record${list.length === 1 ? '' : 's'} ${syncBadge()}</div></div>
       ${on ? '<button class="fclear" data-act="fclear">Clear</button>' : ''}
       <button class="filterbtn ${f.open ? 'open' : ''}" data-act="filters" aria-expanded="${f.open}">Filter${on ? '<span class="fdot"></span>' : ''}</button></div>
+    ${tab ? collect('report', ctxNow()) : ''}
     ${panel}
+    ${f.day ? `<div class="dayfilter"><span>Only <b>${esc(shortDate(f.day))}</b></span><button class="chip" data-sday-clear="">Show all days ✕</button></div>` : ''}
     ${body}
     ${f.when === 'all' ? '<button class="more" data-act="older">Show earlier days</button>' : ''}
   </div>${tab ? dock(ctxNow()) : ''}`;

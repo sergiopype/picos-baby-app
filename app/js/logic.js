@@ -84,30 +84,48 @@ function overlap(a0, a1, b0, b1) {
   return Math.max(0, Math.min(a1, b1) - Math.max(a0, b0));
 }
 
-export function todayTotals(list, now = Date.now()) {
-  const from = startOfDay(now);
+// Totals for one day: feeding sessions, bottle/pump ml, breast minutes, wet/dirty diapers and sleep.
+// Records count on the day they start; sleep counts the part that falls inside the day (up to now).
+export function dayTotals(list, from, to, now = Date.now()) {
   const t = { feeds: 0, bottleMl: 0, pumpMl: 0, breastMin: 0, wet: 0, dirty: 0, sleepMs: 0 };
+  const inDay = e => e.start >= from && e.start < to;
   // Count feeding sessions, not individual sides.
-  const feeds = list.filter(e => isBabyFeed(e) && e.start >= from).sort((a, b) => a.start - b.start);
+  const feeds = list.filter(e => isBabyFeed(e) && inDay(e)).sort((a, b) => a.start - b.start);
   let lastEnd = -Infinity;
   for (const f of feeds) {
     if (f.start - lastEnd > SESSION_GAP) t.feeds++;
     lastEnd = Math.max(lastEnd, f.end ?? f.start);
   }
   for (const e of list) {
-    if (e.type === 'feed' && e.start >= from) {
+    if (e.type === 'feed' && inDay(e)) {
       if (e.kind === 'bottle') t.bottleMl += e.ml || 0;
       if (e.kind === 'pump') t.pumpMl += e.ml || 0; // pumps logged before Pump had its own button
       if (isBreast(e)) t.breastMin += Math.round(((e.end ?? now) - e.start) / MIN);
     }
-    if (e.type === 'pump' && e.start >= from) t.pumpMl += e.ml || 0;
-    if (e.type === 'diaper' && e.start >= from) {
+    if (e.type === 'pump' && inDay(e)) t.pumpMl += e.ml || 0;
+    if (e.type === 'diaper' && inDay(e)) {
       if (e.kind === 'wet' || e.kind === 'both') t.wet++;
       if (e.kind === 'dirty' || e.kind === 'both') t.dirty++;
     }
-    if (e.type === 'sleep') t.sleepMs += overlap(e.start, e.end ?? now, from, now);
+    if (e.type === 'sleep') t.sleepMs += overlap(e.start, e.end ?? now, from, Math.min(to, now));
   }
   return t;
+}
+
+// The start of the day after the one that starts at "from" (a day can be 23 or 25 hours with summer time).
+export const nextDay = from => startOfDay(from + DAY + 2 * HOUR);
+
+export const todayTotals = (list, now = Date.now()) => { const from = startOfDay(now); return dayTotals(list, from, nextDay(from), now); };
+
+// The last "n" days, oldest first, today last: [{ start, totals, today }].
+export function lastDays(list, n = 7, now = Date.now()) {
+  const out = [];
+  let from = startOfDay(now);
+  for (let i = 0; i < n; i++) {
+    out.unshift({ start: from, totals: dayTotals(list, from, nextDay(from), now), today: i === 0 });
+    from = startOfDay(from - 2 * HOUR);
+  }
+  return out;
 }
 
 // ---------- Sleep details ----------

@@ -13,7 +13,8 @@
     "test:supplement": "node tests/supplement.test.mjs",
     "test:growth": "node tests/growth.test.mjs",
     "test:care": "node tests/care.test.mjs",
-    "test": "node tests/logic.test.mjs && node tests/sync.test.mjs && node tests/app.test.mjs && node tests/features.test.mjs && node tests/supplement.test.mjs && node tests/growth.test.mjs && node tests/care.test.mjs && node tests/notion.test.mjs"
+    "test:stats": "node tests/stats.test.mjs",
+    "test": "node tests/logic.test.mjs && node tests/sync.test.mjs && node tests/app.test.mjs && node tests/features.test.mjs && node tests/supplement.test.mjs && node tests/growth.test.mjs && node tests/care.test.mjs && node tests/stats.test.mjs && node tests/notion.test.mjs"
   },
   "keywords": [],
   "author": "",
