@@ -574,3 +574,27 @@ body.toast-on #sheet { padding-bottom: calc(96px + env(safe-area-inset-bottom));
 .st-avg.on b { color: var(--c); }
 .st-note { margin: 8px 0 0; font-size: 13px; text-align: center; }
 .dayfilter { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin: 0 0 10px; font-size: 15px; }
+
+/* ---------- Vaccines ---------- */
+.timeline-chips.wrap { flex-wrap: wrap; overflow: visible; }
+.vs-age { font-size: 13px; font-weight: 700; color: var(--muted); margin: 12px 0 6px; }
+.vs-list { display: flex; flex-direction: column; gap: 6px; }
+.vs { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 48px; padding: 8px 12px; border-radius: 12px; background: var(--card); text-align: left; border: 2px solid transparent; }
+.vs.on { border-color: var(--text); background: var(--card-2); }
+.vs.added { opacity: .6; }
+.vs-box { width: 24px; height: 24px; border-radius: 7px; border: 2px solid var(--line); display: grid; place-items: center; font-weight: 800; flex: none; }
+.vs.on .vs-box, .vs.added .vs-box { background: var(--text); border-color: var(--text); color: var(--bg); }
+.vs-t { display: flex; flex-direction: column; min-width: 0; }
+.vs-t b { font-size: 15px; }
+.vs-t small { font-size: 13px; color: var(--muted); }
+.sticky-save { position: sticky; bottom: 0; padding: 10px 0 4px; background: linear-gradient(transparent, var(--bg) 30%); }
+.sticky-save .btn { flex: 1; }
+.vac-row .when { margin: 6px 0 10px; }
+.vac-row.overdue { box-shadow: inset 4px 0 0 var(--warn); }
+.vac-row.overdue .when { color: var(--warn); font-weight: 700; }
+.vac-row.soon .when { font-weight: 700; }
+.vac-row.given .when { color: var(--muted); }
+.vac-row .actions .give { background: var(--text); color: var(--bg); }
+.vac-row .note { font-size: 14px; color: var(--muted); margin: -4px 0 10px; }
+.li.late small { color: var(--warn); font-weight: 700; }
+.list.soon { margin-bottom: 12px; }

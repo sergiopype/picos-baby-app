@@ -27,6 +27,7 @@ const DS = {
   supplement: '42af1d38-5f63-817d-b194-000b27cc41c7',
   growth: '42af1d38-5f63-819e-b20d-000be82bc619',
   care: '42cf1d38-5f63-81ea-b8c4-000b8838807d', // 🛁 Baby care: bath, massage, nails
+  vaccine: '42cf1d38-5f63-8117-a704-000bd1e4463e', // 💉 Vaccines: each vaccine given
 };
 
 const sleep = ms => new Promise(r => setTimeout(r, ms));
@@ -139,6 +140,10 @@ function entryToNotion(e) {
     const parts = [e.weightG != null && `${(e.weightG / 1000).toFixed(2)} kg`, e.lengthCm != null && `${e.lengthCm} cm`, e.headCm != null && `head ${e.headCm} cm`].filter(Boolean);
     return { ds: DS.growth, props: { Entry: title(parts.join(' · ') || 'Growth'), Date: date(e.start),
       'Weight (kg)': num(e.weightG != null ? e.weightG / 1000 : null), 'Length (cm)': num(e.lengthCm), 'Head (cm)': num(e.headCm),
+      Place: sel({ clinic: 'Clinic', home: 'Home' }[e.place]), 'Logged by': who(e.by), Notes: txt(e.note) } };
+  }
+  if (e.type === 'vaccine') {
+    return { ds: DS.vaccine, props: { Entry: title(`${e.name || 'Vaccine'} given`), Date: date(e.start), Vaccine: txt(e.name),
       Place: sel({ clinic: 'Clinic', home: 'Home' }[e.place]), 'Logged by': who(e.by), Notes: txt(e.note) } };
   }
   if (e.type === 'care') {

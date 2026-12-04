@@ -16,6 +16,7 @@
 //   care(ctx)                      its cell in the Baby care row on Today (Bath, Massage, Nails)
 //   settings()                     its own settings (HTML) on its page: Settings → tap the feature's name
 //   health(ctx)                    its card on the Health tab (the tab only shows when one is on)
+//   soon(ctx)                      its lines under "Coming up" on Today (Vaccines due soon)
 //   report(ctx)                    its card at the top of the Reports tab (Stats & Trends)
 //   button(ctx)                    its big button in the bottom bar (above the tabs)
 //   nav                            its row on the More tab: { view, icon, label }
@@ -48,9 +49,10 @@ import supplement from './features/supplement.js';
 import growth from './features/growth.js';
 import { bath, massage, nails } from './features/care.js';
 import stats from './features/stats.js';
+import vaccines from './features/vaccines.js';
 
 // Order here = order in Settings. To add a feature: write features/<name>.js and add it to this list.
-export const FEATURES = [breast, bottle, pumping, milkStock, sleep, diaper, contacts, supplement, growth, bath, massage, nails, stats];
+export const FEATURES = [breast, bottle, pumping, milkStock, sleep, diaper, contacts, supplement, growth, vaccines, bath, massage, nails, stats];
 
 export const GROUPS = ['Activities', 'Baby care', 'Health', 'Reports', 'Tools'];
 

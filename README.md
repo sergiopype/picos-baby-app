@@ -171,6 +171,11 @@ in Firebase, and in GitHub's encrypted secrets.
   also changes the time). A cell turns amber with "due" once its gap has passed: Bath every 2 days, Massage every day,
   Nails every 3 days by default (AAP guidance), shared by both phones. Records show in Reports and go to the Notion
   **🛁 Baby care** table.
+- **Vaccines** (💉, Settings → Features → Health): the list starts empty; you add the vaccines you choose. **+ Add** offers
+  the recommended ones (UAE national schedule, with the usual age; check the ages with your pediatrician) to tick, or type your
+  own with an age or an exact date. Due dates come from the birth date. The Vaccines page (Health tab) shows what's to give
+  (overdue in amber) and what's given; **Mark given** saves the date, Clinic or Home and a note. Vaccines due in the next 14 days
+  or overdue show under **Coming up** on Today. Given doses show in Reports and go to the Notion **💉 Vaccines** table.
 - **Stats & Trends** (📈, Settings → Features → Reports): a "Last 7 days" card at the top of the Reports tab. One bar per day
   (today last and lighter, because it isn't over) for **Feeds** (feeding sessions), **Sleep** (hours; a night is split at
   midnight) or **Wet diapers**; the buttons above switch between them. Underneath: the average per day for each, from finished
@@ -204,6 +209,7 @@ npm test
 - `tests/growth.test.mjs`: Growth on two phones: number reading, a measurement older than the live week, change since last time, page, edit, delete, switch off.
 - `tests/care.test.mjs`: Baby care on two phones: the Today row, one-tap log and Undo, due after the gap, an old bath outside the live week, the feature page and its gap (shared), Reports chip and edit, switches.
 - `tests/stats.test.mjs`: Stats & Trends: the day totals and averages, the card on Reports, switching Feeds / Sleep / Wet diapers, tapping a bar, switches.
+- `tests/vaccines.test.mjs`: Vaccines on two phones: due dates, empty start, add suggested and own, Coming up, mark given, an old dose, edit, remove and Undo, Reports, switch.
 - `tests/notion.test.mjs`: the Notion copy against a fake Notion that checks every property name and option against the real databases.
 
 While `projectId` in `app/config.js` is `REPLACE_ME` (or the URL has `?emu=1`), the app uses the local test database.
