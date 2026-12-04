@@ -80,11 +80,11 @@ check(await until(async () => (await A.locator('.gr-row').first().textContent())
 await toHome(A);
 
 // Activity: today's measurement (the 7-day default) with a 📏 chip.
-await A.click('[data-tab="reports"]'); await A.locator('.activity-screen').waitFor();
+await A.click('[data-tab="reports"]'); await A.click('[data-nav="activity"]'); await A.locator('.activity-screen').waitFor();
 check((await A.locator('.row .ic').allTextContents()).filter(x => x === '📏').length === 1, 'Activity shows the measurement from this week');
 await A.click('[data-act="filters"]');
 check(await visible(A, '[data-ftype="growth"]'), 'Activity filter has a 📏 Growth chip');
-await A.click('[data-tab="health"]');
+await toHealth(A);
 
 // Delete the newest: home falls back to the older one.
 await A.click('.growline'); await A.locator('.gr-row').first().click();
@@ -95,8 +95,10 @@ check(await until(async () => (await text(A, '.growline')).includes('3.90 kg') &
 // Switch off: card gone, V1 home layout.
 await A.click('[data-tab="more"]'); await A.click('[data-nav="settings"]'); await A.click('[data-feat="growth"]'); await toHome(A);
 check(!(await visible(A, '.growline')) && await visible(A, '[data-tab="health"]'), 'Growth off: no Growth card (Health stays for Vaccines)');
-await A.click('[data-tab="more"]'); await A.click('[data-nav="settings"]'); await A.click('[data-feat="vaccines"]'); await toHome(A);
-check(!(await visible(A, '[data-tab="health"]')), 'Growth and Vaccines off: no Health tab (nothing in it)');
+// Every Health feature off: the Health tab goes (nothing in it).
+await A.evaluate(async () => { const F = await import('./js/features.js'); for (const f of F.FEATURES) if (f.group === 'Health' && F.isOn(f.id) && f.health) F.setOn(f.id, false); });
+await A.click('[data-tab="more"]'); await toHome(A);
+check(!(await visible(A, '[data-tab="health"]')), 'Every Health feature off: no Health tab (nothing in it)');
 check(await A.locator('.now > .tile').count() === 4 && await A.locator('.bar .act').count() === 4, 'Growth off: Today layout unchanged');
 
 console.log(fails ? `\n${fails} FAILED` : '\nALL GROWTH TESTS PASSED');

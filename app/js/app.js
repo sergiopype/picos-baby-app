@@ -7,7 +7,7 @@ import * as L from './logic.js';
 import {
   S, store, $, esc, hooks, render, drawSheet, openSheet, closeSheet, toast, hideToast, toastAutoHide, stopToastTimer,
   toastActions, all, syncBadge, dur, clockTimer, ago, clock, toInput, fromInput, dayLabel, shortDate, whoTag, returnMilk, retakeMilk,
-  readNote, PEOPLE, WINDOW_DAYS, APP_VERSION,
+  readNote, PEOPLE, WINDOW_DAYS, APP_VERSION, navRow,
 } from './core.js';
 import {
   FEATURES, GROUPS, isOn, active, setOn, gotFeatures, ownerOf, shownRecords, sheetDef, viewDef, actionFn, collect,
@@ -56,7 +56,7 @@ function start() {
     db.watchMilk(({ list, pending }) => { S.milk = list; S.milkPending = pending; if (S.sheet?.kind === 'feed' && S.sheet.bottleOpen && !S.sheet.runningId && document.activeElement?.id !== 'note') { keepFeedInputs(); drawSheet(); } render(); }),
     db.watchMilkCounter(),
     db.watchFeatures(f => { gotFeatures(f); if (!S.sheet) render(); }),
-    ...FEATURES.filter(f => f.watch).map(f => f.watch()), // features that keep their own data (V2 on)
+    ...FEATURES.filter(f => f.watch).flatMap(f => [f.watch()].flat()), // features that keep their own data (V2 on)
   ];
 }
 
@@ -75,7 +75,7 @@ hooks.render = function renderApp() {
   document.documentElement.classList.remove('home-fixed');
   if (!S.fid || !S.me) return renderSetup(app);
   if (isTab(S.view) && !tabShown(S.view)) S.view = S.tab = 'home';
-  if (S.view === 'reports') return renderActivity(app, true);
+  if (S.view === 'reports') return renderReports(app);
   if (S.view === 'health') return renderHealth(app);
   if (S.view === 'more') return renderMore(app);
   if (S.view === 'activity') return renderActivity(app);
@@ -107,30 +107,44 @@ function renderHome(app) {
   const cards = collect('card', ctx), care = collect('care', ctx), soon = collect('soon', ctx);
   app.innerHTML = `<div class="screen tab-screen">
     <div class="topbar"><div class="grow"><h1>${esc(S.baby?.name || 'Baby')}</h1>
-      <div class="sub">${syncBadge()}${S.baby?.birth ? `<span>· ${esc(babyAge(S.baby.birth))}</span>` : ''}</div></div></div>
+      <div class="sub">${syncBadge()}${S.baby?.birth ? `<span>· ${esc(babyAge(S.baby.birth))}</span>` : ''}</div></div>
+      <button class="iconbtn" data-nav="activity" aria-label="Activity detail">📋</button></div>
     <div class="section-label">Handoff</div>
     <div class="now handoff">${collect('tile', ctx)}${today}</div>
     ${cards ? `<div class="section-label">Daily checks</div><div class="daily">${cards}</div>` : ''}
     ${care ? `<div class="section-label">Baby care <span class="sl-hint">tap to log</span></div><div class="weekly">${care}</div>` : ''}
-    ${soon ? `<div class="section-label">Coming up</div><div class="list soon">${soon}</div>` : ''}
+    ${soon ? `<div class="section-label">Coming up</div><div class="reminds">${soon}</div>` : ''}
   </div>
   ${dock(ctx)}`;
 }
 
-// Health = records for the doctor. Each health feature gives its line (Growth for now).
+// Health = records for the doctor. On top, what's coming up (the next vaccines, like on Today); then each
+// health feature's line, in the mockup's order.
 function renderHealth(app) {
-  const ctx = ctxNow();
+  const ctx = ctxNow(), soon = collect('soon', ctx);
   app.innerHTML = `<div class="screen tab-screen">
     <div class="topbar"><div class="grow"><h1>Health</h1><div class="sub">Records for the pediatrician</div></div></div>
+    ${soon ? `<div class="reminds">${soon}</div>` : ''}
     <div class="list">${collect('health', ctx)}</div>
+  </div>
+  ${dock(ctx)}`;
+}
+
+// Reports = the "Last 7 days" card (Stats & Trends), then rows to the reports: Activity detail (every record,
+// with filters) and each feature's report (Pediatrician report, Milestone report).
+function renderReports(app) {
+  const ctx = ctxNow();
+  app.innerHTML = `<div class="screen tab-screen reports-screen">
+    <div class="topbar"><div class="grow"><h1>Reports</h1><div class="sub">Use the data to adjust routines</div></div></div>
+    ${collect('report', ctx)}
+    <div class="list">${navRow('activity', '📋', 'Activity detail', 'Every log, filter by type or person')}${collect('reportrow', ctx)}</div>
   </div>
   ${dock(ctx)}`;
 }
 
 // More = the pages that aren't used every day: features' own pages (Contacts) and Settings.
 function renderMore(app) {
-  const row = (nav, icon, title, note) => `<button class="li" data-nav="${nav}"><span class="ic">${icon}</span>
-      <span class="m"><b>${esc(title)}</b><small>${esc(note)}</small></span><span class="chev">›</span></button>`;
+  const row = navRow;
   const pages = active().filter(f => f.nav).map(f => row(f.nav.view, f.nav.icon, f.nav.label, f.about || ''));
   app.innerHTML = `<div class="screen tab-screen">
     <div class="topbar"><div class="grow"><h1>More</h1><div class="sub">Setup and people</div></div></div>
@@ -206,7 +220,6 @@ function renderActivity(app, tab = false) {
       <div class="sub">${list.length} record${list.length === 1 ? '' : 's'} ${syncBadge()}</div></div>
       ${on ? '<button class="fclear" data-act="fclear">Clear</button>' : ''}
       <button class="filterbtn ${f.open ? 'open' : ''}" data-act="filters" aria-expanded="${f.open}">Filter${on ? '<span class="fdot"></span>' : ''}</button></div>
-    ${tab ? collect('report', ctxNow()) : ''}
     ${panel}
     ${f.day ? `<div class="dayfilter"><span>Only <b>${esc(shortDate(f.day))}</b></span><button class="chip" data-sday-clear="">Show all days ✕</button></div>` : ''}
     ${body}

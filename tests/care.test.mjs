@@ -61,14 +61,14 @@ check(await until(async () => (await text(A, '.wk.care-bath')).includes('3 days 
 await sleep(400); await A.screenshot({ path: shots + '/care-home.png' });
 
 // Reports: a 🛁 Baby care chip; the record opens the edit card.
-await A.click('[data-tab="reports"]'); await A.locator('.activity-screen').waitFor();
+await A.click('[data-tab="reports"]'); await A.click('[data-nav="activity"]'); await A.locator('.activity-screen').waitFor();
 check(await A.locator('.row:has-text("Nails trimmed")').count() === 1, 'Reports shows "Nails trimmed"');
 await A.click('[data-act="filters"]');
 check(await visible(A, '[data-ftype="care"]'), 'Reports filter has a 🛁 Baby care chip');
 await A.click('.row:has-text("Nails trimmed")');
 check(await A.isVisible('#sheet h2:has-text("Edit nails")') && await A.isVisible('#ed-start') && !(await visible(A, '#ed-end')), 'Edit card: time and note, no end time');
 await A.click('[data-act="close"]');
-await A.click('[data-tab="home"]'); await A.locator('.now').waitFor();
+await toHome(A);
 
 // Settings → tap the name: the feature's page, with how often. Change Bath to every 4 days.
 await toSettings(A); await A.click('[data-featpage="bath"]');

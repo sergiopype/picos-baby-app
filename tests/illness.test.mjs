@@ -1,0 +1,137 @@
+// Illness on two simulated phones (local emulator): start an illness, temperatures (amber from 38 °C, the
+// under-3-months warning), a medicine picked from the Medicine cabinet, the Today card on the other phone,
+// Reports, edit, delete with Undo, "Better now", past illnesses, switch off.
+import { chromium, devices } from 'playwright';
+import fs from 'node:fs';
+const URL0 = 'http://localhost:5173/?emu=1';
+const shots = process.env.SHOTS || '/tmp/shots'; fs.mkdirSync(shots, { recursive: true });
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+let fails = 0; const check = (ok, m) => { console.log((ok ? 'PASS ' : 'FAIL ') + m); if (!ok) fails++; };
+const phone = { ...devices['Galaxy S9+'], viewport: { width: 384, height: 832 }, deviceScaleFactor: 2, colorScheme: 'light' };
+const browser = await chromium.launch();
+const A = await (await browser.newContext(phone)).newPage(), B = await (await browser.newContext(phone)).newPage();
+for (const [n, p] of [['A', A], ['B', B]]) p.on('pageerror', e => { console.log(n, 'pageerror', e.message); fails++; });
+const until = async (fn, ms = 8000) => { const t = Date.now(); while (Date.now() - t < ms) { if (await fn()) return true; await sleep(200); } return false; };
+const visible = (p, sel) => p.locator(sel).count().then(n => n > 0);
+const text = async (p, sel) => ((await p.locator(sel).first().textContent()) || '').replace(/\s+/g, ' ').trim();
+const toHome = async p => { if (await p.isVisible('.topbar [data-nav="home"]')) { await p.click('.topbar [data-nav="home"]'); await p.locator('.tabbar').waitFor(); } if (!(await p.isVisible('.now'))) await p.click('[data-tab="home"]'); await p.locator('.now').waitFor(); };
+const toHealth = async p => { await toHome(p); await p.click('[data-tab="health"]'); await p.locator('.tab.on[data-tab="health"]').waitFor(); };
+const toSettings = async p => { await toHome(p); await p.click('[data-tab="more"]'); await p.click('[data-nav="settings"]'); };
+const hideToast = async p => { await p.evaluate(() => document.querySelector('#toast')?.setAttribute('hidden', '')); await sleep(300); };
+
+// A 5-week-old baby.
+await A.goto(URL0);
+check(await A.evaluate(async () => { const I = await import('./js/features/illness.js'); return I.under3Months(Date.now(), '') && !I.under3Months(Date.now(), '2020-01-01'); }), 'No birth date counts as under 3 months (to be safe)');
+const birth = await A.evaluate(() => { const d = new Date(); d.setDate(d.getDate() - 35); return d.toLocaleDateString('en-CA'); });
+await A.fill('#su-name', 'Test baby'); await A.fill('#su-birth', birth); await A.click('[data-setup="Sergio"]');
+await A.locator('.now').waitFor();
+await toSettings(A);
+const link = (await A.textContent('#invite')).trim();
+check(await A.locator('[data-feat="illness"][aria-checked="true"]').count() === 1, 'Illness is in Settings → Features, switched on');
+await toHome(A);
+await B.goto(link.replace('localhost:5173/', 'localhost:5173/?emu=1')); await B.click('[data-setup="Ana Rita"]');
+await B.locator('.now').waitFor();
+// Two medicines in the cabinet, one expired.
+await A.evaluate(async () => {
+  const db = await import('./js/db.js'), d = new Date(); d.setMonth(d.getMonth() + 6);
+  const ok = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
+  db.saveItem('medicines', 'm1', { name: 'Paracetamol', strength: '120 mg/5 ml', form: 'syrup', expiry: ok, note: '', deleted: false });
+  db.saveItem('medicines', 'm2', { name: 'Old drops', strength: '', form: 'drops', expiry: '2020-01', note: '', deleted: false });
+});
+
+// Health row: nothing active.
+await toHealth(A);
+const rows = await A.locator('.list .li b').allTextContents();
+check(rows.indexOf('Illness') === rows.indexOf('Vaccines') + 1 && rows.indexOf('Medicine cabinet') === rows.indexOf('Illness') + 1, `Health rows in the mockup's order (${rows})`);
+check((await text(A, '.li:has-text("Illness") small')) === 'Nothing active', 'Illness row: "Nothing active"');
+check(!(await visible(A, '.illcard')), 'No illness card on Today while nothing is active');
+
+// Start an illness.
+await A.click('.li:has-text("Illness")');
+await A.click('[data-act="addill"]');
+check(await A.isVisible('#sheet h2:has-text("Start an illness")'), 'Start an illness card');
+await A.fill('#il-name', 'Cold'); await A.click('[data-ilsym="fever"]'); await A.click('[data-ilsym="cough"]'); await A.click('[data-ilsym="cough"]'); await A.click('[data-ilsym="nose"]');
+await A.screenshot({ path: shots + '/illness-start.png' });
+await A.click('[data-act="saveill"]');
+check((await text(A, '#toast')).includes('Cold started'), '"Cold started"');
+check(await until(async () => (await text(A, '.ill-head')).includes('Cold') && (await A.locator('.ill-sym .tag').allTextContents()).join('|') === 'Fever|Runny or blocked nose'), 'Active illness on top with its symptoms (Cough tapped twice = off)');
+check(!(await visible(A, '[data-act="addill"]')), 'No "+ Add" while one is active');
+
+// A temperature: a typo first, then 38.4 under the arm.
+await A.click('[data-act="addtemp"]');
+check(await A.isVisible('#sheet h2:has-text("Add temperature")') && (await text(A, '#sheet .fine')).includes('Cold'), 'Add temperature, for: Cold');
+await A.fill('#ir-temp', '384'); await A.click('[data-act="saveillrec"]');
+check((await text(A, '#toast')).includes('Type the temperature in °C'), 'A typo (384) is caught');
+await A.fill('#ir-temp', '38,4'); await A.click('[data-act="saveillrec"]');
+check((await text(A, '#toast')).includes('38.4 °C saved'), '"38.4 °C saved" (a comma works too)');
+check(await until(async () => (await text(A, '.ill-temp b')) === '38.4 °C' && await visible(A, '.ill-temp.fever')), 'Big 38.4 °C, amber');
+check((await text(A, '.ill-warn')).includes('Under 3 months'), 'Under 3 months: "call your pediatrician now"');
+check((await text(A, '.row.ill-rec .what')) === '38.4 °C · Armpit', 'In the list: "38.4 °C · Armpit"');
+
+// A medicine: the cabinet's names (not the expired one) as chips.
+await A.click('[data-act="addmedgiven"]');
+const medChips = await A.locator('[data-irmed]').allTextContents();
+check(JSON.stringify(medChips) === '["Paracetamol"]', `Medicine chips from the cabinet, expired left out (${medChips})`);
+await A.click('[data-act="saveillrec"]');
+check((await text(A, '#toast')).includes('Add the medicine first'), 'No name: "Add the medicine first"');
+await A.click('[data-irmed="Paracetamol"]'); await A.fill('#ir-dose', '2.5 ml');
+await A.screenshot({ path: shots + '/illness-medicine.png' });
+await A.click('[data-act="saveillrec"]');
+check((await text(A, '#toast')).includes('Paracetamol given'), '"Paracetamol given"');
+check(await until(async () => (await text(A, '.ill-med')).includes('Paracetamol · 2.5 ml · last given just now')), `"${await text(A, '.ill-med')}"`);
+await hideToast(A);
+await A.screenshot({ path: shots + '/illness-page.png', fullPage: true });
+
+// The other phone: the Today card and the Health row.
+check(await until(async () => (await text(B, '.illcard')).includes('Cold') && (await text(B, '.illcard .dc-st')) === '38.4 °C' && await visible(B, '.illcard .dc-st.fever')), 'Other phone, Today: Cold card with 38.4 °C in amber');
+check(await B.evaluate(() => document.querySelector('.daily .dc')?.classList.contains('illcard')), 'It comes first in Daily checks');
+await hideToast(B);
+await B.screenshot({ path: shots + '/illness-today.png' });
+await toHealth(B);
+check(await until(async () => /^Cold · day 1 · 38\.4 °C at \d\d:\d\d( [AP]M)?$/.test(await text(B, '.li:has-text("Illness") small'))), `Health row: "${await text(B, '.li:has-text("Illness") small')}"`);
+check(await visible(B, '.li:has-text("Illness") .badge.late'), 'With an amber "ill" badge');
+await B.screenshot({ path: shots + '/illness-health.png' });
+
+// Reports.
+await toHome(A); await A.click('[data-tab="reports"]'); await A.click('[data-nav="activity"]'); await A.locator('.activity-screen').waitFor();
+check(await until(async () => await visible(A, '.row:has-text("38.4 °C · Armpit")') && await visible(A, '.row:has-text("Paracetamol · 2.5 ml")')), 'Reports shows the temperature and the medicine');
+await A.click('[data-act="filters"]');
+check(await visible(A, '[data-ftype="illness"]'), 'Reports filter has a 🤒 Illness chip');
+await A.click('[data-act="filters"]');
+
+// Edit the temperature from Reports: 37.9 is not amber.
+await A.click('.row:has-text("38.4 °C")');
+check(await A.isVisible('#sheet h2:has-text("Edit temperature")') && (await A.inputValue('#ir-temp')) === '38.4', 'Tap it in Reports: Edit temperature');
+await A.fill('#ir-temp', '37.9'); await A.click('[data-act="saveillrec"]');
+await toHome(A);
+check(await until(async () => (await text(A, '.illcard .dc-st')) === '37.9 °C' && !(await visible(A, '.illcard .dc-st.fever'))), 'Edited: 37.9 °C, not amber');
+
+// Delete the medicine, Undo.
+await A.click('.illcard');
+await A.click('.row.ill-rec:has-text("Paracetamol")'); await A.click('[data-act="delillrec"]'); await A.click('[data-act="delillrec"]');
+check(await until(async () => !(await visible(A, '.ill-med'))), 'Medicine deleted');
+await A.click('#toast [data-toast="0"]');
+check(await until(async () => visible(A, '.ill-med')), 'Undo brings it back');
+
+// Better now: it moves to Past, the card and badge go.
+await A.click('[data-act="illend"]');
+check((await text(A, '#toast')).includes('Cold ended'), '"Cold ended"');
+check(await until(async () => (await text(A, '.rec-row:has-text("Cold") .when')) === '1 day · highest 37.9 °C · Paracetamol'), `Past: "${await text(A, '.rec-row:has-text("Cold") .when')}"`);
+check(await visible(A, '[data-act="addill"]'), '+ Add is back');
+check(await until(async () => (await text(B, '.li:has-text("Illness") small')) === 'Nothing active'), 'Other phone: "Nothing active"');
+await toHome(B);
+check(!(await visible(B, '.illcard')), 'No Today card after it ended');
+
+// A temperature with nothing active still works and lists under "Not part of an illness".
+await A.click('[data-act="addtemp"]'); await A.fill('#ir-temp', '36.8'); await A.click('[data-act="saveillrec"]');
+check(await until(async () => (await text(A, '.screen')).includes('Not part of an illness') && await visible(A, '.row.ill-rec:has-text("36.8 °C")')), 'A temperature with nothing active: "Not part of an illness"');
+await hideToast(A);
+await A.screenshot({ path: shots + '/illness-past.png', fullPage: true });
+
+// Switch off: no row.
+await toSettings(A); await A.click('[data-feat="illness"]'); await toHealth(A);
+check(!(await visible(A, '.li:has-text("Illness")')), 'Switched off: no Illness row');
+
+console.log(fails ? `\n${fails} FAILED` : '\nALL ILLNESS TESTS PASSED');
+await browser.close();
+process.exit(fails ? 1 : 0);

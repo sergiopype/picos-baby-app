@@ -27,6 +27,11 @@ export const S = {
   care: [], // every bath, massage and nail trim ever (Baby care features)
   vaccines: [], // the vaccines the parents chose (Vaccines feature)
   vacDoses: [], // every vaccine given, ever (Vaccines feature)
+  visits: [], // every doctor visit ever (Doctor visits feature)
+  medicines: [], // the medicine cabinet (Medicine cabinet feature)
+  milestones: [], // every milestone ever (Milestones feature)
+  allergies: [], // known allergies (Allergies feature)
+  illnesses: [], illnessRecs: [], // illnesses, and every temperature and medicine ever (Illness feature)
   features: null, // the on/off switches, see features.js
   view: 'home',
   sheet: null, // { kind, ...data } while a sheet is open
@@ -82,6 +87,9 @@ export function untilText(t, now = Date.now()) {
     : a < 60 * L.DAY ? `${Math.round(a / L.DAY)} d` : `${Math.round(a / (30.44 * L.DAY))} months`;
   return ms > 0 ? `use within ${s}` : `expired ${s} ago`;
 }
+// A list row that opens a page (More, Reports): icon, title, note, ›.
+export const navRow = (nav, icon, title, note, extra = '') => `<button class="li" data-nav="${nav}"><span class="ic">${icon}</span>
+      <span class="m"><b>${esc(title)}</b><small>${esc(note)}</small></span>${extra}<span class="chev">›</span></button>`;
 export const whoTag = by => by ? `<span class="who ${by === 'Sergio' ? 's' : 'a'}">${by === 'Sergio' ? 'S' : 'AR'}</span>` : '';
 
 // ---------- Milk labels (shared by Pumping, Bottle and Milk Stock) ----------
@@ -117,6 +125,7 @@ export function logEntry(fields, { toastText, undo = true, extra = [] } = {}) {
   if (e.type === 'supplement') { e.end = e.start; Object.assign(e, { supId: fields.supId ?? null, name: fields.name ?? '', dose: fields.dose ?? '' }); }
   if (e.type === 'vaccine') { e.end = e.start; Object.assign(e, { vacId: fields.vacId ?? null, name: fields.name ?? '', place: fields.place ?? null }); }
   if (e.type === 'growth') { e.end = e.start; Object.assign(e, { weightG: fields.weightG ?? null, lengthCm: fields.lengthCm ?? null, headCm: fields.headCm ?? null, place: fields.place ?? null }); }
+  if (fields.more) Object.assign(e, fields.more); // a feature's own fields (Doctor visits, Illness, Milestones…)
   db.saveEntry(id, e);
   if (e.uses?.length) for (const u of e.uses) db.adjustMilk(u.id, -u.ml);
   buzz();

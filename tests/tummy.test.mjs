@@ -62,7 +62,7 @@ await A.evaluate(() => document.querySelector('#toast')?.setAttribute('hidden', 
 await A.screenshot({ path: shots + '/tummy-today.png' });
 
 // Reports and edit.
-await A.click('[data-tab="reports"]'); await A.locator('.activity-screen').waitFor();
+await A.click('[data-tab="reports"]'); await A.click('[data-nav="activity"]'); await A.locator('.activity-screen').waitFor();
 check(await until(async () => (await A.locator('.row:has-text("Tummy time · 12 min")').count()) === 1), 'Reports: "Tummy time · 12 min"');
 await A.click('[data-act="filters"]');
 check(await visible(A, '[data-ftype="tummy"]'), 'Reports filter has a 🧸 Tummy time chip');

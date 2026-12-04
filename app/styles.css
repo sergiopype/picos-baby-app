@@ -607,3 +607,79 @@ body.toast-on #sheet { padding-bottom: calc(96px + env(safe-area-inset-bottom));
 .dc .dc-st.tt-run { background: var(--text); color: var(--bg); }
 .dc.tummycard.running { background: color-mix(in srgb, var(--warn) 12%, var(--card)); }
 .dc.tummycard.done { background: color-mix(in srgb, var(--ok) 16%, var(--card)); }
+
+/* ---------- Mockup: Coming up / Health banner (tinted cards), badges, Reports rows ---------- */
+.reminds { display: flex; flex-direction: column; gap: 8px; margin-bottom: 12px; }
+.remind { display: flex; align-items: center; gap: 12px; width: 100%; padding: 12px 14px; border-radius: 18px; text-align: left; margin: 0;
+  background: color-mix(in srgb, var(--warn) 9%, var(--card)); border: 1.5px solid color-mix(in srgb, var(--warn) 35%, var(--card)); box-shadow: none; }
+.remind .ic { width: 36px; height: 36px; display: grid; place-items: center; font-size: 22px; flex: none; }
+.remind .m { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.remind .m b { font-size: 16px; }
+.remind .m small { font-size: 14px; color: var(--muted); }
+.remind.late { background: color-mix(in srgb, var(--warn) 16%, var(--card)); border-color: var(--warn); }
+.remind.late .m small { color: var(--warn); font-weight: 700; }
+.remind .chev { font-size: 20px; }
+.badge { font-size: 12px; font-weight: 800; border-radius: 999px; padding: 3px 10px; flex: none; }
+.badge.soon, .badge.late { background: var(--warn); color: #fff; }
+.reports-screen .panel.stats { margin-bottom: 12px; }
+
+/* ---------- Health feature pages (Doctor visits, Illness, Cabinet, Milestones, Allergies) ---------- */
+.rec-row { display: block; width: 100%; text-align: left; font: inherit; color: inherit; }
+.rec-row .when { margin: 4px 0 0; color: var(--muted); font-size: 15px; }
+.rec-row .when.small { font-size: 14px; }
+.rec-row .note { margin-top: 6px; font-size: 15px; white-space: pre-wrap; }
+.two { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.list .li .m small { overflow: hidden; text-overflow: ellipsis; }
+/* Medicine cabinet: expired amber, expiring soon in amber text */
+.med-row.expired { background: color-mix(in srgb, var(--warn) 14%, var(--card)); border-color: var(--warn); }
+.med-row.expired .when, .med-row.soon .when { color: var(--warn); font-weight: 700; }
+/* Illness */
+.dc .dc-st.fever { background: var(--warn); }
+.dc .dc-st.ok { background: var(--card-2); color: var(--text); }
+.panel.ill-active { border: 1px solid var(--warn); background: color-mix(in srgb, var(--warn) 7%, var(--card)); }
+.ill-head { display: flex; flex-direction: column; align-items: flex-start; width: 100%; text-align: left; padding: 0; background: none; }
+.ill-head b { font-size: 20px; }
+.ill-head span { color: var(--muted); font-size: 15px; }
+.ill-sym { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+.ill-sym .tag { font-size: 13px; padding: 3px 10px; border-radius: 999px; background: var(--card-2); }
+.ill-temp { display: flex; align-items: baseline; gap: 10px; margin-top: 12px; }
+.ill-temp b { font-size: 30px; font-variant-numeric: tabular-nums; }
+.ill-temp span { color: var(--muted); }
+.ill-temp.fever b { color: var(--warn); }
+.ill-med { margin-top: 6px; font-size: 15px; }
+.ill-warn { margin-top: 10px; padding: 10px 12px; border-radius: 12px; background: var(--warn); color: #fff; font-weight: 700; font-size: 15px; }
+.ill-btns { margin-top: 12px; }
+.ill-btns .btn { white-space: nowrap; font-size: 16px; padding: 0 10px; }
+.btn.ill-end { margin-top: 10px; min-height: 48px; font-size: 15px; background: var(--card-2); }
+.row.fever .what { color: var(--warn); }
+.row .time small { font-size: 13px; }
+/* Milestones and the reports to share or print */
+.report-doc h2 { margin: 0 0 4px; font-size: 22px; }
+.mile-timeline { list-style: none; margin: 12px 0 0; padding: 0 0 0 18px; border-left: 3px solid var(--line); }
+.mile-timeline li { position: relative; padding: 0 0 14px 4px; display: flex; flex-direction: column; }
+.mile-timeline li::before { content: '⭐'; position: absolute; left: -30px; top: 0; font-size: 16px; }
+.mile-timeline .age { font-size: 13px; color: var(--muted); text-transform: uppercase; letter-spacing: .04em; }
+.mile-timeline b { font-size: 17px; }
+.mile-timeline small { color: var(--muted); font-size: 14px; }
+@media print {
+  body { background: #fff !important; }
+  .tabbar, .bar, .topbar .iconbtn, .topbar .btn, .noprint, #toast { display: none !important; }
+  .report-doc { box-shadow: none; padding: 0; }
+}
+.list + .fine { margin-top: 10px; }
+/* Allergies */
+.badge.danger { background: var(--danger); color: #fff; }
+.allergy-row.serious { background: color-mix(in srgb, var(--danger) 10%, var(--card)); border-color: var(--danger); }
+.allergy-row.serious .role { color: var(--danger); font-weight: 700; }
+.allergy-banner { display: flex; flex-direction: column; gap: 2px; padding: 10px 14px; margin: 0 0 12px; border-radius: 14px; border: 1px solid var(--danger);
+  background: color-mix(in srgb, var(--danger) 10%, var(--card)); font-size: 15px; }
+.allergy-banner b { color: var(--danger); }
+.allergy-banner em { font-style: normal; font-weight: 700; color: var(--danger); }
+/* Pediatrician report */
+.ped-period { font-weight: 700; color: var(--text) !important; }
+.ped-sec { padding: 10px 0; border-top: 1px solid var(--line); }
+.ped-sec h3 { margin: 0 0 4px; font-size: 16px; }
+.ped-sec ul { margin: 0; padding-left: 20px; }
+.ped-sec li { font-size: 15px; margin: 2px 0; }
+.ped-sec.warn h3 { color: var(--danger); }
+@media print { .ped-sec { break-inside: avoid; } }

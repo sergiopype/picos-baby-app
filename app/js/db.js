@@ -63,6 +63,12 @@ export const newSupplementId = () => doc(col('supplements')).id;
 // The vaccines the parents chose (name, due age or date, note). V1 never reads this collection.
 export const saveVaccine = (id, fields) => write('vaccines', id, fields);
 export const newVaccineId = () => doc(col('vaccines')).id;
+// Generic list collections for Health features (medicines, allergies…). V1 never reads these.
+export const saveItem = (name, id, fields) => write(name, id, fields);
+export const newItemId = name => doc(col(name)).id;
+export function watchCol(name, cb) {
+  return onSnapshot(col(name), { includeMetadataChanges: true }, snap => cb(toList(snap)));
+}
 
 // Take ml out of (negative) or put ml back into (positive) a milk portion.
 // "increment" adds on the server, so two phones using the same portion never overwrite each other.

@@ -27,7 +27,7 @@ await B.locator('.now').waitFor();
 
 // Settings → Features lists every V1 feature, all on.
 const rows = await A.locator('[data-feat]').evaluateAll(els => els.map(e => [e.dataset.feat, e.getAttribute('aria-checked')]));
-check(JSON.stringify(rows.map(r => r[0]).sort()) === JSON.stringify(['bath', 'bottle', 'breast', 'contacts', 'diaper', 'growth', 'massage', 'milkstock', 'nails', 'pumping', 'sleep', 'stats', 'supplement', 'tummy', 'vaccines']), `Features panel lists every feature (${rows.map(r => r[0]).join(', ')})`);
+check(JSON.stringify(rows.map(r => r[0]).sort()) === JSON.stringify(['allergies', 'bath', 'bottle', 'breast', 'cabinet', 'contacts', 'diaper', 'growth', 'illness', 'massage', 'milestones', 'milkstock', 'nails', 'pedreport', 'pumping', 'sleep', 'stats', 'supplement', 'tummy', 'vaccines', 'visits']), `Features panel lists every feature (${rows.map(r => r[0]).join(', ')})`);
 check(rows.every(r => r[1] === 'true'), 'All features start switched on');
 check(await A.isVisible('text=Picos Baby App V2'), 'Settings shows the app version V2');
 for (let i = 0; i < 5; i++) { try { await A.locator('.panel.features').screenshot({ path: shots + '/v2-features-panel.png' }); break; } catch { await sleep(300); } } // the screen redraws when data arrives
@@ -48,19 +48,19 @@ const btns = await A.locator('.bar .act').evaluateAll(els => els.map(e => { cons
 const barW = await A.locator('.bar-inner').evaluate(e => e.getBoundingClientRect().width);
 check(btns.length === 3 && btns.every(b => b[0] === btns[0][0]) && btns.every(b => b[1] > barW / 3 - 12), `Three buttons left: one row, each a third of the width (${JSON.stringify(btns)})`);
 await A.screenshot({ path: shots + '/v2-home-diaper-off.png' });
-await A.click('[data-tab="reports"]'); await A.locator('.activity-screen').waitFor();
+await A.click('[data-tab="reports"]'); await A.click('[data-nav="activity"]'); await A.locator('.activity-screen').waitFor();
 check(!(await A.locator('.row .ic').allTextContents()).includes('🧷'), 'Diaper off: its records are hidden in Activity');
 await A.click('[data-act="filters"]');
 check(!(await visible(A, '[data-ftype="diaper"]')), 'Diaper off: no Diaper chip in the Activity filter');
-await A.click('[data-tab="home"]');
+await toHome(A);
 
 // Switch it back on: the record is still there.
 await flip(A, 'diaper');
 check(await visible(A, '.tile.diaper') && (await A.textContent('.tile.diaper')).includes('Wet'), 'Diaper on again: tile shows the earlier wet diaper');
 check(await until(() => visible(B, '.tile.diaper')), 'Diaper on again: back on B too');
-await A.click('[data-tab="reports"]'); await A.locator('.activity-screen').waitFor();
+await A.click('[data-tab="reports"]'); await A.click('[data-nav="activity"]'); await A.locator('.activity-screen').waitFor();
 check((await A.locator('.row .ic').allTextContents()).includes('🧷'), 'Diaper on again: its record is back in Activity');
-await A.click('[data-tab="home"]');
+await toHome(A);
 
 // Breast off: the Feed card is the bottle only.
 await flip(A, 'breast');

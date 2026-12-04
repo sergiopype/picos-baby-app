@@ -6,7 +6,7 @@
 // so are days before the first record, so a new app doesn't show low averages), with yesterday's number
 // and an arrow against the day before.
 //
-// Tapping a bar shows only that day in the activity list below (tap it again, or Clear, to undo).
+// Tapping a bar opens Activity detail with only that day ("Show all days" or Clear to undo).
 // It only reads the 7 days the app already keeps live, so it needs nothing new in the database.
 
 import * as L from '../logic.js';
@@ -80,7 +80,11 @@ export default {
   report: card,
   tap(ds) {
     if (ds.smetric) { S.statsMetric = ds.smetric; render(); return true; }
-    if (ds.sday) { const d = +ds.sday; S.af.day = S.af.day === d ? null : d; render(); return true; }
+    if (ds.sday) {
+      // Opens Activity detail with only that day.
+      S.af = { types: [], when: '7d', who: 'any', order: 'new', open: false, day: +ds.sday };
+      history.pushState({ view: 'activity' }, ''); S.view = 'activity'; window.scrollTo(0, 0); render(); return true;
+    }
     if (ds.sdayClear != null) { S.af.day = null; render(); return true; }
     return false;
   },

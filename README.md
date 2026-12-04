@@ -153,7 +153,7 @@ in Firebase, and in GitHub's encrypted secrets.
   To stop, tap the home button (now **Woke up**): the sleep is saved straight away, with Undo and Edit in the popup.
 - **Forgot to log?** Every card has "5 / 10 / 15 / 30 min ago", "1 h ago" and "Other…" at the top.
 - **Mistake?** Every save shows **Undo** for 7 seconds at the bottom of the screen. Swipe it left or right to dismiss it sooner.
-- **Reports**: the Reports tab shows every record, grouped by day. Tap a record to edit it, add a note, or delete it. **Filter** narrows by type (one or more), when (Today, Last 24 h, 7 days, All), who logged it, and order. Filters reset each time you open it.
+- **Reports**: the Reports tab shows the Last 7 days card, then **Activity detail** (also the 📋 button on Today): every record, grouped by day. Tap a record to edit it, add a note, or delete it. **Filter** narrows by type (one or more), when (Today, Last 24 h, 7 days, All), who logged it, and order. Filters reset each time you open it.
 - **Closing a card**: logging cards open as full pages. Tap ✕ or use Android back. Back on a page returns to its tab, and back on a tab returns to Today.
 - **Contacts**: More → Contacts. Each contact has a "When to call" line and a big Call button.
 - **Supplements** (💊, Settings → Features → Health): set each one up once under **Manage**: name, dose, once / 2 / 3 times a day,
@@ -175,6 +175,30 @@ in Firebase, and in GitHub's encrypted secrets.
   Tap it to start (both phones see the timer), tap again to stop. The daily goal follows the baby's age (10 min in the first
   month, 20 min at 1–2 months, then 30 min, from AAP and WHO guidance) or your own on its page; the card turns green when it's
   reached. Sessions show in Reports and go to the Notion **🧸 Tummy Time** table.
+- **Doctor visits** (🩺, Settings → Features → Health): add each check-up or doctor's visit with the date, type (Check-up,
+  Sick visit, Vaccines, Other), a title, the doctor (from Contacts or typed), what the doctor said and the next appointment.
+  The next appointment shows under **Coming up** on Today and on top of the Health tab from 14 days before. Visits show in
+  Reports and go to the Notion **🩺 Doctor Visits** table.
+- **Medicine cabinet** (🧴, Settings → Features → Health): what you keep at home for the baby (name, strength, form,
+  month of expiry, note). Its page is sorted by expiry: expired ones amber, the ones expiring in the next 2 months in
+  amber text. The Health row says "4 items · 1 expires in March" (or "1 expired" with a badge). Stored in `medicines`.
+- **Illness** (🤒, Settings → Features → Health): start an illness (name, symptoms, start date) when the baby is unwell,
+  then add temperatures (°C, where measured) and medicines given (picked from the Medicine cabinet, with the dose). While
+  it's active: a card first in Daily checks with the last temperature, amber from 38 °C; its page shows when each medicine
+  was last given, and for a baby under 3 months a reading of 38 °C or more says to call the pediatrician. **Better now**
+  ends it; past illnesses show days, highest temperature and medicines. Records show in Reports and go to the Notion
+  **🤒 Illness** table.
+- **Milestones** (⭐, Settings → Features → Health): the baby's firsts with the date and the age (worked out from the birth
+  date). Its page suggests what usually comes next for the baby's age (CDC milestones; tap one to add it) and takes your
+  own too. **Reports → Milestone report** lists them oldest first with the age, to share as text or print / save as PDF.
+  Milestones go to the Notion **⭐ Milestones** table.
+- **Allergies** (⚠️, Settings → Features → Health): what the baby is allergic to (food, medicine, other), what happens and
+  whether it's serious (red, serious ones first). Medicine allergies and serious ones show on top of the Medicine cabinet
+  (with ⚠️ next to a matching medicine) and warn you as you type that medicine in Illness. Stored in `allergies`.
+- **Pediatrician report** (🩺, Reports, Settings → Features → Reports): one page for check-ups, for the last 7 days, the
+  last 30 days or since the last doctor visit: allergies, latest growth, feeds / sleep / diapers per day (full days only),
+  supplements given, vaccines, illness (highest temperature, medicines), new milestones, and the last visit with the next
+  appointment. Sections only show for features that are on and have records. Share it as text or print / save as PDF.
 - **Vaccines** (💉, Settings → Features → Health): the list starts empty; you add the vaccines you choose. **+ Add** offers
   the recommended ones (UAE national schedule, with the usual age; check the ages with your pediatrician) to tick, or type your
   own with an age or an exact date. Due dates come from the birth date. The Vaccines page (Health tab) shows what's to give
@@ -215,6 +239,12 @@ npm test
 - `tests/stats.test.mjs`: Stats & Trends: the day totals and averages, the card on Reports, switching Feeds / Sleep / Wet diapers, tapping a bar, switches.
 - `tests/vaccines.test.mjs`: Vaccines on two phones: due dates, empty start, add suggested and own, Coming up, mark given, an old dose, edit, remove and Undo, Reports, switch.
 - `tests/tummy.test.mjs`: Tummy Time on two phones: goal by age, minutes today, start and stop across phones, the card, its page, edit, switch.
+- `tests/visits.test.mjs`: Doctor visits on two phones: add with the doctor from Contacts, next appointment under Coming up, an old visit, edit, delete and Undo, Reports, switch.
+- `tests/cabinet.test.mjs`: Medicine cabinet on two phones: expiry maths, add, sorted by expiry with expired ones amber, Health row and badge, edit, remove and Undo, switch.
+- `tests/illness.test.mjs`: Illness on two phones: start, temperatures (amber, under-3-months warning), a medicine from the cabinet, the Today card, Reports, edit, delete and Undo, Better now, past illnesses, switch.
+- `tests/milestones.test.mjs`: Milestones on two phones: age maths, suggestions by age, add from a suggestion and their own, edit, delete and Undo, Reports, the Milestone report and its share text, switch.
+- `tests/allergies.test.mjs`: Allergies on two phones: add, serious first and red, the badge, the cabinet banner, the warning in Illness, edit, remove and Undo, switch.
+- `tests/pedreport.test.mjs`: the Pediatrician report with 12 seeded days: every section, per-day averages, Last 30 days loading older days, Since last visit, share text, switches.
 - `tests/notion.test.mjs`: the Notion copy against a fake Notion that checks every property name and option against the real databases.
 
 While `projectId` in `app/config.js` is `REPLACE_ME` (or the URL has `?emu=1`), the app uses the local test database.

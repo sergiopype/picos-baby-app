@@ -57,10 +57,10 @@ check(seeded > 100, `Seeded a week of records (${seeded})`);
 check(await until(() => A.evaluate(async n => (await import('./js/core.js')).all().length >= n, seeded), 60000), 'All of them are on the phone');
 
 // Reports: the card on top, the list under it.
-await A.click('[data-tab="reports"]'); await A.locator('.activity-screen').waitFor();
+await A.click('[data-tab="reports"]'); await A.locator('.reports-screen').waitFor();
 check(await until(async () => (await A.locator('.panel.stats .st-bar').count()) === 7), 'Reports opens with the Last 7 days card: 7 bars');
-await until(async () => (await A.locator('.activity-screen .row').count()) > 0, 25000); console.log('rows', await A.locator('.activity-screen .row').count(), await text(A, '.topbar .sub'));
-check(await A.evaluate(() => document.querySelector('.panel.stats').getBoundingClientRect().bottom <= document.querySelector('.activity-screen .row').getBoundingClientRect().top), 'The activity list is under the card');
+const rowsTxt = await A.locator('.reports-screen .list .li b').allTextContents();
+check(rowsTxt[0] === 'Activity detail' && await A.evaluate(() => document.querySelector('.panel.stats').getBoundingClientRect().bottom <= document.querySelector('.reports-screen .list').getBoundingClientRect().top), `Under the card: the report rows (${rowsTxt})`);
 check((await text(A, '.st-bar.today .st-d')) === 'Today' && await A.locator('.st-bar:last-child.today').count() === 1, 'The last bar is today (drawn lighter)');
 check((await text(A, '.st-unit')) === 'feeds per day', 'Opens on feeds per day');
 await until(async () => !(await A.locator('.st-avg b').allTextContents()).includes('–'));
@@ -80,21 +80,21 @@ await A.click('[data-smetric="feeds"]');
 // Tap yesterday's bar: only yesterday's records, and Clear shows.
 const yFeeds = +(await text(A, '.st-bar:nth-child(6) .st-v'));
 await A.click('.st-bar:nth-child(6)');
-check(await A.isVisible('.dayfilter') && await A.isVisible('.st-bar:nth-child(6).sel') && await A.isVisible('[data-act="fclear"]'), 'Tapping a bar shows "Only <day>" and Clear');
+check(await A.isVisible('.activity-screen') && await A.isVisible('.dayfilter') && await A.isVisible('[data-act="fclear"]'), 'Tapping a bar opens Activity detail with "Only <day>" and Clear');
 const sub = await text(A, '.topbar .sub');
 const rows = await A.locator('.activity-screen .row').count();
 check(rows > yFeeds && /^\d+ records/.test(sub), `The list shows only that day (${sub}, ${yFeeds} of them feeds)`);
 await A.screenshot({ path: shots + '/stats-day.png' });
-await A.click('.st-bar:nth-child(6)');
-check(!(await visible(A, '.dayfilter')), 'Tapping it again shows all days');
-await A.click('.st-bar:nth-child(5)'); await A.click('[data-sday-clear]');
-check(!(await visible(A, '.dayfilter')) && !(await visible(A, '.st-bar.sel')), '"Show all days" undoes it too');
+await A.click('[data-sday-clear]');
+check(!(await visible(A, '.dayfilter')), '"Show all days" undoes it');
+await A.goBack(); await sleep(300);
+check(await A.isVisible('.reports-screen'), 'Back returns to Reports');
 
 // Diaper off: no wet diapers button or average.
 await toSettings(A);
 check(await A.isVisible('[data-feat="stats"][aria-checked="true"]') && await A.isVisible('.panel.features :text("Reports")'), 'Stats & Trends is in Settings under Reports, switched on');
 await A.click('[data-feat="diaper"]');
-await A.goBack(); await A.click('[data-tab="reports"]'); await A.locator('.activity-screen').waitFor();
+await A.goBack(); await A.click('[data-tab="reports"]'); await A.locator('.reports-screen').waitFor();
 check(!(await visible(A, '[data-smetric="wet"]')) && await A.locator('.st-avg').count() === 2, 'Diaper off: only Feeds and Sleep');
 await toSettings(A); await A.click('[data-feat="diaper"]');
 
@@ -103,8 +103,8 @@ await A.click('[data-featpage="stats"]');
 check(await A.isVisible('h1:has-text("Stats & Trends")') && await A.isVisible('text=More settings for this feature are coming'), 'Tapping "Stats & Trends" opens its page');
 await A.click('.feat-row.solo [data-feat="stats"]');
 await A.goBack(); await sleep(300); await A.goBack(); await sleep(300);
-await A.click('[data-tab="reports"]'); await A.locator('.activity-screen').waitFor();
-check(await until(async () => !(await visible(A, '.panel.stats')) && await A.locator('.activity-screen .row').count() > 0), 'Switched off: no card, the activity list is still there');
+await A.click('[data-tab="reports"]'); await A.locator('.reports-screen').waitFor();
+check(await until(async () => !(await visible(A, '.panel.stats')) && await visible(A, '.reports-screen [data-nav="activity"]')), 'Switched off: no card, Activity detail is still there');
 
 console.log(fails ? `\n${fails} FAILED` : '\nALL STATS TESTS PASSED');
 await browser.close();
