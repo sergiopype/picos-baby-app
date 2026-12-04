@@ -8,7 +8,7 @@
 // listens to every growth record ever (one small query, see db.watchGrowth); the home card and the
 // Growth page read from that, so the latest measurement shows even when it's a month old.
 //
-// Home: one card with the latest measurement, how long ago, and the change since the one before.
+// Health tab: one card with the latest measurement, how long ago, and the change since the one before.
 // Its page (opens from the card) lists every measurement, newest first, each with its change.
 
 import * as L from '../logic.js';
@@ -193,7 +193,7 @@ export default {
       if ($('#ed-place')) x.place = $('#ed-place').value;
     },
   }),
-  card,
+  health: card, // its line on the Health tab
   watch: () => db.watchGrowth(({ list }) => { S.growth = list; render(); }),
   views: { growth: renderPage },
   sheets: { growthadd: { body: addBody, keep: keepAdd } },

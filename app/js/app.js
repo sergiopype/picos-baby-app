@@ -61,37 +61,78 @@ function start() {
 }
 
 // ---------- Rendering ----------
+// Four tabs at the bottom: Today, Health, Reports, More. Every other view (Growth, Milk stock, Contacts,
+// Settings…) is a page opened from a tab; its ← goes back to that tab. S.tab = the tab underneath.
+const TABS = [['home', '🏠', 'Today'], ['health', '🩺', 'Health'], ['reports', '📊', 'Reports'], ['more', '☰', 'More']];
+const isTab = v => TABS.some(t => t[0] === v);
+S.tab ||= 'home';
+const ctxNow = () => { const list = shownRecords(all()), now = Date.now(); return { list, now, totals: L.todayTotals(list, now) }; };
+// A tab only shows when something is in it (Health needs a switched-on health feature).
+const tabShown = id => id !== 'health' || !!collect('health', ctxNow());
+
 hooks.render = function renderApp() {
   const app = $('#app');
-  // The home screen fits on one screen and doesn't scroll; other screens scroll as usual.
-  document.documentElement.classList.toggle('home-fixed', !!(S.fid && S.me) && S.view === 'home');
+  document.documentElement.classList.remove('home-fixed');
   if (!S.fid || !S.me) return renderSetup(app);
+  if (isTab(S.view) && !tabShown(S.view)) S.view = S.tab = 'home';
+  if (S.view === 'reports') return renderActivity(app, true);
+  if (S.view === 'health') return renderHealth(app);
+  if (S.view === 'more') return renderMore(app);
   if (S.view === 'activity') return renderActivity(app);
   if (S.view === 'settings') return renderSettings(app);
   const v = viewDef(S.view);
   if (v && isOn(v.feature.id)) return v.render(app);
-  if (S.view !== 'home') S.view = 'home'; // its feature was switched off
+  if (S.view !== 'home') S.view = S.tab = 'home'; // its feature was switched off
   renderHome(app);
 };
 
-// Home = the handoff summary (status tiles + Today, always there) + feature cards + the big buttons.
-// Every piece comes from the switched-on features.
-function renderHome(app) {
-  const list = shownRecords(all()), now = Date.now();
-  const ctx = { list, now, totals: L.todayTotals(list, now) };
-  const today = `<div class="tile today"><div class="label">Today</div><div class="today-grid">${collect('today', ctx)}</div></div>`;
-  const navs = active().filter(f => f.nav).map(f => `<button class="iconbtn" data-nav="${f.nav.view}" aria-label="${esc(f.nav.label)}">${f.nav.icon}</button>`).join('');
+// The bottom of every tab: the big buttons (Feed, Diaper, Sleep, Pump: one row, in thumb reach),
+// then the tab bar.
+function dock(ctx) {
   const buttons = collect('button', ctx);
-  app.innerHTML = `<div class="screen">
+  const tabs = TABS.filter(([id]) => tabShown(id)).map(([id, icon, label]) => `<button class="tab ${S.view === id ? 'on' : ''}" data-tab="${id}" aria-label="${label}">
+      <span class="tab-ic">${icon}</span>${label}</button>`).join('');
+  return `${buttons ? `<div class="bar"><div class="bar-wrap"><div class="bar-inner">${buttons}</div></div></div>` : ''}
+  <nav class="tabbar"><div class="tabbar-inner">${tabs}</div></nav>`;
+}
+
+// Today = the handoff summary (one compact card: last feed, diaper, sleep, today's totals), then the
+// daily checks (feature cards), then the big buttons. Every piece comes from the switched-on features.
+function renderHome(app) {
+  const ctx = ctxNow();
+  const today = `<div class="tile today"><div class="label">Today</div><div class="today-grid">${collect('today', ctx)}</div></div>`;
+  const cards = collect('card', ctx);
+  app.innerHTML = `<div class="screen tab-screen">
     <div class="topbar"><div class="grow"><h1>${esc(S.baby?.name || 'Baby')}</h1>
-      <div class="sub">${esc(babyAge(S.baby?.birth))} ${syncBadge()}</div></div>
-      <button class="iconbtn" data-nav="activity" aria-label="Activity">📋</button>
-      ${navs}
-      <button class="iconbtn" data-nav="settings" aria-label="Settings">⚙️</button></div>
+      <div class="sub">${esc(babyAge(S.baby?.birth))} ${syncBadge()}</div></div></div>
+    <div class="section-label">Handoff</div>
     <div class="now handoff">${collect('tile', ctx)}${today}</div>
-    ${collect('card', ctx)}
+    ${cards ? `<div class="section-label">Daily checks</div><div class="cards">${cards}</div>` : ''}
   </div>
-  ${buttons ? `<div class="bar"><div class="bar-wrap"><div class="bar-inner">${buttons}</div></div></div>` : ''}`;
+  ${dock(ctx)}`;
+}
+
+// Health = records for the doctor. Each health feature gives its line (Growth for now).
+function renderHealth(app) {
+  const ctx = ctxNow();
+  app.innerHTML = `<div class="screen tab-screen">
+    <div class="topbar"><div class="grow"><h1>Health</h1><div class="sub">Records for the pediatrician</div></div></div>
+    <div class="cards">${collect('health', ctx)}</div>
+  </div>
+  ${dock(ctx)}`;
+}
+
+// More = the pages that aren't used every day: features' own pages (Contacts) and Settings.
+function renderMore(app) {
+  const row = (nav, icon, title, note) => `<button class="row more-row" data-nav="${nav}"><span class="ic">${icon}</span>
+      <span class="main"><div class="what">${esc(title)}</div><div class="note">${esc(note)}</div></span><span class="chev">›</span></button>`;
+  const pages = active().filter(f => f.nav).map(f => row(f.nav.view, f.nav.icon, f.nav.label, f.about || ''));
+  app.innerHTML = `<div class="screen tab-screen">
+    <div class="topbar"><div class="grow"><h1>More</h1></div></div>
+    ${pages.join('')}
+    ${row('settings', '⚙️', 'Settings', 'Baby, features on or off, look, the other phone, backup')}
+  </div>
+  ${dock(ctxNow())}`;
 }
 
 // Live clocks without redrawing the whole screen.
@@ -102,7 +143,7 @@ setInterval(() => {
     el.textContent = txt + clockTimer(now - +el.dataset.timer);
   });
 }, 1000);
-setInterval(() => { if (S.view === 'home' && !S.sheet && S.fid && S.me) render(); }, 30000);
+setInterval(() => { if ((S.view === 'home' || S.view === 'health') && !S.sheet && S.fid && S.me) render(); }, 30000);
 window.addEventListener('online', render);
 window.addEventListener('offline', render);
 document.addEventListener('visibilitychange', () => { if (!document.hidden) render(); });
@@ -139,7 +180,8 @@ function recordRows(list) {
   }
   return rows;
 }
-function renderActivity(app) {
+// On the Reports tab (tab = true) it has no ← and the tab bar underneath.
+function renderActivity(app, tab = false) {
   const f = S.af ||= afDefaults();
   const everything = shownRecords(all()), list = afFilter(everything, f), on = afActive(f);
   const chips = (opts, attr, isOnChip) => `<div class="timeline-chips">${opts.map(([v, l]) => `<button class="chip ${isOnChip(v) ? 'on' : ''}" data-${attr}="${v}">${l}</button>`).join('')}</div>`;
@@ -153,15 +195,15 @@ function renderActivity(app) {
     </div>` : '';
   let body = recordRows(list);
   if (!list.length) body = `<div class="empty">${everything.length ? 'Nothing matches these filters.' : 'Nothing logged yet.'}</div>`;
-  app.innerHTML = `<div class="screen activity-screen" style="padding-bottom:40px">
-    <div class="topbar"><button class="iconbtn" data-nav="home" aria-label="Back">←</button><div class="grow"><h1>Activity</h1>
+  app.innerHTML = `<div class="screen activity-screen ${tab ? 'tab-screen' : ''}" ${tab ? '' : 'style="padding-bottom:40px"'}>
+    <div class="topbar">${tab ? '' : '<button class="iconbtn" data-nav="home" aria-label="Back">←</button>'}<div class="grow"><h1>${tab ? 'Reports' : 'Activity'}</h1>
       <div class="sub">${list.length} record${list.length === 1 ? '' : 's'} ${syncBadge()}</div></div>
       ${on ? '<button class="fclear" data-act="fclear">Clear</button>' : ''}
       <button class="filterbtn ${f.open ? 'open' : ''}" data-act="filters" aria-expanded="${f.open}">Filter${on ? '<span class="fdot"></span>' : ''}</button></div>
     ${panel}
     ${body}
     ${f.when === 'all' ? '<button class="more" data-act="older">Show earlier days</button>' : ''}
-  </div>`;
+  </div>${tab ? dock(ctxNow()) : ''}`;
 }
 
 // ---------- Edit card ----------
@@ -371,7 +413,8 @@ document.addEventListener('click', ev => {
 
   if (ds.toast != null) { hideToast(); return toastActions[+ds.toast]?.fn(); }
   if (ds.setup) return finishSetup(ds.setup);
-  if (ds.nav === 'activity') S.af = afDefaults(); // filters start fresh every time
+  if (ds.nav === 'activity' || (ds.tab === 'reports' && S.view !== 'reports')) S.af = afDefaults(); // filters start fresh every time
+  if (ds.tab) return goTab(ds.tab);
   if (ds.ftype) { const ty = S.af.types; S.af.types = ty.includes(ds.ftype) ? ty.filter(x => x !== ds.ftype) : [...ty, ds.ftype]; return render(); }
   if (ds.fall != null) { S.af.types = []; return render(); }
   if (ds.fwhen) { S.af.when = ds.fwhen; return render(); }
@@ -431,11 +474,21 @@ async function loadOlder() {
   } catch { toast('Can\'t load older days while offline', []); }
 }
 
-// Android back button closes sheets and returns home.
+// Tabs: Today is the bottom of the back stack. Going from Today to another tab adds one step (so
+// Android back returns to Today); moving between the other tabs replaces it.
+function goTab(id) {
+  if (id === S.view) { window.scrollTo(0, 0); return; }
+  if (id === 'home') return history.back();
+  if (S.view === 'home') history.pushState({ view: id }, ''); else history.replaceState({ view: id }, '');
+  S.view = S.tab = id; window.scrollTo(0, 0); render();
+}
+
+// Android back button closes sheets, then pages (back to their tab), then tabs (back to Today).
 window.addEventListener('popstate', () => {
   if (S.ignorePop) { S.ignorePop = false; return; }
   if (S.sheet) return closeSheet(true);
-  if (S.view !== 'home') { S.view = 'home'; render(); }
+  if (!isTab(S.view)) { S.view = S.tab; window.scrollTo(0, 0); return render(); }
+  if (S.view !== 'home') { S.view = S.tab = 'home'; render(); }
 });
 
 // ---------- Boot ----------

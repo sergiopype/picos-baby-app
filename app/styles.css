@@ -17,8 +17,9 @@
   --anarita: #e070aa;
   --on-accent: #ffffff;
   --radius: 18px;
-  --bar-h: 84px;
-  --bar-total: 190px; /* two rows of big buttons */
+  --bar-h: 76px;
+  --bar-total: 166px; /* one row of big buttons + the tab bar */
+  --tabbar-h: 62px;
   color-scheme: light;
 }
 :root[data-theme="dark"] {
@@ -396,7 +397,6 @@ body.toast-on #sheet { padding-bottom: calc(96px + env(safe-area-inset-bottom));
 /* ---------- V2: features ---------- */
 /* With a feature switched off, an odd number of tiles or buttons is left: the last one takes the full width. */
 .now > .tile.today:nth-child(odd) { grid-column: 1 / -1; }
-.bar-inner > .act:last-child:nth-child(odd) { grid-column: 1 / -1; }
 /* Settings → Features: one row per feature with an on/off switch. */
 .panel.features .section-label { margin-top: 14px; }
 .feat-row { width: 100%; display: flex; align-items: center; gap: 12px; padding: 10px 0; text-align: left; border-top: 1px solid var(--line); min-height: 60px; }
@@ -445,3 +445,46 @@ body.toast-on #sheet { padding-bottom: calc(96px + env(safe-area-inset-bottom));
 .gr-line span { width: 64px; color: var(--muted); }
 .gr-line small { margin-left: auto; color: var(--muted); font-size: 13px; }
 .gr-row .note { margin-top: 6px; font-size: 14px; color: var(--muted); }
+
+/* ---------- V2 layout: tabs (Today, Health, Reports, More) ---------- */
+/* Big buttons: one row just above the tab bar, as many columns as there are buttons. */
+.tab-screen ~ .bar, .bar { bottom: calc(var(--tabbar-h) + env(safe-area-inset-bottom)); padding: 18px 10px 8px; }
+.bar-inner { grid-template-columns: none; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 8px; }
+.act { border-radius: 18px; font-size: 16px; padding: 0 2px; text-align: center; line-height: 1.1; box-shadow: 0 4px 12px rgb(0 0 0 / .2); }
+.act .emoji { font-size: 22px; margin-bottom: 2px; }
+.act .hint { font-size: 11.5px; min-height: 14px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
+.tabbar {
+  position: fixed; left: 0; right: 0; bottom: 0; z-index: 6; background: var(--card); border-top: 1px solid var(--line);
+  padding-bottom: env(safe-area-inset-bottom);
+}
+.tabbar-inner { max-width: 560px; margin: 0 auto; height: var(--tabbar-h); display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; }
+.tab { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; font-size: 12px; font-weight: 600; color: var(--muted); }
+.tab .tab-ic { font-size: 20px; line-height: 1; padding: 3px 18px; border-radius: 14px; filter: grayscale(1); opacity: .65; }
+.tab.on { color: var(--text); font-weight: 800; }
+.tab.on .tab-ic { background: var(--card-2); filter: none; opacity: 1; }
+.tab-screen .section-label { font-weight: 700; margin: 14px 2px 6px; }
+.tab-screen .topbar + .section-label { margin-top: 2px; }
+
+/* Handoff: one compact card, a row each for feed, diaper and sleep, then today's totals. */
+.now.handoff { display: block; background: var(--card); border-radius: var(--radius); overflow: hidden; box-shadow: 0 2px 8px rgb(0 0 0 / .06); }
+.handoff > .tile {
+  display: grid; grid-template-columns: 92px auto minmax(0, 1fr); align-items: baseline; gap: 0 10px; width: 100%;
+  min-height: 0; border-radius: 0; border-top: 0; border-left: 5px solid var(--c); border-bottom: 1px solid var(--line);
+  padding: 10px 14px 10px 11px; background: transparent;
+}
+.handoff > .tile .label { font-size: 12px; }
+.handoff > .tile .big { font-size: 21px; margin: 0; }
+.handoff > .tile .small { font-size: 13px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.handoff > .tile.running { background: color-mix(in srgb, var(--c) 16%, var(--card)); }
+.handoff > .tile.today { display: block; border: 0; padding: 10px 12px 12px; }
+.handoff > .tile.today .label { display: none; }
+.handoff .today-grid { display: grid; grid-template-columns: none; grid-auto-flow: column; grid-template-rows: auto auto; grid-auto-columns: minmax(0, 1fr); gap: 0 6px; margin: 0; text-align: center; }
+.handoff .today-grid > b { background: var(--card-2); border-radius: 10px 10px 0 0; padding: 6px 4px 0; font-size: 16px; }
+.handoff .today-grid > span { background: var(--card-2); border-radius: 0 0 10px 10px; padding: 0 4px 6px; font-size: 11.5px; color: var(--muted); line-height: 1.2; }
+
+/* Daily checks and Health cards: one under the other. */
+.cards > :first-child { margin-top: 0; }
+.cards > .stockline { margin: 10px 0 0; box-shadow: 0 2px 8px rgb(0 0 0 / .08); }
+.cards > .stockline:first-child { margin-top: 0; }
+.more-row .chev { margin-left: 0; }
+.tab-screen .topbar .sub { display: flex; flex-wrap: wrap; align-items: center; gap: 0 10px; }

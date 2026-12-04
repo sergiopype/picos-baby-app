@@ -14,7 +14,9 @@ for (const [n, p] of [['A', A], ['B', B]]) p.on('pageerror', e => { console.log(
 const until = async (fn, ms = 8000) => { const t = Date.now(); while (Date.now() - t < ms) { if (await fn()) return true; await sleep(200); } return false; };
 const visible = (p, sel) => p.locator(sel).count().then(n => n > 0);
 const text = (p, sel) => p.textContent(sel).catch(() => '');
-const toHome = async p => { await p.click('.topbar [data-nav="home"]'); await p.locator('.now').waitFor(); };
+const toHome = async p => { if (await p.isVisible('.topbar [data-nav="home"]')) { await p.click('.topbar [data-nav="home"]'); await p.locator('.tabbar').waitFor(); } if (!(await p.isVisible('.now'))) await p.click('[data-tab="home"]'); await p.locator('.now').waitFor(); };
+// Growth lives on the Health tab.
+const toHealth = async p => { await toHome(p); await p.click('[data-tab="health"]'); await p.locator('.tab.on[data-tab="health"]').waitFor(); };
 const day = n => { const d = new Date(Date.now() - n * 86400e3); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
 
 await A.goto(URL0); await A.fill('#su-name', 'Test baby'); await A.click('[data-setup="Sergio"]');
@@ -29,14 +31,14 @@ check(unit.w1 === 4120 && unit.w2 === 4120 && unit.w3 === 4120 && unit.w4 === nu
 check(unit.c1 === 55.6 && Number.isNaN(unit.c2), 'Length keeps one decimal; 5 cm is refused');
 check(unit.d1 === '−40 g' && unit.d2 === '+1.5 cm' && unit.d3 === 'no change', 'Changes read "−40 g", "+1.5 cm", "no change"');
 
-await A.click('[data-nav="settings"]');
+await A.click('[data-tab="more"]'); await A.click('[data-nav="settings"]');
 const link = (await A.textContent('#invite')).trim();
 check(await A.locator('[data-feat="growth"]').getAttribute('aria-checked') === 'true', 'Growth is in Settings → Features, switched on');
-await toHome(A);
+await toHealth(A);
 await B.goto(link.replace('localhost:5173/', 'localhost:5173/?emu=1')); await B.click('[data-setup="Ana Rita"]');
-await B.locator('.now').waitFor();
+await B.locator('.now').waitFor(); await B.click('[data-tab="health"]');
 
-check((await text(A, '.growline')).includes('Add a measurement'), 'No measurements yet: home shows "Add a measurement"');
+check((await text(A, '.growline')).includes('Add a measurement'), 'No measurements yet: Health shows "Add a measurement"');
 
 // First check-up, 10 days ago (older than the 7 days the app keeps live).
 await A.click('.growline');
@@ -45,7 +47,7 @@ await A.click('[data-gplace="home"]');
 check(await A.inputValue('#gr-weight') === '3,95', 'Typed weight survives picking Home');
 await A.click('[data-gplace="clinic"]');
 await A.click('[data-act="savegrowth"]');
-check(await until(async () => (await text(A, '.growline')).includes('3.95 kg · 52 cm')), 'A 10-day-old measurement still shows on home');
+check(await until(async () => (await text(A, '.growline')).includes('3.95 kg · 52 cm')), 'A 10-day-old measurement still shows on Health');
 check((await text(A, '.growline')).includes('10 days ago') && (await text(A, '.growline')).includes('First measurement'), 'Card says "10 days ago" and "First measurement"');
 
 // A wrong weight is refused and the card stays open.
@@ -55,12 +57,12 @@ check(await visible(A, '#gr-weight') && (await text(A, '#toast')).includes('Weig
 await A.fill('#gr-weight', '4.12'); await A.fill('#gr-length', '55.5'); await A.fill('#gr-head', '37.5');
 check(await A.locator('[data-gplace="clinic"].on').count() === 1, 'New measurement starts on the last place used (Clinic)');
 await A.click('[data-act="savegrowth"]');
-await toHome(A);
-check(await until(async () => (await text(A, '.growline')).includes('4.12 kg · 55.5 cm · head 37.5 cm')), 'Home shows the latest: 4.12 kg · 55.5 cm · head 37.5 cm');
-check((await text(A, '.growline')).includes('+170 g since last time') && (await text(A, '.growline')).includes('Growth · today'), 'Home shows "+170 g since last time" and "today"');
+await toHealth(A);
+check(await until(async () => (await text(A, '.growline')).includes('4.12 kg · 55.5 cm · head 37.5 cm')), 'Health shows the latest: 4.12 kg · 55.5 cm · head 37.5 cm');
+check((await text(A, '.growline')).includes('+170 g since last time') && (await text(A, '.growline')).includes('Growth · today'), 'Health shows "+170 g since last time" and "today"');
 check(await until(async () => (await text(B, '.growline')).includes('+170 g since last time')), 'The other phone sees it too');
 const fits = await A.evaluate(() => document.documentElement.scrollHeight <= innerHeight + 1);
-check(fits, 'Home still fits on one screen with the Growth card');
+check(fits, 'Health tab fits on one screen with the Growth card');
 await sleep(400); await A.screenshot({ path: shots + '/growth-home.png' });
 
 // Growth page: both, newest first, each with its change.
@@ -78,22 +80,22 @@ check(await until(async () => (await A.locator('.gr-row').first().textContent())
 await toHome(A);
 
 // Activity: today's measurement (the 7-day default) with a 📏 chip.
-await A.click('[data-nav="activity"]'); await A.locator('.activity-screen').waitFor();
+await A.click('[data-tab="reports"]'); await A.locator('.activity-screen').waitFor();
 check((await A.locator('.row .ic').allTextContents()).filter(x => x === '📏').length === 1, 'Activity shows the measurement from this week');
 await A.click('[data-act="filters"]');
 check(await visible(A, '[data-ftype="growth"]'), 'Activity filter has a 📏 Growth chip');
-await A.click('.activity-screen [data-nav="home"]');
+await A.click('[data-tab="health"]');
 
 // Delete the newest: home falls back to the older one.
 await A.click('.growline'); await A.locator('.gr-row').first().click();
 await A.click('[data-act="delete"]'); await A.click('[data-act="delete"]');
-await toHome(A);
-check(await until(async () => (await text(A, '.growline')).includes('3.90 kg') && (await text(A, '.growline')).includes('First measurement')), 'After deleting the newest, home shows the older one');
+await toHealth(A);
+check(await until(async () => (await text(A, '.growline')).includes('3.90 kg') && (await text(A, '.growline')).includes('First measurement')), 'After deleting the newest, Health shows the older one');
 
 // Switch off: card gone, V1 home layout.
-await A.click('[data-nav="settings"]'); await A.click('[data-feat="growth"]'); await toHome(A);
-check(!(await visible(A, '.growline')), 'Growth off: no card on home');
-check(await A.locator('.now > .tile').count() === 4 && await A.locator('.bar .act').count() === 4, 'Growth off: home layout unchanged');
+await A.click('[data-tab="more"]'); await A.click('[data-nav="settings"]'); await A.click('[data-feat="growth"]'); await toHome(A);
+check(!(await visible(A, '.growline')) && !(await visible(A, '[data-tab="health"]')), 'Growth off: no card and no Health tab (nothing in it yet)');
+check(await A.locator('.now > .tile').count() === 4 && await A.locator('.bar .act').count() === 4, 'Growth off: Today layout unchanged');
 
 console.log(fails ? `\n${fails} FAILED` : '\nALL GROWTH TESTS PASSED');
 await browser.close();

@@ -34,7 +34,7 @@ function diaperTile({ list }) {
 
 function diaperButton({ list }) {
   const diaper = L.lastDiaper(list);
-  return { order: 40, html: `<button class="act diaper" data-act="diaper"><span class="emoji">🧷</span>Diaper<span class="hint" ${diaper ? `data-ago="${diaper.start}"` : ''}>${diaper ? agoLong(diaper.start) : ''}</span></button>` };
+  return { order: 20, html: `<button class="act diaper" data-act="diaper"><span class="emoji">🧷</span>Diaper<span class="hint" ${diaper ? `data-ago="${diaper.start}"` : ''}>${diaper ? agoLong(diaper.start) : ''}</span></button>` };
 }
 
 export default {

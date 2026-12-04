@@ -38,7 +38,9 @@ export function statusText(s, doses) {
   return `${n} of ${want} today · last ${clock(last.start)} ${short(last.by)}`;
 }
 
-function card({ list, now }) {
+// First of the daily checks on Today (order 25, before Milk stock).
+const card = ctx => ({ order: 25, html: cardHtml(ctx) });
+function cardHtml({ list, now }) {
   const sups = active();
   if (!sups.length) {
     return `<button class="supline" data-act="addsup"><span class="emoji">💊</span><span class="sl-body"><small class="sl-title">Supplements</small>
