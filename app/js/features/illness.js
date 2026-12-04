@@ -34,9 +34,9 @@ export const isFever = c => c != null && c >= FEVER_C;
 export const tempText = c => `${Number(c).toFixed(1)} °C`;
 // Day 1 = the day it started.
 export const dayNum = (ill, now = Date.now()) => -daysFromNow(new Date(`${ill.startDay}T12:00`).getTime(), now) + 1;
-// Under 3 months old (or no birth date: be careful).
+// Under 3 months old. No birth date in Settings: treated as under 3 months, to be safe.
 export function under3Months(now = Date.now(), birth = S.baby?.birth) {
-  if (!birth) return false;
+  if (!birth) return true;
   const d = new Date(`${birth}T00:00`); d.setMonth(d.getMonth() + 3);
   return now < d.getTime();
 }
@@ -77,7 +77,7 @@ function renderPage(app) {
   const ill = active(), now = Date.now(), past = illnesses().filter(i => i.endDay);
   const recs = ill ? recordsOf(ill.id) : [], t = lastTemp(recs);
   const meds = [...new Map(recs.filter(e => e.kind === 'med').map(e => [e.medName, e])).values()]; // last dose of each medicine
-  const loose = records().filter(e => !e.illnessId).slice(0, 10);
+  const live = new Set(illnesses().map(i => i.id)), loose = records().filter(e => !live.has(e.illnessId)).slice(0, 10); // none, or its illness was deleted
   app.innerHTML = `<div class="screen" style="padding-bottom:40px">${pageTop('Illness', ill ? `Day ${dayNum(ill, now)}` : 'Nothing active', ill ? '' : 'addill')}
     ${ill ? `<div class="panel ill-active">
         <button class="ill-head" data-illedit="${ill.id}"><b>${esc(ill.name)}</b><span>since ${esc(dateText(new Date(`${ill.startDay}T12:00`).getTime(), false))} · day ${dayNum(ill, now)}</span></button>

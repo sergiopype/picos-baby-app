@@ -38,7 +38,8 @@ const seeded = await A.evaluate(async () => {
   db.saveItem('allergies', 'a1', { name: 'Amoxicillin', kind: 'medicine', reaction: 'Hives', serious: true, since: '', note: '', deleted: false });
   put({ type: 'growth', weightG: 4100, lengthCm: 55, headCm: null, place: 'clinic', start: today - 20 * L.DAY + 12 * L.HOUR });
   put({ type: 'growth', weightG: 4600, lengthCm: 57, headCm: null, place: 'clinic', start: today - 3 * L.DAY + 12 * L.HOUR });
-  db.saveSupplement('sup1', { name: 'Vitamin D', dose: '1 drop', perDay: 1, times: [''], paused: false, deleted: false, createdAt: now });
+  db.saveSupplement('sup1', { name: 'Vitamin D', dose: '1 drop', perDay: 1, times: [''], paused: false, deleted: false, createdAt: now - 40 * L.DAY });
+  db.saveSupplement('sup2', { name: 'Iron', dose: '0.5 ml', perDay: 1, times: [''], paused: false, deleted: false, createdAt: today - 2 * L.DAY + 8 * L.HOUR });
   for (const d of [1, 2, 3, 5, 6]) put({ type: 'supplement', supId: 'sup1', name: 'Vitamin D', dose: '1 drop', start: today - d * L.DAY + 9 * L.HOUR });
   db.saveVaccine('vac1', { name: 'BCG', ageM: 0, date: '', note: '', deleted: false, createdAt: now });
   put({ type: 'vaccine', vacId: 'vac1', name: 'BCG', place: 'clinic', start: today - 4 * L.DAY + 12 * L.HOUR });
@@ -70,7 +71,7 @@ check((await sec('Allergies')).includes('Amoxicillin: Hives (serious)'), 'Allerg
 check((await sec('Growth')).includes('4.60 kg') && (await sec('Growth')).includes('+500 g'), `Growth: latest and the change (${await sec('Growth')})`);
 const fsd = await sec('Feeding');
 check(fsd.includes('Feeds: 8 a day, over 6 full days · bottle 800 ml') && fsd.includes('Sleep: 12 h a day') && fsd.includes('Diapers: 6 wet · 2 dirty'), `Per-day averages over the 6 full days (${fsd})`);
-check((await sec('Supplements')).includes('Vitamin D (1 drop): given on 5 of 7 days'), `Supplements: ${await sec('Supplements')}`);
+check((await sec('Supplements')).includes('Vitamin D (1 drop): given on 5 of 7 days') && (await sec('Supplements')).includes('Iron (0.5 ml): given on 0 of 3 days'), `Supplements, counted from when each was set up: ${await sec('Supplements')}`);
 check((await sec('Vaccines')).includes('BCG given'), 'Vaccines: BCG given');
 check((await sec('Illness')).includes('Cold (from') && (await sec('Illness')).includes('still going) · fever, cough') && (await sec('Illness')).includes('highest 38.3 °C') && (await sec('Illness')).includes('Paracetamol ×1'), `Illness: ${await sec('Illness')}`);
 check((await sec('New milestones')).includes('First smile') && (await sec('New milestones')).includes('at 6 weeks'), 'Milestones: First smile at 6 weeks');
@@ -100,7 +101,7 @@ check(!order2.some(t => t.includes('Allergies') || t.includes('Illness')) && ord
 await toSettings(A); await A.click('[data-feat="pedreport"]');
 check(await A.isVisible('.panel.features :text("Reports")') && (await A.locator('[data-feat="pedreport"][aria-checked="false"]').count()) === 1, 'Pediatrician report is in Settings under Reports, now off');
 await toHome(A); await A.click('[data-tab="reports"]');
-check(!(await visible(A, '[data-nav="pedreport"]')), 'Switched off: no Pediatrician report row');
+check(await until(async () => !(await visible(A, '[data-nav="pedreport"]'))), 'Switched off: no Pediatrician report row');
 
 console.log(fails ? `\n${fails} FAILED` : '\nALL PEDIATRICIAN REPORT TESTS PASSED');
 await browser.close();

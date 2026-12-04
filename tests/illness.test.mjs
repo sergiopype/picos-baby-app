@@ -21,6 +21,7 @@ const hideToast = async p => { await p.evaluate(() => document.querySelector('#t
 
 // A 5-week-old baby.
 await A.goto(URL0);
+check(await A.evaluate(async () => { const I = await import('./js/features/illness.js'); return I.under3Months(Date.now(), '') && !I.under3Months(Date.now(), '2020-01-01'); }), 'No birth date counts as under 3 months (to be safe)');
 const birth = await A.evaluate(() => { const d = new Date(); d.setDate(d.getDate() - 35); return d.toLocaleDateString('en-CA'); });
 await A.fill('#su-name', 'Test baby'); await A.fill('#su-birth', birth); await A.click('[data-setup="Sergio"]');
 await A.locator('.now').waitFor();

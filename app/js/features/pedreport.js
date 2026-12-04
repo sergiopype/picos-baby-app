@@ -81,10 +81,12 @@ export function build(kind = S.pedPeriod || '7', now = Date.now()) {
   }
 
   if (isOn('supplement')) {
-    const days = Math.max(1, Math.round((L.startOfDay(now) - L.startOfDay(p.from)) / L.DAY) + 1);
-    add('💊', 'Supplements', supSetups().map(s => {
+    // Days in the period since the supplement was set up (a new one isn't "given on 2 of 30 days").
+    const daysSince = t => Math.max(1, Math.round((L.startOfDay(now) - L.startOfDay(t)) / L.DAY) + 1);
+    add('💊', 'Supplements', supSetups().filter(s => !s.paused || list.some(e => e.type === 'supplement' && e.supId === s.id && inP(e))).map(s => {
+      const days = daysSince(Math.max(p.from, s.createdAt || 0));
       const given = new Set(list.filter(e => e.type === 'supplement' && e.supId === s.id && inP(e)).map(e => L.startOfDay(e.start))).size;
-      return `${s.name}${s.dose ? ` (${s.dose})` : ''}: given on ${given} of ${days} days`;
+      return `${s.name}${s.dose ? ` (${s.dose})` : ''}: given on ${given} of ${days} day${days === 1 ? '' : 's'}`;
     }));
   }
 
@@ -125,8 +127,8 @@ export function reportText(r = build()) {
 
 // ---------- The page ----------
 function renderPage(app) {
-  const kind = S.pedPeriod || '7', hasVisit = isOn('visits') && visits().length > 0;
-  const r = build(kind === 'visit' && !hasVisit ? '7' : kind);
+  const hasVisit = isOn('visits') && visits().length > 0, kind = S.pedPeriod === 'visit' && !hasVisit ? '7' : S.pedPeriod || '7';
+  const r = build(kind);
   ensureLoaded(r.from);
   const periods = [['7', 'Last 7 days'], ['30', 'Last 30 days'], ...(hasVisit ? [['visit', 'Since last visit']] : [])];
   app.innerHTML = `<div class="screen report-screen" style="padding-bottom:40px">${pageTop('Pediatrician report', '')}
