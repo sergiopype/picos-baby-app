@@ -723,3 +723,10 @@ body.toast-on #sheet { padding-bottom: calc(96px + env(safe-area-inset-bottom));
 .so-new { font-style: normal; font-size: 11px; font-weight: 800; padding: 1px 5px; border-radius: 6px; background: var(--solid); color: var(--on-accent); margin-left: 4px; }
 .so-wait { margin: 4px 0 10px; padding: 10px 12px; border-radius: 12px; font-size: 14px; background: color-mix(in srgb, var(--warn) 14%, var(--card)); color: var(--text); }
 .so-food.reacted { border-left: 4px solid var(--danger); }
+
+/* Night shifts: "🌙 Last night · 2 together", then one short line per parent. */
+.handoff > .hrow.night { align-items: start; }
+.hrow .hic { font-size: 14px; line-height: 20px; text-align: center; }
+.hrow.night .htext { white-space: normal; }
+.hrow.night .nt-p { font-size: 13px; color: var(--text); margin-top: 1px; }
+.hrow.night .nt-n { font-weight: 600; display: inline-block; min-width: 62px; }
