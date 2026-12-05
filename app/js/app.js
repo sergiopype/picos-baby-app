@@ -64,7 +64,7 @@ function start() {
   const since = L.startOfDay() - (WINDOW_DAYS - 1) * L.DAY;
   S.olderFrom = since;
   unsub = [
-    db.watchEntries(since, ({ list, pending }) => { S.entries = list; S.pending = pending; render(); if (S.sheet?.kind === 'feed' && (L.runningBottle(all())?.id ?? null) !== (S.sheet.runningId ?? null)) { keepFeedInputs(); if (!L.runningBottle(all())) { S.sheet.runningId = null; S.sheet.stopping = false; } drawSheet(); } }),
+    db.watchEntries(since, ({ list, pending }) => { S.entries = list; S.pending = pending; render(); runShortcut(); if (S.sheet?.kind === 'feed' && (L.runningBottle(all())?.id ?? null) !== (S.sheet.runningId ?? null)) { keepFeedInputs(); if (!L.runningBottle(all())) { S.sheet.runningId = null; S.sheet.stopping = false; } drawSheet(); } }),
     db.watchContacts(({ list, pending }) => { S.contacts = list; S.contactsPending = pending; if (S.view === 'contacts') render(); }),
     db.watchBaby(b => { S.baby = b; render(); }),
     db.watchMilk(({ list, pending }) => { S.milk = list; S.milkPending = pending; if (S.sheet?.kind === 'feed' && S.sheet.bottleOpen && !S.sheet.runningId && document.activeElement?.id !== 'note') { keepFeedInputs(); drawSheet(); } render(); }),
@@ -72,6 +72,17 @@ function start() {
     db.watchFeatures(f => { gotFeatures(f); if (!S.sheet) render(); }),
     ...FEATURES.filter(f => f.watch).flatMap(f => [f.watch()].flat()), // features that keep their own data (V2 on)
   ];
+}
+
+// Long-press shortcuts on the app icon (manifest "shortcuts") open ./?do=feed, diaper or sleep.
+// Once the log has loaded (so a running sleep or bottle is known), it taps that quick button,
+// so a shortcut always does exactly what the button would. A switched-off feature has no button: nothing happens.
+let shortcut = new URLSearchParams(location.search).get('do');
+if (shortcut) { const q = new URLSearchParams(location.search); q.delete('do'); history.replaceState(null, '', location.pathname + (q.size ? '?' + q : '') + location.hash); }
+function runShortcut() {
+  if (!shortcut) return;
+  const act = shortcut; shortcut = null;
+  if (S.view === 'home' && !S.sheet) setTimeout(() => document.querySelector(`.bar [data-act="${CSS.escape(act)}"]`)?.click());
 }
 
 // ---------- Rendering ----------

@@ -127,6 +127,7 @@ in Firebase, and in GitHub's encrypted secrets.
 2. Chrome menu **⋮ → Add to home screen → Install**.
 3. In the app: **More → Settings → Share link**, and send it to Ana Rita.
 4. Ana Rita opens it in Chrome, taps **Ana Rita**, and installs it the same way.
+5. **Shortcuts:** long-press the Picos icon for **Feed**, **Diaper** and **Sleep / Woke up**. Each does what that quick button does, once the log has loaded. Drag one onto the home screen for its own icon. If they don't show, remove the app from the home screen and install it again from Chrome (the log is kept; it's in the shared database).
 
 ### 4. Notion copy
 1. Go to https://www.notion.so/profile/integrations → **New integration**. Name it `Picos Baby`, type Internal. Copy the **secret**.

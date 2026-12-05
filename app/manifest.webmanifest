@@ -12,5 +12,10 @@
     { "src": "icons/icon-192.png", "sizes": "192x192", "type": "image/png" },
     { "src": "icons/icon-512.png", "sizes": "512x512", "type": "image/png" },
     { "src": "icons/icon-512-maskable.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ],
+  "shortcuts": [
+    { "name": "Feed", "short_name": "Feed", "url": "./?do=feed", "icons": [{ "src": "icons/sc-feed.png", "sizes": "192x192", "type": "image/png" }] },
+    { "name": "Diaper", "short_name": "Diaper", "url": "./?do=diaper", "icons": [{ "src": "icons/sc-diaper.png", "sizes": "192x192", "type": "image/png" }] },
+    { "name": "Sleep / Woke up", "short_name": "Sleep", "url": "./?do=sleep", "icons": [{ "src": "icons/sc-sleep.png", "sizes": "192x192", "type": "image/png" }] }
   ]
 }
