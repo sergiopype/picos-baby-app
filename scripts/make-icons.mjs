@@ -13,3 +13,11 @@ for (const [name, scale, size] of [['icon-512', 1.15, 512], ['icon-512-maskable'
   await p.screenshot({ path: `app/icons/${name}.png` });
 }
 await b.close();
+
+// Long-press shortcut icons (Feed, Diaper, Sleep): the quick button's emoji on the app's light background.
+const b2 = await chromium.launch(); const p2 = await b2.newPage({ viewport: { width: 192, height: 192 } });
+for (const [name, emoji] of [['feed', '🍼'], ['diaper', '🧷'], ['sleep', '😴']]) {
+  await p2.setContent(`<style>body{margin:0}div{width:192px;height:192px;border-radius:50%;background:#faf7f2;display:grid;place-items:center;font:112px 'Noto Color Emoji'}</style><div>${emoji}</div>`);
+  await p2.screenshot({ path: `app/icons/sc-${name}.png`, omitBackground: true });
+}
+await b2.close();
