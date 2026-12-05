@@ -18,6 +18,7 @@ const SCHEMA = { // property names and options from Sergio's Notion databases
   '42af1d38-5f63-817d-b194-000b27cc41c7': { Entry: 0, Time: 0, Supplement: 0, Dose: 0, 'Logged by': ['Sergio', 'Ana Rita'], Notes: 0 },
   '42cf1d38-5f63-81ea-b8c4-000b8838807d': { Entry: 0, Time: 0, Care: ['Bath', 'Massage', 'Nails'], 'Logged by': ['Sergio', 'Ana Rita'], Notes: 0 },
   '42cf1d38-5f63-812d-98cc-000b4ee38cad': { Entry: 0, Date: 0, Age: 0, 'Logged by': ['Sergio', 'Ana Rita'], Notes: 0 },
+  '42df1d38-5f63-819c-9e6d-000bad951514': { Entry: 0, Time: 0, Foods: 0, 'New foods': 0, Amount: ['Taste', 'Few spoons', 'Half', 'Most', 'All'], Liked: ['Loved', 'OK', 'Refused'], Reaction: 0, 'Logged by': ['Sergio', 'Ana Rita'], Notes: 0 },
   '42cf1d38-5f63-8130-907a-000b5c2d6097': { Entry: 0, Time: 0, Type: ['Temperature', 'Medicine'], Illness: 0, 'Temperature (°C)': 0, Measured: ['Armpit', 'Ear', 'Forehead', 'Rectal'], Medicine: 0, Dose: 0, 'Logged by': ['Sergio', 'Ana Rita'], Notes: 0 },
   '42cf1d38-5f63-813d-af39-000babd354b9': { Entry: 0, Date: 0, Type: ['Check-up', 'Sick visit', 'Vaccines', 'Other'], Doctor: 0, 'Next appointment': 0, 'Logged by': ['Sergio', 'Ana Rita'], Notes: 0 },
   '42cf1d38-5f63-810d-b9d2-000b5246208a': { Entry: 0, Start: 0, End: 0, Minutes: 0, 'Logged by': ['Sergio', 'Ana Rita'], Notes: 0 },
@@ -132,9 +133,13 @@ await put('entries', 't2', { type: 'tummy', start: now, end: null, by: 'Ana Rita
 await put('entries', 'dv1', { type: 'visit', kind: 'checkup', title: '1-month check-up', doctor: 'Dr. Example', nextDate: '2027-01-05', nextTime: '10:30', start: now, end: now, by: 'Sergio', note: 'All good' }); // Doctor visits (V2)
 await put('entries', 'il1', { type: 'illness', kind: 'temp', tempC: 38.2, site: 'armpit', illnessId: 'i1', illnessName: 'Cold', start: now, end: now, by: 'Ana Rita', note: '' }); // Illness (V2)
 await put('entries', 'ms1', { type: 'milestone', key: 'smile', title: 'First smile', age: '6 weeks', start: now, end: now, by: 'Sergio', note: 'Looking at Mum' }); // Milestones (V2)
+await put('entries', 'so1', { type: 'solid', foods: [{ name: 'Carrot', isNew: true }, { name: 'Banana', isNew: false }], amount: 'spoons', liked: 'loved', reactions: ['rash'], reactionNote: '', start: now, end: now, by: 'Ana Rita', note: '' }); // Solid food (V2)
 await put('entries', 'il2', { type: 'illness', kind: 'med', medName: 'Paracetamol', dose: '2.5 ml', illnessId: 'i1', illnessName: 'Cold', start: now, end: now, by: 'Sergio', note: '' });
 console.log((await run()).trim().replace(/^/gm, '     '));
-check(Object.keys(pages).length === 25, 'Stopped feed and bottle get copied, the supplement dose, the growth measurement, the nail trim, the vaccine, the finished tummy time, the visit, the temperature, the medicine and the milestone');
+check(Object.keys(pages).length === 26, 'Stopped feed and bottle get copied, the supplement dose, the growth measurement, the nail trim, the vaccine, the finished tummy time, the visit, the temperature, the medicine, the milestone and the solid meal');
+const so1 = Object.values(pages).find(p => p.ds === '42df1d38-5f63-819c-9e6d-000bad951514')?.props;
+check(so1?.Entry.title[0].text.content === 'Carrot, Banana' && so1['New foods'].rich_text[0].text.content === 'Carrot' && so1.Amount.select.name === 'Few spoons'
+  && so1.Liked.select.name === 'Loved' && so1.Reaction.rich_text[0].text.content === 'Rash' && so1.Time.date, 'Solid meal goes to the 🥣 Solids table (foods, new foods, amount, liked, reaction)');
 const ms1 = Object.values(pages).find(p => p.ds === '42cf1d38-5f63-812d-98cc-000b4ee38cad')?.props;
 check(ms1?.Entry.title[0].text.content === 'First smile' && ms1.Age.rich_text[0].text.content === '6 weeks' && ms1.Date.date && ms1.Notes.rich_text[0].text.content === 'Looking at Mum', 'Milestone goes to the ⭐ Milestones table (title, date, age, note)');
 const ilT = Object.values(pages).find(p => p.ds === '42cf1d38-5f63-8130-907a-000b5c2d6097' && p.props.Type.select.name === 'Temperature')?.props;

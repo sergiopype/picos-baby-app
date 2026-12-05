@@ -30,6 +30,7 @@ export const S = {
   visits: [], // every doctor visit ever (Doctor visits feature)
   medicines: [], // the medicine cabinet (Medicine cabinet feature)
   milestones: [], // every milestone ever (Milestones feature)
+  solids: [], // every solid meal ever (Solid food feature)
   allergies: [], // known allergies (Allergies feature)
   illnesses: [], illnessRecs: [], // illnesses, and every temperature and medicine ever (Illness feature)
   features: null, // the on/off switches, see features.js

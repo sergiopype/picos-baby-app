@@ -711,3 +711,15 @@ body.toast-on #sheet { padding-bottom: calc(96px + env(safe-area-inset-bottom));
 .rh-stat small { font-size: 13px; color: var(--muted); }
 .rh-stat em { font-style: normal; font-size: 13px; font-weight: 700; color: var(--muted); }
 .rh-stat em.up { color: var(--diaper); } .rh-stat em.down { color: var(--warn); }
+
+/* ---------- Solid food ---------- */
+:root { --solid: #9a7b1c; }
+:root[data-theme="dark"] { --solid: #dcbc5c; }
+.act.solid { --c: var(--solid); }
+.dc.solidcard { text-align: left; font: inherit; color: inherit; }
+.dc .dc-st.so-n { background: color-mix(in srgb, var(--solid) 18%, var(--card)); color: var(--solid); }
+.so-add { display: flex; gap: 8px; margin: 6px 0 8px; }
+.so-add input { flex: 1; min-width: 0; height: 48px; padding: 0 12px; font-size: 17px; border: 1px solid var(--line); border-radius: 12px; background: var(--bg); color: var(--text); }
+.so-new { font-style: normal; font-size: 11px; font-weight: 800; padding: 1px 5px; border-radius: 6px; background: var(--solid); color: var(--on-accent); margin-left: 4px; }
+.so-wait { margin: 4px 0 10px; padding: 10px 12px; border-radius: 12px; font-size: 14px; background: color-mix(in srgb, var(--warn) 14%, var(--card)); color: var(--text); }
+.so-food.reacted { border-left: 4px solid var(--danger); }

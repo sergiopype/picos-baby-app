@@ -25,10 +25,10 @@ const link = (await A.textContent('#invite')).trim();
 await B.goto(link.replace('localhost:5173/', 'localhost:5173/?emu=1')); await B.click('[data-setup="Ana Rita"]');
 await B.locator('.now').waitFor();
 
-// Settings → Features lists every V1 feature, all on.
+// Settings → Features lists every feature, all on but Solid food.
 const rows = await A.locator('[data-feat]').evaluateAll(els => els.map(e => [e.dataset.feat, e.getAttribute('aria-checked')]));
-check(JSON.stringify(rows.map(r => r[0]).sort()) === JSON.stringify(['allergies', 'bath', 'bottle', 'breast', 'cabinet', 'contacts', 'diaper', 'growth', 'illness', 'massage', 'milestones', 'milkstock', 'nails', 'pedreport', 'pumping', 'rhythm', 'sleep', 'stats', 'supplement', 'tummy', 'vaccines', 'visits']), `Features panel lists every feature (${rows.map(r => r[0]).join(', ')})`);
-check(rows.every(r => r[1] === 'true'), 'All features start switched on');
+check(JSON.stringify(rows.map(r => r[0]).sort()) === JSON.stringify(['allergies', 'bath', 'bottle', 'breast', 'cabinet', 'contacts', 'diaper', 'growth', 'illness', 'massage', 'milestones', 'milkstock', 'nails', 'pedreport', 'pumping', 'rhythm', 'sleep', 'solid', 'stats', 'supplement', 'tummy', 'vaccines', 'visits']), `Features panel lists every feature (${rows.map(r => r[0]).join(', ')})`);
+check(rows.every(r => r[1] === (r[0] === 'solid' ? 'false' : 'true')), 'All features start switched on, except Solid food (from about 6 months)');
 check(await A.isVisible('text=Picos Baby App V2'), 'Settings shows the app version V2');
 for (let i = 0; i < 5; i++) { try { await A.locator('.panel.features').screenshot({ path: shots + '/v2-features-panel.png' }); break; } catch { await sleep(300); } } // the screen redraws when data arrives
 await toHome(A);

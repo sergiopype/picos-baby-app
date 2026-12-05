@@ -175,6 +175,13 @@ in Firebase, and in GitHub's encrypted secrets.
   Tap it to start (both phones see the timer), tap again to stop. The daily goal follows the baby's age (10 min in the first
   month, 20 min at 1–2 months, then 30 min, from AAP and WHO guidance) or your own on its page; the card turns green when it's
   reached. Sessions show in Reports and go to the Notion **🧸 Tummy Time** table.
+- **Solid food** (🥣, Settings → Features → Activities, **off** until you switch it on at about 6 months): adds a 5th big
+  button, **Solids**. Log each meal: type the food (a comma adds it) or tap a recent one, several per meal, then how much
+  (Taste, Few spoons, Half, Most, All), liked it (Loved, OK, Refused) and any reaction (rash, vomiting, swelling,
+  diarrhoea, other). A first-time food shows **NEW**; if another new food started in the last 3 days the card says so
+  (pediatricians usually suggest 2–3 days between new foods). A reaction offers **Add allergy**, and a food with a known
+  allergy shows a warning. The Solids card on Today opens **Foods tried** (first day, age, times, liked, reactions).
+  Meals show in Activity and the Pediatrician report, and go to the Notion **🥣 Solids** table.
 - **Doctor visits** (🩺, Settings → Features → Health): add each check-up or doctor's visit with the date, type (Check-up,
   Sick visit, Vaccines, Other), a title, the doctor (from Contacts or typed), what the doctor said and the next appointment.
   The next appointment shows under **Coming up** on Today and on top of the Health tab from 14 days before. Visits show in
@@ -251,6 +258,7 @@ npm test
 - `tests/allergies.test.mjs`: Allergies on two phones: add, serious first and red, the badge, the cabinet banner, the warning in Illness, edit, remove and Undo, switch.
 - `tests/pedreport.test.mjs`: the Pediatrician report with 12 seeded days: every section, per-day averages, Last 30 days loading older days, Since last visit, share text, switches.
 - `tests/rhythm.test.mjs`: Daily rhythm: feed sessions, night hours and longest stretch maths, 20 seeded days, the rows, the numbers and arrows, Last 30 days loading older days, tapping an old day and back, switch.
+- `tests/solids.test.mjs`: Solid food on two phones: off by default, the 5th button, meals (typed and recent foods, NEW, the 2–3 day note, reaction → Add allergy, allergy warning), Today card and box, Foods tried, Activity chip and edit, Pediatrician report, switch.
 - `tests/notion.test.mjs`: the Notion copy against a fake Notion that checks every property name and option against the real databases.
 
 While `projectId` in `app/config.js` is `REPLACE_ME` (or the URL has `?emu=1`), the app uses the local test database.
