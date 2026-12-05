@@ -15,17 +15,31 @@ import {
 import { readTemp, optLabel } from './features/sleep.js';
 import { isOther, keepFeedInputs } from './features/bottle.js';
 
-// ---------- Theme ----------
-// 'light' (default), 'dark', or 'night' = dark from 8 PM to 7 AM.
+// ---------- Day and night look ----------
+// 'auto' (default): light by day, the dim warm night look from 10 PM to 6 AM (the Nights window).
+// 'phone': follow the phone's own light/dark setting. 'light' / 'night': always that look.
+// Stored per phone. The old 'theme' setting only carries over "always dark".
+export const LOOKS = [['auto', 'Auto'], ['phone', 'Match phone'], ['light', 'Always light'], ['night', 'Always night']];
+export function lookPick() {
+  return store.get('look') || (store.get('theme') === 'dark' ? 'night' : 'auto');
+}
+export function isNightLook(pick = lookPick(), d = new Date(), phoneDark = matchMedia('(prefers-color-scheme: dark)').matches) {
+  const h = d.getHours();
+  if (pick === 'night') return true;
+  if (pick === 'light') return false;
+  if (pick === 'phone') return phoneDark;
+  return h >= 22 || h < 6;
+}
 function applyTheme() {
-  const t = store.get('theme') || 'light';
-  const h = new Date().getHours(), night = h >= 20 || h < 7;
-  const dark = t === 'dark' || (t === 'night' && night);
+  const dark = isNightLook();
+  if ((document.documentElement.dataset.theme === 'dark') === dark) return;
   document.documentElement.dataset.theme = dark ? 'dark' : 'light';
-  document.querySelector('meta[name="theme-color"]')?.setAttribute('content', dark ? '#16131a' : '#faf7f2');
+  document.querySelector('meta[name="theme-color"]')?.setAttribute('content', dark ? '#120d0a' : '#faf7f2');
 }
 applyTheme();
-setInterval(applyTheme, 60000);
+setInterval(applyTheme, 30000);
+document.addEventListener('visibilitychange', () => { if (!document.hidden) applyTheme(); }); // reopened at 3 AM: switch at once
+matchMedia('(prefers-color-scheme: dark)').addEventListener?.('change', applyTheme);
 
 function babyAge(birth) {
   if (!birth) return '';
@@ -311,9 +325,10 @@ function renderSettings(app) {
     ${featuresPanel()}
     <div class="panel"><h3>This phone belongs to</h3>
       <div class="seg">${PEOPLE.map(p => `<button class="chip ${S.me === p ? 'on' : ''}" data-me="${p}">${p}</button>`).join('')}</div></div>
-    <div class="panel"><h3>Look</h3>
-      <div class="seg">${[['light', 'Light'], ['night', 'Dark at night'], ['dark', 'Dark']].map(([v, l]) => `<button class="chip ${(store.get('theme') || 'light') === v ? 'on' : ''}" data-theme-pick="${v}">${l}</button>`).join('')}</div>
-      <p style="margin:8px 0 0">"Dark at night" switches to dark from 8 PM to 7 AM, so the screen doesn't glare during night feeds.</p></div>
+    <div class="panel"><h3>Day and night</h3>
+      <div class="seg look-seg">${LOOKS.map(([v, l]) => `<button class="chip ${lookPick() === v ? 'on' : ''}" data-look="${v}">${l}</button>`).join('')}</div>
+      <p style="margin:8px 0 0">${{ auto: 'Light by day. From 10 PM to 6 AM the screen turns dim and warm by itself, so it doesn\'t wake anyone during night feeds.', phone: 'Follows the phone\'s own light or dark setting.', light: 'Always light, day and night.', night: 'Always the dim, warm night look.' }[lookPick()]}</p>
+      <p class="fine" style="margin:6px 0 0">Just for this phone.</p></div>
     <div class="panel"><h3>Add the other phone</h3>
       <p>Send this link to the other phone and open it in Chrome. Anyone with the link can see and add entries, so only share it between the two of you.</p>
       <div class="mono" id="invite">${esc(inviteLink())}</div>
@@ -461,7 +476,7 @@ document.addEventListener('click', ev => {
     if (e && ownerOf(e)?.openRecord?.(e)) return;
     return openEdit(ds.edit);
   }
-  if (ds.themePick) { store.set('theme', ds.themePick); applyTheme(); return render(); }
+  if (ds.look) { store.set('look', ds.look); applyTheme(); return render(); }
   if (ds.me) { S.me = ds.me; store.set('me', ds.me); return render(); }
   if (ds.featpage) { S.featPage = ds.featpage; history.pushState({ view: 'feature' }, ''); S.view = 'feature'; window.scrollTo(0, 0); return render(); }
   if (ds.feat) { const on = !isOn(ds.feat); setOn(ds.feat, on); toast(`${FEATURES.find(f => f.id === ds.feat).name} ${on ? 'on' : 'off'}`, []); return render(); }

@@ -232,7 +232,8 @@ in Firebase, and in GitHub's encrypted secrets.
   app already keeps, so nothing new is stored.
 - **Feature pages**: in Settings → Features, the switch turns a feature on or off; tapping its name opens its own page
   with its settings (Baby care: how often). Other features' pages are ready for their settings later.
-- **Look**: light by default. Settings → Look has "Dark at night" (8 PM to 7 AM) and "Dark".
+- **Day and night**: Auto by default (light by day, a dim warm night look from 10 PM to 6 AM, switching by itself). Settings → Day and night also has Match phone, Always light and Always night. Per phone.
+- **Offline**: the app opens and logs with no signal; entries wait on the phone and send when signal returns. Older days on Reports (beyond the live week) need signal and say so when offline.
 - **Backup**: Settings → Download CSV.
 
 ## Costs and limits
@@ -251,6 +252,8 @@ npm test
 
 - `tests/logic.test.mjs`: the bottle-feeding maths on its own (no browser or database).
 - `tests/sync.test.mjs`: two phones, offline writes, closing the app while offline, edits from both phones, deletes, no duplicates.
+- `tests/offline.test.mjs`: the real app opened from scratch with no signal, logging, Reports pages offline, closed again, then everything reaches the other phone.
+- `tests/look.test.mjs`: Auto / Match phone / Always light / Always night at different hours, switching while open, the Settings picker.
 - `tests/app.test.mjs`: the real screens on two simulated Android phones, end to end.
 - `tests/features.test.mjs`: the V2 feature switches on two phones: home, Feed card and Activity follow them, records survive off and on.
 - `tests/supplement.test.mjs`: Supplement on two phones: set-up, Give, green when done, Activity, edit, pause, switch off.

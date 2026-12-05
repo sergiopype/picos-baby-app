@@ -23,23 +23,30 @@
   color-scheme: light;
 }
 :root[data-theme="dark"] {
-  --bg: #16131a;
-  --card: #221e28;
-  --card-2: #2c2733;
-  --line: #3a3442;
-  --text: #f1ecf4;
-  --muted: #a79fb0;
-  --feed: #f0a05a;
-  --diaper: #6cc4b0;
-  --sleep: #9c8cf0;
-  --pump: #ec8db0;
-  --warn: #e7b04a;
-  --danger: #ef6b6b;
-  --sergio: #6aa8ff;
-  --anarita: #f08cc0;
-  --on-accent: #16131a;
+  /* Night look: dim and warm. Low brightness and almost no blue, so a 3 AM glance doesn't wake anyone. */
+  --bg: #120d0a;
+  --card: #1c1511;
+  --card-2: #261d17;
+  --line: #34291f;
+  --text: #e6cfb3;
+  --muted: #9c8670;
+  --feed: #b77c45;
+  --diaper: #718e78;
+  --sleep: #8274a0;
+  --pump: #a86c7b;
+  --warn: #c39548;
+  --danger: #c8604f;
+  --ok: #8fae7e;
+  --sergio: #7f98bf;
+  --anarita: #c48aa2;
+  --on-accent: #120d0a;
   color-scheme: dark;
 }
+/* Small white-on-colour labels would glare at night. */
+[data-theme="dark"] .flag, [data-theme="dark"] .badge.soon, [data-theme="dark"] .badge.late, [data-theme="dark"] .badge.danger, [data-theme="dark"] .dc .dc-st, [data-theme="dark"] .ill-warn { color: var(--on-accent); }
+/* Pictures and emoji are drawn at full brightness by the phone: soften them a touch. */
+[data-theme="dark"] img { filter: brightness(.8); }
+.seg.look-seg { display: grid; grid-template-columns: 1fr 1fr; }
 
 * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
 html, body { margin: 0; background: var(--bg); color: var(--text); }

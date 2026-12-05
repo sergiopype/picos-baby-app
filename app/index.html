@@ -7,9 +7,12 @@
   <script>
     // Set the theme before the page draws, so it never flashes the wrong colours.
     (function () {
-      var t = 'light'; try { t = localStorage.getItem('picos.theme') || 'light'; } catch (e) {}
-      var h = new Date().getHours(), night = h >= 20 || h < 7;
-      document.documentElement.dataset.theme = t === 'dark' || (t === 'night' && night) ? 'dark' : 'light';
+      var t = null, old = null; try { t = localStorage.getItem('picos.look'); old = localStorage.getItem('picos.theme'); } catch (e) {}
+      if (!t) t = old === 'dark' ? 'night' : 'auto';
+      var h = new Date().getHours(), phoneDark = window.matchMedia && matchMedia('(prefers-color-scheme: dark)').matches;
+      var dark = t === 'night' || (t === 'phone' && phoneDark) || (t === 'auto' && (h >= 22 || h < 6));
+      document.documentElement.dataset.theme = dark ? 'dark' : 'light';
+      if (dark) document.querySelector('meta[name="theme-color"]').setAttribute('content', '#120d0a');
     })();
   </script>
   <title>Picos Baby</title>
