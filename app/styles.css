@@ -683,3 +683,31 @@ body.toast-on #sheet { padding-bottom: calc(96px + env(safe-area-inset-bottom));
 .ped-sec li { font-size: 15px; margin: 2px 0; }
 .ped-sec.warn h3 { color: var(--danger); }
 @media print { .ped-sec { break-inside: avoid; } }
+/* Daily rhythm */
+.rh-chart { padding: 10px 12px; }
+.rh-axis, .rh-row { display: grid; grid-template-columns: 52px 1fr; gap: 8px; align-items: center; }
+.rh-hours { position: relative; height: 16px; }
+.rh-hours i { position: absolute; font-style: normal; font-size: 11px; color: var(--muted); transform: translateX(-50%); }
+.rh-hours i:nth-child(1) { left: 0; transform: none; } .rh-hours i:nth-child(2) { left: 25%; } .rh-hours i:nth-child(3) { left: 50%; }
+.rh-hours i:nth-child(4) { left: 75%; } .rh-hours i:nth-child(5) { right: 0; transform: none; }
+.rh-row { width: 100%; padding: 3px 0; background: none; text-align: left; min-height: 0; border-radius: 0; }
+.rh-d { font-size: 12px; color: var(--muted); white-space: nowrap; }
+.rh-row.today .rh-d { color: var(--text); font-weight: 700; }
+.rh-track { position: relative; height: 20px; border-radius: 6px; background: var(--card-2); overflow: hidden; }
+.rh-track i { position: absolute; top: 0; bottom: 0; }
+.rh-night { background: color-mix(in srgb, var(--sleep) 9%, transparent); }
+.rh-sleep { background: var(--sleep); border-radius: 3px; top: 3px !important; bottom: 3px !important; min-width: 2px; }
+.rh-sleep.running { opacity: .55; }
+.rh-feed { width: 2px; background: var(--feed); margin-left: -1px; }
+.rh-dia { width: 6px; height: 6px; top: auto !important; bottom: 1px !important; border-radius: 50%; background: var(--diaper); margin-left: -3px; }
+.rh-key { display: flex; flex-wrap: wrap; gap: 12px; margin-top: 8px; font-size: 12px; color: var(--muted); }
+.rh-key span { display: inline-flex; align-items: center; gap: 5px; }
+.rh-key i { display: inline-block; width: 12px; height: 10px; border-radius: 3px; }
+.k-sleep { background: var(--sleep); } .k-feed { background: var(--feed); width: 3px !important; } .k-dia { background: var(--diaper); width: 7px !important; height: 7px !important; border-radius: 50% !important; }
+.k-night { background: color-mix(in srgb, var(--sleep) 18%, var(--card-2)); }
+.rh-stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(100px, 1fr)); gap: 12px 8px; }
+.rh-stat { display: flex; flex-direction: column; }
+.rh-stat b { font-size: 20px; font-variant-numeric: tabular-nums; }
+.rh-stat small { font-size: 13px; color: var(--muted); }
+.rh-stat em { font-style: normal; font-size: 13px; font-weight: 700; color: var(--muted); }
+.rh-stat em.up { color: var(--diaper); } .rh-stat em.down { color: var(--warn); }

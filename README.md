@@ -195,6 +195,11 @@ in Firebase, and in GitHub's encrypted secrets.
 - **Allergies** (⚠️, Settings → Features → Health): what the baby is allergic to (food, medicine, other), what happens and
   whether it's serious (red, serious ones first). Medicine allergies and serious ones show on top of the Medicine cabinet
   (with ⚠️ next to a matching medicine) and warn you as you type that medicine in Illness. Stored in `allergies`.
+- **Daily rhythm** (🕒, Reports, Settings → Features → Reports): one row per day across the 24 hours (newest on top):
+  sleep as purple bars, feeds as orange ticks, diapers as green dots, night hours (19:00 to 07:00) shaded. Last 7 or 30
+  days (30 loads the older days once). Under it, per day over the full days: longest sleep stretch (counted on the morning
+  it ends), night and day sleep, feeds and the usual gap between feeds, each with an arrow against the period before. Tap a
+  day to see its records in Activity detail.
 - **Pediatrician report** (🩺, Reports, Settings → Features → Reports): one page for check-ups, for the last 7 days, the
   last 30 days or since the last doctor visit: allergies, latest growth, feeds / sleep / diapers per day (full days only),
   supplements given, vaccines, illness (highest temperature, medicines), new milestones, and the last visit with the next
@@ -245,6 +250,7 @@ npm test
 - `tests/milestones.test.mjs`: Milestones on two phones: age maths, suggestions by age, add from a suggestion and their own, edit, delete and Undo, Reports, the Milestone report and its share text, switch.
 - `tests/allergies.test.mjs`: Allergies on two phones: add, serious first and red, the badge, the cabinet banner, the warning in Illness, edit, remove and Undo, switch.
 - `tests/pedreport.test.mjs`: the Pediatrician report with 12 seeded days: every section, per-day averages, Last 30 days loading older days, Since last visit, share text, switches.
+- `tests/rhythm.test.mjs`: Daily rhythm: feed sessions, night hours and longest stretch maths, 20 seeded days, the rows, the numbers and arrows, Last 30 days loading older days, tapping an old day and back, switch.
 - `tests/notion.test.mjs`: the Notion copy against a fake Notion that checks every property name and option against the real databases.
 
 While `projectId` in `app/config.js` is `REPLACE_ME` (or the URL has `?emu=1`), the app uses the local test database.

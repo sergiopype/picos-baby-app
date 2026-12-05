@@ -58,7 +58,7 @@ await sleep(1500);
 // Reports: the rows in the mockup's order.
 await A.click('[data-tab="reports"]'); await A.locator('.reports-screen').waitFor();
 const rows = await A.locator('.reports-screen .list .li b').allTextContents();
-check(JSON.stringify(rows) === '["Activity detail","Pediatrician report","Milestone report"]', `Reports rows in the mockup's order (${rows})`);
+check(JSON.stringify(rows) === '["Activity detail","Daily rhythm","Pediatrician report","Milestone report"]', `Reports rows in the mockup's order (${rows})`);
 await A.click('[data-nav="pedreport"]');
 check(await until(async () => (await text(A, '.ped-doc h2')) === 'Test baby · Pediatrician report'), 'Title: "<name> · Pediatrician report"');
 check((await text(A, '.ped-doc > p')).includes('7 weeks old'), `Born … · 7 weeks old (${await text(A, '.ped-doc > p')})`);
