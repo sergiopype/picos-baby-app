@@ -455,7 +455,7 @@ document.addEventListener('click', ev => {
   if (ds.fwhen) { S.af.when = ds.fwhen; return render(); }
   if (ds.fwho) { S.af.who = ds.fwho; return render(); }
   if (ds.forder) { S.af.order = ds.forder; return render(); }
-  if (ds.nav) { if (ds.nav !== 'home') history.pushState({ view: ds.nav }, ''); else if (S.view !== 'home') return history.back(); S.view = ds.nav; window.scrollTo(0, 0); return render(); }
+  if (ds.nav) { if (ds.nav !== 'home') S.backTo = null; if (ds.nav !== 'home') history.pushState({ view: ds.nav }, ''); else if (S.view !== 'home') return history.back(); S.view = ds.nav; window.scrollTo(0, 0); return render(); }
   if (ds.edit) {
     const e = list.find(x => x.id === ds.edit);
     if (e && ownerOf(e)?.openRecord?.(e)) return;
@@ -524,7 +524,7 @@ window.addEventListener('popstate', () => {
   if (S.ignorePop) { S.ignorePop = false; return; }
   if (S.sheet) return closeSheet(true);
   if (S.view === 'feature') { S.view = 'settings'; return render(); } // a feature's page goes back to Settings
-  if (!isTab(S.view)) { S.view = S.tab; window.scrollTo(0, 0); return render(); }
+  if (!isTab(S.view)) { S.view = S.backTo || S.tab; S.backTo = null; window.scrollTo(0, 0); return render(); } // backTo: a page opened from another page
   if (S.view !== 'home') { S.view = S.tab = 'home'; render(); }
 });
 
