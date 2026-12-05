@@ -723,3 +723,16 @@ body.toast-on #sheet { padding-bottom: calc(96px + env(safe-area-inset-bottom));
 .so-new { font-style: normal; font-size: 11px; font-weight: 800; padding: 1px 5px; border-radius: 6px; background: var(--solid); color: var(--on-accent); margin-left: 4px; }
 .so-wait { margin: 4px 0 10px; padding: 10px 12px; border-radius: 12px; font-size: 14px; background: color-mix(in srgb, var(--warn) 14%, var(--card)); color: var(--text); }
 .so-food.reacted { border-left: 4px solid var(--danger); }
+
+/* Night shifts: the Nights card on Reports. */
+.nights .nt-last { background: var(--card-2); border-radius: 12px; padding: 8px 10px; margin-bottom: 8px; }
+.nights .nt-h { font-weight: 600; font-size: 15px; margin-bottom: 2px; }
+.nights .nt-p { font-size: 14px; margin-top: 2px; }
+.nights .nt-n { display: inline-block; min-width: 70px; }
+.nights .nt-each summary { font-size: 13px; color: var(--muted); cursor: pointer; margin-top: 4px; }
+.nights .nt-each[open] summary { margin-bottom: 2px; }
+.nights .m { color: var(--muted); font-size: 13px; font-weight: 400; }
+.nt-tab { width: 100%; border-collapse: collapse; font-size: 14px; font-variant-numeric: tabular-nums; }
+.nt-tab th { font-size: 12px; color: var(--muted); font-weight: 600; text-align: left; padding: 2px 4px; }
+.nt-tab td { padding: 5px 4px; border-top: 1px solid var(--line); }
+.nights .nt-sum { margin: 8px 0 0; }

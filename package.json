@@ -24,7 +24,8 @@
     "test:pedreport": "node tests/pedreport.test.mjs",
     "test:rhythm": "node tests/rhythm.test.mjs",
     "test:solids": "node tests/solids.test.mjs",
-    "test": "node tests/logic.test.mjs && node tests/sync.test.mjs && node tests/app.test.mjs && node tests/features.test.mjs && node tests/supplement.test.mjs && node tests/growth.test.mjs && node tests/care.test.mjs && node tests/stats.test.mjs && node tests/vaccines.test.mjs && node tests/tummy.test.mjs && node tests/visits.test.mjs && node tests/cabinet.test.mjs && node tests/illness.test.mjs && node tests/milestones.test.mjs && node tests/allergies.test.mjs && node tests/pedreport.test.mjs && node tests/rhythm.test.mjs && node tests/solids.test.mjs && node tests/notion.test.mjs"
+    "test:nights": "node tests/nights.test.mjs",
+    "test": "node tests/logic.test.mjs && node tests/sync.test.mjs && node tests/app.test.mjs && node tests/features.test.mjs && node tests/supplement.test.mjs && node tests/growth.test.mjs && node tests/care.test.mjs && node tests/stats.test.mjs && node tests/vaccines.test.mjs && node tests/tummy.test.mjs && node tests/visits.test.mjs && node tests/cabinet.test.mjs && node tests/illness.test.mjs && node tests/milestones.test.mjs && node tests/allergies.test.mjs && node tests/pedreport.test.mjs && node tests/rhythm.test.mjs && node tests/solids.test.mjs && node tests/nights.test.mjs && node tests/notion.test.mjs"
   },
   "keywords": [],
   "author": "",

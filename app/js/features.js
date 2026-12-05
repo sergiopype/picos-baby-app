@@ -59,9 +59,10 @@ import allergies from './features/allergies.js';
 import pedreport from './features/pedreport.js';
 import rhythm from './features/rhythm.js';
 import solids from './features/solids.js';
+import nights from './features/nights.js';
 
 // Order here = order in Settings. To add a feature: write features/<name>.js and add it to this list.
-export const FEATURES = [breast, bottle, pumping, milkStock, sleep, diaper, tummy, solids, contacts, supplement, growth, visits, vaccines, illness, cabinet, milestones, allergies, bath, massage, nails, stats, rhythm, pedreport];
+export const FEATURES = [breast, bottle, pumping, milkStock, sleep, diaper, tummy, solids, contacts, supplement, growth, visits, vaccines, illness, cabinet, milestones, allergies, bath, massage, nails, stats, rhythm, nights, pedreport];
 
 export const GROUPS = ['Activities', 'Baby care', 'Health', 'Reports', 'Tools'];
 

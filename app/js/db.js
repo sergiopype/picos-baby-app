@@ -146,6 +146,11 @@ export function watchType(type, cb) {
   return onSnapshot(query(col('entries'), where('type', '==', type)), { includeMetadataChanges: true }, snap => cb(toList(snap)));
 }
 
+// Night shifts: the awake marks of recent nights (night = "YYYY-MM-DD" of the evening, so text order = date order).
+export function watchAwake(fromKey, cb) {
+  return onSnapshot(query(col('awake'), where('night', '>=', fromKey)), snap => cb(toList(snap)));
+}
+
 export function watchFeatures(cb) {
   return onSnapshot(doc(col('meta'), 'features'), snap => cb(snap.exists() ? snap.data() : null));
 }

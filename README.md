@@ -182,6 +182,14 @@ in Firebase, and in GitHub's encrypted secrets.
   (pediatricians usually suggest 2–3 days between new foods). A reaction offers **Add allergy**, and a food with a known
   allergy shows a warning. The Solids card on Today opens **Foods tried** (first day, age, times, liked, reactions).
   Meals show in Activity and the Pediatrician report, and go to the Notion **🥣 Solids** table.
+- **Night shifts** (🌙, Settings → Features → Reports, on): no taps. Between 10 PM and 6 AM each phone notes the minutes
+  its app is open and being touched (nothing runs in the background). A **Nights** card on the Reports tab shows
+  the team view: **Last night** (times up, how many together), the 6 nights before and the 7-night total. Who was up
+  and each one's longest sleep sit behind **Each of you**, closed by default, so it never reads as a scoreboard (Sergio's rule: friendly, no comparison between the parents). Today
+  stays as it was.
+  A wake-up counts when a feed, diaper, sleep or other record was logged or finished within 15 minutes; two phones up
+  within 15 minutes of each other count as together. Getting up without touching the phone can't be seen. The notes
+  stay in Firebase (`awake` collection) and are not copied to Notion.
 - **Doctor visits** (🩺, Settings → Features → Health): add each check-up or doctor's visit with the date, type (Check-up,
   Sick visit, Vaccines, Other), a title, the doctor (from Contacts or typed), what the doctor said and the next appointment.
   The next appointment shows under **Coming up** on Today and on top of the Health tab from 14 days before. Visits show in
@@ -258,6 +266,7 @@ npm test
 - `tests/allergies.test.mjs`: Allergies on two phones: add, serious first and red, the badge, the cabinet banner, the warning in Illness, edit, remove and Undo, switch.
 - `tests/pedreport.test.mjs`: the Pediatrician report with 12 seeded days: every section, per-day averages, Last 30 days loading older days, Since last visit, share text, switches.
 - `tests/rhythm.test.mjs`: Daily rhythm: feed sessions, night hours and longest stretch maths, 20 seeded days, the rows, the numbers and arrows, Last 30 days loading older days, tapping an old day and back, switch.
+- `tests/nights.test.mjs`: Night shifts: wake-ups, together and longest sleep maths, awake marks from two phones at 2 AM, nothing saved by day or when off, the Nights card on Reports.
 - `tests/solids.test.mjs`: Solid food on two phones: off by default, the 5th button, meals (typed and recent foods, NEW, the 2–3 day note, reaction → Add allergy, allergy warning), Today card and box, Foods tried, Activity chip and edit, Pediatrician report, switch.
 - `tests/notion.test.mjs`: the Notion copy against a fake Notion that checks every property name and option against the real databases.
 

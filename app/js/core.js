@@ -33,6 +33,7 @@ export const S = {
   solids: [], // every solid meal ever (Solid food feature)
   allergies: [], // known allergies (Allergies feature)
   illnesses: [], illnessRecs: [], // illnesses, and every temperature and medicine ever (Illness feature)
+  awake: [], // when each phone was in use at night (Night shifts feature)
   features: null, // the on/off switches, see features.js
   view: 'home',
   sheet: null, // { kind, ...data } while a sheet is open
