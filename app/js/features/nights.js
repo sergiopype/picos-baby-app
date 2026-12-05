@@ -5,9 +5,7 @@
 // (no timers run, so no battery cost). The marks live only in the family's database
 // (families/<id>/awake/<night>_<person>, field t = { minute of the night: true }); Notion never copies them.
 //
-// Each morning (6 AM to 2 PM) one row on Today, under the handoff lines:
-//   🌙 Last night · 2 together
-//      Sergio up 3× · longest sleep 4 h 10    Ana Rita up 3× · longest sleep 2 h 30
+// A "Nights" card on the Reports tab (kept off Today so it stays uncluttered): last night, then the 6 before.
 //
 // How the numbers are worked out (nightSummary, below, kept apart from the HTML so it can be tested):
 // - A person's activity = their awake marks + the records they logged that night.
@@ -26,7 +24,6 @@ import { isOn } from '../features.js';
 export const NIGHT_START = 22, NIGHT_HOURS = 8; // 10 PM → 6 AM
 export const GAP = 15 * L.MIN; // activity closer than this is one wake-up; a record this close makes it count
 const PING_EVERY = 2 * L.MIN;
-const SHOW_FROM = 6, SHOW_UNTIL = 14; // the morning row shows from 6 AM to 2 PM
 
 // The night a moment belongs to: 10 PM on the evening before (after midnight) or the same evening.
 export function nightStartOf(t) {
@@ -91,34 +88,54 @@ export function nightSummary(docs, list, ns, people = PEOPLE, now = Date.now()) 
   }
   const [a, b] = people;
   out.together = (ups[a] || []).filter(x => (ups[b] || []).some(y => x.from - GAP <= y.to && y.from - GAP <= x.to)).length;
+  // Team wake-ups: everyone's wake-ups, with ones within 15 min of each other counted once.
+  const all = people.flatMap(p => ups[p] || []).sort((x, y) => x.from - y.from), merged = [];
+  for (const r of all) { const m = merged[merged.length - 1]; if (m && r.from - GAP <= m.to) m.to = Math.max(m.to, r.to); else merged.push({ ...r }); }
+  out.up = merged.length;
   if (tasks.length) out.any = true;
   return out.any ? out : null;
 }
 
-// ---------- On Today ----------
-function tile({ list, now }) {
-  const h = new Date(now).getHours();
-  if (h < SHOW_FROM || h >= SHOW_UNTIL) return '';
-  const ns = nightStartOf(now - 12 * L.HOUR); // the night that just ended
-  const s = nightSummary(S.awake, list, ns, PEOPLE, now);
-  if (!s) return '';
-  const person = p => {
-    const x = s.people[p];
-    const what = !x.used ? '<span class="m">no app use</span>'
-      : `up <b>${x.up}×</b> <span class="m">· longest sleep <b>${esc(dur(x.longest))}</b></span>`;
-    return `<div class="nt-p"><b class="nt-n">${esc(p)}</b> ${what}</div>`;
-  };
-  const tog = s.together ? `<span class="m">· <b>${s.together}</b> together</span>` : '';
-  return { order: 35, html: `<div class="tile night hrow"><span class="hic">🌙</span>
-    <span class="htext">Last night ${tog}${PEOPLE.map(person).join('')}</span></div>` };
+// ---------- On Reports ----------
+// A "Nights" card, team first (Sergio: no pressure or comparison between the parents): last night's wake-ups
+// and how many were together, then the 6 nights before. Who was up, and each one's longest sleep, only behind
+// "Each of you" (closed by default), in plain neutral wording.
+const dayName = ns => new Date(ns).toLocaleDateString([], { weekday: 'short', day: 'numeric' });
+export function lastNights(docs, list, now = Date.now(), n = 7) {
+  let last = nightStartOf(now - 12 * L.HOUR);
+  if (now < last + NIGHT_HOURS * L.HOUR) last -= L.DAY; // tonight isn't over yet
+  return Array.from({ length: n }, (_, i) => { const ns = last - i * L.DAY; return { ns, s: nightSummary(docs, list, ns, PEOPLE, now) }; });
+}
+const times = n => `${n} time${n === 1 ? '' : 's'}`;
+function card({ list, now }) {
+  const nights = lastNights(S.awake, list, now);
+  const [top, ...rest] = nights;
+  if (!nights.some(n => n.s)) return `<div class="panel nights"><div class="st-head"><span class="st-title">🌙 Nights</span><span class="st-unit">10 PM – 6 AM</span></div>
+    <p class="fine">Nothing yet. The morning after your first night feed, diaper or sleep, your nights show here.</p></div>`;
+  const t = top.s;
+  const head = !t ? 'Last night <span class="m">· nothing logged</span>'
+    : !t.up ? 'Last night was calm: nobody had to get up 🌙'
+    : `Last night the baby needed you <b>${times(t.up)}</b>${t.together ? ` <span class="m">· <b>${t.together}</b> together 💛</span>` : ''}`;
+  const each = p => { const x = t?.people[p];
+    return `<div class="nt-p"><span class="nt-n">${esc(p)}</span> ${!x?.used ? '<span class="m">no app use</span>' : `up ${times(x.up)} <span class="m">· longest sleep ${esc(dur(x.longest))}</span>`}</div>`; };
+  const up = nights.reduce((a, n) => a + (n.s?.up || 0), 0), together = nights.reduce((a, n) => a + (n.s?.together || 0), 0);
+  return `<div class="panel nights">
+    <div class="st-head"><span class="st-title">🌙 Nights</span><span class="st-unit">10 PM – 6 AM</span></div>
+    <div class="nt-last"><div class="nt-h">${head}</div>
+      ${t ? `<details class="nt-each"><summary>Each of you</summary>${PEOPLE.map(each).join('')}</details>` : ''}</div>
+    <table class="nt-tab"><thead><tr><th></th><th>Up</th><th>Together</th></tr></thead><tbody>
+      ${rest.map(n => `<tr><td class="m">${esc(dayName(n.ns))}</td>${n.s ? `<td>${n.s.up}</td><td>${n.s.together}</td>` : '<td class="m">–</td><td class="m">–</td>'}</tr>`).join('')}
+    </tbody></table>
+    <p class="fine nt-sum">This week, as a team: up ${times(up)}${together ? `, ${together} of them together` : ''}.</p>
+  </div>`;
 }
 
 export default {
   id: 'nights', name: 'Night shifts', emoji: '🌙', group: 'Reports', defaultOn: true,
-  about: 'Each morning on Today: how often each of you was up last night, how often together, and each one\'s longest sleep. No taps: it notices when the app is used at night.',
-  tile,
+  about: 'Nights card on Reports: how often the baby got you up, and how often together, last 7 nights. No taps: it notices when the app is used at night.',
+  report: card,
   settings: () => `<p class="fine">Between 10 PM and 6 AM, each phone notes the minutes its app is open and being touched. Nothing runs in the background.
     A wake-up counts when a feed, diaper, sleep or other record was logged within 15 minutes. If you get up without touching your phone, it can't know.
     These notes stay in your private database and are not copied to Notion.</p>`,
-  watch: () => [db.watchAwake(nightKey(nightStartOf(Date.now() - 36 * L.HOUR)), ({ list }) => { S.awake = list; if (S.view === 'home') render(); }), listen()],
+  watch: () => [db.watchAwake(nightKey(nightStartOf(Date.now() - 8 * L.DAY)), ({ list }) => { S.awake = list; if (S.view === 'reports') render(); }), listen()],
 };

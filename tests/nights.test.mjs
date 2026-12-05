@@ -1,6 +1,6 @@
 // Night shifts on two simulated phones (local emulator): the maths (wake-ups, together, longest sleep), then a
 // night where both phones are used around a feed: the awake marks in the database, nothing in the daytime or
-// while the switch is off, and the morning row on Today.
+// while the switch is off, and the Nights card on Reports (not on Today).
 import { chromium, devices } from 'playwright';
 import fs from 'node:fs';
 const URL0 = 'http://localhost:5173/?emu=1';
@@ -44,6 +44,7 @@ const { s, H } = unit;
 check(unit.ns1 && unit.ns2 && unit.night && !unit.day && !unit.evening, 'The night runs from 10 PM to 6 AM, after midnight belongs to the evening before');
 check(s.people.Sergio.up === 1, `Sergio was up once: the 10:30 PM look in bed isn't a wake-up (${s.people.Sergio.up})`);
 check(s.people['Ana Rita'].up === 2, `Ana Rita was up twice: 2 AM bottle and 4 AM feed (${s.people['Ana Rita'].up})`);
+check(s.up === 2, `As a team: up twice that night (${s.up})`);
 check(s.together === 1, `Up together once: both phones around the 2 AM bottle (${s.together})`);
 check(Math.abs(s.people.Sergio.longest / H - 3.9) < 0.01, `Sergio longest sleep: 02:06 → 06:00 = 3 h 54 (${(s.people.Sergio.longest / H).toFixed(2)} h)`);
 check(unit.quiet === null, 'A night with no app use and no records shows nothing');
@@ -79,24 +80,30 @@ await A.clock.setFixedTime(new Date(2026, 11, 5, 15, 0).getTime());
 await A.mouse.wheel(0, -200); await A.click('[data-tab="more"]'); await sleep(800);
 check(!(await awake(A)).some(d => d.night === '2026-12-05'), 'Nothing is saved in the afternoon');
 
-// Morning: the row on Today, on both phones.
+// Morning: the Nights card on Reports, on both phones; nothing new on Today.
+const toReports = async p => { await toHome(p); await p.click('[data-tab="reports"]'); await p.locator('.tab.on[data-tab="reports"]').waitFor(); };
 for (const p of [A, B]) { await p.clock.setFixedTime(new Date(2026, 11, 5, 7, 30).getTime()); await p.reload(); await p.locator('.now').waitFor(); }
-const okRow = await until(async () => (await A.locator('.hrow.night').count()) === 1 && /together/.test(await text(A, '.hrow.night')));
-const row = okRow ? await text(A, '.hrow.night') : '';
-console.log('   row:', row);
-check(/Last night/.test(row) && /1 together/.test(row) && /Sergio up 1×/.test(row) && /Ana Rita up 1×/.test(row) && /longest sleep 4 h/.test(row), 'Today shows: Last night · 1 together, each parent up once, longest sleep');
-check(await B.locator('.hrow.night').count() === 1, 'The other phone shows it too');
-await A.screenshot({ path: `${shots}/nights-today.png` });
+check(await A.locator('.hrow.night, .nights').count() === 0, 'Today has no night row');
+await toReports(A);
+const okRow = await until(async () => (await A.locator('.nights').count()) === 1 && /together/.test(await text(A, '.nights .nt-last')));
+const row = okRow ? await text(A, '.nights .nt-last') : '';
+console.log('   last night:', row);
+check(/Last night the baby needed you 1 time · 1 together/.test(row), 'Reports leads with the team: Last night the baby needed you 1 time · 1 together');
+check(!(await A.isVisible('.nt-each .nt-p')), 'Each parent is hidden until "Each of you" is opened');
+await A.locator('.nights').screenshot({ path: `${shots}/nights-card.png` });
+await A.click('.nt-each summary');
+await A.locator('.nights').screenshot({ path: `${shots}/nights-card-open.png` });
+const each = await text(A, '.nt-each');
+check(/Sergio up 1 time · longest sleep 4 h/.test(each) && /Ana Rita up 1 time · longest sleep 4 h 01/.test(each), `Each of you: up once each, longest sleep (${each})`);
+check(await A.locator('.nt-tab tbody tr').count() === 6, 'Then the 6 nights before, one row each');
+check(/This week, as a team: up 1 time, 1 of them together/.test(await text(A, '.nights .nt-sum')), 'And the 7-night team total');
+await toReports(B);
+check(await until(async () => (await B.locator('.nights .nt-last').count()) === 1), 'The other phone shows it too');
 
-// The afternoon: gone.
-await A.clock.setFixedTime(new Date(2026, 11, 5, 14, 30).getTime()); await A.reload(); await A.locator('.now').waitFor(); await sleep(800);
-check(await A.locator('.hrow.night').count() === 0, 'The row is gone after 2 PM');
-
-// Switched off: no row and no marks.
-await A.clock.setFixedTime(new Date(2026, 11, 5, 7, 30).getTime()); await A.reload(); await A.locator('.now').waitFor();
-await toSettings(A); await A.click('[data-feat="nights"]'); await A.screenshot({ path: `${shots}/nights-settings.png` });
-await toHome(A); await sleep(500);
-check(await A.locator('.hrow.night').count() === 0, 'Switched off: no row on Today');
+// Switched off: no card and no marks.
+await toSettings(A); await A.click('[data-feat="nights"]');
+await toReports(A); await sleep(500);
+check(await A.locator('.nights').count() === 0, 'Switched off: no Nights card on Reports');
 await A.clock.setFixedTime(new Date(2026, 11, 5, 23, 0).getTime()); await A.mouse.wheel(0, 100); await A.mouse.click(5, 300); await sleep(800);
 check(!(await awake(A)).some(d => d.night === '2026-12-05'), 'Switched off: nothing saved at night');
 await toSettings(A); await A.click('[data-feat="nights"]');
