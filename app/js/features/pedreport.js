@@ -20,6 +20,7 @@ import { illnesses, records as illRecs, tempText, isFever, SYMPTOMS } from './il
 import { milestones, ageAt } from './milestones.js';
 import { visits, nextAppointment } from './visits.js';
 import { setups as supSetups } from './supplement.js';
+import { meals as solidMeals, foods as solidFoods, reactionText } from './solids.js';
 
 const r1 = n => Math.round(n * 10) / 10;
 
@@ -78,6 +79,16 @@ export function build(kind = S.pedPeriod || '7', now = Date.now()) {
       isOn('sleep') && `Sleep: ${dur(avg.sleepMs)} ${per}`,
       isOn('diaper') && `Diapers: ${avg.wet} wet · ${avg.dirty} dirty ${per}`,
     ].filter(Boolean));
+  }
+
+  if (isOn('solid')) {
+    const ms = solidMeals(list).filter(m => m.start <= now), fs = solidFoods(ms), fresh = fs.filter(f => f.first >= p.from).reverse();
+    const reacted = ms.filter(m => inP(m) && reactionText(m)).reverse();
+    add('🥣', 'Solid food', fs.length ? [
+      `Foods tried: ${fs.length} in total`,
+      fresh.length && `New in this period: ${fresh.map(f => `${f.name} (${dateText(f.first, false)})`).join(', ')}`,
+      ...reacted.map(m => `Reaction: ${reactionText(m)} after ${(m.foods || []).map(f => f.name).join(', ')} on ${dateText(m.start, false)}`),
+    ].filter(Boolean) : []);
   }
 
   if (isOn('supplement')) {

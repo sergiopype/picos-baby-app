@@ -32,6 +32,7 @@ const DS = {
   visit: '42cf1d38-5f63-813d-af39-000babd354b9', // 🩺 Doctor Visits
   illness: '42cf1d38-5f63-8130-907a-000b5c2d6097', // 🤒 Illness
   milestone: '42cf1d38-5f63-812d-98cc-000b4ee38cad', // ⭐ Milestones
+  solid: '42df1d38-5f63-819c-9e6d-000bad951514', // 🥣 Solids: each meal
 };
 
 const sleep = ms => new Promise(r => setTimeout(r, ms));
@@ -161,6 +162,14 @@ function entryToNotion(e) {
   }
   if (e.type === 'milestone') {
     return { ds: DS.milestone, props: { Entry: title(e.title || 'Milestone'), Date: date(e.start), Age: txt(e.age), 'Logged by': who(e.by), Notes: txt(e.note) } };
+  }
+  if (e.type === 'solid') {
+    const foods = (e.foods || []).map(f => f.name), fresh = (e.foods || []).filter(f => f.isNew).map(f => f.name);
+    const AMOUNT = { taste: 'Taste', spoons: 'Few spoons', half: 'Half', most: 'Most', all: 'All' }, LIKED = { loved: 'Loved', ok: 'OK', refused: 'Refused' };
+    const REACTION = { rash: 'Rash', vomit: 'Vomiting', swelling: 'Swelling', diarrhoea: 'Diarrhoea', other: 'Other' };
+    return { ds: DS.solid, props: { Entry: title(foods.join(', ') || 'Solid food'), Time: date(e.start), Foods: txt(foods.join(', ')), 'New foods': txt(fresh.join(', ')),
+      Amount: sel(AMOUNT[e.amount]), Liked: sel(LIKED[e.liked]), Reaction: txt([...(e.reactions || []).map(r => REACTION[r] || r), e.reactionNote].filter(Boolean).join(', ')),
+      'Logged by': who(e.by), Notes: txt(e.note) } };
   }
   if (e.type === 'tummy') {
     return { ds: DS.tummy, props: { Entry: title(`Tummy time · ${fmtDur(mins(e))}`), Start: date(e.start), End: date(e.end), Minutes: num(mins(e)),
