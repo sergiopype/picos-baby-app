@@ -30,6 +30,9 @@ export function connect(familyId) {
     localCache: persistentLocalCache({ tabManager: persistentMultipleTabManager() }),
   });
   if (emu) connectFirestoreEmulator(db, '127.0.0.1', 8080);
+  // Ask Android to never clear this app's storage when the phone runs low on space, so entries
+  // still waiting for signal can't be wiped. Installed apps are usually granted this silently.
+  navigator.storage?.persist?.().catch(() => {});
 }
 
 const col = name => collection(db, 'families', fid, name);
@@ -119,8 +122,15 @@ export function watchEntries(sinceMs, cb) {
     { includeMetadataChanges: true }, snap => cb(toList(snap)));
 }
 
+// Older days (beyond the live week) come from the cloud. With no signal Firestore quietly answers from
+// the phone's copy, which may be missing days, so that counts as "couldn't load": the page says it's
+// offline and loads them properly once signal is back, instead of showing those days as empty.
+let loadFailedAt = 0;
+addEventListener('online', () => { loadFailedAt = 0; });
+export const loadPaused = () => Date.now() - loadFailedAt < 30000; // after a failure, wait before retrying
 export async function loadEntries(fromMs, toMs) {
   const snap = await getDocs(query(col('entries'), where('start', '>=', fromMs), where('start', '<', toMs)));
+  if (snap.metadata.fromCache) { loadFailedAt = Date.now(); throw new Error('offline'); }
   return toList(snap).list;
 }
 

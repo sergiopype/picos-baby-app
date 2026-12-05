@@ -77,7 +77,7 @@ export function periodStats(list, n, now = Date.now(), endDay = L.startOfDay(now
 // ---------- Loading older days ----------
 let loading = false, failed = false;
 async function ensureLoaded(from) {
-  if (loading || S.olderFrom == null || from >= S.olderFrom) return;
+  if (loading || (failed && db.loadPaused()) || S.olderFrom == null || from >= S.olderFrom) return;
   loading = true; failed = false;
   try {
     const more = await db.loadEntries(from, S.olderFrom);

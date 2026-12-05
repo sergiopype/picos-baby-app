@@ -35,7 +35,7 @@ export function periodOf(kind, now = Date.now(), lastVisit = visits()[0]) {
 let extra = { from: Infinity, list: [], failed: false };
 async function ensureLoaded(from) {
   const have = Math.min(S.olderFrom ?? Infinity, extra.from);
-  if (from >= have || extra.loading) return;
+  if (from >= have || extra.loading || (extra.failed && db.loadPaused())) return;
   extra.loading = true;
   try {
     const more = await db.loadEntries(from, have);
