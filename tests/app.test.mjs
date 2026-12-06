@@ -197,17 +197,22 @@ check(await B.isVisible('#sheet h2:has-text("Pump ·")'), 'Second tap stops it a
 check(await B.locator('[data-addbag]').count() === 0, 'Sides start at 0 ml (not pumped), no bags shown');
 // Left: 80 ml in three bags (two fridge, one freezer)
 await B.fill('[data-pin="left.ml"]', '80'); await B.press('[data-pin="left.ml"]', 'Tab');
-check(await B.isVisible('[data-pin="left.min"]') && await B.isVisible('[data-pstore="left"]') && await B.locator('[data-pplace]').count() === 0, 'Left with ml shows minutes and a closed Store separately button');
-// Save without choosing storage: popup, both sides' Store separately open, nothing saved
+check(await B.isVisible('[data-pin="left.min"]') && await B.isVisible('[data-pstore="left"]') && await B.locator('[data-pplace]').count() === 0, 'Left with ml shows minutes and a closed Add storage details button');
+// Save without choosing storage: popup, both sides' Add storage details open, nothing saved
 await B.fill('[data-pin="right.ml"]', '20'); await B.press('[data-pin="right.ml"]', 'Tab');
 await B.click('[data-act="savepump"]');
-check(await B.isVisible('.confirm-box:has-text("Choose how to store the milk")') && await B.isVisible('[data-pcont="left:0:bag"].on') && await B.isVisible('[data-pcont="right:0:bag"].on'), 'Save with no storage chosen: popup and both Store separately open');
+check(await B.isVisible('.confirm-box:has-text("Choose how to store the milk")') && await B.isVisible('[data-pcont="left:0:bag"].on') && await B.isVisible('[data-pcont="right:0:bag"].on'), 'Save with no storage chosen: popup and both Add storage details open');
 await B.screenshot({ path: shots + '/8a-pump-popup.png' });
 await B.click('[data-cf="ok"]');
 check(await B.isVisible('[data-act="savepump"]'), 'Nothing saved, still on the Pump page');
-// Combine all closes Store separately; bags always add up to Left + Right
+// Combine all closes Add storage details; bags always add up to Left + Right
 await B.click('[data-act="combine"]');
-check(await B.locator('[data-pplace]').count() === 0 && await B.isVisible('[data-cml="0"]:has-text("100")'), 'Combine all closes Store separately, Quantity = 80 + 20 = 100 ml');
+check(await B.locator('[data-pplace]').count() === 0 && await B.isVisible('[data-cml="0"]:has-text("100")'), 'Combine all closes Add storage details, Quantity = 80 + 20 = 100 ml');
+check(await B.locator('[data-pin="left.ml"]').count() === 0 && await B.isVisible('.pside-slim[data-ppeek="left"]:has-text("80 ml")') && await B.isVisible('.pside-slim[data-ppeek="right"]:has-text("20 ml")'), 'Combine all folds Left and Right into slim lines');
+await B.screenshot({ path: shots + '/8c-pump-combine-folded.png' });
+await B.click('[data-act="combine"]');
+check(await B.inputValue('[data-pin="left.ml"]') === '80' && await B.inputValue('[data-pin="right.ml"]') === '20' && await B.isVisible('[data-pstore="left"]:has-text("Add storage details")'), 'Closing Combine all opens both sides again with numbers kept');
+await B.click('[data-act="combine"]');
 await B.click('[data-caddbag]');
 await B.fill('[data-cin="1"]', '5'); await B.press('[data-cin="1"]', 'Tab');
 check(await B.inputValue('[data-cin="0"]') === '95' && await B.inputValue('[data-cin="1"]') === '5', 'Added bag takes its ml from the first bag (95 + 5)');
@@ -219,14 +224,16 @@ await B.click('[data-act="savepump"]');
 { await B.locator('.label-card .code').first().waitFor({ timeout: 8000 });
   const c = await B.locator('.label-card .code').allTextContents();
   check(c.join() === 'LR-001-B,LR-001-C', `Combined bags get LR codes (${c.join(' ')})`); }
-// Back: Pump page with everything as entered; Store separately instead; same records, no duplicate stock
+// Back: Pump page with everything as entered; Add storage details instead; same records, no duplicate stock
 { const g = await B.evaluate(() => { const f = document.querySelector('.sheet-foot').getBoundingClientRect(); return innerHeight - f.bottom; });
   check(g >= 0 && g < 130, `Back and Done sit at the bottom of the screen, above the toast (${Math.round(g)} px from the bottom)`); }
 await B.screenshot({ path: shots + '/9a-pump-saved-combined.png' });
 await B.click('[data-act="pumpback"]');
-check(await B.inputValue('[data-cin="1"]') === '5' && await B.inputValue('[data-pin="left.ml"]') === '80', 'Back reopens the Pump page with the entries kept');
+check(await B.inputValue('[data-cin="1"]') === '5' && await B.isVisible('.pside-slim[data-ppeek="left"]:has-text("80 ml")'), 'Back reopens the Pump page with the entries kept');
+await B.click('[data-ppeek="left"]');
+check(await B.inputValue('[data-pin="left.ml"]') === '80' && await B.isVisible('[data-cin="1"]'), 'Tapping a slim line opens that side, Combine all stays');
 await B.click('[data-pstore="left"]');
-check(await B.locator('[data-cin]').count() === 0 && await B.isVisible('[data-pplace="left:0:fridge"]'), 'Store separately closes Combine all');
+check(await B.locator('[data-cin]').count() === 0 && await B.isVisible('[data-pplace="left:0:fridge"]'), 'Add storage details closes Combine all');
 await B.fill('[data-pin="right.ml"]', '0'); await B.press('[data-pin="right.ml"]', 'Tab');
 await B.fill('[data-pin="left.ml"]', '80'); await B.press('[data-pin="left.ml"]', 'Tab');
 check(await B.isVisible('[data-pcont="left:0:bag"].on'), 'Left storage open, Bag preselected');
