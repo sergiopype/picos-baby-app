@@ -68,8 +68,10 @@ its cards, and how its records look in Activity and in the edit card. `app/js/fe
 
 - **Pump** has its own button. Tap once to start the session timer, tap again to stop it: the Pump page opens with
   the session length on top and a **Left** and a **Right** section, each with its ml (0 = not pumped) and its own minutes.
-  Then choose how to store the milk: **Store separately** (per side: one or more bags, each with a place, Room temp,
+  Then choose how to store the milk: **Add storage details** (per side: one or more bags, each with a place, Room temp,
   Fridge or Freezer, and a container, Bag or Bottle) or **Combine all** (Left + Right go into shared bags with `LR` codes).
+  With **Combine all** chosen, Left and Right fold into one slim line each ("Left 30 ml · 8 min", tap it to change
+  the numbers), so only the combined storage stays open. Closing Combine all opens both sides again, numbers kept.
   Save asks for storage if none is chosen. **Cancel** discards the session. Closing the page any other way keeps it as
   "Finish pump". After saving, the codes page shows what to write on each bag; **Back** reopens the Pump page to fix it.
 - **Codes**: side, number, place letter: `L-004-B`. A = room temp, B = fridge, C = freezer. When a side has

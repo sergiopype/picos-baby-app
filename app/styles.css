@@ -185,6 +185,10 @@ html.home-fixed .screen { padding-bottom: 0; }
 .wide-save { width: 100%; height: 60px; border-radius: 16px; color: var(--on-accent); font-weight: 800; font-size: 18px; }
 .pside { border: 3px solid transparent; }
 .pside.on { border-color: color-mix(in srgb, var(--pump) 55%, transparent); }
+.pside-slim { display: flex; align-items: center; gap: 10px; width: 100%; min-height: 48px; margin-top: 8px; padding: 0 14px; border-radius: 14px; background: var(--card); color: var(--muted); font-size: 15px; text-align: left; }
+.pside-slim .label { font-weight: 700; font-size: 16px; color: var(--text); min-width: 48px; }
+.pside-slim b { color: var(--text); }
+.pside-slim .edit { margin-left: auto; opacity: .6; }
 .num-in { display: inline-flex; align-items: center; gap: 4px; }
 .num-in button { width: 44px; height: 44px; border-radius: 12px; background: var(--card-2); font-size: 22px; font-weight: 700; }
 .num-in input { width: 64px; height: 44px; text-align: center; font-size: 18px; font-weight: 800; border: 1px solid var(--line); border-radius: 10px; background: var(--bg); }

@@ -1,5 +1,5 @@
 // Pumping: tap once to start a session timer, tap again to stop it and fill in the Pump page
-// (ml and minutes per breast, then the bags: Store separately or Combine all). Saving makes the
+// (ml and minutes per breast, then the bags: Add storage details or Combine all). Saving makes the
 // bags in Milk Stock and shows the codes to write on them.
 // Records: type 'pumpsession' (running or stopped, not saved yet) and type 'pump' (one per breast).
 // Pumps logged before Pump had its own button are type 'feed', kind 'pump'.
@@ -30,7 +30,7 @@ function pumpTap() {
   openPumpCard(ps);
 }
 function newBag(ml) { return { ml, place: store.get('pumpPlace') || 'fridge', container: store.get('pumpContainer') || 'bag' }; }
-// Each side stores its milk separately ("Store separately") or both sides go into shared bags ("Combine all"),
+// Each side stores its milk separately ("Add storage details") or both sides go into shared bags ("Combine all"),
 // never both. Combined bags: the first bag holds whatever the other bags don't, so they always add up to Left + Right.
 function openPumpCard(ps) {
   const mins = Math.max(1, Math.round((ps.end - ps.start) / L.MIN));
@@ -54,11 +54,17 @@ function pumpProblem(sh) {
   return null;
 }
 const pumpHint = (sh, total) => !total ? 'Add the ml for at least one side.'
-  : !pumpMode(sh) ? 'Choose Store separately or Combine all.' : 'The codes to write on the bags show after saving.';
+  : !pumpMode(sh) ? 'Choose Add storage details or Combine all.' : 'The codes to write on the bags show after saving.';
 const placeChips = (b, attr) => `<div class="seg">${['room', 'fridge', 'freezer'].map(v => `<button class="chip ${b.place === v ? 'on' : ''}" ${attr('place', v)}>${PLACE[v]}</button>`).join('')}</div>
       <div class="seg" style="margin-top:6px">${['bag', 'bottle'].map(v => `<button class="chip ${b.container === v ? 'on' : ''}" ${attr('cont', v)}>${CONTAINER[v]}</button>`).join('')}</div>`;
+// With Combine all chosen, each side folds into one slim line ("Left 30 ml · 8 min") so only the
+// combined storage stays open. Tapping the line opens that side again to change its numbers.
 function pumpSideBlock(k) {
   const sd = S.sheet.sides[k];
+  if (S.sheet.combo.open && !sd.peek) {
+    return `<button class="pside-slim" data-ppeek="${k}" aria-label="Change ${side(k)}"><span class="label">${side(k)}</span>
+      <span>${sd.ml > 0 ? `<b>${sd.ml} ml</b> · ${sd.min} min` : 'not pumped'}</span><span class="edit">✎</span></button>`;
+  }
   const many = sd.bags.length > 1;
   const assigned = sd.bags.reduce((a, b) => a + (b.ml || 0), 0);
   const bag = (b, i) => `<div class="bag">
@@ -72,7 +78,7 @@ function pumpSideBlock(k) {
       <span class="num-in big"><button data-pstep="${k}.ml:-5">−</button><input type="number" inputmode="numeric" min="0" data-pin="${k}.ml" value="${sd.ml}"><span>ml</span><button data-pstep="${k}.ml:5">+</button></span></div>
     ${sd.ml > 0 ? `<div class="top" style="margin-top:8px"><span class="fine" style="margin:0">Minutes</span>
       <span class="num-in"><button data-pstep="${k}.min:-1">−</button><input type="number" inputmode="numeric" min="0" data-pin="${k}.min" value="${sd.min}"><span>min</span><button data-pstep="${k}.min:1">+</button></span></div>
-      <button class="storebtn ${sd.open ? 'on' : ''}" data-pstore="${k}" aria-expanded="${sd.open}">Store separately<span>${sd.open ? '▴' : '▾'}</span></button>
+      <button class="storebtn ${sd.open ? 'on' : ''}" data-pstore="${k}" aria-expanded="${sd.open}">Add storage details<span>${sd.open ? '▴' : '▾'}</span></button>
       ${sd.open ? `${sd.bags.map(bag).join('')}
       ${many ? `<p class="counter ${left ? 'off' : ''}" id="cnt-${k}">${left > 0 ? `${left} ml still to put in a bag` : left < 0 ? `${-left} ml too many` : 'All ml in bags ✓'}</p>` : ''}
       <button class="notebtn" data-addbag="${k}">+ Add bag</button>` : ''}` : '<p class="fine" style="margin:6px 0 0">0 ml = not pumped</p>'}
@@ -141,14 +147,14 @@ function setComboMl(sh, i, v) {
   }
   fixCombo(sh);
 }
-// Saving with no storage chosen: say so and open Store separately on each side that has milk.
+// Saving with no storage chosen: say so and open Add storage details on each side that has milk.
 function needStorage(sh) {
   const missing = ['left', 'right'].filter(k => sh.sides[k].ml > 0 && !sh.sides[k].open);
   if (pumpMode(sh) === 'combined' || !missing.length) return false;
   sh.combo.open = false;
   for (const k of ['left', 'right']) if (sh.sides[k].ml > 0) sh.sides[k].open = true;
   drawSheet();
-  alertBox('Choose how to store the milk', missing.length === 2 || !pumpMode(sh) ? 'Pick the storage for Left and Right under Store separately, or use Combine all.' : `Pick the storage for ${side(missing[0])} too.`);
+  alertBox('Choose how to store the milk', missing.length === 2 || !pumpMode(sh) ? 'Pick the storage for Left and Right under Add storage details, or use Combine all.' : `Pick the storage for ${side(missing[0])} too.`);
   return true;
 }
 // Saves the pump. After Back on the codes page, saving again updates the same records, bags and codes.
@@ -293,6 +299,7 @@ export default {
     combine: () => {
       const sh = S.sheet; if (sh.showNote) sh.note = readNote();
       sh.combo.open = !sh.combo.open;
+      for (const k of ['left', 'right']) sh.sides[k].peek = false;
       if (sh.combo.open) for (const k of ['left', 'right']) sh.sides[k].open = false;
       drawSheet();
     },
@@ -302,7 +309,7 @@ export default {
     },
   },
   tap(ds) {
-    if (!(ds.pstep || ds.pplace || ds.pcont || ds.addbag || ds.rmbag || ds.pstore || ds.cstep || ds.cplace || ds.ccont || ds.caddbag || ds.crmbag)) return false;
+    if (!(ds.pstep || ds.pplace || ds.pcont || ds.addbag || ds.rmbag || ds.pstore || ds.ppeek || ds.cstep || ds.cplace || ds.ccont || ds.caddbag || ds.crmbag)) return false;
     const sh = S.sheet; if (sh.showNote) sh.note = readNote();
     if (ds.pstep) {
       const [path, d] = ds.pstep.split(':'), parts = path.split('.');
@@ -310,6 +317,7 @@ export default {
       const f = parts.at(-1); o[f] = Math.max(0, (o[f] || 0) + +d);
       if (parts.length === 2 && f === 'ml' && sh.sides[parts[0]].bags.length === 1) sh.sides[parts[0]].bags[0].ml = o[f];
     }
+    if (ds.ppeek) sh.sides[ds.ppeek].peek = true;
     if (ds.pstore) { const sd = sh.sides[ds.pstore]; sd.open = !sd.open; if (sd.open) sh.combo.open = false; }
     if (ds.cstep) { const [i, d] = ds.cstep.split(':').map(Number); setComboMl(sh, i, Math.max(0, (sh.combo.bags[i].ml || 0) + d)); }
     if (ds.cplace) { const [i, v] = ds.cplace.split(':'); sh.combo.bags[+i].place = v; }
