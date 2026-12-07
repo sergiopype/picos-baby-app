@@ -1,5 +1,5 @@
 // Doctor visits on two simulated phones (local emulator): the Health row, add a visit with the doctor from
-// Contacts and a next appointment, Coming up on Today and Health, a visit older than the live week, edit,
+// Contacts, a past and an upcoming visit (Past / Upcoming folds), Coming up on Today and Health, a visit older than the live week, edit,
 // delete with Undo, Reports, switch off.
 import { chromium, devices } from 'playwright';
 import fs from 'node:fs';
@@ -38,24 +38,33 @@ const rows = await A.locator('.list .li b').allTextContents();
 check(JSON.stringify(rows.slice(0, 3)) === JSON.stringify(['Growth', 'Doctor visits', 'Vaccines']), `Health rows in the mockup's order (${rows})`);
 check((await text(A, '.li:has-text("Doctor visits") small')) === 'Add a visit after a check-up', 'Doctor visits row: "Add a visit after a check-up"');
 
-// Add a visit: today, Check-up, doctor from Contacts, note, next appointment in 10 days.
+// Add a visit: today, Check-up, doctor from Contacts, note.
 await A.click('.li:has-text("Doctor visits")');
-check(await A.isVisible('text=No visits yet'), 'Its page starts empty');
+check(await A.isVisible('text=No visits yet') && await A.isVisible('text=Nothing booked.'), 'Its page starts empty: Past and Upcoming folds');
 await A.click('[data-act="addvisit"]');
 check(await A.isVisible('#sheet h2:has-text("Add visit")') && (await A.inputValue('#vi-doctor')) === 'Dr. Example', 'Add visit: the pediatrician from Contacts is filled in');
-await A.fill('#vi-title', '1-month check-up'); await A.fill('#vi-note', 'Gaining well. Vitamin D daily.');
-await A.fill('#vi-next', ymd(10)); await A.fill('#vi-ntime', '10:30');
-await A.screenshot({ path: shots + '/visits-add.png' });
+check(!(await visible(A, '#vi-conf')), 'Visit today: no Confirmed tick');
+await A.fill('#vi-title', '1-month check-up'); await A.fill('#vi-loc', 'City Clinic'); await A.fill('#vi-note', 'Gaining well. Vitamin D daily.');
 await A.click('[data-act="savevisit"]');
 check((await text(A, '#toast')).includes('1-month check-up saved'), '"1-month check-up saved"');
-check(await until(async () => (await A.locator('.rec-row').count()) === 1 && (await text(A, '.rec-row')).includes('Check-up · Dr. Example')), 'The visit is on the page with type and doctor');
-check((await text(A, '.reminds .remind')).includes('in 10 days') && (await text(A, '.reminds .remind')).includes('10:30'), 'Next appointment on top: in 10 days at 10:30');
+check(await until(async () => (await A.locator('.rec-row').count()) === 1 && (await text(A, '.rec-row')).includes('Check-up · Dr. Example · City Clinic')), 'The visit is under Past with type, doctor and location');
 
-// The other phone: Coming up on Today, and the Health row.
-check(await until(async () => (await text(B, '.reminds')).includes('Next appointment · Dr. Example')), 'Other phone, Today: "Next appointment · Dr. Example" under Coming up');
+// An upcoming visit: in 10 days at 10:30, confirmed; location offered from the last visit.
+await A.click('[data-act="addvisit"]');
+await A.fill('#vi-date', ymd(10)); await A.fill('#vi-time', '10:30'); await sleep(200);
+check(await visible(A, '#vi-conf'), 'Future date: a Confirmed tick appears');
+await A.check('#vi-conf'); await A.click('[data-vkind="vaccines"]');
+await A.fill('#vi-title', '2-month vaccines'); await A.fill('#vi-loc', 'City Clinic');
+await A.screenshot({ path: shots + '/visits-add.png' });
+await A.click('[data-act="savevisit"]');
+check(await until(async () => (await text(A, '.vrow')).includes('2-month vaccines') && (await text(A, '.vrow')).includes('in 10 days') && (await text(A, '.vrow')).includes('10:30')
+  && (await text(A, '.vrow .vpill')) === 'Confirmed'), 'Upcoming row: title, in 10 days at 10:30, Confirmed pill');
+
+// The other phone: Coming up on Today (visit title, not "Next appointment"), and the Health row.
+check(await until(async () => (await text(B, '.reminds')).includes('2-month vaccines') && (await text(B, '.reminds')).includes('City Clinic')), 'Other phone, Today: "2-month vaccines · in 10 days … · City Clinic" under Coming up');
 await toHealth(B);
 check(await until(async () => (await text(B, '.li:has-text("Doctor visits") small')) === 'Last: 1-month check-up · today'), `Health row: "${await text(B, '.li:has-text("Doctor visits") small')}"`);
-check(await visible(B, '.reminds .remind:has-text("Next appointment")'), 'Health tab shows the appointment on top too');
+check(await visible(B, '.reminds .remind:has-text("2-month vaccines")'), 'Health tab shows the appointment on top too');
 await B.evaluate(() => document.querySelector('#toast')?.setAttribute('hidden', '')); await sleep(300);
 await B.screenshot({ path: shots + '/visits-health.png' });
 

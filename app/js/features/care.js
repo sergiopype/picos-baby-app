@@ -37,17 +37,18 @@ export function careStatus(last, gap, now = Date.now()) {
   return { text: d === 1 ? 'yesterday' : `${d} days ago`, due: d >= gap };
 }
 
-function make({ id, name, emoji, gap, about, order, past }) {
+function make({ id, name, emoji, gap, about, order, past, ends }) {
   const cell = ({ list, now }) => {
+    if (ends && careRecords(list, ends.kind)[0]) return ''; // e.g. the cord fell off: the cell is gone for good
     const last = careRecords(list, id)[0], st = careStatus(last, gapOf(id, gap), now);
     return { order, html: `<button class="wk care-${id} ${st.due ? 'due' : ''} ${st.done ? 'done' : ''}" data-care="${id}" aria-label="Log ${esc(name.toLowerCase())} now">
       <span class="wk-e">${emoji}</span><b>${esc(name)}</b><small>${esc(st.text)}${st.due ? ' · due' : ''}</small></button>` };
   };
   return {
     id, name, emoji, group: 'Baby care', defaultOn: true, about,
-    owns: e => e.type === 'care' && e.kind === id,
+    owns: e => e.type === 'care' && (e.kind === id || e.kind === ends?.kind),
+    describe: e => e.kind === ends?.kind ? { ic: '🎉', what: ends.past } : { ic: emoji, what: past },
     filter: ['care', '🛁 Baby care', 70],
-    describe: () => ({ ic: emoji, what: past }),
     edit: () => ({ title: `Edit ${name.toLowerCase()}`, hasEnd: false, beforeSave(x) { x.end = x.start; } }),
     care: cell,
     // Its settings page (Settings → tap the name): how often.
@@ -60,7 +61,8 @@ function make({ id, name, emoji, gap, about, order, past }) {
     },
     tap(ds) {
       if (ds.care === id) {
-        logEntry({ type: 'care', kind: id, start: Date.now(), end: Date.now() }, { toastText: `${name} logged`, extra: () => [] });
+        logEntry({ type: 'care', kind: id, start: Date.now(), end: Date.now() }, { toastText: `${name} logged`,
+          extra: () => ends ? [{ label: ends.label, fn: () => logEntry({ type: 'care', kind: ends.kind, start: Date.now(), end: Date.now() }, { toastText: ends.toast, extra: () => [] }) }] : [] });
         return true;
       }
       if (ds.gap?.startsWith(`${id}:`)) { setGap(id, +ds.gap.split(':')[1]); render(); return true; }
@@ -78,3 +80,12 @@ export const massage = make({ id: 'massage', name: 'Massage', emoji: '💆', gap
   about: 'No medical schedule: daily is common when the baby is calm and enjoys it.' });
 export const nails = make({ id: 'nails', name: 'Nails', emoji: '✂️', gap: 3, order: 30, past: 'Nails trimmed',
   about: 'Fingernails grow fast: about twice a week stops scratches. Toenails need it less (AAP).' });
+export const face = make({ id: 'face', name: 'Face', emoji: '🧼', gap: 1, order: 40, past: 'Face cleaned',
+  about: 'Wipe eyes (inner to outer corner), face and neck folds with warm water and cotton, daily.' });
+export const earnose = make({ id: 'earnose', name: 'Ear & nose', emoji: '👂', gap: 3, order: 50, past: 'Ear and nose care',
+  about: 'Clean only the outer ear and the nose opening; nothing inside (no cotton buds).' });
+// Cord care: daily until the cord falls off. "Cord fell off" in the popup after logging ends it: the cell
+// goes away and Activity keeps the day (type 'care', kind 'cordoff').
+export const cord = make({ id: 'cord', name: 'Cord', emoji: '🩹', gap: 1, order: 60, past: 'Cord care',
+  about: 'Keep it clean and dry; it usually falls off in 1 to 3 weeks.',
+  ends: { kind: 'cordoff', label: 'Cord fell off', toast: 'Cord fell off 🎉', past: 'Cord fell off' } });

@@ -50,7 +50,7 @@ check(await has(B, 'Pico'), 'B: joined and sees baby name from A');
 check(await A.locator('#app .row').count() === 0 && await A.isVisible('.tabbar [data-tab="reports"]'), 'Today has no record list; Reports is in the tab bar');
 check(JSON.stringify(await A.locator('.tabbar .tab').evaluateAll(els => els.map(e => e.getAttribute('aria-label')))) === JSON.stringify(['Today', 'Health', 'Reports', 'More']), 'Tab bar: Today, Health, Reports, More');
 await A.click('[data-tab="reports"]');
-check(await A.isVisible('.reports-screen [data-nav="activity"]') && await A.isVisible('.bar .act.feed'), 'Reports tab: an Activity detail row, and the big buttons stay');
+check(await A.isVisible('.reports-screen [data-nav="activity"]') && !(await A.isVisible('.bar .act.feed')), 'Reports tab: an Activity detail row; the big buttons are only on Today');
 await A.click('.reports-screen [data-nav="activity"]'); check(await has(A, 'Nothing logged yet'), 'Activity detail opens the list (empty)');
 await A.goBack(); await sleep(300);
 check(await A.isVisible('.reports-screen'), 'Phone back from Activity detail returns to Reports');
@@ -120,8 +120,8 @@ check(!(await A.isVisible('#sheet')) && await has(A, 'Last feed'), 'Card: ✕ cl
 
 // Sleep: one tap starts the timer and opens the card; details save live; stop inside the card
 await A.click('[data-act="sleep"]');
-check(await A.isVisible('[data-act="stopsleep"]'), 'Sleep tap starts the timer and opens the card with Woke up · stop');
-check(await A.isVisible('text=Baby woke up · stop'), 'Stop button reads "Baby woke up · stop"');
+check(await A.isVisible('.sleep-status') && await has(A, 'Sleeping since'), 'Sleep tap starts the timer and opens the card with a quiet "Sleeping since" status');
+check(await A.locator('#sheet [data-act="stopsleep"]').count() === 0 && await A.isVisible('.closebtn'), 'No stop button in the card (Woke up is on Today); a full-width Close at the bottom');
 check(await A.locator('[data-act="startsleep"]').count() === 0, 'No separate Start step in the card');
 check(await has(B, 'Woke up'), 'B: sees baby asleep right after the tap');
 check(await A.inputValue('#sl-temp') === '23', 'Room temperature starts at 23 °C');
@@ -219,7 +219,7 @@ check(await B.inputValue('[data-cin="0"]') === '95' && await B.inputValue('[data
 await B.click('[data-cplace="1:freezer"]');
 await B.evaluate(() => { document.querySelector('[data-act="combine"]').scrollIntoView(); });
 await B.screenshot({ path: shots + '/8b-pump-combined.png' });
-check(await B.isVisible('.btn-row.end [data-act="discardsession"]:has-text("Cancel")') && await B.locator('[data-act="discardsession"]').count() === 1, 'Cancel (discard session) next to Save, no separate Discard button');
+check(await B.isVisible('.btn-row [data-act="discardsession"]:has-text("Cancel")') && await B.locator('[data-act="discardsession"]').count() === 1, 'Cancel (discard session) next to Save, no separate Discard button');
 await B.click('[data-act="savepump"]');
 { await B.locator('.label-card .code').first().waitFor({ timeout: 8000 });
   const c = await B.locator('.label-card .code').allTextContents();

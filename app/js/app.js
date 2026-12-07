@@ -114,8 +114,8 @@ hooks.render = function renderApp() {
 
 // The bottom of every tab: the big buttons (Feed, Diaper, Sleep, Pump: one row, in thumb reach),
 // then the tab bar.
-function dock(ctx) {
-  const buttons = collect('button', ctx);
+function dock(ctx, withButtons = false) {
+  const buttons = withButtons ? collect('button', ctx) : '';
   const tabs = TABS.filter(([id]) => tabShown(id)).map(([id, icon, label]) => `<button class="tab ${S.view === id ? 'on' : ''}" data-tab="${id}" aria-label="${label}">
       <span class="tab-ic">${icon}</span>${label}</button>`).join('');
   return `${buttons ? `<div class="bar"><div class="bar-wrap"><div class="bar-inner">${buttons}</div></div></div>` : ''}
@@ -140,7 +140,7 @@ function renderHome(app) {
     ${care ? `<div class="section-label">Baby care <span class="sl-hint">tap to log</span></div><div class="weekly">${care}</div>` : ''}
     ${soon ? `<div class="section-label">Coming up</div><div class="reminds">${soon}</div>` : ''}
   </div>
-  ${dock(ctx)}`;
+  ${dock(ctx, true)}`;
 }
 
 // Health = records for the doctor. On top, what's coming up (the next vaccines, like on Today); then each
@@ -219,7 +219,8 @@ function recordRows(list) {
     const d = dayLabel(e.start);
     if (d !== lastDay) { rows += `<div class="day">${d}</div>`; lastDay = d; }
     const { ic, what } = describe(e);
-    rows += `<button class="row" data-edit="${e.id}"><span class="ic">${ic}</span><span class="main">
+    const picked = S.sel?.has(e.id);
+    rows += `<button class="row ${S.sel ? 'selecting' : ''} ${picked ? 'picked' : ''}" data-edit="${e.id}">${S.sel ? `<span class="tick" aria-hidden="true">${picked ? '✓' : ''}</span>` : ''}<span class="ic">${ic}</span><span class="main">
       <div class="what">${esc(what)}${whoTag(e.by)}${S.pending.has(e.id) ? ' <span class="waiting-mark">⏳</span>' : ''}</div>
       ${e.note ? `<div class="note">${esc(e.note)}</div>` : ''}</span><span class="time">${clock(e.start)}</span></button>`;
   }
@@ -241,11 +242,13 @@ function renderActivity(app, tab = false) {
   let body = recordRows(list);
   if (!list.length) body = `<div class="empty">${everything.length ? 'Nothing matches these filters.' : 'Nothing logged yet.'}</div>`;
   app.innerHTML = `<div class="screen activity-screen ${tab ? 'tab-screen' : ''}" ${tab ? '' : 'style="padding-bottom:40px"'}>
+    ${S.sel ? `<div class="topbar selbar"><button class="iconbtn" data-act="selcancel" aria-label="Cancel selection">✕</button><div class="grow"><h1>${S.sel.size} selected</h1><div class="sub">Tap records to add or remove</div></div>
+      <button class="btn danger" data-act="seldel" ${S.sel.size ? '' : 'disabled'}>${S.sel.confirm ? `Tap again to delete ${S.sel.size}` : 'Delete'}</button></div>` : `
     <div class="topbar">${tab ? '' : '<button class="iconbtn" data-nav="home" aria-label="Back">←</button>'}<div class="grow"><h1>${tab ? 'Reports' : 'Activity'}</h1>
       <div class="sub">${list.length} record${list.length === 1 ? '' : 's'} ${syncBadge()}</div></div>
       ${on ? '<button class="fclear" data-act="fclear">Clear</button>' : ''}
-      <button class="filterbtn ${f.open ? 'open' : ''}" data-act="filters" aria-expanded="${f.open}">Filter${on ? '<span class="fdot"></span>' : ''}</button></div>
-    ${panel}
+      <button class="filterbtn ${f.open ? 'open' : ''}" data-act="filters" aria-expanded="${f.open}">Filter${on ? '<span class="fdot"></span>' : ''}</button></div>`}
+    ${S.sel ? '' : panel}
     ${f.day ? `<div class="dayfilter"><span>Only <b>${esc(shortDate(f.day))}</b></span><button class="chip" data-sday-clear="">Show all days ✕</button></div>` : ''}
     ${body}
     ${f.when === 'all' ? '<button class="more" data-act="older">Show earlier days</button>' : ''}
@@ -463,6 +466,21 @@ swipe($('#app'), {
   axis: 'y', threshold: 90, done: () => { if (S.view === 'activity') history.back(); },
   start: ev => S.view === 'activity' && !S.sheet && window.scrollY <= 0 && !!ev.target.closest('.activity-screen .topbar'),
 });
+// ---------- Long press on a record: pick several, delete them together ----------
+let pressTimer = null, pressFired = false;
+document.addEventListener('pointerdown', ev => {
+  const r = ev.target.closest('.activity-screen .row[data-edit]');
+  if (!r || S.sel) return;
+  pressFired = false;
+  pressTimer = setTimeout(() => { pressFired = true; S.sel = new Set([r.dataset.edit]); navigator.vibrate?.(20); render(); }, 500);
+});
+for (const t of ['pointerup', 'pointercancel', 'pointermove']) document.addEventListener(t, ev => {
+  if (t === 'pointermove' && Math.abs(ev.movementY) + Math.abs(ev.movementX) < 4) return;
+  clearTimeout(pressTimer);
+  if (t !== 'pointermove' && pressFired) setTimeout(() => { pressFired = false; }, 60); // swallow only the click that ends the press
+});
+document.addEventListener('contextmenu', ev => { if (ev.target.closest('.activity-screen .row')) ev.preventDefault(); });
+
 // ---------- Taps ----------
 // Shell taps first (navigation, toast, records, settings), then the features' own buttons:
 // data-act="name" goes to the feature with that action, other data-* go to each feature's tap().
@@ -475,6 +493,7 @@ document.addEventListener('click', ev => {
   if (ds.toast != null) { hideToast(); return toastActions[+ds.toast]?.fn(); }
   if (ds.setup) return finishSetup(ds.setup);
   if (ds.nav === 'activity' || (ds.tab === 'reports' && S.view !== 'reports')) S.af = afDefaults(); // filters start fresh every time
+  if (ds.tab || ds.nav) S.sel = null;
   if (ds.tab) return goTab(ds.tab);
   if (ds.ftype) { const ty = S.af.types; S.af.types = ty.includes(ds.ftype) ? ty.filter(x => x !== ds.ftype) : [...ty, ds.ftype]; return render(); }
   if (ds.fall != null) { S.af.types = []; return render(); }
@@ -482,7 +501,20 @@ document.addEventListener('click', ev => {
   if (ds.fwho) { S.af.who = ds.fwho; return render(); }
   if (ds.forder) { S.af.order = ds.forder; return render(); }
   if (ds.nav) { if (ds.nav !== 'home') S.backTo = null; if (ds.nav !== 'home') history.pushState({ view: ds.nav }, ''); else if (S.view !== 'home') return history.back(); S.view = ds.nav; window.scrollTo(0, 0); return render(); }
+  if (ds.edit && S.sel) {
+    if (pressFired) { pressFired = false; return; }
+    S.sel.has(ds.edit) ? S.sel.delete(ds.edit) : S.sel.add(ds.edit); S.sel.confirm = false; return render();
+  }
+  if (ds.act === 'selcancel') { S.sel = null; return render(); }
+  if (ds.act === 'seldel') {
+    if (!S.sel.confirm) { S.sel.confirm = true; return render(); }
+    const gone = list.filter(e => S.sel.has(e.id));
+    for (const e of gone) { db.saveEntry(e.id, { deleted: true }); returnMilk(e); }
+    S.sel = null; render();
+    return toast(`${gone.length} deleted`, [{ label: 'Undo', fn: () => { for (const e of gone) { db.saveEntry(e.id, { deleted: false }); retakeMilk(e); } } }]);
+  }
   if (ds.edit) {
+    if (pressFired) { pressFired = false; return; }
     const e = list.find(x => x.id === ds.edit);
     if (e && ownerOf(e)?.openRecord?.(e)) return;
     return openEdit(ds.edit);

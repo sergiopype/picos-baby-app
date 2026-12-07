@@ -151,7 +151,8 @@ function entryToNotion(e) {
   if (e.type === 'visit') {
     const kind = { checkup: 'Check-up', sick: 'Sick visit', vaccines: 'Vaccines', other: 'Other' }[e.kind];
     return { ds: DS.visit, props: { Entry: title(e.title || kind || 'Visit'), Date: date(e.start), Type: sel(kind), Doctor: txt(e.doctor),
-      'Next appointment': day(e.nextDate), 'Logged by': who(e.by), Notes: txt(e.note) } };
+      'Next appointment': day(e.nextDate), 'Logged by': who(e.by),
+      Notes: txt([e.location && `At ${e.location}`, e.start > Date.now() && (e.confirmed ? 'Confirmed' : 'Planned'), e.note].filter(Boolean).join(' · ')) } };
   }
   if (e.type === 'illness') {
     const temp = e.kind === 'temp', SITE = { armpit: 'Armpit', ear: 'Ear', forehead: 'Forehead', rectal: 'Rectal' };
@@ -180,13 +181,19 @@ function entryToNotion(e) {
       Place: sel({ clinic: 'Clinic', home: 'Home' }[e.place]), 'Logged by': who(e.by), Notes: txt(e.note) } };
   }
   if (e.type === 'care') {
-    const care = { bath: 'Bath', massage: 'Massage', nails: 'Nails' }[e.kind];
-    return { ds: DS.care, props: { Entry: title(care === 'Nails' ? 'Nails trimmed' : care || 'Baby care'), Time: date(e.start), Care: sel(care),
+    const care = { bath: 'Bath', massage: 'Massage', nails: 'Nails', face: 'Face', earnose: 'Ear and nose', cord: 'Cord care', cordoff: 'Cord fell off' }[e.kind];
+    return { ds: DS.care, props: { Entry: title(care === 'Nails' ? 'Nails trimmed' : care === 'Face' ? 'Face cleaned' : care || 'Baby care'), Time: date(e.start), Care: sel(care),
       'Logged by': who(e.by), Notes: txt(e.note) } };
+  }
+  // Play (gas relief legs, contrast cards, rattle…) goes to the Baby care table too, Care = "Play".
+  if (e.type === 'play') {
+    const PLAY = { gas: 'Gas relief legs', contrast: 'Contrast cards', rattle: 'Rattle', ribbons: 'Ribbons', mobile: 'Crib mobile', mirror: 'Mirror play' };
+    return { ds: DS.care, props: { Entry: title(PLAY[e.kind] || 'Play'), Time: date(e.start), Care: sel('Play'), 'Logged by': who(e.by), Notes: txt(e.note) } };
   }
   if (e.type === 'diaper') {
     const kind = { wet: 'Wet', dirty: 'Dirty', both: 'Both' }[e.kind];
-    return { ds: DS.diaper, props: { Entry: title(`${kind}${e.color ? ` · ${e.color}` : ''}`), Time: date(e.start), Kind: sel(kind),
+    const flags = (e.flags || []).map(f => ({ accident: 'Accident', leak: 'Leak', rash: 'Rash' }[f] || f));
+    return { ds: DS.diaper, props: { Entry: title(`${kind}${e.color ? ` · ${e.color}` : ''}${flags.length ? ` · ${flags.join(', ')}` : ''}`), Time: date(e.start), Kind: sel(kind),
       Color: sel(e.color), 'Logged by': who(e.by), Notes: txt(e.note) } };
   }
   return { ds: DS.sleep, props: { Entry: title(`Sleep · ${fmtDur(mins(e))}`), Start: date(e.start), End: date(e.end),

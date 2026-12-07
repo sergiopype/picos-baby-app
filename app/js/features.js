@@ -47,7 +47,8 @@ import diaper from './features/diaper.js';
 import contacts from './features/contacts.js';
 import supplement from './features/supplement.js';
 import growth from './features/growth.js';
-import { bath, massage, nails } from './features/care.js';
+import { bath, massage, nails, face, earnose, cord } from './features/care.js';
+import play from './features/play.js';
 import stats from './features/stats.js';
 import vaccines from './features/vaccines.js';
 import tummy from './features/tummy.js';
@@ -62,7 +63,7 @@ import solids from './features/solids.js';
 import nights from './features/nights.js';
 
 // Order here = order in Settings. To add a feature: write features/<name>.js and add it to this list.
-export const FEATURES = [breast, bottle, pumping, milkStock, sleep, diaper, tummy, solids, contacts, supplement, growth, visits, vaccines, illness, cabinet, milestones, allergies, bath, massage, nails, stats, rhythm, nights, pedreport];
+export const FEATURES = [breast, bottle, pumping, milkStock, sleep, diaper, tummy, play, solids, contacts, supplement, growth, visits, vaccines, illness, cabinet, milestones, allergies, bath, massage, nails, face, earnose, cord, stats, rhythm, nights, pedreport];
 
 export const GROUPS = ['Activities', 'Baby care', 'Health', 'Reports', 'Tools'];
 

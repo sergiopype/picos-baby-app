@@ -54,7 +54,7 @@ function pumpProblem(sh) {
   return null;
 }
 const pumpHint = (sh, total) => !total ? 'Add the ml for at least one side.'
-  : !pumpMode(sh) ? 'Choose Add storage details or Combine all.' : 'The codes to write on the bags show after saving.';
+  : !pumpMode(sh) ? (bothSides(sh) ? 'Choose Add storage details or Combine all.' : 'Choose Add storage details.') : 'The codes to write on the bags show after saving.';
 const placeChips = (b, attr) => `<div class="seg">${['room', 'fridge', 'freezer'].map(v => `<button class="chip ${b.place === v ? 'on' : ''}" ${attr('place', v)}>${PLACE[v]}</button>`).join('')}</div>
       <div class="seg" style="margin-top:6px">${['bag', 'bottle'].map(v => `<button class="chip ${b.container === v ? 'on' : ''}" ${attr('cont', v)}>${CONTAINER[v]}</button>`).join('')}</div>`;
 // With Combine all chosen, each side folds into one slim line ("Left 30 ml · 8 min") so only the
@@ -86,7 +86,7 @@ function pumpSideBlock(k) {
 }
 function comboBlock() {
   const sh = S.sheet, c = sh.combo, total = pumpTotal(sh);
-  if (!total) return '';
+  if (!bothSides(sh)) return ''; // Combine all only makes sense with milk on both sides
   const many = c.bags.length > 1;
   const bag = (b, i) => `<div class="bag">
       <div class="bag-top"><b>${many ? `Bag ${i + 1}` : 'Quantity'}</b>
@@ -100,11 +100,13 @@ function comboBlock() {
       ${many ? '<p class="fine" style="margin:8px 0 0">Bag 1 holds what the other bags don\'t, so the bags always add up to the total.</p>' : ''}
       <button class="notebtn" data-caddbag="1">+ Add bag</button></div>` : ''}`;
 }
+const bothSides = sh => sh.sides.left.ml > 0 && sh.sides.right.ml > 0;
 function pumpBody() {
   const sh = S.sheet;
+  if (!bothSides(sh)) sh.combo.open = false;
   sh.needsRedraw = false;
   for (const k of ['left', 'right']) sh.sides[k].shown = sh.sides[k].ml > 0;
-  sh.comboShown = pumpTotal(sh) > 0;
+  sh.comboShown = bothSides(sh);
   fixCombo(sh);
   const problem = pumpProblem(sh), total = pumpTotal(sh);
   return `<div class="sheet-title"><h2>Pump · ${dur(sh.pEnd - sh.pStart)}</h2><button class="iconbtn" data-act="close" aria-label="Close">✕</button></div>
@@ -112,7 +114,7 @@ function pumpBody() {
     ${comboBlock()}
     ${noteBlock()}
     <p class="fine" id="pump-problem">${problem || pumpHint(sh, total)}</p>
-    <div class="btn-row end">${sh.saved
+    <div class="btn-row">${sh.saved
       ? '<button class="btn" data-act="close">Cancel</button>' // after Back: keeps what was already saved
       : `<button class="btn danger ${sh.confirmDiscard ? 'sure' : ''}" data-act="discardsession">${sh.confirmDiscard ? 'Tap again to discard' : 'Cancel'}</button>`}
       <button class="btn primary pumpsave" data-act="savepump" ${sh.saving || problem || !total ? 'disabled' : ''}>${sh.saving ? 'Saving…' : `Save · ${total} ml`}</button></div>`;
@@ -130,7 +132,7 @@ function pumpInput(el) {
   if (f === 'ml' && path.length === 2) {
     const sd = sh.sides[k];
     if (sd.bags.length === 1) sd.bags[0].ml = v;
-    if ((v > 0) !== !!sd.shown || (pumpTotal(sh) > 0) !== !!sh.comboShown) sh.needsRedraw = true; // bags appear/disappear
+    if ((v > 0) !== !!sd.shown || bothSides(sh) !== !!sh.comboShown) sh.needsRedraw = true; // bags appear/disappear
     fixCombo(sh);
   }
 }
