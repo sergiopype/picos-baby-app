@@ -36,11 +36,11 @@ await toHome(A);
 await B.goto(link.replace('localhost:5173/', 'localhost:5173/?emu=1')); await B.click('[data-setup="Ana Rita"]');
 await B.locator('.now').waitFor();
 
-// The row on Today: three cells, nothing logged yet.
-check(await A.locator('.weekly .wk').count() === 3, 'Today has a Baby care row with three cells');
+// The row on Today: six cells, nothing logged yet.
+check(await A.locator('.weekly .wk').count() === 6, 'Today has a Baby care row with six cells');
 check((await text(A, '.wk.care-bath')).includes('not yet') && !(await visible(A, '.wk.due')), 'Nothing logged: "not yet", nothing due');
 const order = await A.locator('.wk b').allTextContents();
-check(JSON.stringify(order) === JSON.stringify(['Bath', 'Massage', 'Nails']), `Order: Bath, Massage, Nails (${order})`);
+check(JSON.stringify(order) === JSON.stringify(['Bath', 'Massage', 'Nails', 'Face', 'Ear & nose', 'Cord']), `Order: Bath, Massage, Nails, Face, Ear & nose, Cord (${order})`);
 
 // A bath 3 days ago (older records come from the all-time listener), then the row says due.
 await A.evaluate(async () => {
@@ -87,9 +87,9 @@ check(await until(async () => !(await visible(B, '.wk.care-bath.due'))), 'The ga
 
 // Switch Massage off: its cell goes, the other two stay.
 await toSettings(A); await A.click('[data-feat="massage"]'); await toHome(A);
-check(await A.locator('.weekly .wk').count() === 2 && !(await visible(A, '.wk.care-massage')), 'Massage off: two cells left');
-for (const id of ['bath', 'nails']) { await toSettings(A); await A.click(`[data-feat="${id}"]`); await toHome(A); }
-check(!(await visible(A, '.weekly')) && await A.locator('.now > .tile').count() === 4, 'All three off: no Baby care row, rest of Today unchanged');
+check(await A.locator('.weekly .wk').count() === 5 && !(await visible(A, '.wk.care-massage')), 'Massage off: five cells left');
+for (const id of ['bath', 'nails', 'face', 'earnose', 'cord']) { await toSettings(A); await A.click(`[data-feat="${id}"]`); await toHome(A); }
+check(!(await visible(A, '.weekly')) && await A.locator('.now > .tile').count() === 4, 'All off: no Baby care row, rest of Today unchanged');
 
 console.log(fails ? `\n${fails} FAILED` : '\nALL CARE TESTS PASSED');
 await browser.close();

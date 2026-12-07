@@ -223,6 +223,7 @@ html.home-fixed .screen { padding-bottom: 0; }
 }
 .big-choice .emoji { font-size: 28px; }
 .big-choice small { font-size: 13px; font-weight: 600; color: var(--muted); }
+.big-choice.next-quiet small { color: color-mix(in srgb, var(--ok) 70%, var(--text)); font-weight: 700; }
 .big-choice.suggested { border-color: var(--c, var(--feed)); background: color-mix(in srgb, var(--c, var(--feed)) 20%, var(--card)); }
 .big-choice.primary { background: var(--c, var(--feed)); color: var(--on-accent); }
 .big-choice.primary small { color: inherit; opacity: .85; }
@@ -327,6 +328,18 @@ body.toast-on #sheet { padding-bottom: calc(96px + env(safe-area-inset-bottom));
 .temp-row input { max-width: 120px; font-size: 20px; font-weight: 700; text-align: center; }
 .temp-row b { font-size: 18px; }
 .fine { color: var(--muted); font-size: 14px; margin: 0 0 10px; }
+.sleep-status { display: flex; align-items: center; gap: 12px; padding: 12px 14px; border-radius: 16px; background: color-mix(in srgb, var(--sleep) 16%, var(--card)); }
+.sleep-status .emoji { font-size: 28px; }
+.sleep-status b { display: block; font-size: 18px; }
+.sleep-status small { color: var(--muted); font-size: 14px; font-variant-numeric: tabular-nums; }
+.sleepcard .seg .chip { min-height: 38px; padding: 6px 8px; font-size: 14px; }
+.sleepcard .dn { min-height: 48px; font-size: 16px; }
+.sleepcard .dn .emoji { font-size: 20px; }
+.sleepcard .section-label { margin-top: 10px; }
+.closebtn { margin-top: 8px; }
+.lt-row { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 10px; align-items: end; margin-top: 12px; }
+.lt-row .field { margin: 0; }
+.lt-row .check { margin: 0; min-height: 52px; font-size: 15px; padding: 0 12px; }
 .bag .seg { display: flex; gap: 6px; }
 .bag .seg .chip { flex: 1; white-space: nowrap; padding-left: 6px; padding-right: 6px; justify-content: center; }
 .label-card .code { white-space: nowrap; font-size: 26px; }
@@ -539,7 +552,8 @@ body.toast-on #sheet { padding-bottom: calc(96px + env(safe-area-inset-bottom));
 
 /* Baby care row on Today: Bath · Massage · Nails, one tap logs; amber once due. */
 .tab-screen .section-label .sl-hint { font-weight: 600; text-transform: none; letter-spacing: 0; margin-left: 4px; opacity: .8; }
-.weekly { background: var(--card); border-radius: 16px; display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); padding: 4px; }
+.weekly { background: var(--card); border-radius: 16px; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); padding: 4px; row-gap: 2px; }
+.weekly .wk:nth-child(3n) { border-right: 0; }
 .wk { display: flex; flex-direction: column; align-items: center; gap: 1px; padding: 8px 2px; font-size: 13px; border-right: 1px solid var(--line); border-radius: 0; text-align: center; }
 .wk:last-child { border-right: 0; }
 .wk:active { background: var(--card-2); border-radius: 12px; }
@@ -616,7 +630,7 @@ body.toast-on #sheet { padding-bottom: calc(96px + env(safe-area-inset-bottom));
 .dc .dc-st.tt-left { background: color-mix(in srgb, var(--warn) 18%, var(--card)); color: var(--warn); }
 .dc .dc-st.tt-done { background: var(--ok); color: #10200f; }
 .dc .dc-st.tt-run { background: var(--text); color: var(--bg); }
-.dc.tummycard.running { background: color-mix(in srgb, var(--warn) 12%, var(--card)); }
+.dc.tummycard.running { background: color-mix(in srgb, var(--warn) 26%, var(--card)); box-shadow: inset 0 0 0 2px var(--warn); }
 .dc.tummycard.done { background: color-mix(in srgb, var(--ok) 16%, var(--card)); }
 
 /* ---------- Mockup: Coming up / Health banner (tinted cards), badges, Reports rows ---------- */
@@ -747,3 +761,28 @@ body.toast-on #sheet { padding-bottom: calc(96px + env(safe-area-inset-bottom));
 .nt-tab th { font-size: 12px; color: var(--muted); font-weight: 600; text-align: left; padding: 2px 4px; }
 .nt-tab td { padding: 5px 4px; border-top: 1px solid var(--line); }
 .nights .nt-sum { margin: 8px 0 0; }
+
+/* Long press in Activity: pick several records */
+.row .tick { flex: none; }
+.row .tick { width: 22px; height: 22px; border-radius: 7px; border: 2px solid var(--line); display: grid; place-items: center; font-weight: 800; font-size: 13px; color: #fff; }
+.row.picked { background: color-mix(in srgb, var(--danger, #c0392b) 8%, var(--card)); }
+.row.picked .tick { background: var(--text); border-color: var(--text); color: var(--bg); }
+.selbar .btn.danger { min-height: 40px; }
+
+/* Doctor visits: Past and Upcoming folds */
+.vfold { display: flex; align-items: center; gap: 8px; width: 100%; padding: 12px 4px; font: inherit; color: inherit; text-align: left; border-bottom: 1px solid var(--line); margin-bottom: 8px; }
+.vfold b { flex: 1; font-size: 17px; }
+.vfold span { color: var(--muted); font-weight: 700; }
+.vrow { display: flex; align-items: center; gap: 10px; width: 100%; padding: 12px 14px; text-align: left; font: inherit; color: inherit; border-bottom: 1px solid var(--line); }
+.vrow:last-child { border-bottom: 0; }
+.vrow .m { flex: 1; min-width: 0; } .vrow b { display: block; } .vrow small { color: var(--muted); font-size: 14px; }
+.vpill { font-size: 12px; font-weight: 800; border-radius: 999px; padding: 3px 9px; background: var(--card-2); color: var(--muted); white-space: nowrap; }
+.vpill.ok { background: color-mix(in srgb, var(--ok) 22%, var(--card)); color: var(--text); }
+/* Play */
+.dc.playcard .pl-st { background: var(--card-2); color: var(--text); }
+.playgrid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.playbtn { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; padding: 12px; background: var(--card); border-radius: 16px; text-align: left; }
+.playbtn:active { background: var(--card-2); }
+.playbtn .pe { font-size: 24px; line-height: 1.2; }
+.playbtn b { font-size: 15px; }
+.playbtn small { font-size: 12px; color: var(--muted); }

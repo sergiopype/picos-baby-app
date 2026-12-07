@@ -16,7 +16,7 @@ const SCHEMA = { // property names and options from Sergio's Notion databases
     'Day/Night': ['Day', 'Night'], Cover: ['Swaddle', 'Sleeping bag', 'Blanket'], Location: ['Bedside bassinet', 'Crib', 'Cot', 'Other'],
     Sound: ['Silence', 'White noise', 'Music'], 'Night light': 0, 'Room temp (°C)': 0 },
   '42af1d38-5f63-817d-b194-000b27cc41c7': { Entry: 0, Time: 0, Supplement: 0, Dose: 0, 'Logged by': ['Sergio', 'Ana Rita'], Notes: 0 },
-  '42cf1d38-5f63-81ea-b8c4-000b8838807d': { Entry: 0, Time: 0, Care: ['Bath', 'Massage', 'Nails'], 'Logged by': ['Sergio', 'Ana Rita'], Notes: 0 },
+  '42cf1d38-5f63-81ea-b8c4-000b8838807d': { Entry: 0, Time: 0, Care: ['Bath', 'Massage', 'Nails', 'Face', 'Ear and nose', 'Cord care', 'Cord fell off', 'Play'] /* the last five: Notion adds them on first use */, 'Logged by': ['Sergio', 'Ana Rita'], Notes: 0 },
   '42cf1d38-5f63-812d-98cc-000b4ee38cad': { Entry: 0, Date: 0, Age: 0, 'Logged by': ['Sergio', 'Ana Rita'], Notes: 0 },
   '42df1d38-5f63-819c-9e6d-000bad951514': { Entry: 0, Time: 0, Foods: 0, 'New foods': 0, Amount: ['Taste', 'Few spoons', 'Half', 'Most', 'All'], Liked: ['Loved', 'OK', 'Refused'], Reaction: 0, 'Logged by': ['Sergio', 'Ana Rita'], Notes: 0 },
   '42cf1d38-5f63-8130-907a-000b5c2d6097': { Entry: 0, Time: 0, Type: ['Temperature', 'Medicine'], Illness: 0, 'Temperature (°C)': 0, Measured: ['Armpit', 'Ear', 'Forehead', 'Rectal'], Medicine: 0, Dose: 0, 'Logged by': ['Sergio', 'Ana Rita'], Notes: 0 },
@@ -134,9 +134,12 @@ await put('entries', 'dv1', { type: 'visit', kind: 'checkup', title: '1-month ch
 await put('entries', 'il1', { type: 'illness', kind: 'temp', tempC: 38.2, site: 'armpit', illnessId: 'i1', illnessName: 'Cold', start: now, end: now, by: 'Ana Rita', note: '' }); // Illness (V2)
 await put('entries', 'ms1', { type: 'milestone', key: 'smile', title: 'First smile', age: '6 weeks', start: now, end: now, by: 'Sergio', note: 'Looking at Mum' }); // Milestones (V2)
 await put('entries', 'so1', { type: 'solid', foods: [{ name: 'Carrot', isNew: true }, { name: 'Banana', isNew: false }], amount: 'spoons', liked: 'loved', reactions: ['rash'], reactionNote: '', start: now, end: now, by: 'Ana Rita', note: '' }); // Solid food (V2)
+await put('entries', 'c2', { type: 'care', kind: 'cordoff', start: now, end: now, by: 'Sergio', note: '' }); // Cord fell off
+await put('entries', 'pl1', { type: 'play', kind: 'mirror', start: now, end: now, by: 'Ana Rita', note: '' }); // Play
+await put('entries', 'd2', { type: 'diaper', kind: 'wet', flags: ['leak'], start: now, end: now, by: 'Sergio', note: '' }); // diaper with an extra
 await put('entries', 'il2', { type: 'illness', kind: 'med', medName: 'Paracetamol', dose: '2.5 ml', illnessId: 'i1', illnessName: 'Cold', start: now, end: now, by: 'Sergio', note: '' });
 console.log((await run()).trim().replace(/^/gm, '     '));
-check(Object.keys(pages).length === 26, 'Stopped feed and bottle get copied, the supplement dose, the growth measurement, the nail trim, the vaccine, the finished tummy time, the visit, the temperature, the medicine, the milestone and the solid meal');
+check(Object.keys(pages).length === 29, 'Stopped feed and bottle get copied, the supplement dose, the growth measurement, the nail trim, the vaccine, the finished tummy time, the visit, the temperature, the medicine, the milestone and the solid meal');
 const so1 = Object.values(pages).find(p => p.ds === '42df1d38-5f63-819c-9e6d-000bad951514')?.props;
 check(so1?.Entry.title[0].text.content === 'Carrot, Banana' && so1['New foods'].rich_text[0].text.content === 'Carrot' && so1.Amount.select.name === 'Few spoons'
   && so1.Liked.select.name === 'Loved' && so1.Reaction.rich_text[0].text.content === 'Rash' && so1.Time.date, 'Solid meal goes to the 🥣 Solids table (foods, new foods, amount, liked, reaction)');
@@ -158,6 +161,10 @@ check(x1?.Entry.title[0].text.content === 'BCG (tuberculosis) given' && x1.Vacci
 const c1 = Object.values(pages).find(p => p.ds === '42cf1d38-5f63-81ea-b8c4-000b8838807d')?.props;
 check(c1?.Entry.title[0].text.content === 'Nails trimmed' && c1.Care.select.name === 'Nails' && c1['Logged by'].select.name === 'Ana Rita' && c1.Time.date
   && c1.Notes.rich_text[0].text.content === 'Left hand only', 'Nail trim goes to the Baby care table (Nails, time, who, note), not to Sleep');
+const pl1 = Object.values(pages).find(p => p.ds === '42cf1d38-5f63-81ea-b8c4-000b8838807d' && p.props.Care.select.name === 'Play')?.props;
+const c2 = Object.values(pages).find(p => p.ds === '42cf1d38-5f63-81ea-b8c4-000b8838807d' && p.props.Care.select.name === 'Cord fell off')?.props;
+check(pl1?.Entry.title[0].text.content === 'Mirror play' && c2?.Entry.title[0].text.content === 'Cord fell off', 'Play and Cord fell off go to the Baby care table, not to Sleep');
+check(Object.values(pages).some(p => p.props.Entry?.title[0].text.content === 'Wet · Leak' && p.props.Kind.select.name === 'Wet'), 'Diaper extras (leak) show in the diaper title');
 const g1 = Object.values(pages).find(p => p.ds === '42af1d38-5f63-819e-b20d-000be82bc619')?.props;
 check(g1?.Entry.title[0].text.content === '4.12 kg · 55.5 cm' && g1['Weight (kg)'].number === 4.12 && g1['Length (cm)'].number === 55.5 && g1['Head (cm)'].number === null
   && g1.Place.select.name === 'Clinic' && g1['Logged by'].select.name === 'Sergio' && g1.Date.date && g1.Notes.rich_text[0].text.content === 'Check-up',

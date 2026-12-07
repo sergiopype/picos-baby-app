@@ -61,7 +61,7 @@ export function feedBody() {
   sh.target ??= L.lastTarget(list, 60);
   return `${head}${timeChips()}
     ${breastOn ? `<div class="choices">
-      ${['left', 'right'].map(k => `<button class="big-choice ${k === next ? 'suggested' : ''}" data-feed="${k}">
+      ${['left', 'right'].map(k => `<button class="big-choice ${k === next ? (sh.bottleOpen ? 'next-quiet' : 'suggested') : ''}" data-feed="${k}">
         <span class="emoji">🤱</span>${side(k)}<small>${k === next ? 'next side · starts timer' : 'starts timer'}</small></button>`).join('')}
     </div>` : ''}
     ${bottleOn && breastOn ? `<button class="bottle-btn ${sh.bottleOpen ? 'on' : ''}" data-act="bottle"><span class="emoji">🍼</span>Bottle<small>${sh.bottleOpen ? 'tap to hide' : 'pick milk · starts timer'}</small></button>` : ''}

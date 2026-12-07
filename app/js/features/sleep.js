@@ -65,8 +65,9 @@ export function sleepDetails(d) {
     <div class="section-label">Cover</div>${chips('cover')}
     <div class="section-label">Where</div>${chips('location')}
     <div class="section-label">Sound</div>${chips('sound')}
-    <label class="check"><input type="checkbox" id="sl-light" ${d.nightLight ? 'checked' : ''}><span>💡 Night light on</span></label>
-    <label class="field"><span>Room temperature</span><div class="temp-row"><input type="number" inputmode="decimal" step="0.5" min="10" max="40" id="sl-temp" value="${d.tempC ?? ''}"><b>°C</b></div></label>`;
+    <div class="lt-row">
+      <label class="field"><span>Room temperature</span><div class="temp-row"><input type="number" inputmode="decimal" step="0.5" min="10" max="40" id="sl-temp" value="${d.tempC ?? ''}"><b>°C</b></div></label>
+      <label class="check"><input type="checkbox" id="sl-light" ${d.nightLight ? 'checked' : ''}><span>💡 Night light</span></label></div>`;
 }
 export function readTemp() {
   const v = $('#sl-temp')?.value;
@@ -77,13 +78,14 @@ export function readTemp() {
 
 function sleepBody() {
   const sh = S.sheet, st = sh.sleepStart, back = [[5, '5 min'], [15, '15 min'], [30, '30 min']];
-  return `<div class="sheet-title"><h2>Sleep</h2><button class="iconbtn" data-act="close" aria-label="Close">✕</button></div>
-      <button class="sleep-go running" data-act="stopsleep"><span class="emoji">🌤️</span>Baby woke up · stop<small>asleep since ${clock(st)} · ${dur(Date.now() - st)}</small></button>
+  return `<div class="sleepcard"><div class="sheet-title"><h2>Sleep</h2><button class="iconbtn" data-act="close" aria-label="Close">✕</button></div>
+      <div class="sleep-status"><span class="emoji">😴</span><div><b>Sleeping since ${clock(st)}</b><small>${dur(Date.now() - st)} so far</small></div></div>
       <div class="section-label">Fell asleep earlier?</div>
       <div class="timeline-chips">${back.map(([m, l]) => `<button class="chip" data-sback="${m}">${l} earlier</button>`).join('')}</div>
       ${sleepDetails(sh.d)}
-      <p class="fine">Changes are saved to this sleep as you make them. Close the card any time; it keeps counting.</p>
-      ${noteBlock()}`;
+      ${noteBlock()}
+      <p class="fine">Changes are saved as you make them. Close the card any time; it keeps counting. Tap Woke up at the bottom of Today when the baby wakes.</p>
+      <button class="btn wide closebtn" data-act="close">Close</button></div>`;
 }
 
 function describe(e) {
