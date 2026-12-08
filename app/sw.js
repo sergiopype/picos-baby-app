@@ -1,7 +1,7 @@
 // Offline support: the app's own files are kept on the phone so it opens with no signal.
 // Strategy: show the saved copy instantly, fetch a fresh copy in the background for next time.
 // That's how updates arrive by themselves. Bump VERSION when files are added or removed.
-const VERSION = 'picos-v46'; // Last 24 h filter, Supplements gear, timer pulse, vaccines at visits, Ask the doctor
+const VERSION = 'picos-v47'; // Round + button on feature pages, Ask the doctor on Allergies and Illness
 const FILES = ['./', 'index.html', 'styles.css', 'config.js', 'js/app.js', 'js/core.js', 'js/features.js', 'js/db.js', 'js/logic.js', 'js/units.js', 'js/picker.js',
   'js/features/breast.js', 'js/features/bottle.js', 'js/features/feeding.js', 'js/features/pumping.js',
   'js/features/milk-stock.js', 'js/features/sleep.js', 'js/features/diaper.js', 'js/features/contacts.js', 'js/features/supplement.js', 'js/features/growth.js', 'js/features/care.js', 'js/features/stats.js', 'js/features/vaccines.js', 'js/features/tummy.js', 'js/features/kit.js', 'js/features/visits.js', 'js/features/cabinet.js', 'js/features/illness.js', 'js/features/milestones.js', 'js/features/allergies.js', 'js/features/pedreport.js', 'js/features/rhythm.js', 'js/features/solids.js', 'js/features/nights.js', 'js/features/play.js',

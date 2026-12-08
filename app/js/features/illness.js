@@ -13,7 +13,7 @@
 import { temp, tempNum, tempIn, tempUnit } from '../units.js';
 import * as db from '../db.js';
 import * as L from '../logic.js';
-import { S, $, esc, toast, closeSheet, drawSheet, openSheet, render, logEntry, clock, toInput, fromInput } from '../core.js';
+import { S, $, esc, toast, closeSheet, drawSheet, openSheet, render, logEntry, clock, toInput, fromInput, askDocBox } from '../core.js';
 import { today, dayOf, dateText, daysFromNow, agoText, allOf, chips, healthRow, pageTop, delBtn } from './kit.js';
 import { items as cabinetItems, status as medStatus } from './cabinet.js';
 import { isOn } from '../features.js';
@@ -114,18 +114,18 @@ function illBody() {
     <div class="flabel">Symptoms</div>${chips(SYMPTOMS, d.symptoms, 'ilsym')}
     <div class="two"><label class="field"><span>Started</span><input type="date" id="il-start" value="${esc(d.startDay)}"></label>
       <label class="field"><span>Ended</span><input type="date" id="il-end" value="${esc(d.endDay)}"></label></div>
-    <label class="field"><span>Note (optional)</span><textarea id="il-note" placeholder="e.g. caught it at day care">${esc(d.note)}</textarea></label>
+    <label class="field"><span>Note (optional)</span><textarea id="il-note" placeholder="e.g. caught it at day care">${esc(d.note)}</textarea></label>${askDocBox(d.askDoc)}
     <div class="btn-row">${d.isNew ? '' : delBtn('delill', S.sheet.confirmDelete)}<button class="btn primary" data-act="saveill">Save</button></div>`;
 }
 function illKeep() {
   const d = S.sheet?.draft;
   if (!d || !$('#il-name')) return;
-  d.name = $('#il-name').value; d.startDay = $('#il-start').value; d.endDay = $('#il-end').value; d.note = $('#il-note').value;
+  d.name = $('#il-name').value; d.startDay = $('#il-start').value; d.endDay = $('#il-end').value; d.note = $('#il-note').value; d.askDoc = !!$('#askdoc')?.checked;
 }
 function illSave() {
   illKeep();
   const d = S.sheet.draft;
-  const fields = { name: d.name.trim() || 'Unwell', symptoms: d.symptoms, startDay: d.startDay || today(), endDay: d.endDay || '', note: d.note.trim(), deleted: false };
+  const fields = { name: d.name.trim() || 'Unwell', symptoms: d.symptoms, startDay: d.startDay || today(), endDay: d.endDay || '', note: d.note.trim(), askDoc: !!(d.note.trim() && d.askDoc), deleted: false };
   if (fields.endDay && fields.endDay < fields.startDay) return toast('It ended before it started', []);
   if (!fields.endDay && illnesses().some(i => !i.endDay && i.id !== d.id)) return toast('Another illness is still going: end it first', []);
   if (d.isNew) Object.assign(fields, { createdAt: Date.now(), by: S.me });
@@ -149,14 +149,14 @@ function recBody() {
       <div id="ir-allergy">${allergyWarn(d.medName)}</div>
       <label class="field"><span>Dose given</span><input id="ir-dose" value="${esc(d.dose)}" placeholder="e.g. 2.5 ml" autocomplete="off"></label>`}
     <label class="field"><span>When</span><input type="datetime-local" id="ir-when" value="${esc(d.when)}"></label>
-    <label class="field"><span>Note (optional)</span><textarea id="ir-note" placeholder="${temp ? 'e.g. after the bath' : 'e.g. as the doctor said'}">${esc(d.note)}</textarea></label>
+    <label class="field"><span>Note (optional)</span><textarea id="ir-note" placeholder="${temp ? 'e.g. after the bath' : 'e.g. as the doctor said'}">${esc(d.note)}</textarea></label>${askDocBox(d.askDoc)}
     <div class="btn-row">${d.id ? delBtn('delillrec', S.sheet.confirmDelete) : ''}<button class="btn primary" data-act="saveillrec">Save</button></div>`;
 }
 function recKeep() {
   const d = S.sheet?.draft;
   if (!d || !$('#ir-when')) return;
   if (d.kind === 'temp') d.tempC = $('#ir-temp').value; else { d.medName = $('#ir-med').value; d.dose = $('#ir-dose').value; }
-  d.when = $('#ir-when').value; d.note = $('#ir-note').value;
+  d.when = $('#ir-when').value; d.note = $('#ir-note').value; d.askDoc = !!$('#askdoc')?.checked;
 }
 function recSave() {
   recKeep();
@@ -173,10 +173,11 @@ function recSave() {
     more = { kind: 'med', medName: name, dose: d.dose.trim(), medId: m?.id || '' };
   }
   closeSheet();
-  if (d.id) { db.saveEntry(d.id, { ...more, start, end: start, note: d.note.trim() }); return toast('Saved', []); }
+  const askDoc = !!(d.note.trim() && d.askDoc);
+  if (d.id) { db.saveEntry(d.id, { ...more, start, end: start, note: d.note.trim(), askDoc }); return toast('Saved', []); }
   const ill = active();
   Object.assign(more, { illnessId: ill?.id || '', illnessName: ill?.name || '' });
-  logEntry({ type: 'illness', start, end: start, note: d.note.trim(), more },
+  logEntry({ type: 'illness', start, end: start, note: d.note.trim(), askDoc, more },
     { toastText: more.kind === 'temp' ? `${tempText(more.tempC)} saved` : `${more.medName} given`, extra: () => [] });
 }
 const newRec = kind => ({ kind, tempC: '', site: S.illSite || 'armpit', medName: '', dose: '', when: toInput(Date.now()), note: '', illnessId: active()?.id || '' });

@@ -12,6 +12,7 @@
     "test:logic": "node tests/logic.test.mjs",
     "test:units": "node tests/units.test.mjs",
     "test:batch46": "node tests/batch46.test.mjs",
+    "test:fab": "node tests/fab.test.mjs",
     "test:supplement": "node tests/supplement.test.mjs",
     "test:growth": "node tests/growth.test.mjs",
     "test:care": "node tests/care.test.mjs",

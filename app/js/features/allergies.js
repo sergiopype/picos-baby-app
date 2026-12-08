@@ -8,7 +8,7 @@
 // given in Illness matches one, and in the Pediatrician report.
 
 import * as db from '../db.js';
-import { S, $, esc, toast, closeSheet, drawSheet, openSheet, render } from '../core.js';
+import { S, $, esc, toast, closeSheet, drawSheet, openSheet, render, askDocBox } from '../core.js';
 import { chips, healthRow, pageTop, delBtn, dateText } from './kit.js';
 import { isOn } from '../features.js';
 
@@ -60,18 +60,18 @@ function body() {
     <label class="field"><span>What happens</span><input id="al-reaction" value="${esc(d.reaction)}" placeholder="e.g. rash, vomiting, swelling" autocomplete="off"></label>
     <div class="flabel">How serious</div>${chips([['mild', 'Mild'], ['serious', 'Serious']], d.serious ? 'serious' : 'mild', 'alsev')}
     <label class="field"><span>Since (optional)</span><input type="date" id="al-since" value="${esc(d.since)}"></label>
-    <label class="field"><span>Note (optional)</span><textarea id="al-note" placeholder="e.g. confirmed by the pediatrician">${esc(d.note)}</textarea></label>
+    <label class="field"><span>Note (optional)</span><textarea id="al-note" placeholder="e.g. confirmed by the pediatrician">${esc(d.note)}</textarea></label>${askDocBox(d.askDoc)}
     <div class="btn-row">${d.isNew ? '' : delBtn('delallergy', S.sheet.confirmDelete, 'Remove')}<button class="btn primary" data-act="saveallergy">Save</button></div>`;
 }
 function keep() {
   const d = S.sheet?.draft;
   if (!d || !$('#al-name')) return;
-  d.name = $('#al-name').value; d.reaction = $('#al-reaction').value; d.since = $('#al-since').value; d.note = $('#al-note').value;
+  d.name = $('#al-name').value; d.reaction = $('#al-reaction').value; d.since = $('#al-since').value; d.note = $('#al-note').value; d.askDoc = !!$('#askdoc')?.checked;
 }
 function save() {
   keep();
   const d = S.sheet.draft;
-  const fields = { name: d.name.trim(), kind: d.kind || 'other', reaction: d.reaction.trim(), serious: !!d.serious, since: d.since || '', note: d.note.trim(), deleted: false };
+  const fields = { name: d.name.trim(), kind: d.kind || 'other', reaction: d.reaction.trim(), serious: !!d.serious, since: d.since || '', note: d.note.trim(), askDoc: !!(d.note.trim() && d.askDoc), deleted: false };
   if (!fields.name) return toast('Add what the baby is allergic to', []);
   if (d.isNew) Object.assign(fields, { createdAt: Date.now(), by: S.me });
   db.saveItem('allergies', d.id, fields);

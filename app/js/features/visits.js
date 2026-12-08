@@ -60,15 +60,20 @@ function soon({ list, now }) {
 
 // ---------- To ask the doctor ----------
 // Notes ticked "🩺 Ask the doctor" (any record, any day) gather here until ticked as discussed (askDone).
-const SRC = { feed: 'Feed', diaper: 'Diaper', sleep: 'Sleep', pump: 'Pumping' };
+const SRC = { feed: 'Feed', diaper: 'Diaper', sleep: 'Sleep', pump: 'Pumping', illness: 'Illness', allergy: 'Allergy' };
 const srcOf = e => (e.type === 'feed' ? (e.kind === 'bottle' ? 'Bottle' : 'Breast feed') : SRC[e.type] || 'Note');
-export const asks = () => (S.asks || []).filter(e => !e.deleted && e.askDoc && !e.askDone && e.note).sort((a, b) => a.start - b.start);
+// Allergies and illnesses are kept apart from records (their own lists), so their ticked notes join here too.
+const itemAsks = () => [
+  ...(S.allergies || []).map(a => ({ ...a, type: 'allergy', coll: 'allergies', start: a.createdAt || 0 })),
+  ...(S.illnesses || []).map(i => ({ ...i, type: 'illness', coll: 'illnesses', start: i.createdAt || startFor(i.startDay) })),
+];
+export const asks = () => [...(S.asks || []), ...itemAsks()].filter(e => !e.deleted && e.askDoc && !e.askDone && e.note).sort((a, b) => a.start - b.start);
 export const askLine = e => `${srcOf(e)} · ${dateText(e.start, false)} · ${e.by || ''}`.replace(/ · $/, '');
 function askBox(forWhat) {
   const qs = asks();
   if (!qs.length) return '';
   return `<div class="askbox"><b>🩺 To ask the doctor · ${qs.length}</b>${forWhat ? `<small class="muted">${esc(forWhat)}</small>` : ''}
-    ${qs.map(e => `<label class="check askq"><input type="checkbox" data-askdone="${e.id}"><span>${esc(e.note)}<small>${esc(askLine(e))}</small></span></label>`).join('')}
+    ${qs.map(e => `<label class="check askq"><input type="checkbox" data-askdone="${e.id}" ${e.coll ? `data-askcoll="${e.coll}"` : ''}><span>${esc(e.note)}<small>${esc(askLine(e))}</small></span></label>`).join('')}
     <small class="muted">Tick when discussed. Also in the Pediatrician report.</small></div>`;
 }
 
@@ -178,9 +183,10 @@ export default {
   },
   change(ev) {
     if (ev.target.dataset?.askdone) {
-      const id = ev.target.dataset.askdone;
-      db.saveEntry(id, { askDone: true });
-      toast('Marked as discussed', [{ label: 'Undo', fn: () => db.saveEntry(id, { askDone: false }) }]);
+      const id = ev.target.dataset.askdone, coll = ev.target.dataset.askcoll;
+      const put = f => (coll ? db.saveItem(coll, id, f) : db.saveEntry(id, f));
+      put({ askDone: true });
+      toast('Marked as discussed', [{ label: 'Undo', fn: () => put({ askDone: false }) }]);
       return true;
     }
     if (S.sheet?.kind !== 'visit') return false;
