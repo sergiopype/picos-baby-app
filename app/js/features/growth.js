@@ -14,6 +14,7 @@
 import { weight, length, imperial } from '../units.js';
 import * as L from '../logic.js';
 import * as db from '../db.js';
+import { fab } from './kit.js';
 import { S, $, esc, toast, logEntry, closeSheet, drawSheet, openSheet, render, toInput, fromInput } from '../core.js';
 
 export const PLACES = [['clinic', 'Clinic'], ['home', 'Home']];
@@ -122,8 +123,7 @@ function renderPage(app) {
     return `<div class="gr-line"><span>${label}</span><b>${val}</b>${c ? `<small>${deltaText(f, c.d)} in ${c.days} d${perDay}</small>` : ''}</div>`;
   };
   app.innerHTML = `<div class="screen" style="padding-bottom:40px">
-    <div class="topbar"><button class="iconbtn" data-nav="home" aria-label="Back">←</button><div class="grow"><h1>Growth</h1></div>
-      <button class="btn primary" data-act="addgrowth">+ Add</button></div>
+    <div class="topbar"><button class="iconbtn" data-nav="home" aria-label="Back">←</button><div class="grow"><h1>Growth</h1></div></div>${fab('addgrowth')}
     ${ms.map((m, i) => `<button class="contact gr-row" data-gedit="${m.id}"><div class="head"><span class="name">${esc(dateText(m.start))}</span>
         <span class="role">${esc([placeName(m.place), m.by].filter(Boolean).join(' · '))}</span></div>
         ${line(m, i, 'weightG', 'Weight')}${line(m, i, 'lengthCm', 'Length')}${line(m, i, 'headCm', 'Head')}

@@ -12,6 +12,7 @@
 
 import * as L from '../logic.js';
 import * as db from '../db.js';
+import { fab } from './kit.js';
 import { S, $, esc, store, clock, toast, logEntry, closeSheet, drawSheet, openSheet, render } from '../core.js';
 
 const TIMES = [1, 2, 3];
@@ -85,7 +86,7 @@ function renderPage(app) {
   const times = s => (s.times || []).filter(Boolean);
   app.innerHTML = `<div class="screen" style="padding-bottom:40px">
     <div class="topbar"><button class="iconbtn" data-nav="home" aria-label="Back">←</button><div class="grow"><h1>Supplements</h1></div>
-      <button class="iconbtn" data-act="supgear" aria-label="Supplement settings">⚙️</button><button class="btn primary" data-act="addsup">+ Add</button></div>
+      <button class="iconbtn" data-act="supgear" aria-label="Supplement settings">⚙️</button></div>${fab('addsup')}
     ${list.map(s => `<div class="contact ${s.paused ? 'paused' : ''}"><div class="head"><span class="name">${esc(s.name)}</span><span class="role">${s.paused ? 'Paused' : `${perDay(s)}× a day`}</span></div>
       <div class="when">${s.dose ? `${esc(s.dose)}` : 'No dose set'}${times(s).length ? ` · due ${times(s).join(', ')}` : ''}</div>
       <div class="actions"><button data-sup="${s.id}">Edit</button></div></div>`).join('')
