@@ -102,12 +102,13 @@ check(JSON.stringify(unit) === JSON.stringify(['100.4 °F', 38, '4.1 oz', '7 lb 
 await toHome(); await settings(); await A.click('[data-units="metric"]'); await sleep(200); await toHome();
 await A.evaluate(async () => { const db = await import('./js/db.js'); const now = Date.now(), H = 36e5;
   await db.saveEntry('old1', { type: 'diaper', kind: 'wet', start: now - 30 * H, by: 'Sergio', note: '', deleted: false });
-  await db.saveEntry('n1', { type: 'diaper', kind: 'dirty', start: now - 2 * H, by: 'Sergio', note: 'after the bath', deleted: false }); });
+  await db.saveEntry('n1', { type: 'diaper', kind: 'dirty', start: now - 2 * H, by: 'Sergio', note: 'after the bath', deleted: false });
+  await db.saveEntry('fut1', { type: 'visit', kind: 'checkup', title: 'Check-up', start: now + 48 * H, end: now + 48 * H, by: 'Sergio', note: '', deleted: false }); });
 await sleep(800);
 await A.click('.now.handoff .today'); await sleep(400);
 check(await visible('.last24-screen h1:has-text("Last 24 hours")'), 'Handoff card opens Last 24 hours');
 const times = await A.locator('.last24-list .row').evaluateAll(r => r.length);
-check(times >= 2 && !(await A.locator('.last24-list .row[data-edit="old1"]').count()), `Only the last 24 h listed (${times} rows, the 30 h old one left out)`);
+check(times >= 2 && !(await A.locator('.last24-list .row[data-edit="old1"]').count()) && !(await A.locator('.last24-list .row[data-edit="fut1"]').count()), `Only the last 24 h listed, no future visits (${times} rows, the 30 h old one left out)`);
 check(await visible('.last24-list .row[data-edit="n1"] .note:has-text("after the bath")'), 'Notes show in the list');
 check(await A.locator('.sq-grid .sq').count() === 4, '2×2 counts grid');
 await A.click('.last24-list .row[data-edit="n1"]'); await sleep(300);
