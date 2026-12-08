@@ -10,6 +10,7 @@
 import * as db from '../db.js';
 import * as L from '../logic.js';
 import { S, $, esc, toast, closeSheet, drawSheet, openSheet, render, logEntry, navRow } from '../core.js';
+import { store } from '../core.js';
 import { today, startFor, dayOf, dateText, agoText, allOf, healthRow, pageTop, delBtn } from './kit.js';
 
 // [key, title, usual age in months] (CDC "Learn the signs. Act early." milestones; every baby has their own pace)
@@ -50,6 +51,7 @@ export function upNext(list = S.entries, now = Date.now(), birth = S.baby?.birth
 
 // ---------- Health tab ----------
 function card({ list, now }) {
+  if (store.get('mileTab') !== 'health') return ''; // it's its own tab
   const last = milestones(list)[0];
   return { order: 60, html: healthRow('milestones', '⭐', 'Milestones', last ? `${last.title} · ${agoText(last.start, now)}` : 'Add the firsts as they happen') };
 }

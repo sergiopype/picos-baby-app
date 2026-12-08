@@ -1,6 +1,7 @@
 // Sleep: one tap starts the timer and opens the card for details (day/night, cover, where, sound,
 // night light, room temperature); "Woke up" on home stops it. Records: type 'sleep'.
 
+import { tempNum, tempIn, tempUnit } from '../units.js';
 import * as db from '../db.js';
 import * as L from '../logic.js';
 import { S, $, dur, ago, clock, whoTag, buzz, toast, logEntry, closeSheet, drawSheet, openSheet, openEdit, noteBlock, readNote, all } from '../core.js';
@@ -66,14 +67,14 @@ export function sleepDetails(d) {
     <div class="section-label">Where</div>${chips('location')}
     <div class="section-label">Sound</div>${chips('sound')}
     <div class="lt-row">
-      <label class="field"><span>Room temperature</span><div class="temp-row"><input type="number" inputmode="decimal" step="0.5" min="10" max="40" id="sl-temp" value="${d.tempC ?? ''}"><b>°C</b></div></label>
+      <label class="field"><span>Room temperature</span><div class="temp-row"><input type="number" inputmode="decimal" step="0.5" id="sl-temp" value="${d.tempC == null ? '' : tempNum(d.tempC)}"><b>${tempUnit()}</b></div></label>
       <label class="check"><input type="checkbox" id="sl-light" ${d.nightLight ? 'checked' : ''}><span>💡 Night light</span></label></div>`;
 }
 export function readTemp() {
   const v = $('#sl-temp')?.value;
   if (v == null) return S.sheet?.d?.tempC ?? L.SLEEP_TEMP_DEFAULT;
   const n = parseFloat(String(v).replace(',', '.'));
-  return Number.isFinite(n) ? Math.round(n * 10) / 10 : null;
+  return Number.isFinite(n) ? Math.round(tempIn(n) * 10) / 10 : null;
 }
 
 function sleepBody() {

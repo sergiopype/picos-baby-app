@@ -6,6 +6,7 @@
 // bottle is now prepared) and starts a timer. "Stop bottle feeding" then asks how many ml the
 // baby left over (thrown away), and Save records eaten = prepared - leftover.
 
+import { volNum, volUnit } from '../units.js';
 import * as db from '../db.js';
 import * as L from '../logic.js';
 import {
@@ -182,7 +183,7 @@ export default {
   edit: feedEdit,
   tile: ctx => feedTile(ctx),
   button: ctx => feedButton(ctx),
-  today: ctx => [feedsToday(ctx), ctx.totals.bottleMl ? { order: 20, html: `<b>${ctx.totals.bottleMl}</b><span>ml bottle</span>` } : null],
+  today: ctx => [feedsToday(ctx), ctx.totals.bottleMl ? { order: 20, html: `<b>${volNum(ctx.totals.bottleMl)}</b><span>${volUnit()} bottle</span>` } : null],
   sheets: { feed: feedSheet },
   // A running bottle opens its card instead of the edit card.
   openRecord: e => (e.end == null ? (openSheet('feed', { source: 'breast', picks: [], showNote: null }), true) : false),

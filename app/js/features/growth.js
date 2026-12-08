@@ -11,6 +11,7 @@
 // Health tab: one card with the latest measurement, how long ago, and the change since the one before.
 // Its page (opens from the card) lists every measurement, newest first, each with its change.
 
+import { weight, length } from '../units.js';
 import * as L from '../logic.js';
 import * as db from '../db.js';
 import { S, $, esc, toast, logEntry, closeSheet, drawSheet, openSheet, render, toInput, fromInput } from '../core.js';
@@ -38,8 +39,8 @@ export function parseCm(v) {
 }
 
 // ---------- Showing numbers ----------
-export const kg = g => `${(g / 1000).toFixed(2)} kg`;
-export const cm = n => `${Number(n.toFixed(1))} cm`;
+export const kg = g => weight(g);
+export const cm = n => length(n);
 const sign = n => (n > 0 ? '+' : n < 0 ? '−' : '±');
 // "+120 g", "−40 g", "+1.5 cm", "no change"
 export function deltaText(field, d) {

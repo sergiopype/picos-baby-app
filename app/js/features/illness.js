@@ -10,6 +10,7 @@
 // Today: while one is active, a Daily checks card with the last temperature (amber from 38 °C).
 // Its page: the active illness on top with + Temperature / + Medicine / Better now, its records, then past ones.
 
+import { temp } from '../units.js';
 import * as db from '../db.js';
 import * as L from '../logic.js';
 import { S, $, esc, toast, closeSheet, drawSheet, openSheet, render, logEntry, clock, toInput, fromInput } from '../core.js';
@@ -31,7 +32,7 @@ export const records = (list = S.entries) => allOf('illness', list, S.illnessRec
 export const recordsOf = (id, list) => records(list).filter(e => e.illnessId === id);
 export const lastTemp = recs => recs.find(e => e.kind === 'temp' && e.tempC != null) || null;
 export const isFever = c => c != null && c >= FEVER_C;
-export const tempText = c => `${Number(c).toFixed(1)} °C`;
+export const tempText = c => temp(c);
 // Day 1 = the day it started.
 export const dayNum = (ill, now = Date.now()) => -daysFromNow(new Date(`${ill.startDay}T12:00`).getTime(), now) + 1;
 // Under 3 months old. No birth date in Settings: treated as under 3 months, to be safe.
