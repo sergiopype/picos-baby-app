@@ -835,3 +835,27 @@ body.toast-on #sheet { padding-bottom: calc(96px + env(safe-area-inset-bottom));
 .exp-warn { color: #b42318; font-weight: 700; margin: 6px 0 10px; }
 .exp-red { color: #b42318; }
 .milkpick.expired .milkrow { opacity: 1; border-color: var(--danger); }
+
+/* Running timers: the stroke softly breathes, one cycle every 2 s (0.5 Hz). Steady with reduce-motion. */
+@keyframes run-pulse { 0%, 100% { outline-color: var(--text); } 50% { outline-color: color-mix(in srgb, var(--text) 18%, transparent); } }
+@keyframes run-pulse-warn { 0%, 100% { box-shadow: inset 0 0 0 2px var(--warn); } 50% { box-shadow: inset 0 0 0 2px color-mix(in srgb, var(--warn) 20%, transparent); } }
+.act.running, .sleep-go.running, .save.bottle-go.running { animation: run-pulse 2s ease-in-out infinite; }
+.dc.tummycard.running { animation: run-pulse-warn 2s ease-in-out infinite; }
+@media (prefers-reduced-motion: reduce) { .act.running, .sleep-go.running, .save.bottle-go.running, .dc.tummycard.running { animation: none; } }
+/* Vaccines at this visit (Doctor visits, Type = Vaccines) */
+.vacpick { background: var(--card); border-radius: 14px; padding: 10px 12px; margin: 8px 0; }
+.vacpick .flabel { margin: 0 0 6px; }
+.vacpick .check { margin: 4px 0; }
+.vacpick .fine { margin: 6px 0 0; }
+
+/* Notes: 📝 on a record row (tap the row to read it), red dot when it's on the "Ask the doctor" list. */
+.notemark { font-size: 15px; white-space: nowrap; }
+.askdot { color: var(--danger); font-size: 10px; margin-left: 1px; }
+.check.askdoc { display: flex; gap: 10px; align-items: flex-start; margin: 6px 0 10px; }
+.check.askdoc input { width: 22px; height: 22px; margin-top: 2px; }
+.check.askdoc small, .askq small { display: block; color: var(--muted); font-size: 13px; }
+.askbox { background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: 12px 14px; margin: 8px 0 14px; }
+.askbox > b { display: block; }
+.askbox > small.muted { display: block; color: var(--muted); font-size: 13px; margin-top: 4px; }
+.check.askq { display: flex; gap: 10px; align-items: flex-start; margin: 8px 0 0; font-size: 15px; }
+.check.askq input { width: 22px; height: 22px; margin-top: 2px; }

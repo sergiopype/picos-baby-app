@@ -12,7 +12,7 @@
 
 import * as L from '../logic.js';
 import * as db from '../db.js';
-import { S, $, esc, clock, toast, logEntry, closeSheet, drawSheet, openSheet, render } from '../core.js';
+import { S, $, esc, store, clock, toast, logEntry, closeSheet, drawSheet, openSheet, render } from '../core.js';
 
 const TIMES = [1, 2, 3];
 const short = by => (by === 'Ana Rita' ? 'AR' : by || '');
@@ -39,7 +39,20 @@ export function statusText(s, doses) {
 }
 
 // First of the daily checks on Today (order 25, before Milk stock).
-const card = ctx => ({ order: 25, html: cardHtml(ctx) });
+// The Give card on Today can be hidden from this feature's ⚙️ (per phone); the Health row always stays.
+const onToday = () => store.get('supToday') !== 'off';
+const card = ctx => (onToday() || !active().length ? { order: 25, html: cardHtml(ctx) } : null);
+function healthRow({ list, now }) {
+  const sups = active(), s = sups[0];
+  const sub = !s ? 'Add one, e.g. Vitamin D' : sups.length > 1 ? sups.map(x => x.name).join(', ') : `${s.name} · ${statusText(s, dosesToday(list, s.id, now))}`;
+  return { order: 5, html: `<button class="li" data-nav="supplements"><span class="ic">💊</span><span class="m"><b>Supplements</b><small>${esc(sub)}</small></span><span class="chev">›</span></button>` };
+}
+function gearBody() {
+  return `<div class="sheet-title"><h2>⚙️ Supplement settings</h2><button class="iconbtn" data-act="close" aria-label="Close">✕</button></div>
+    <label class="check"><input type="checkbox" id="sup-today" ${onToday() ? 'checked' : ''}><span>Show the Give card on Today<small class="muted" style="display:block">Off: give from here or from Health. Nothing is lost. This phone only.</small></span></label>
+    <p class="fine">More settings for supplements will live here.</p>
+    <button class="btn wide closebtn" data-act="close">Done</button>`;
+}
 // A small card in Daily checks: 💊, "Supplement" (tap it to manage), then each supplement with its
 // dose, its status and a Give button (a green ✓ once today's doses are given; tap it to fix the last one).
 function cardHtml({ list, now }) {
@@ -72,7 +85,7 @@ function renderPage(app) {
   const times = s => (s.times || []).filter(Boolean);
   app.innerHTML = `<div class="screen" style="padding-bottom:40px">
     <div class="topbar"><button class="iconbtn" data-nav="home" aria-label="Back">←</button><div class="grow"><h1>Supplements</h1></div>
-      <button class="btn primary" data-act="addsup">+ Add</button></div>
+      <button class="iconbtn" data-act="supgear" aria-label="Supplement settings">⚙️</button><button class="btn primary" data-act="addsup">+ Add</button></div>
     ${list.map(s => `<div class="contact ${s.paused ? 'paused' : ''}"><div class="head"><span class="name">${esc(s.name)}</span><span class="role">${s.paused ? 'Paused' : `${perDay(s)}× a day`}</span></div>
       <div class="when">${s.dose ? `${esc(s.dose)}` : 'No dose set'}${times(s).length ? ` · due ${times(s).join(', ')}` : ''}</div>
       <div class="actions"><button data-sup="${s.id}">Edit</button></div></div>`).join('')
@@ -134,9 +147,11 @@ export default {
   card,
   watch: () => db.watchSupplements(({ list }) => { S.supplements = list; render(); }),
   views: { supplements: renderPage },
-  sheets: { supsetup: { body: setupBody, keep: keepSetup } },
+  health: healthRow,
+  sheets: { supsetup: { body: setupBody, keep: keepSetup }, supgear: { body: gearBody } },
   actions: {
     addsup: () => openSheet('supsetup', { draft: newDraft(), confirmDelete: false }),
+    supgear: () => openSheet('supgear', {}),
     savesup: () => saveSetup(),
     delsup: () => {
       if (!S.sheet.confirmDelete) { keepSetup(); S.sheet.confirmDelete = true; return drawSheet(); }
@@ -145,6 +160,7 @@ export default {
       toast(`${name} deleted · its history stays`, [{ label: 'Undo', fn: () => db.saveSupplement(id, { deleted: false }) }]);
     },
   },
+  change(ev) { if (ev.target.id !== 'sup-today') return false; store.set('supToday', ev.target.checked ? 'on' : 'off'); render(); return true; },
   tap(ds) {
     if (ds.give) { give(ds.give); return true; }
     if (ds.spPer) { keepSetup(); S.sheet.draft.perDay = +ds.spPer; drawSheet(); return true; }

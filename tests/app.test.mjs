@@ -157,7 +157,8 @@ check(await hasRow(B, '· Crib · Blanket'), 'Editing a sleep changes its detail
 await A.click('.row:has-text("Dirty")');
 await A.fill('#note', 'seedy, normal');
 await A.click('[data-act="saveedit"]');
-check(await hasRow(B, 'seedy, normal'), 'B: sees note added on A');
+check(await (async () => { await toAct(B); const ok = await B.locator('.row:has-text("Dirty") .notemark').first().waitFor({ timeout: 8000 }).then(() => true, () => false)
+  && await B.evaluate(async () => (await import('./js/core.js')).S.entries.some(e => e.note === 'seedy, normal')); await toHome(B); return ok; })(), 'B: sees note added on A (📝 on the row)');
 
 // Delete with undo
 await toAct(B);
@@ -317,7 +318,7 @@ await A.click('[data-act="stopbottle"]'); await A.fill('#leftover', '10');
 check(await A.isVisible('#eaten:has-text("Baby ate 20 ml")'), 'Leftover 10 of 30: shows baby ate 20 ml');
 await A.screenshot({ path: shots + '/13-bottle-stop.png' });
 await A.click('[data-act="savebottle"]');
-check(await hasRow(B, 'Bottle · 20 ml (10 ml left over)') && await hasRow(B, 'sleepy'), 'B: bottle row shows eaten, left over, and the note');
+check(await hasRow(B, 'Bottle · 20 ml (10 ml left over)') && await (async () => { await toAct(B); const r = await B.locator('.row:has-text("10 ml left over") .notemark').count(); await toHome(B); return r > 0; })(), 'B: bottle row shows eaten, left over, and 📝 for the note');
 await toAct(A); await A.click('.row:has-text("10 ml left over")');
 check(await A.inputValue('#ed-leftover') === '10' && await A.isVisible('#ed-end'), 'Edit shows the left over and end time');
 await A.click('[data-act="close"]'); await toHome(A);

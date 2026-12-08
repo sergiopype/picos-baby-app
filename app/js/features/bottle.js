@@ -11,7 +11,7 @@ import * as db from '../db.js';
 import * as L from '../logic.js';
 import {
   S, $, esc, dur, clock, clockTimer, shortDate, untilText, buzz, toast, logEntry, closeSheet, drawSheet, openSheet,
-  openEdit, sheetStart, noteBlock, readNote, all, PLACE, defrostClass, fromInput,
+  openEdit, sheetStart, noteBlock, readNote, readAsk, all, PLACE, defrostClass, fromInput,
 } from '../core.js';
 import { feedTile, feedButton, feedsToday, feedBody } from './feeding.js';
 
@@ -38,8 +38,8 @@ export function keepFeedInputs() {
 // Closing the card while a bottle runs saves a changed note.
 export function saveRunningBottleNote(sh) {
   if (!sh.runningId) return;
-  const e = all().find(x => x.id === sh.runningId), note = readNote();
-  if (e && e.end == null && note !== (e.note || '')) db.saveEntry(e.id, { note });
+  const e = all().find(x => x.id === sh.runningId), note = readNote(), askDoc = !!note && readAsk();
+  if (e && e.end == null && (note !== (e.note || '') || askDoc !== !!e.askDoc)) db.saveEntry(e.id, { note, askDoc });
 }
 // The Feed card (shared with Breast Feeding).
 export const feedSheet = { body: () => feedBody(), keep: () => keepFeedInputs(), close: sh => saveRunningBottleNote(sh) };
@@ -97,7 +97,7 @@ export const bottleClock = e => e.stoppedAt
 export function runningBottleBody(e) {
   const sh = S.sheet;
   sh.runningId = e.id;
-  if (sh.showNote == null || sh.noteFor !== e.id) { sh.noteFor = e.id; sh.note = e.note || ''; sh.showNote = !!e.note; }
+  if (sh.showNote == null || sh.noteFor !== e.id) { sh.noteFor = e.id; sh.note = e.note || ''; sh.showNote = !!e.note; sh.askDoc = !!e.askDoc; }
   if (sh.stopping == null) sh.stopping = !!e.stoppedAt; // reopened while stopped: straight to the leftover step
   const prepared = e.preparedMl ?? e.ml ?? 0;
   const from = isOther(e) ? 'Other' : (e.uses || []).map(u => `${vol(u.ml)} from ${esc(u.code)}`).join(' + ') || 'Breast milk';
@@ -124,7 +124,7 @@ function readLeftover() {
 function startBottle() {
   const sh = S.sheet;
   if (!L.canStartBottle(sh.source, sh.target, sh.picks || [])) return;
-  const startAt = sheetStart(), note = readNote(), source = sh.source === 'other' ? 'other' : 'breast';
+  const startAt = sheetStart(), note = readNote(), askDoc = readAsk(), source = sh.source === 'other' ? 'other' : 'breast';
   const uses = source === 'breast' ? sh.picks.map(x => {
     const p = S.milk.find(m => m.id === x.id);
     return { id: x.id, code: p.code, ml: x.ml, place: p.place, pumpedAt: p.pumpedAt, window: L.timeWindow(p.pumpedAt) };
@@ -132,7 +132,7 @@ function startBottle() {
   const preparedMl = source === 'breast' ? L.pickedMl(uses) : sh.target;
   const backdated = Date.now() - startAt > L.MIN;
   closeSheet();
-  logEntry({ type: 'feed', kind: 'bottle', start: startAt, note, source, uses, targetMl: sh.target, preparedMl, ml: preparedMl,
+  logEntry({ type: 'feed', kind: 'bottle', start: startAt, note, askDoc, source, uses, targetMl: sh.target, preparedMl, ml: preparedMl,
     leftoverMl: null, window: L.timeWindow(startAt) },
     { toastText: `Bottle started · ${vol(preparedMl)}${backdated ? ` at ${clock(startAt)}` : ''}`, extra: () => [] });
 }
@@ -141,8 +141,8 @@ function saveBottle() {
   if (!e) return closeSheet();
   const prepared = e.preparedMl ?? e.ml ?? 0;
   const { ml, leftoverMl } = L.bottleResult(prepared, readLeftover());
-  const end = Math.max(e.stoppedAt ?? Date.now(), e.start), note = readNote();
-  db.saveEntry(e.id, { end, ml, leftoverMl, note });
+  const end = Math.max(e.stoppedAt ?? Date.now(), e.start), note = readNote(), askDoc = !!note && readAsk();
+  db.saveEntry(e.id, { end, ml, leftoverMl, note, askDoc });
   sh.runningId = null;
   closeSheet();
   buzz();
