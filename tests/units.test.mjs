@@ -112,6 +112,13 @@ check(await visible('.last24-list .row[data-edit="n1"] .note:has-text("after the
 check(await A.locator('.sq-grid .sq').count() === 4, '2×2 counts grid');
 await A.click('.last24-list .row[data-edit="n1"]'); await sleep(300);
 check(await visible('#sheet .rec-sum:has-text("Logged by Sergio")'), 'Record opens with a summary on top');
+// App-styled pickers: a tap on a time box opens our card (chips, columns, Done) instead of the phone's dial.
+const pkBefore = await A.inputValue('#ed-start');
+await A.click('#ed-start'); await sleep(200);
+check(await visible('.pk .pk-card') && await visible('.pk [data-pkago="15"]') && await visible('.pk [data-pkcol="ap"]'), 'Time box opens the app picker');
+await A.click('.pk [data-pkago="15"]'); await A.click('.pk [data-pk="done"]'); await sleep(200);
+const pkAfter = await A.inputValue('#ed-start');
+check(!(await visible('.pk')) && pkAfter !== pkBefore && Math.abs(new Date(pkAfter) - (Date.now() - 15 * 6e4)) < 2 * 6e4, `Picker writes the time back (${pkAfter})`);
 await A.click('#sheet [data-act="close"]'); await sleep(200);
 await A.goBack(); await sleep(300);
 check(await visible('.now.handoff'), 'Back returns to Today');
