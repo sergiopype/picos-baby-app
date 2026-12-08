@@ -115,7 +115,7 @@ export function syncBadge() {
 }
 
 export function logEntry(fields, { toastText, undo = true, extra = [] } = {}) {
-  const id = db.newId();
+  const id = fields.id || db.newId();
   const now = Date.now();
   const e = { id, type: fields.type, kind: fields.kind ?? null, start: fields.start ?? now, end: fields.end ?? null,
     ml: fields.ml ?? null, color: fields.color ?? null, note: fields.note ?? '', by: S.me, createdAt: now, deleted: false };
@@ -127,6 +127,7 @@ export function logEntry(fields, { toastText, undo = true, extra = [] } = {}) {
   if (e.type === 'supplement') { e.end = e.start; Object.assign(e, { supId: fields.supId ?? null, name: fields.name ?? '', dose: fields.dose ?? '' }); }
   if (e.type === 'vaccine') { e.end = e.start; Object.assign(e, { vacId: fields.vacId ?? null, name: fields.name ?? '', place: fields.place ?? null }); }
   if (e.type === 'growth') { e.end = e.start; Object.assign(e, { weightG: fields.weightG ?? null, lengthCm: fields.lengthCm ?? null, headCm: fields.headCm ?? null, place: fields.place ?? null }); }
+  if (e.note && fields.askDoc) e.askDoc = true; // 🩺 Ask the doctor
   if (fields.more) Object.assign(e, fields.more); // a feature's own fields (Doctor visits, Illness, Milestones…)
   db.saveEntry(id, e);
   if (e.uses?.length) for (const u of e.uses) db.adjustMilk(u.id, -u.ml);
@@ -195,7 +196,7 @@ export function alertBox(text, sub) {
 export function openSheet(kind, data = {}) {
   const fresh = !S.sheet;
   if (fresh) history.pushState({ sheet: true }, '');
-  S.sheet = { kind, start: null, color: null, note: '', showNote: false, ...data };
+  S.sheet = { kind, start: null, color: null, note: '', showNote: false, askDoc: false, ...data };
   drawSheet();
   $('#sheet').hidden = false; document.documentElement.classList.add('sheet-open');
   if (fresh) $('#sheet').scrollTop = 0;
@@ -224,7 +225,11 @@ export function sheetStart() {
 }
 export function noteBlock() {
   return S.sheet.showNote
-    ? `<label class="field"><span>Note (optional)</span><textarea id="note" placeholder="e.g. spit up a bit">${esc(S.sheet.note)}</textarea></label>`
+    ? `<label class="field"><span>Note (optional)</span><textarea id="note" placeholder="e.g. spit up a bit">${esc(S.sheet.note)}</textarea></label>${askDocBox(S.sheet.askDoc)}`
     : `<button class="notebtn" data-act="shownote">+ Add a note</button>`;
 }
+// "Ask the doctor" tick under a note: the note joins the list on the next doctor visit.
+export const askDocBox = on => `<label class="check askdoc"><input type="checkbox" id="askdoc" ${on ? 'checked' : ''}><span>🩺 Ask the doctor<small>Adds this note to the next visit's list</small></span></label>`;
+// Read with the note, before the card closes.
+export const readAsk = () => !!($('#askdoc')?.checked ?? S.sheet?.askDoc);
 export const readNote = () => ($('#note')?.value ?? S.sheet.note ?? '').trim();

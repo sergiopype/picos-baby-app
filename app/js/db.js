@@ -156,6 +156,11 @@ export function watchType(type, cb) {
   return onSnapshot(query(col('entries'), where('type', '==', type)), { includeMetadataChanges: true }, snap => cb(toList(snap)));
 }
 
+// Notes ticked "Ask the doctor", from any day (Doctor visits page and Pediatrician report).
+export function watchAsk(cb) {
+  return onSnapshot(query(col('entries'), where('askDoc', '==', true)), snap => cb(toList(snap)));
+}
+
 // Night shifts: the awake marks of recent nights (night = "YYYY-MM-DD" of the evening, so text order = date order).
 export function watchAwake(fromKey, cb) {
   return onSnapshot(query(col('awake'), where('night', '>=', fromKey)), snap => cb(toList(snap)));

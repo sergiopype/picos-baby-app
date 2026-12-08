@@ -9,7 +9,7 @@ import * as db from '../db.js';
 import * as L from '../logic.js';
 import {
   S, $, store, esc, dur, agoLong, clockTimer, side, buzz, toast, logEntry, closeSheet, drawSheet, openSheet,
-  noteBlock, readNote, all, alertBox, PLACE, CONTAINER,
+  noteBlock, readNote, readAsk, all, alertBox, PLACE, CONTAINER,
 } from '../core.js';
 import { feedEdit } from './bottle.js';
 
@@ -164,7 +164,7 @@ function needStorage(sh) {
 async function savePump() {
   const sh = S.sheet;
   if (sh.saving) return;
-  sh.note = readNote();
+  sh.note = readNote(); sh.askDoc = !!sh.note && readAsk();
   if (needStorage(sh)) return;
   sh.saving = true; drawSheet();
   const prev = sh.saved || { entry: {}, milk: [], seq: {} };
@@ -195,7 +195,7 @@ async function savePump() {
   const saveSide = (k, fields) => {
     const sd = sh.sides[k], id = prev.entry[k] || db.newId();
     db.saveEntry(id, { id, type: 'pump', kind: k, start: sh.pStart, end: sideEnd(k), ml: sd.ml, sessionId: sh.sessionId,
-      note: sh.note, by: S.me, createdAt: Date.now(), deleted: false, color: null, ...fields });
+      note: sh.note, ...(sh.askDoc ? { askDoc: true } : {}), by: S.me, createdAt: Date.now(), deleted: false, color: null, ...fields });
     saved.entry[k] = id;
     made.push({ id, portions: fields.portions });
   };

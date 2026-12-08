@@ -109,7 +109,7 @@ await A.click('.now.handoff .today'); await sleep(400);
 check(await visible('.last24-screen h1:has-text("Last 24 hours")'), 'Handoff card opens Last 24 hours');
 const times = await A.locator('.last24-list .row').evaluateAll(r => r.length);
 check(times >= 2 && !(await A.locator('.last24-list .row[data-edit="old1"]').count()) && !(await A.locator('.last24-list .row[data-edit="fut1"]').count()), `Only the last 24 h listed, no future visits (${times} rows, the 30 h old one left out)`);
-check(await visible('.last24-list .row[data-edit="n1"] .note:has-text("after the bath")'), 'Notes show in the list');
+check(await visible('.last24-list .row[data-edit="n1"] .notemark'), 'Notes show as 📝 in the list');
 check(await A.locator('.sq-grid .sq').count() === 4, '2×2 counts grid');
 await A.click('.last24-list .row[data-edit="n1"]'); await sleep(300);
 check(await visible('#sheet .rec-sum:has-text("Logged by Sergio")'), 'Record opens with a summary on top');

@@ -19,7 +19,7 @@ import { measurements, summary as growthSummary, changeLine } from './growth.js'
 import { plan as vacPlan, doses as vacDoses } from './vaccines.js';
 import { illnesses, records as illRecs, tempText, isFever, SYMPTOMS } from './illness.js';
 import { milestones, ageAt } from './milestones.js';
-import { visits, nextAppointment } from './visits.js';
+import { visits, nextAppointment, asks, askLine } from './visits.js';
 import { setups as supSetups } from './supplement.js';
 import { meals as solidMeals, foods as solidFoods, reactionText } from './solids.js';
 
@@ -128,6 +128,8 @@ export function build(kind = S.pedPeriod || '7', now = Date.now()) {
     add('🩺', 'Doctor visits', [last && `Last: ${last.title || 'Visit'} on ${dateText(last.start)}${last.doctor ? ` with ${last.doctor}` : ''}${last.note ? `. ${last.note}` : ''}`,
       next && `Next appointment: ${dateText(next.at)}${next.time ? ` at ${next.time}` : ''}`].filter(Boolean));
   }
+  const qs = asks();
+  if (qs.length) add('❓', 'To ask the doctor', qs.map(e => `${e.note} (${askLine(e)})`));
 
   return { title: `${name} · Pediatrician report`, sub: [S.baby?.birth ? `Born ${dateText(new Date(`${S.baby.birth}T12:00`).getTime())}` : '', age ? `${age} old` : ''].filter(Boolean).join(' · '),
     period: p.label, sections, from: p.from };

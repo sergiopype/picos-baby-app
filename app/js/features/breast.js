@@ -3,7 +3,7 @@
 
 import * as db from '../db.js';
 import * as L from '../logic.js';
-import { side, dur, buzz, toast, logEntry, closeSheet, sheetStart, readNote, clock } from '../core.js';
+import { side, dur, buzz, toast, logEntry, closeSheet, sheetStart, readNote, readAsk, clock } from '../core.js';
 import { feedTile, feedButton, feedsToday } from './feeding.js';
 import { feedEdit, feedSheet } from './bottle.js';
 
@@ -34,10 +34,10 @@ export default {
   },
   tap(ds) {
     if (!ds.feed) return false;
-    const startAt = sheetStart(), note = readNote(), k = ds.feed;
+    const startAt = sheetStart(), note = readNote(), askDoc = readAsk(), k = ds.feed;
     const backdated = Date.now() - startAt > L.MIN;
     closeSheet();
-    logEntry({ type: 'feed', kind: k, start: startAt, note }, { toastText: `${side(k)} breast started${backdated ? ` at ${clock(startAt)}` : ''}`, extra: () => [] });
+    logEntry({ type: 'feed', kind: k, start: startAt, note, askDoc }, { toastText: `${side(k)} breast started${backdated ? ` at ${clock(startAt)}` : ''}`, extra: () => [] });
     return true;
   },
 };

@@ -35,7 +35,7 @@ await A.evaluate(async () => { const db = await import('./js/db.js'); db.saveCon
 // Health: the rows in the mockup's order.
 await toHealth(A);
 const rows = await A.locator('.list .li b').allTextContents();
-check(JSON.stringify(rows.slice(0, 3)) === JSON.stringify(['Growth', 'Doctor visits', 'Vaccines']), `Health rows in the mockup's order (${rows})`);
+check(JSON.stringify(rows.slice(0, 4)) === JSON.stringify(['Supplements', 'Growth', 'Doctor visits', 'Vaccines']), `Health rows in the mockup's order, Supplements first (${rows})`);
 check((await text(A, '.li:has-text("Doctor visits") small')) === 'Add a visit after a check-up', 'Doctor visits row: "Add a visit after a check-up"');
 
 // Add a visit: today, Check-up, doctor from Contacts, note.

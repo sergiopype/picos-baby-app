@@ -88,7 +88,9 @@ export function plan(list = [], now = Date.now(), { vaccines = S.vaccines, birth
     const dose = given.find(e => e.vacId === v.id) || null, due = dueAt(v, birth);
     const n = due == null ? null : daysUntil(due, now);
     const status = dose ? 'given' : n == null ? 'nodate' : n < 0 ? 'overdue' : n <= SOON_DAYS ? 'soon' : 'later';
-    return { ...v, due, days: n, dose, status };
+    // An upcoming Vaccines visit that has this vaccine ticked (Doctor visits → Type Vaccines).
+    const visit = dose ? null : (S.visits || []).filter(e => !e.deleted && e.start > now && (e.vacIds || []).includes(v.id)).sort((a, b) => a.start - b.start)[0] || null;
+    return { ...v, due, days: n, dose, status, visit };
   });
   const todo = rows.filter(r => !r.dose).sort((a, b) => (a.due ?? Infinity) - (b.due ?? Infinity) || (a.createdAt || 0) - (b.createdAt || 0));
   const done = rows.filter(r => r.dose).sort((a, b) => b.dose.start - a.dose.start);
@@ -98,6 +100,7 @@ export function plan(list = [], now = Date.now(), { vaccines = S.vaccines, birth
 // What a vaccine's line says: "Overdue · was due 3 Feb (5 days ago)", "Due 12 Feb · in 8 days", "✓ Given 4 Feb · Clinic".
 export function dueText(r) {
   if (r.dose) return `✓ Given ${dateText(r.dose.start)}${r.dose.place ? ` · ${placeName(r.dose.place)}` : ''}`;
+  if (r.visit) return `Planned at the visit on ${dateText(r.visit.start, false)}${r.visit.location ? ` · ${r.visit.location}` : ''}`;
   if (r.status === 'nodate') return 'Add the birth date in Settings to see the date';
   if (r.status === 'overdue') return `Overdue · was due ${dateText(r.due)} (${relDays(r.days)})`;
   if (r.status === 'soon') return `Due ${dateText(r.due, false)} · ${relDays(r.days)}`;

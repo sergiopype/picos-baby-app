@@ -7,7 +7,7 @@ import * as L from './logic.js';
 import {
   S, store, $, esc, hooks, render, drawSheet, openSheet, closeSheet, toast, hideToast, toastAutoHide, stopToastTimer,
   toastActions, all, syncBadge, dur, clockTimer, ago, clock, toInput, fromInput, dayLabel, shortDate, whoTag, returnMilk, retakeMilk,
-  readNote, PEOPLE, WINDOW_DAYS, APP_VERSION, navRow,
+  readNote, askDocBox, PEOPLE, WINDOW_DAYS, APP_VERSION, navRow,
 } from './core.js';
 import {
   FEATURES, GROUPS, isOn, active, setOn, gotFeatures, ownerOf, shownRecords, sheetDef, viewDef, actionFn, collect,
@@ -224,6 +224,8 @@ function afFilter(list, f, now = Date.now()) {
   const out = list.filter(e => e.start >= from && e.start < to && (!f.types.length || f.types.includes(ownerOf(e)?.filter?.[0])) && (f.who === 'any' || e.by === f.who));
   return out.sort((a, b) => (f.order === 'old' ? a.start - b.start : b.start - a.start));
 }
+// A record's note shows as 📝 (tap the row to read it); a red dot when it's on the "Ask the doctor" list.
+const noteMark = e => (e.note ? ` <span class="notemark" title="Note" aria-label="Has a note">📝${e.askDoc && !e.askDone ? '<sup class="askdot" aria-label="To ask the doctor">●</sup>' : ''}</span>` : '');
 function recordRows(list) {
   let rows = '', lastDay = null;
   for (const e of list) {
@@ -232,8 +234,8 @@ function recordRows(list) {
     const { ic, what } = describe(e);
     const picked = S.sel?.has(e.id);
     rows += `<button class="row ${S.sel ? 'selecting' : ''} ${picked ? 'picked' : ''}" data-edit="${e.id}">${S.sel ? `<span class="tick" aria-hidden="true">${picked ? '✓' : ''}</span>` : ''}<span class="ic">${ic}</span><span class="main">
-      <div class="what">${esc(what)}${whoTag(e.by)}${S.pending.has(e.id) ? ' <span class="waiting-mark" title="Not synced yet">🔄</span>' : ''}</div>
-      ${e.note ? `<div class="note">${esc(e.note)}</div>` : ''}</span><span class="time">${clock(e.start)}</span></button>`;
+      <div class="what">${esc(what)}${whoTag(e.by)}${noteMark(e)}${S.pending.has(e.id) ? ' <span class="waiting-mark" title="Not synced yet">🔄</span>' : ''}</div>
+      </span><span class="time">${clock(e.start)}</span></button>`;
   }
   return rows;
 }
@@ -242,7 +244,17 @@ function recordRows(list) {
 // Tapping a record opens it to check or fix.
 function renderLast24(app) {
   const now = Date.now(), from = now - L.DAY, everything = shownRecords(all());
-  const list = everything.filter(e => (e.start >= from && e.start <= now) || (e.end == null && e.start <= now && ['feed', 'sleep', 'tummy', 'pump'].includes(e.type))) // plus anything still running.sort((a, b) => b.start - a.start);
+  const f = S.af ||= afDefaults(), on = f.types.length > 0 || f.who !== 'any';
+  const all24 = everything.filter(e => (e.start >= from && e.start <= now) || (e.end == null && e.start <= now && ['feed', 'sleep', 'tummy', 'pump'].includes(e.type))) // plus anything still running
+    .sort((a, b) => b.start - a.start);
+  // Same Type and Logged by filters as Activity; the 2×2 counts below stay for the whole 24 h.
+  const list = all24.filter(e => (!f.types.length || f.types.includes(ownerOf(e)?.filter?.[0])) && (f.who === 'any' || e.by === f.who));
+  const types = [...new Map(active().filter(x => x.filter).sort((a, b) => (a.filter[2] ?? 99) - (b.filter[2] ?? 99)).map(x => [x.filter[0], x.filter[1]]))];
+  const panel = f.open ? `<div class="filters">
+      <div class="flabel">Type <small>· pick one or more</small></div>
+      <div class="timeline-chips"><button class="chip ${f.types.length ? '' : 'on'}" data-fall="">All</button>${types.map(([k, l]) => `<button class="chip ${f.types.includes(k) ? 'on' : ''}" data-ftype="${k}">${l}</button>`).join('')}</div>
+      <div class="flabel">Logged by</div><div class="timeline-chips">${AF_WHO.map(([v, l]) => `<button class="chip ${f.who === v ? 'on' : ''}" data-fwho="${v}">${l}</button>`).join('')}</div>
+    </div>` : '';
   const t = L.dayTotals(everything, from, now + 1, now);
   const sq = (n, label, sub = '') => `<div class="sq"><b>${n}</b><span>${label}</span>${sub ? `<small>${sub}</small>` : ''}</div>`;
   const sleeps = everything.filter(e => e.type === 'sleep' && (e.end ?? now) > from);
@@ -252,8 +264,11 @@ function renderLast24(app) {
     lastFeed && `Last feed <b>${ago(lastFeed.end ?? lastFeed.start)}</b>`].filter(Boolean);
   app.innerHTML = `<div class="screen last24-screen" style="padding-bottom:40px">
     <div class="topbar"><button class="iconbtn" data-nav="home" aria-label="Back">←</button><div class="grow"><h1>Last 24 hours</h1>
-      <div class="sub">${list.length} record${list.length === 1 ? '' : 's'} · since ${clock(from)} yesterday ${syncBadge()}</div></div></div>
-    <div class="last24-list">${list.length ? recordRows(list) : '<div class="empty">Nothing logged in the last 24 hours.</div>'}</div>
+      <div class="sub">${on ? `${list.length} of ${all24.length}` : list.length} record${list.length === 1 ? '' : 's'} · since ${clock(from)} yesterday ${syncBadge()}</div></div>
+      ${on ? '<button class="fclear" data-act="fclear">Clear</button>' : ''}
+      <button class="filterbtn ${f.open ? 'open' : ''}" data-act="filters" aria-expanded="${f.open}">Filter${on ? '<span class="fdot"></span>' : ''}</button></div>
+    ${panel}
+    <div class="last24-list">${list.length ? recordRows(list) : `<div class="empty">${all24.length ? 'Nothing matches these filters.' : 'Nothing logged in the last 24 hours.'}</div>`}</div>
     <div class="section-label">Last 24 h</div>
     <div class="sq-grid">
       ${sq(t.feeds, `feed${t.feeds === 1 ? '' : 's'}`, t.breastMin ? `${t.breastMin} min breast` : '')}
@@ -323,6 +338,7 @@ function editBody() {
     ${c.hasMl ? `<label class="field"><span>Amount (${volUnit()})</span><input type="number" inputmode="decimal" step="any" id="ed-ml" value="${d.ml != null ? volNum(d.ml) : ''}"></label>` : ''}
     ${c.after || ''}
     <label class="field"><span>Note</span><textarea id="note">${esc(d.note)}</textarea></label>
+    ${askDocBox(d.askDoc)}
     <div class="btn-row"><button class="btn danger" data-act="delete">${S.sheet.confirmDelete ? 'Tap again to delete' : 'Delete'}</button>
       <button class="btn primary" data-act="saveedit">Save</button></div>`;
 }
@@ -339,6 +355,7 @@ function readEditInputs() {
     if ($('#sl-light') && $('#sl-light').checked !== !!d.nightLight) d.nightLight = $('#sl-light').checked;
   }
   d.note = ($('#note')?.value ?? d.note).trim();
+  if ($('#askdoc')) d.askDoc = $('#askdoc').checked;
 }
 
 function saveEdit() {
@@ -349,6 +366,8 @@ function saveEdit() {
   const c = editConfig(d);
   c.beforeSave?.(d);
   const changed = {};
+  if (!d.note) d.askDoc = false;
+  if (!!d.askDoc !== !!orig.askDoc) changed.askDoc = !!d.askDoc;
   for (const k of ['kind', 'start', 'end', 'ml', 'color', 'note', 'leftoverMl', 'window', ...(c.keys || [])]) if ((d[k] ?? null) !== (orig[k] ?? null)) changed[k] = d[k] ?? null;
   if (Object.keys(changed).length) db.saveEntry(d.id, changed);
   c.afterSave?.(d, changed);
@@ -536,7 +555,7 @@ document.addEventListener('contextmenu', ev => { if (ev.target.closest('.activit
 // data-act="name" goes to the feature with that action, other data-* go to each feature's tap().
 document.addEventListener('click', ev => {
   const ho = ev.target.closest('.now.handoff');
-  if (ho && !ev.target.closest('[data-edit], [data-act], [data-nav]')) { S.sel = null; S.backTo = null; history.pushState({ view: 'last24' }, ''); S.view = 'last24'; window.scrollTo(0, 0); return render(); }
+  if (ho && !ev.target.closest('[data-edit], [data-act], [data-nav]')) { S.sel = null; S.backTo = null; history.pushState({ view: 'last24' }, ''); S.view = 'last24'; S.af = afDefaults(); window.scrollTo(0, 0); return render(); }
   const t = ev.target.closest('button, [data-edit]');
   if (!t) return;
   const ds = t.dataset;
@@ -610,7 +629,10 @@ document.addEventListener('click', ev => {
 
 // Typing and changed fields inside feature cards.
 document.addEventListener('input', ev => { for (const f of FEATURES) if (f.input?.(ev)) return; });
-document.addEventListener('change', ev => { for (const f of FEATURES) f.change?.(ev); });
+document.addEventListener('change', ev => {
+  if (ev.target.id === 'askdoc' && S.sheet) { if (S.sheet.kind === 'edit') S.sheet.draft.askDoc = ev.target.checked; else S.sheet.askDoc = ev.target.checked; return; }
+  for (const f of FEATURES) f.change?.(ev);
+});
 
 async function loadOlder() {
   const to = S.olderFrom, from = to - 7 * L.DAY;
