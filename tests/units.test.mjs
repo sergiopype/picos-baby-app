@@ -97,6 +97,25 @@ check(Math.abs(parseFloat(after) - parseFloat(before) - 1) < 0.15, `+ adds 1 oz 
 const unit = await A.evaluate(() => import('./js/units.js').then(u => [u.temp(38), u.tempIn(100.4), u.vol(120), u.weight(3500), u.length(50)]));
 check(JSON.stringify(unit) === JSON.stringify(['100.4 °F', 38, '4.1 oz', '7 lb 11 oz', '19.7 in']), `Conversions (${unit})`);
 
+// Last 24 hours: tapping the Handoff card opens every record of the past 24 h, newest first, the counts in a
+// 2×2 grid, and a record opens to edit with a summary on top.
+await toHome(); await settings(); await A.click('[data-units="metric"]'); await sleep(200); await toHome();
+await A.evaluate(async () => { const db = await import('./js/db.js'); const now = Date.now(), H = 36e5;
+  await db.saveEntry('old1', { type: 'diaper', kind: 'wet', start: now - 30 * H, by: 'Sergio', note: '', deleted: false });
+  await db.saveEntry('n1', { type: 'diaper', kind: 'dirty', start: now - 2 * H, by: 'Sergio', note: 'after the bath', deleted: false }); });
+await sleep(800);
+await A.click('.now.handoff .today'); await sleep(400);
+check(await visible('.last24-screen h1:has-text("Last 24 hours")'), 'Handoff card opens Last 24 hours');
+const times = await A.locator('.last24-list .row').evaluateAll(r => r.length);
+check(times >= 2 && !(await A.locator('.last24-list .row[data-edit="old1"]').count()), `Only the last 24 h listed (${times} rows, the 30 h old one left out)`);
+check(await visible('.last24-list .row[data-edit="n1"] .note:has-text("after the bath")'), 'Notes show in the list');
+check(await A.locator('.sq-grid .sq').count() === 4, '2×2 counts grid');
+await A.click('.last24-list .row[data-edit="n1"]'); await sleep(300);
+check(await visible('#sheet .rec-sum:has-text("Logged by Sergio")'), 'Record opens with a summary on top');
+await A.click('#sheet [data-act="close"]'); await sleep(200);
+await A.goBack(); await sleep(300);
+check(await visible('.now.handoff'), 'Back returns to Today');
+
 // Back to metric: same records, metric again.
 await toHome(); await settings(); await A.click('[data-units="metric"]'); await sleep(200);
 const m = await A.evaluate(() => import('./js/units.js').then(u => [u.temp(38), u.vol(120), u.weight(3500), u.length(50)]));

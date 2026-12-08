@@ -790,3 +790,16 @@ body.toast-on #sheet { padding-bottom: calc(96px + env(safe-area-inset-bottom));
 .playbtn .pe { font-size: 24px; line-height: 1.2; }
 .playbtn b { font-size: 15px; }
 .playbtn small { font-size: 12px; color: var(--muted); }
+
+/* Last 24 hours (tap the Handoff card) */
+.now.handoff { cursor: pointer; }
+.sq-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.sq { background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: 12px; text-align: center; color: var(--muted); font-size: 13px; }
+.sq b { display: block; color: var(--text); font-size: 22px; font-variant-numeric: tabular-nums; }
+.sq small { display: block; font-size: 12px; margin-top: 2px; }
+.l24-extra { color: var(--muted); font-size: 13px; text-align: center; margin: 10px 0 0; }
+.l24-extra b { color: var(--text); }
+.rec-sum { display: flex; gap: 10px; align-items: flex-start; background: var(--card-2); border-radius: 12px; padding: 10px 12px; margin: 0 0 12px; }
+.rec-sum .ic { font-size: 22px; }
+.rec-sum b { display: block; font-size: 15px; }
+.rec-sum small { display: block; color: var(--muted); font-size: 13px; }

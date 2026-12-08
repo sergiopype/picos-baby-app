@@ -14,7 +14,7 @@ import {
 } from './features.js';
 import { readTemp, optLabel } from './features/sleep.js';
 import { isOther, keepFeedInputs } from './features/bottle.js';
-import { units, imperial, volNum, volUnit, volIn } from './units.js';
+import { units, imperial, vol, volNum, volUnit, volIn } from './units.js';
 
 // ---------- Day and night look ----------
 // 'auto' (default): light by day, the dim warm night look from 10 PM to 6 AM (the Nights window).
@@ -107,6 +107,7 @@ hooks.render = function renderApp() {
   if (S.view === 'health') return renderHealth(app);
   if (S.view === 'more') return renderMore(app);
   if (S.view === 'activity') return renderActivity(app);
+  if (S.view === 'last24') return renderLast24(app);
   if (S.view === 'settings') return renderSettings(app);
   if (S.view === 'feature') return renderFeaturePage(app);
   if (S.view === 'milestones' && mileTab()) { // as a tab: the same page, with the tab bar and no back arrow
@@ -143,8 +144,8 @@ function renderHome(app) {
     <div class="topbar"><div class="grow"><h1>${esc(S.baby?.name || 'Baby')}</h1>
       <div class="sub">${syncBadge()}${S.baby?.birth ? `<span>· ${esc(babyAge(S.baby.birth))}</span>` : ''}</div></div>
       <button class="iconbtn" data-nav="activity" aria-label="Activity detail">📋</button></div>
-    <div class="section-label">Handoff</div>
-    <div class="now handoff">${collect('tile', ctx)}${today}</div>
+    <div class="section-label">Handoff <span class="sl-hint">tap for the last 24 h ›</span></div>
+    <div class="now handoff" role="button" tabindex="0" aria-label="Open the last 24 hours">${collect('tile', ctx)}${today}</div>
     ${cards ? `<div class="section-label">Daily checks</div><div class="daily">${cards}</div>` : ''}
     ${care ? `<div class="section-label">Baby care <span class="sl-hint">tap to log</span></div><div class="weekly">${care}</div>` : ''}
     ${soon ? `<div class="section-label">Coming up</div><div class="reminds">${soon}</div>` : ''}
@@ -235,6 +236,33 @@ function recordRows(list) {
   }
   return rows;
 }
+// Last 24 hours: opened by tapping the Handoff card on Today. Every record of the past 24 h, newest
+// first, with its details; then the counts for the same 24 h in a 2×2 grid and one line of extras.
+// Tapping a record opens it to check or fix.
+function renderLast24(app) {
+  const now = Date.now(), from = now - L.DAY, everything = shownRecords(all());
+  const list = everything.filter(e => e.start >= from || (e.end == null && ['feed', 'sleep', 'tummy', 'pump'].includes(e.type))) // plus anything still running.sort((a, b) => b.start - a.start);
+  const t = L.dayTotals(everything, from, now + 1, now);
+  const sq = (n, label, sub = '') => `<div class="sq"><b>${n}</b><span>${label}</span>${sub ? `<small>${sub}</small>` : ''}</div>`;
+  const sleeps = everything.filter(e => e.type === 'sleep' && (e.end ?? now) > from);
+  const longest = Math.max(0, ...sleeps.map(e => Math.min(e.end ?? now, now) - Math.max(e.start, from)));
+  const lastFeed = L.lastFeedSession(everything);
+  const extras = [longest && `Longest sleep <b>${dur(longest)}</b>`, t.pumpMl && `Pumped <b>${vol(t.pumpMl)}</b>`,
+    lastFeed && `Last feed <b>${ago(lastFeed.end ?? lastFeed.start)}</b>`].filter(Boolean);
+  app.innerHTML = `<div class="screen last24-screen" style="padding-bottom:40px">
+    <div class="topbar"><button class="iconbtn" data-nav="home" aria-label="Back">←</button><div class="grow"><h1>Last 24 hours</h1>
+      <div class="sub">${list.length} record${list.length === 1 ? '' : 's'} · since ${clock(from)} yesterday ${syncBadge()}</div></div></div>
+    <div class="last24-list">${list.length ? recordRows(list) : '<div class="empty">Nothing logged in the last 24 hours.</div>'}</div>
+    <div class="section-label">Last 24 h</div>
+    <div class="sq-grid">
+      ${sq(t.feeds, `feed${t.feeds === 1 ? '' : 's'}`, t.breastMin ? `${t.breastMin} min breast` : '')}
+      ${sq(volNum(t.bottleMl), `${volUnit()} bottle`)}
+      ${sq(`${t.wet}/${t.dirty}`, 'wet / dirty')}
+      ${sq(dur(t.sleepMs), 'sleep')}
+    </div>
+    ${extras.length ? `<p class="l24-extra">${extras.join(' · ')}</p>` : ''}
+  </div>`;
+}
 // On the Reports tab (tab = true) it has no ← and the tab bar underneath.
 function renderActivity(app, tab = false) {
   const f = S.af ||= afDefaults();
@@ -280,7 +308,11 @@ const editConfig = d => {
 
 function editBody() {
   const d = S.sheet.draft, c = editConfig(d);
+  const orig = all().find(x => x.id === d.id) || d, { ic, what } = describe(orig);
+  const long = orig.end != null && orig.end !== orig.start ? ` · ${clock(orig.start)}–${clock(orig.end)} (${dur(orig.end - orig.start)})` : ` · ${clock(orig.start)}`;
   return `<div class="sheet-title"><h2>${c.title}</h2><button class="iconbtn" data-act="close" aria-label="Close">✕</button></div>
+    <div class="rec-sum"><span class="ic">${ic}</span><div><b>${esc(what)}</b><small>${esc(dayLabel(orig.start))}${long}</small>
+      <small>Logged by ${esc(d.by || 'unknown')} · ${S.pending.has(d.id) ? '🔄 not synced yet' : '✓ synced'}</small></div></div>
     ${c.kinds.length ? `<div class="seg" style="margin-bottom:12px">${c.kinds.map(([k, l]) => `<button class="chip ${d.kind === k ? 'on' : ''}" data-kind="${k}">${l}</button>`).join('')}</div>` : ''}
     <label class="field"><span>${c.hasEnd ? 'Started' : 'Time'}</span><input type="datetime-local" id="ed-start" value="${toInput(d.start)}"></label>
     ${c.hasEnd ? (d.end == null
@@ -290,7 +322,6 @@ function editBody() {
     ${c.hasMl ? `<label class="field"><span>Amount (${volUnit()})</span><input type="number" inputmode="decimal" step="any" id="ed-ml" value="${d.ml != null ? volNum(d.ml) : ''}"></label>` : ''}
     ${c.after || ''}
     <label class="field"><span>Note</span><textarea id="note">${esc(d.note)}</textarea></label>
-    <p class="sub" style="color:var(--muted);font-size:14px;margin:0 0 10px">Logged by ${esc(d.by || 'unknown')}</p>
     <div class="btn-row"><button class="btn danger" data-act="delete">${S.sheet.confirmDelete ? 'Tap again to delete' : 'Delete'}</button>
       <button class="btn primary" data-act="saveedit">Save</button></div>`;
 }
@@ -503,6 +534,8 @@ document.addEventListener('contextmenu', ev => { if (ev.target.closest('.activit
 // Shell taps first (navigation, toast, records, settings), then the features' own buttons:
 // data-act="name" goes to the feature with that action, other data-* go to each feature's tap().
 document.addEventListener('click', ev => {
+  const ho = ev.target.closest('.now.handoff');
+  if (ho && !ev.target.closest('[data-edit], [data-act], [data-nav]')) { S.sel = null; S.backTo = null; history.pushState({ view: 'last24' }, ''); S.view = 'last24'; window.scrollTo(0, 0); return render(); }
   const t = ev.target.closest('button, [data-edit]');
   if (!t) return;
   const ds = t.dataset;
