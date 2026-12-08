@@ -17,6 +17,7 @@
 
 import * as L from '../logic.js';
 import * as db from '../db.js';
+import { fab } from './kit.js';
 import { S, $, esc, toast, logEntry, closeSheet, drawSheet, openSheet, render, toInput, fromInput } from '../core.js';
 
 export const SOON_DAYS = 14;
@@ -147,9 +148,8 @@ function renderPage(app) {
         <button data-vac="${r.id}">Edit</button></div></div>`;
   app.innerHTML = `<div class="screen" style="padding-bottom:40px">
     <div class="topbar"><button class="iconbtn" data-nav="home" aria-label="Back">←</button><div class="grow"><h1>Vaccines</h1>
-      <div class="sub">${rows.length ? `${done.length} of ${rows.length} given` : 'The ones you choose'}</div></div>
-      <button class="btn primary" data-act="addvac">+ Add</button></div>
-    ${!rows.length ? `<div class="empty">No vaccines yet. Tap <b>+ Add</b> to pick from the recommended ones or type your own.</div>` : ''}
+      <div class="sub">${rows.length ? `${done.length} of ${rows.length} given` : 'The ones you choose'}</div></div></div>${fab('addvac')}
+    ${!rows.length ? `<div class="empty">No vaccines yet. Tap <b>+</b> to pick from the recommended ones or type your own.</div>` : ''}
     ${todo.length ? `<div class="section-label">To give</div>${todo.map(row).join('')}` : ''}
     ${done.length ? `<div class="section-label">Given</div>${done.map(row).join('')}` : ''}
     <p class="fine">Dates come from the birth date (Settings) or the exact date you set. Vaccines due in the next ${SOON_DAYS} days or overdue show under "Coming up" on Today.</p>

@@ -56,7 +56,11 @@ export const remindCard = (nav, icon, title, sub, late = false) =>
 // The top of a feature's own page: ← back, title, optional "+ Add" action.
 export const pageTop = (title, sub = '', addAct = '') => `<div class="topbar"><button class="iconbtn" data-nav="home" aria-label="Back">←</button>
     <div class="grow"><h1>${esc(title)}</h1>${sub ? `<div class="sub">${esc(sub)}</div>` : ''}</div>
-    ${addAct ? `<button class="btn primary" data-act="${addAct}">+ Add</button>` : ''}</div>`;
+    </div>${addAct ? fab(addAct) : ''}`;
+// The round "+" that floats at the bottom right of a feature page, in front of everything (hidden while a card is open).
+const FAB_LABELS = { addvisit: 'Add visit', addallergy: 'Add allergy', addill: 'Add illness', addmed: 'Add medicine', addmile: 'Add milestone',
+  solid: 'Add food', addvac: 'Add vaccine', addsup: 'Add supplement', addcontact: 'Add contact', addgrowth: 'Add measurement' };
+export const fab = act => `<button class="fab" data-act="${act}" aria-label="${FAB_LABELS[act] || 'Add'}">+</button>`;
 
 // Delete button that asks twice.
 export const delBtn = (act, confirm, label = 'Delete') => `<button class="btn danger" data-act="${act}">${confirm ? `Tap again to ${label.toLowerCase()}` : label}</button>`;

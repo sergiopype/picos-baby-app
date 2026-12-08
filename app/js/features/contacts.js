@@ -3,6 +3,7 @@
 
 import { tempNum, tempUnit } from '../units.js';
 import * as db from '../db.js';
+import { fab } from './kit.js';
 import { S, $, esc, toast, closeSheet, drawSheet, openSheet } from '../core.js';
 
 const ROLES = ['Pediatrician', 'Hospital', 'Emergency', 'Nurse line', 'Pharmacy', 'Family', 'Babysitter', 'Other'];
@@ -11,8 +12,7 @@ function renderContacts(app) {
   const list = S.contacts.filter(c => !c.deleted).sort((a, b) => ROLES.indexOf(a.role) - ROLES.indexOf(b.role) || a.name.localeCompare(b.name));
   const tel = p => String(p || '').replace(/[^\d+]/g, '');
   app.innerHTML = `<div class="screen" style="padding-bottom:40px">
-    <div class="topbar"><button class="iconbtn" data-nav="home" aria-label="Back">←</button><div class="grow"><h1>Contacts</h1></div>
-      <button class="btn primary" data-act="addcontact">+ Add</button></div>
+    <div class="topbar"><button class="iconbtn" data-nav="home" aria-label="Back">←</button><div class="grow"><h1>Contacts</h1></div></div>${fab('addcontact')}
     ${list.map(c => `<div class="contact"><div class="head"><span class="name">${esc(c.name)}</span><span class="role">${esc(c.role || '')}</span></div>
       ${c.when ? `<div class="when"><b>Call when:</b> ${esc(c.when)}</div>` : ''}
       ${c.note ? `<div class="when" style="color:var(--muted)">${esc(c.note)}</div>` : ''}
