@@ -15,6 +15,7 @@ import {
 import { readTemp, optLabel } from './features/sleep.js';
 import { isOther, keepFeedInputs } from './features/bottle.js';
 import { units, imperial, vol, volNum, volUnit, volIn } from './units.js';
+import { installPickers } from './picker.js';
 
 // ---------- Day and night look ----------
 // 'auto' (default): light by day, the dim warm night look from 10 PM to 6 AM (the Nights window).
@@ -646,6 +647,7 @@ if (join && join !== S.fid) {
   if (S.fid) { S.fid = null; } // switching family on purpose via a new link
 }
 if (S.fid && S.me) start();
+installPickers();
 render();
 
 if ('serviceWorker' in navigator) {
