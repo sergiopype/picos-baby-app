@@ -14,7 +14,7 @@ import {
 } from './features.js';
 import { readTemp, optLabel } from './features/sleep.js';
 import { isOther, keepFeedInputs } from './features/bottle.js';
-import { units, imperial } from './units.js';
+import { units, imperial, volNum, volUnit, volIn } from './units.js';
 
 // ---------- Day and night look ----------
 // 'auto' (default): light by day, the dim warm night look from 10 PM to 6 AM (the Nights window).
@@ -287,7 +287,7 @@ function editBody() {
       ? `<div class="field"><span>Ended</span><button class="btn wide" data-act="endnow">Still going · tap to stop now</button></div>`
       : `<label class="field"><span>Ended</span><input type="datetime-local" id="ed-end" value="${toInput(d.end)}"></label>`) : ''}
     ${c.extra || ''}
-    ${c.hasMl ? `<label class="field"><span>Amount (ml)</span><input type="number" inputmode="numeric" id="ed-ml" value="${d.ml ?? ''}"></label>` : ''}
+    ${c.hasMl ? `<label class="field"><span>Amount (${volUnit()})</span><input type="number" inputmode="decimal" step="any" id="ed-ml" value="${d.ml != null ? volNum(d.ml) : ''}"></label>` : ''}
     ${c.after || ''}
     <label class="field"><span>Note</span><textarea id="note">${esc(d.note)}</textarea></label>
     <p class="sub" style="color:var(--muted);font-size:14px;margin:0 0 10px">Logged by ${esc(d.by || 'unknown')}</p>
@@ -299,8 +299,9 @@ function readEditInputs() {
   const d = S.sheet.draft;
   const s = fromInput($('#ed-start')?.value); if (s) d.start = s;
   if ($('#ed-end')) d.end = fromInput($('#ed-end').value);
-  if ($('#ed-ml')) d.ml = Number($('#ed-ml').value) || 0;
-  if ($('#ed-leftover')) Object.assign(d, L.bottleResult(d.preparedMl, Number($('#ed-leftover').value) || 0));
+  // Typed in this phone's units; an untouched box keeps the stored ml exactly.
+  if ($('#ed-ml') && $('#ed-ml').value !== String(d.ml != null ? volNum(d.ml) : '')) d.ml = volIn($('#ed-ml').value) || 0;
+  if ($('#ed-leftover') && $('#ed-leftover').value !== String(volNum(d.leftoverMl ?? 0))) Object.assign(d, L.bottleResult(d.preparedMl, volIn($('#ed-leftover').value) || 0));
   if (d.type === 'sleep') {
     if ($('#sl-temp')) d.tempC = readTemp();
     if ($('#sl-light') && $('#sl-light').checked !== !!d.nightLight) d.nightLight = $('#sl-light').checked;

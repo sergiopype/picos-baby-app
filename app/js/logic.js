@@ -185,14 +185,14 @@ export function sideProblem(sd) {
   if (sd.bags.length > 1) {
     const sum = sd.bags.reduce((a, b) => a + (b.ml || 0), 0);
     if (sum !== sd.ml) return sum < sd.ml ? `${sd.ml - sum} ml still to put in a bag` : `${sum - sd.ml} ml too many in the bags`;
-    if (sd.bags.some(b => !(b.ml > 0))) return 'Every bag needs some ml';
+    if (sd.bags.some(b => !(b.ml > 0))) return 'Every bag needs some milk';
   }
   return null;
 }
 
 // Checks the combined bags (Left + Right together). Returns null when fine, else a short message.
 export function comboProblem(bags) {
-  if (bags.length > 1 && bags.some(b => !(b.ml > 0))) return 'Every bag needs some ml';
+  if (bags.length > 1 && bags.some(b => !(b.ml > 0))) return 'Every bag needs some milk';
   return null;
 }
 

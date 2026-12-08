@@ -1,6 +1,7 @@
 // Contacts: important phone numbers (pediatrician, hospital, nurse line…) with "call when" notes.
 // Data: the "contacts" collection, not entries. Its page opens from 📞 in the home top bar.
 
+import { tempNum, tempUnit } from '../units.js';
 import * as db from '../db.js';
 import { S, $, esc, toast, closeSheet, drawSheet, openSheet } from '../core.js';
 
@@ -29,7 +30,7 @@ function contactBody() {
     <label class="field"><span>Role</span><select id="c-role">${ROLES.map(r => `<option ${c.role === r ? 'selected' : ''}>${r}</option>`).join('')}</select></label>
     <label class="field"><span>Phone</span><input id="c-phone" type="tel" value="${esc(c.phone)}"></label>
     <label class="field"><span>Email</span><input id="c-email" type="email" value="${esc(c.email)}"></label>
-    <label class="field"><span>When to call</span><textarea id="c-when" placeholder="e.g. fever over 38 °C, fewer than 6 wet diapers a day">${esc(c.when)}</textarea></label>
+    <label class="field"><span>When to call</span><textarea id="c-when" placeholder="e.g. fever over ${tempNum(38)} ${tempUnit()}, fewer than 6 wet diapers a day">${esc(c.when)}</textarea></label>
     <label class="field"><span>Notes</span><textarea id="c-note">${esc(c.note)}</textarea></label>
     <div class="btn-row">${c.isNew ? '' : `<button class="btn danger" data-act="delcontact">${S.sheet.confirmDelete ? 'Tap again to delete' : 'Delete'}</button>`}
       <button class="btn primary" data-act="savecontact">Save</button></div>`;

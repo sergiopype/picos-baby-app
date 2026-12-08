@@ -20,3 +20,9 @@ export const tempNum = c => imperial() ? r1(c * 9 / 5 + 32) : c;
 export const tempIn = v => imperial() ? r1((v - 32) * 5 / 9) : v; // typed value → °C
 export const tempUnit = () => imperial() ? '°F' : '°C';
 export const temp = c => `${Number(tempNum(c)).toFixed(1)} ${tempUnit()}`;
+// Typed amounts: what goes in a box (oz with one decimal, or whole ml) and back to whole ml.
+export const volIn = v => { const n = parseFloat(String(v ?? '').replace(',', '.')); return Number.isFinite(n) ? Math.round(imperial() ? n * 29.5735 : n) : NaN; };
+// Stepper sizes: ±5 ml becomes ±½ oz (15 ml), ±10 ml becomes ±1 oz (30 ml).
+export const stepMl = d => imperial() ? Math.sign(d) * (Math.abs(d) <= 5 ? 15 : 30) : d;
+// A message written in ml ("40 ml still to put in a bag") in this phone's units.
+export const mlText = s => (s && imperial() ? s.replace(/(\d+) ml\b/g, (_, n) => vol(+n)) : s);

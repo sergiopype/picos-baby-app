@@ -10,7 +10,7 @@
 // Today: while one is active, a Daily checks card with the last temperature (amber from 38 °C).
 // Its page: the active illness on top with + Temperature / + Medicine / Better now, its records, then past ones.
 
-import { temp } from '../units.js';
+import { temp, tempNum, tempIn, tempUnit } from '../units.js';
 import * as db from '../db.js';
 import * as L from '../logic.js';
 import { S, $, esc, toast, closeSheet, drawSheet, openSheet, render, logEntry, clock, toInput, fromInput } from '../core.js';
@@ -33,6 +33,8 @@ export const recordsOf = (id, list) => records(list).filter(e => e.illnessId ===
 export const lastTemp = recs => recs.find(e => e.kind === 'temp' && e.tempC != null) || null;
 export const isFever = c => c != null && c >= FEVER_C;
 export const tempText = c => temp(c);
+// The fever line in this phone's units: "38 °C" or "100.4 °F".
+const feverText = () => `${tempNum(FEVER_C)} ${tempUnit()}`;
 // Day 1 = the day it started.
 export const dayNum = (ill, now = Date.now()) => -daysFromNow(new Date(`${ill.startDay}T12:00`).getTime(), now) + 1;
 // Under 3 months old. No birth date in Settings: treated as under 3 months, to be safe.
@@ -85,7 +87,7 @@ function renderPage(app) {
         ${ill.symptoms?.length ? `<div class="ill-sym">${ill.symptoms.map(s => `<span class="tag">${esc(symName(s))}</span>`).join('')}</div>` : ''}
         ${t ? `<div class="ill-temp ${isFever(t.tempC) ? 'fever' : ''}"><b>${tempText(t.tempC)}</b><span>${esc(agoText(t.start, now) === 'today' ? `at ${clock(t.start)}` : dateText(t.start, false))}</span></div>` : ''}
         ${meds.map(m => `<div class="ill-med">💊 ${esc(m.medName)}${m.dose ? ` · ${esc(m.dose)}` : ''} · last given <b>${esc(sinceText(m.start))}</b></div>`).join('')}
-        ${t && isFever(t.tempC) && under3Months(now) ? `<div class="ill-warn">Under 3 months with ${FEVER_C} °C or more: call your pediatrician now.</div>` : ''}
+        ${t && isFever(t.tempC) && under3Months(now) ? `<div class="ill-warn">Under 3 months with ${feverText()} or more: call your pediatrician now.</div>` : ''}
         <div class="btn-row ill-btns"><button class="btn" data-act="addtemp">🌡️ Temperature</button><button class="btn" data-act="addmedgiven">💊 Medicine</button></div>
         <button class="btn wide ill-end" data-act="illend">Better now: end this illness</button>
       </div>
@@ -100,7 +102,7 @@ function renderPage(app) {
         <div class="when">${days} day${days === 1 ? '' : 's'}${Number.isFinite(peak) ? ` · highest ${tempText(peak)}` : ''}${r.some(e => e.kind === 'med') ? ` · ${[...new Set(r.filter(e => e.kind === 'med').map(e => e.medName))].map(esc).join(', ')}` : ''}</div>
         ${i.symptoms?.length ? `<div class="note">${esc(i.symptoms.map(symName).join(', '))}</div>` : ''}</button>`;
     }).join('')}` : ''}
-    <p class="fine">${ill ? '' : 'When the baby is unwell, tap + Add to start an illness: the temperatures and medicines then group under it. '}A temperature of ${FEVER_C} °C or more shows amber. Under 3 months old, ${FEVER_C} °C or more means call your pediatrician straight away. Always follow their advice on medicines and doses.</p>
+    <p class="fine">${ill ? '' : 'When the baby is unwell, tap + Add to start an illness: the temperatures and medicines then group under it. '}A temperature of ${feverText()} or more shows amber. Under 3 months old, ${feverText()} or more means call your pediatrician straight away. Always follow their advice on medicines and doses.</p>
   </div>`;
 }
 
@@ -139,7 +141,7 @@ function recBody() {
   const names = medChoices();
   return `<div class="sheet-title"><h2>${d.id ? 'Edit' : 'Add'} ${temp ? 'temperature' : 'medicine'}</h2><button class="iconbtn" data-act="close" aria-label="Close">✕</button></div>
     ${ill ? `<div class="fine" style="margin-top:0">For: <b>${esc(ill.name)}</b></div>` : ''}
-    ${temp ? `<label class="field"><span>Temperature (°C)</span><input id="ir-temp" inputmode="decimal" autocomplete="off" value="${esc(d.tempC ?? '')}" placeholder="e.g. 37.8"></label>
+    ${temp ? `<label class="field"><span>Temperature (${tempUnit()})</span><input id="ir-temp" inputmode="decimal" autocomplete="off" value="${esc(d.tempC ?? '')}" placeholder="e.g. ${tempNum(37.8)}"></label>
       <div class="flabel">Measured at</div>${chips(SITES, d.site, 'irsite')}`
     : `<label class="field"><span>Medicine</span><input id="ir-med" value="${esc(d.medName)}" list="ir-meds" placeholder="${names.length ? 'Pick or type a name' : 'e.g. Paracetamol'}" autocomplete="off">
         <datalist id="ir-meds">${names.map(n => `<option value="${esc(n)}">`).join('')}</datalist></label>
@@ -161,8 +163,8 @@ function recSave() {
   const d = S.sheet.draft, start = Math.min(fromInput(d.when) || Date.now(), Date.now());
   let more;
   if (d.kind === 'temp') {
-    const c = Math.round(parseFloat(String(d.tempC).replace(',', '.')) * 10) / 10;
-    if (!(c >= 34 && c <= 43)) return toast('Type the temperature in °C, e.g. 37.8', []);
+    const c = Math.round(tempIn(parseFloat(String(d.tempC).replace(',', '.'))) * 10) / 10; // typed in this phone's units, kept in °C
+    if (!(c >= 34 && c <= 43)) return toast(`Type the temperature in ${tempUnit()}, e.g. ${tempNum(37.8)}`, []);
     more = { kind: 'temp', tempC: c, site: d.site || '' };
   } else {
     const name = d.medName.trim();
@@ -178,7 +180,7 @@ function recSave() {
     { toastText: more.kind === 'temp' ? `${tempText(more.tempC)} saved` : `${more.medName} given`, extra: () => [] });
 }
 const newRec = kind => ({ kind, tempC: '', site: S.illSite || 'armpit', medName: '', dose: '', when: toInput(Date.now()), note: '', illnessId: active()?.id || '' });
-const openRec = e => openSheet('illrec', { draft: { ...e, tempC: e.tempC ?? '', site: e.site || '', medName: e.medName || '', dose: e.dose || '', when: toInput(e.start), note: e.note || '' }, confirmDelete: false });
+const openRec = e => openSheet('illrec', { draft: { ...e, tempC: e.tempC != null ? tempNum(e.tempC) : '', site: e.site || '', medName: e.medName || '', dose: e.dose || '', when: toInput(e.start), note: e.note || '' }, confirmDelete: false });
 const openIll = i => openSheet('ill', { draft: { ...i, symptoms: [...(i.symptoms || [])], note: i.note || '', endDay: i.endDay || '' }, confirmDelete: false });
 
 export default {
