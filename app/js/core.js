@@ -210,17 +210,22 @@ export function closeSheet(fromBack = false) {
   render();
 }
 
+// When it happened: Now · 5 · 10 · 15 min · Pick a time (the app's picker; a time later than now = yesterday).
 export function timeChips() {
-  const opts = [[null, 'Now'], [5, '5 min ago'], [10, '10 min ago'], [15, '15 min ago'], [30, '30 min ago'], [60, '1 h ago']];
-  const sel = S.sheet.startOffset ?? null;
-  const custom = S.sheet.startOffset === 'custom';
-  return `<div class="timeline-chips">${opts.map(([v, l]) => `<button class="chip ${sel === v ? 'on' : ''}" data-offset="${v ?? ''}">${l}</button>`).join('')}
-    <button class="chip ${custom ? 'on' : ''}" data-offset="custom">Other…</button></div>
-    ${custom ? `<label class="field"><span>Started at</span><input type="datetime-local" id="custom-time" value="${toInput(S.sheet.customTime || Date.now())}"></label>` : ''}`;
+  const opts = [[null, 'Now'], [5, '5 min'], [10, '10 min'], [15, '15 min']];
+  const sel = S.sheet.startOffset ?? null, custom = sel === 'custom' && S.sheet.customTime;
+  const t = new Date(custom ? S.sheet.customTime : Date.now()).toTimeString().slice(0, 5);
+  return `<div class="timeline-chips wrap">${opts.map(([v, l]) => `<button class="chip ${sel === v ? 'on' : ''}" data-offset="${v ?? ''}">${l}</button>`).join('')}<button class="chip ${custom ? 'on' : ''}" data-offset="pick">${custom ? `${clock(S.sheet.customTime)}${S.sheet.customTime < startOfToday() ? ' yesterday' : ''}` : 'Pick a time'}</button><input type="time" id="tc-pick" hidden value="${t}"></div>`;
+}
+const startOfToday = () => { const d = new Date(); d.setHours(0, 0, 0, 0); return d.getTime(); };
+// "HH:MM" picked today, or yesterday if that's later than now.
+export function pickedTime(hhmm, now = Date.now()) {
+  const [h, m] = hhmm.split(':').map(Number), d = new Date(now); d.setHours(h, m, 0, 0);
+  return d.getTime() > now ? d.getTime() - 864e5 : d.getTime();
 }
 export function sheetStart() {
   const o = S.sheet.startOffset;
-  if (o === 'custom') return fromInput($('#custom-time')?.value) || Date.now();
+  if (o === 'custom') return S.sheet.customTime || Date.now();
   return o ? Date.now() - o * L.MIN : Date.now();
 }
 export function noteBlock() {

@@ -33,7 +33,6 @@ function bottleWhat(e) {
 export function keepFeedInputs() {
   if (S.sheet.showNote) S.sheet.note = readNote();
   if (S.sheet.stopping) readLeftover();
-  if (S.sheet.startOffset === 'custom') S.sheet.customTime = fromInput($('#custom-time')?.value) || S.sheet.customTime;
 }
 // Closing the card while a bottle runs saves a changed note.
 export function saveRunningBottleNote(sh) {
