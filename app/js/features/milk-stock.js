@@ -30,8 +30,8 @@ function milkRow(p, attrs, on, extra = '') {
   const f = L.milkFlag(p), dc = defrostClass(p);
   return `<button class="milkrow ${on ? 'on' : ''} ${f} ${dc}" ${attrs}>
     <span class="code">${esc(p.code)}</span>
-    <span class="mid"><b>${p.left === p.ml ? vol(p.left) : `${volNum(p.left)} of ${vol(p.ml)}`}</b> · ${PLACE[p.place]}${p.container ? ` · ${CONTAINER[p.container]}` : ''}
-      <small>${dc === 'defrosting' ? `<b class="ready-in">ready in ${dur(L.readyAt(p) - Date.now())}</b> · ` : ''}pumped ${shortDate(p.pumpedAt)}, ${clock(p.pumpedAt)} · ${untilText(L.milkExpiry(p))}</small></span>${extra}</button>`;
+    <span class="mid"><b>${p.left === p.ml ? vol(p.left) : `${volNum(p.left)} of ${vol(p.ml)}`}</b> · ${PLACE[p.place]}${p.hot && p.place === 'room' ? ' 🌡️' : ''}${p.container ? ` · ${CONTAINER[p.container]}` : ''}
+      <small>${dc === 'defrosting' ? `<b class="ready-in">ready in ${dur(L.readyAt(p) - Date.now())}</b> · ` : ''}pumped ${shortDate(p.pumpedAt)}, ${clock(p.pumpedAt)} · ${f === 'expired' ? '<b>Expired · check before using</b>' : untilText(L.milkExpiry(p))}</small></span>${extra}</button>`;
 }
 // "Use now" on a bag that is still defrosting: asks first, then marks it ready.
 export function askUseNow(id) {
@@ -59,7 +59,7 @@ function renderStock(app) {
     ${room.length ? section('Room temp', room, '') : ''}
     ${section('Fridge', fridge, 'Nothing in the fridge.')}
     ${section('Freezer', frozen, 'Nothing in the freezer.')}
-    <p class="fine" style="margin-top:18px">Oldest first. Room temperature milk keeps ${L.MILK_RULES.roomHours} hours, fridge milk ${L.MILK_RULES.fridgeDays} days from pumping, frozen milk ${L.MILK_RULES.freezerMonths} months, and defrosted milk ${L.MILK_RULES.thawedHours} hours from defrosting. A defrosted bag is grey for its first ${L.MILK_RULES.defrostHours} hours while it defrosts, then light blue when ready. Tap a bag to defrost it, change what's left, or discard it.</p>
+    <p class="fine" style="margin-top:18px">Oldest first. Room temperature: ${L.MILK_RULES.roomHours} hours from pumping (${L.MILK_RULES.hotHours} hour if the bag is ticked 🌡️ hot room or outside). Fridge: ${L.MILK_RULES.fridgeDays} days from pumping, also after moving from room to fridge. Freezer: ${L.MILK_RULES.freezerMonths} months. Defrosted: ${L.MILK_RULES.thawedHours} hours from fully thawed, and it can't go back in the freezer. Expired bags turn red: check before using; the app never picks them for you.</p>
   </div>`;
 }
 // The bag card: code, place, pumped, side and container, expiry, milk left, note, Defrost, Discard / Save.
@@ -77,10 +77,13 @@ function milkBody() {
     <p class="mk-line mk-pumped">🫙 Pumped ${shortDate(p.pumpedAt)}, ${clock(p.pumpedAt)}</p>
     <p class="mk-line mk-side">🤱 ${side(p.side)} breast${p.container ? ` · ${CONTAINER[p.container]}` : ''}</p>
     ${defrostLine}
-    <div class="expiry ${f}"><span>${f === 'expired' ? 'Expired:' : 'Expiry:'}</span><b>${longDate(L.milkExpiry(p))}</b></div>
+    ${p.place === 'room' ? `<label class="check hotroom"><input type="checkbox" data-hot="${p.id}" ${p.hot ? 'checked' : ''}><span>🌡️ Hot room or outside (over 25 °C)<small>Keeps ${L.MILK_RULES.hotHours} hour instead of ${L.MILK_RULES.roomHours}</small></span></label>` : ''}
+    <div class="expiry ${f}"><span>${f === 'expired' ? 'Expired:' : 'Use by:'}</span><b>${longDate(L.milkExpiry(p))}</b></div>
+    ${f === 'expired' ? `<p class="exp-warn">⚠️ Expired · check before using. You can still pick it for a bottle.</p>` : ''}
     <label class="field"><span>Milk left (${volUnit()}, of ${volNum(p.ml)})</span><input type="number" inputmode="decimal" step="any" id="mk-left" value="${sh.leftVal ?? volNum(p.left)}"></label>
     ${note}
     ${p.place === 'freezer' ? '<button class="btn wide defrost-btn" data-act="defrost">💧 Defrost · move to fridge</button>' : ''}
+    ${p.place === 'room' ? `<button class="btn wide defrost-btn" data-tofridge="${p.id}">❄️ Move to fridge · keeps ${L.MILK_RULES.fridgeDays} days from pumping</button>` : ''}
     ${dc === 'defrosting' ? `<button class="btn wide defrost-btn" data-usenow="${p.id}">Use now</button>` : ''}
     <div class="btn-row"><button class="btn danger" data-act="discard">${S.sheet.confirmDiscard ? 'Tap again to discard' : 'Discard'}</button>
       <button class="btn primary" data-act="savemilk">Save</button></div>`;
@@ -126,8 +129,20 @@ export default {
     },
     savemilk: () => saveMilkEdit(),
   },
+  // The "Hot room or outside" tick on a room-temperature bag: 1 hour instead of 4, saved right away.
+  change(ev) {
+    const id = ev.target.dataset?.hot; if (!id || S.sheet?.kind !== 'milk') return false;
+    S.sheet.leftVal = $('#mk-left')?.value; S.sheet.draft = { ...S.sheet.draft, hot: ev.target.checked };
+    db.saveMilk(id, { hot: ev.target.checked }); drawSheet(); return true;
+  },
   tap(ds) {
     if (ds.usenow) { askUseNow(ds.usenow); return true; }
+    // Room → fridge keeps counting from pumping (4 days), so only the place changes.
+    if (ds.tofridge && S.sheet?.kind === 'milk') {
+      const p = S.sheet.draft; db.saveMilk(p.id, { place: 'fridge', hot: false }); closeSheet();
+      toast(`${p.code} moved to the fridge · use by ${shortDate(L.milkExpiry({ ...p, place: 'fridge' }))}`, [{ label: 'Undo', fn: () => db.saveMilk(p.id, { place: 'room', hot: !!p.hot }) }]);
+      return true;
+    }
     if (ds.milk) { const p = S.milk.find(x => x.id === ds.milk); if (p) openSheet('milk', { id: p.id, draft: { ...p }, confirmDiscard: false, showNote: !!p.note, note: p.note || '' }); return true; }
     return false;
   },

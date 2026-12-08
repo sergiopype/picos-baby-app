@@ -4,6 +4,7 @@
 import { tempNum, tempIn, tempUnit } from '../units.js';
 import * as db from '../db.js';
 import * as L from '../logic.js';
+import { openPicker } from '../picker.js';
 import { S, $, dur, ago, clock, whoTag, buzz, toast, logEntry, closeSheet, drawSheet, openSheet, openEdit, noteBlock, readNote, all } from '../core.js';
 
 // Sleep options: [stored value, label]. Labels also go to Notion as-is.
@@ -78,11 +79,11 @@ export function readTemp() {
 }
 
 function sleepBody() {
-  const sh = S.sheet, st = sh.sleepStart, back = [[5, '5 min'], [15, '15 min'], [30, '30 min']];
+  const sh = S.sheet, st = sh.sleepStart, back = [[5, '5 min'], [10, '10 min'], [15, '15 min']];
   return `<div class="sleepcard"><div class="sheet-title"><h2>Sleep</h2><button class="iconbtn" data-act="close" aria-label="Close">✕</button></div>
       <div class="sleep-status"><span class="emoji">😴</span><div><b>Sleeping since ${clock(st)}</b><small>${dur(Date.now() - st)} so far</small></div></div>
       <div class="section-label">Fell asleep earlier?</div>
-      <div class="timeline-chips">${back.map(([m, l]) => `<button class="chip" data-sback="${m}">${l} earlier</button>`).join('')}</div>
+      <div class="timeline-chips">${back.map(([m, l]) => `<button class="chip" data-sback="${m}">${l}</button>`).join('')}<button class="chip" data-spick="1">Pick a time</button><input type="time" id="sl-pick" hidden value="${new Date(st).toTimeString().slice(0, 5)}"></div>
       ${sleepDetails(sh.d)}
       ${noteBlock()}
       <p class="fine">Changes are saved as you make them. Close the card any time; it keeps counting. Tap Woke up at the bottom of Today when the baby wakes.</p>
@@ -129,6 +130,7 @@ export default {
   },
   // edit: true when the tap comes from the edit card (the sleep options are shown there too).
   tap(ds, list, { readEditInputs }) {
+    if (ds.spick) { keepSleepInputs(); const i = $('#sl-pick'); if (i) openPicker(i); return true; }
     if (ds.sback) {
       keepSleepInputs();
       const sh = S.sheet; sh.sleepStart -= +ds.sback * L.MIN;
@@ -152,6 +154,15 @@ export default {
   // Night light checkbox and temperature (sleep card and edit card).
   change(ev) {
     if (!S.sheet) return false;
+    // "Pick a time": the latest moment at that clock time that isn't in the future (so 11:50 PM picked at 00:10 is last night).
+    if (ev.target.id === 'sl-pick' && S.sheet.kind === 'sleep' && S.sheet.runningId && ev.target.value) {
+      const sh = S.sheet, [h, m] = ev.target.value.split(':').map(Number), d = new Date(); d.setHours(h, m, 0, 0);
+      if (d.getTime() > Date.now()) d.setDate(d.getDate() - 1);
+      sh.sleepStart = d.getTime(); db.saveEntry(sh.runningId, { start: sh.sleepStart });
+      if (!sh.periodTouched && L.dayOrNight(sh.sleepStart) !== sh.d.period) { sh.d.period = L.dayOrNight(sh.sleepStart); db.saveEntry(sh.runningId, { period: sh.d.period }); }
+      toast(`Asleep since ${clock(sh.sleepStart)}`, []);
+      drawSheet(); return true;
+    }
     if (ev.target.id === 'sl-temp' && S.sheet.kind === 'sleep' && S.sheet.runningId) { saveRunningSleepText(); return true; }
     if (ev.target.id !== 'sl-light') return false;
     if (S.sheet.kind === 'edit') { S.sheet.draft.nightLight = ev.target.checked; return true; }

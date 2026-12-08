@@ -123,6 +123,33 @@ await A.click('#sheet [data-act="close"]'); await sleep(200);
 await A.goBack(); await sleep(300);
 check(await visible('.now.handoff'), 'Back returns to Today');
 
+// Milk expiry by place (Dec 8): hot-room tick, Move to fridge, expired bags pickable by hand.
+await toHome();
+await A.evaluate(async () => { const db = await import('./js/db.js'); const now = Date.now(), H = 36e5, D = 24 * H;
+  const bag = (id, f) => db.saveMilk(id, { side: 'left', container: 'bag', note: '', deleted: false, discarded: false, ...f });
+  await bag('mr1', { code: 'L-101', place: 'room', ml: 60, left: 60, pumpedAt: now - 30 * 60e3 });
+  await bag('mx1', { code: 'L-102', place: 'fridge', ml: 70, left: 70, pumpedAt: now - 4.5 * D }); });
+await sleep(800);
+await A.click('[data-nav="stock"]'); await sleep(400);
+check(await visible('.milkrow:has-text("L-102") :text("Expired · check before using")'), 'Expired bag says "Expired · check before using"');
+await A.click('[data-milk="mr1"]'); await sleep(300);
+await A.check('#sheet [data-hot="mr1"]'); await sleep(400);
+check(await visible('#sheet .expiry.soon, #sheet .expiry.ok') && (await text('#sheet .expiry b')).length > 0 && await A.evaluate(async () => { const L = await import('./js/logic.js'); const { S } = await import('./js/core.js'); const p = S.milk.find(x => x.id === 'mr1'); return p.hot === true && L.milkExpiry(p) - p.pumpedAt === 36e5; }), 'Hot room tick: 1 hour from pumping');
+await A.click('#sheet [data-tofridge="mr1"]'); await sleep(400);
+check(await A.evaluate(async () => { const { S } = await import('./js/core.js'); const p = S.milk.find(x => x.id === 'mr1'); return p.place === 'fridge'; }), 'Move to fridge');
+await toHome(); await A.click('.bar [data-act="feed"]'); await sleep(300); await A.click('#sheet [data-act="bottle"]').catch(() => {}); await sleep(300);
+const exRow = A.locator('.milkpick.expired [data-pick="mx1"]');
+check(await exRow.count() === 1 && await exRow.isEnabled(), 'Bottle: expired bag can be picked by hand');
+await A.click('#sheet [data-act="close"]').catch(() => {}); await sleep(200);
+
+// Sleep: "Pick a time" opens the picker; chips are 5 / 10 / 15 min.
+await toHome(); await A.click('.bar [data-act="sleep"]'); await sleep(400);
+check(JSON.stringify(await A.locator('#sheet [data-sback]').allTextContents()) === '["5 min","10 min","15 min"]', 'Sleep chips 5 / 10 / 15 min');
+await A.click('#sheet [data-spick]'); await sleep(200);
+await A.click('.pk [data-pkset="m:0"]'); await A.click('.pk [data-pk="done"]'); await sleep(400);
+check(/:00/.test(await text('#sheet .sleep-status b')), `Pick a time sets the start (${await text('#sheet .sleep-status b')})`);
+await A.click('#sheet [data-act="close"]').catch(() => {}); await sleep(200);
+
 // Back to metric: same records, metric again.
 await toHome(); await settings(); await A.click('[data-units="metric"]'); await sleep(200);
 const m = await A.evaluate(() => import('./js/units.js').then(u => [u.temp(38), u.vol(120), u.weight(3500), u.length(50)]));

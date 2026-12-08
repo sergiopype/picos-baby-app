@@ -69,17 +69,17 @@ function bagList() {
     const g = expired ? 'expired' : defrosting ? 'defrosting' : same ? 'same' : 'other';
     if (g !== group) {
       group = g;
-      html += `<div class="section-label">${g === 'same' ? `Pumped in the ${L.WINDOWS[w].toLowerCase()} · use first` : g === 'other' ? 'Other times of day' : g === 'defrosting' ? `Defrosting · not ready yet (tap to use now)` : 'Expired · can\'t be used'}</div>`;
+      html += `<div class="section-label">${g === 'same' ? `Pumped in the ${L.WINDOWS[w].toLowerCase()} · use first` : g === 'other' ? 'Other times of day' : g === 'defrosting' ? `Defrosting · not ready yet (tap to use now)` : 'Expired · check before using'}</div>`;
     }
     const pick = sh.picks.find(x => x.id === p.id);
     const pf = L.milkFlag(p);
     const extra = pick ? `<span class="num-in take-in"><button data-bstep="${p.id}:-5" aria-label="Less">−</button><b>${vol(pick.ml)}</b><button data-bstep="${p.id}:5" aria-label="More">+</button></span>` : '';
     const dc = defrostClass(p);
     html += `<div class="milkpick ${pick ? 'on' : ''} ${expired ? 'expired' : pf} ${dc}">
-      <button class="milkrow ${pick ? 'on' : ''} ${pf} ${dc}" ${expired ? 'disabled' : defrosting ? `data-usenow="${p.id}"` : `data-pick="${p.id}"`}>
+      <button class="milkrow ${pick ? 'on' : ''} ${pf} ${dc}" ${defrosting ? `data-usenow="${p.id}"` : `data-pick="${p.id}"`}>
         <span class="code">${esc(p.code)}</span>
         <span class="mid"><b>${p.left === p.ml ? vol(p.left) : `${volNum(p.left)} of ${vol(p.ml)}`}</b> · ${PLACE[p.place]} · ${L.WINDOWS[L.timeWindow(p.pumpedAt)]}
-          <small>${defrosting ? `<b class="ready-in">ready in ${dur(L.readyAt(p) - Date.now())}</b> · ` : ''}pumped ${shortDate(p.pumpedAt)}, ${clock(p.pumpedAt)} · ${untilText(L.milkExpiry(p))}</small></span></button>${extra}</div>`;
+          <small>${defrosting ? `<b class="ready-in">ready in ${dur(L.readyAt(p) - Date.now())}</b> · ` : ''}pumped ${shortDate(p.pumpedAt)}, ${clock(p.pumpedAt)} · ${expired ? '<b class="exp-red">Expired · check before using</b>' : untilText(L.milkExpiry(p))}</small></span></button>${extra}</div>`;
   }
   return `${html}${counter}`;
 }

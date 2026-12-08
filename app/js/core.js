@@ -98,7 +98,7 @@ export const whoTag = by => by ? `<span class="who ${by === 'Sergio' ? 's' : 'a'
 export const PLACE = { room: 'Room temp', fridge: 'Fridge', freezer: 'Freezer', thawed: 'Defrosted' };
 export const PLACE_EMOJI = { room: '🏠', fridge: '❄️', freezer: '🧊', thawed: '💧' };
 export const PLACE_KEEP = { room: `use within ${L.MILK_RULES.roomHours} hours`, fridge: `use within ${L.MILK_RULES.fridgeDays} days`,
-  freezer: `use within ${L.MILK_RULES.freezerMonths} months`, thawed: `use within ${L.MILK_RULES.thawedHours} h of defrosting` };
+  freezer: `use within ${L.MILK_RULES.freezerMonths} months`, thawed: `use within ${L.MILK_RULES.thawedHours} h of fully thawed` };
 export const CONTAINER = { bag: 'Bag', bottle: 'Bottle' };
 // 'defrosting' (grey, not ready for 12 h), 'defrosted' (light blue, ready) or '' for other bags.
 export const defrostClass = p => (p.place !== 'thawed' ? '' : L.isDefrosting(p) ? 'defrosting' : 'defrosted');

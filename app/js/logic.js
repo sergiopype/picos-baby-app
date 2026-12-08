@@ -154,7 +154,7 @@ export function sleepDefaults(list, t = Date.now()) {
 // Codes: side + number + place letter, e.g. L-004-B. When one place on a side holds two or more
 // portions, those get numbers instead (L-004-1, L-004-2). Records made before Nov 2026's rework
 // keep their old BPL-/BPR- codes.
-export const MILK_RULES = { roomHours: 4, fridgeDays: 4, freezerMonths: 6, thawedHours: 24, defrostHours: 12 };
+export const MILK_RULES = { roomHours: 4, hotHours: 1, fridgeDays: 4, freezerMonths: 6, thawedHours: 24, defrostHours: 12 };
 
 // A bag moved from the freezer ("Defrost") needs 12 h in the fridge before it's ready. Until then it's
 // "defrosting" (grey). "Use now" marks it ready early (readyAt + usedEarly), e.g. after the bottle warmer.
@@ -225,8 +225,8 @@ export function lastPump(list) {
 // When a portion must be used or thrown away.
 // Room temperature: 4 h. Fridge: 4 days from pumping. Freezer: 6 months. Thawed: 24 h from thawing.
 export function milkExpiry(p) {
-  if (p.place === 'room') return p.pumpedAt + MILK_RULES.roomHours * HOUR;
-  if (p.place === 'thawed') return (p.thawedAt ?? Date.now()) + MILK_RULES.thawedHours * HOUR;
+  if (p.place === 'room') return p.pumpedAt + (p.hot ? MILK_RULES.hotHours : MILK_RULES.roomHours) * HOUR;
+  if (p.place === 'thawed') return readyAt(p) + MILK_RULES.thawedHours * HOUR;
   if (p.place === 'freezer') {
     const d = new Date(p.pumpedAt);
     d.setMonth(d.getMonth() + MILK_RULES.freezerMonths);
@@ -239,7 +239,7 @@ export function milkExpiry(p) {
 export function milkFlag(p, now = Date.now()) {
   const left = milkExpiry(p) - now;
   if (left <= 0) return 'expired';
-  const soon = { freezer: 30 * DAY, thawed: 6 * HOUR, room: HOUR }[p.place] ?? DAY;
+  const soon = { freezer: 30 * DAY, thawed: 6 * HOUR, room: p.hot ? 20 * 60e3 : HOUR }[p.place] ?? DAY;
   return left < soon ? 'soon' : 'ok';
 }
 
