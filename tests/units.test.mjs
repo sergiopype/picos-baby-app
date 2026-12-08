@@ -1,0 +1,107 @@
+// Dec 8 batch on one simulated phone (local emulator): the slim pop-up sits right on top of the bottom
+// controls, the 🔄 "not synced yet" mark, Milestones as its own tab (movable back into Health in Settings),
+// and Metric / Imperial units (records stay metric; only what's shown and typed changes).
+import { chromium, devices } from 'playwright';
+const URL0 = 'http://localhost:5173/?emu=1';
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+let fails = 0; const check = (ok, m) => { console.log((ok ? 'PASS ' : 'FAIL ') + m); if (!ok) fails++; };
+const phone = { ...devices['Galaxy S9+'], viewport: { width: 384, height: 832 }, colorScheme: 'light' };
+const browser = await chromium.launch();
+const A = await (await browser.newContext(phone)).newPage();
+A.on('pageerror', e => { console.log('pageerror', e.message); fails++; });
+const until = async (fn, ms = 8000) => { const t = Date.now(); while (Date.now() - t < ms) { if (await fn()) return true; await sleep(200); } return false; };
+const visible = sel => A.locator(sel).count().then(n => n > 0);
+const text = async sel => ((await A.locator(sel).first().textContent()) || '').replace(/\s+/g, ' ').trim();
+const box = sel => A.locator(sel).first().boundingBox();
+const toHome = async () => { await A.goto(URL0); await A.locator('.now').waitFor(); };
+const settings = async () => { await A.click('[data-tab="more"]'); await A.click('[data-nav="settings"]'); await sleep(200); };
+
+await A.goto(URL0);
+await A.fill('#su-name', 'Test baby'); await A.click('[data-setup="Sergio"]');
+await A.locator('.now').waitFor();
+
+// Pop-up: slim, sitting just above the big buttons on Today.
+await A.click('[data-act="diaper"]'); await A.click('[data-diaper="wet"]');
+await A.locator('#toast:not([hidden])').waitFor();
+const t1 = await box('#toast'), bar = await box('.bar');
+check(t1.height <= 48, `Pop-up is slim (${Math.round(t1.height)} px)`);
+check(t1.y + t1.height <= bar.y + 1 && bar.y - (t1.y + t1.height) <= 16, 'Pop-up sits right on top of the big buttons');
+
+// On Health (no big buttons) it sits right on top of the tab bar.
+await A.click('[data-tab="health"]'); await sleep(200);
+await A.evaluate(() => import('./js/core.js').then(c => c.toast('Test message', [])));
+await A.locator('#toast:not([hidden])').waitFor();
+await sleep(300); const t2 = await box('#toast'), tb = await box('.tabbar') || await box('nav.tabbar');
+if (!tb) console.log('no tabbar', await A.locator('#app').innerHTML().then(h => h.slice(0, 200)));
+check(tb && t2.y + t2.height <= tb.y + 1 && tb.y - (t2.y + t2.height) <= 16, 'Health: pop-up sits right on top of the tab bar');
+
+// 🔄 for "not synced yet" (offline, then a record).
+await toHome();
+await A.context().setOffline(true);
+await A.click('[data-act="diaper"]'); await A.click('[data-diaper="dirty"]');
+await A.click('[data-tab="reports"]'); await A.click('[data-nav="activity"]'); await sleep(300);
+check(await until(() => visible('.waiting-mark:has-text("🔄")')), 'Offline record shows 🔄');
+check(!(await A.locator('.what').filter({ hasText: '⏳' }).count()), 'No ⏳ on records');
+await A.context().setOffline(false);
+check(await until(async () => !(await visible('.waiting-mark'))), '🔄 goes away once synced');
+
+// Milestones: its own tab, off the Health tab.
+await toHome();
+check(await visible('[data-tab="milestones"]'), 'Milestones tab in the tab bar');
+const labels = await A.locator('.tabbar .tab').evaluateAll(b => b.map(x => x.dataset.tab));
+check(JSON.stringify(labels) === JSON.stringify(['home', 'health', 'milestones', 'reports', 'more']), `Tab order (${labels})`);
+await A.click('[data-tab="milestones"]'); await sleep(200);
+check(await visible('.tabbar .tab.on[data-tab="milestones"]') && !(await visible('.topbar [data-nav="home"]')), 'Milestones tab opens as a tab (no back button)');
+await A.click('[data-tab="health"]'); await sleep(200);
+check(!(await A.locator('#app').filter({ hasText: 'Milestones' }).locator('[data-nav="milestones"]').count()), 'Health has no Milestones line while it is a tab');
+
+// Settings → Tab bar: move it back into Health.
+await settings();
+check(await visible('[data-miletab="tab"].on'), 'Settings: Tab bar → Own tab is picked');
+await A.click('[data-miletab="health"]'); await sleep(200);
+check(!(await visible('[data-tab="milestones"]')), 'Moved: no Milestones tab');
+await toHome(); await A.click('[data-tab="health"]'); await sleep(200);
+check(await visible('[data-nav="milestones"]'), 'Moved: Milestones is back on Health');
+await settings(); await A.click('[data-miletab="tab"]'); await sleep(200); await toHome();
+check(await visible('[data-tab="milestones"]'), 'Moved back to its own tab');
+
+// Units: Imperial.
+await toHome(); await settings();
+check(await visible('[data-units="metric"].on'), 'Units: Metric by default');
+await A.click('[data-units="imperial"]'); await sleep(200);
+check(await visible('[data-units="imperial"].on') && (await text('#app')).includes('oz for milk'), 'Imperial picked, explained');
+
+// Growth typed in lb + oz and inches; stored in grams and cm.
+await toHome();
+await A.click('[data-tab="health"]'); await A.click('[data-act="addgrowth"]');
+await A.locator('#gr-weight').waitFor();
+check((await text('#sheet')).includes('Weight (lb)') && (await text('#sheet')).includes('Length (in)'), 'Growth form asks lb and in');
+await A.fill('#gr-weight', '9 lb 4 oz'); await A.fill('#gr-length', '21.5');
+await A.click('[data-act="savegrowth"]');
+check(await until(async () => (await text('#toast')).includes('9 lb 4 oz')), `Saved shows 9 lb 4 oz (${await text('#toast')})`);
+const g = await A.evaluate(() => import('./js/core.js').then(c => c.all().find(e => e.type === 'growth')));
+check(g && Math.abs(g.weightG - 4196) <= 2 && Math.abs(g.lengthCm - 54.6) < 0.06, `Stored metric: ${g?.weightG} g, ${g?.lengthCm} cm`);
+
+// Milk in oz: bottle target stepper moves by 1 oz.
+await toHome();
+await A.click('[data-act="feed"]'); await sleep(200);
+const bottleBtn = A.locator('[data-act="bottle"]');
+if (await bottleBtn.count()) { await bottleBtn.first().click(); await sleep(200); }
+const before = await text('.stepper .val');
+check(/oz$/.test(before), `Bottle target in oz (${before})`);
+await A.click('[data-step="target:10"]'); await sleep(150);
+const after = await text('.stepper .val');
+check(Math.abs(parseFloat(after) - parseFloat(before) - 1) < 0.15, `+ adds 1 oz (${before} → ${after})`);
+
+// Temperature in °F for illness.
+const unit = await A.evaluate(() => import('./js/units.js').then(u => [u.temp(38), u.tempIn(100.4), u.vol(120), u.weight(3500), u.length(50)]));
+check(JSON.stringify(unit) === JSON.stringify(['100.4 °F', 38, '4.1 oz', '7 lb 11 oz', '19.7 in']), `Conversions (${unit})`);
+
+// Back to metric: same records, metric again.
+await toHome(); await settings(); await A.click('[data-units="metric"]'); await sleep(200);
+const m = await A.evaluate(() => import('./js/units.js').then(u => [u.temp(38), u.vol(120), u.weight(3500), u.length(50)]));
+check(JSON.stringify(m) === JSON.stringify(['38.0 °C', '120 ml', '3.50 kg', '50 cm']), `Metric again (${m})`);
+
+await browser.close();
+console.log(fails ? `${fails} FAILED` : 'ALL PASS');
+process.exit(fails ? 1 : 0);

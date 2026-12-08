@@ -4,6 +4,7 @@
 // Records: type 'pumpsession' (running or stopped, not saved yet) and type 'pump' (one per breast).
 // Pumps logged before Pump had its own button are type 'feed', kind 'pump'.
 
+import { vol, volNum, volUnit, volIn, stepMl, mlText } from '../units.js';
 import * as db from '../db.js';
 import * as L from '../logic.js';
 import {
@@ -49,11 +50,11 @@ function fixCombo(sh) {
 }
 function pumpProblem(sh) {
   const mode = pumpMode(sh);
-  if (mode === 'combined') return L.comboProblem(sh.combo.bags);
-  if (mode === 'separate') return ['left', 'right'].map(k => sh.sides[k].open && L.sideProblem(sh.sides[k]) && `${side(k)}: ${L.sideProblem(sh.sides[k])}`).filter(Boolean)[0] || null;
+  if (mode === 'combined') return mlText(L.comboProblem(sh.combo.bags));
+  if (mode === 'separate') return mlText(['left', 'right'].map(k => sh.sides[k].open && L.sideProblem(sh.sides[k]) && `${side(k)}: ${L.sideProblem(sh.sides[k])}`).filter(Boolean)[0] || null);
   return null;
 }
-const pumpHint = (sh, total) => !total ? 'Add the ml for at least one side.'
+const pumpHint = (sh, total) => !total ? `Add the ${volUnit()} for at least one side.`
   : !pumpMode(sh) ? (bothSides(sh) ? 'Choose Add storage details or Combine all.' : 'Choose Add storage details.') : 'The codes to write on the bags show after saving.';
 const placeChips = (b, attr) => `<div class="seg">${['room', 'fridge', 'freezer'].map(v => `<button class="chip ${b.place === v ? 'on' : ''}" ${attr('place', v)}>${PLACE[v]}</button>`).join('')}</div>
       <div class="seg" style="margin-top:6px">${['bag', 'bottle'].map(v => `<button class="chip ${b.container === v ? 'on' : ''}" ${attr('cont', v)}>${CONTAINER[v]}</button>`).join('')}</div>`;
@@ -63,25 +64,25 @@ function pumpSideBlock(k) {
   const sd = S.sheet.sides[k];
   if (S.sheet.combo.open && !sd.peek) {
     return `<button class="pside-slim" data-ppeek="${k}" aria-label="Change ${side(k)}"><span class="label">${side(k)}</span>
-      <span>${sd.ml > 0 ? `<b>${sd.ml} ml</b> · ${sd.min} min` : 'not pumped'}</span><span class="edit">✎</span></button>`;
+      <span>${sd.ml > 0 ? `<b>${vol(sd.ml)}</b> · ${sd.min} min` : 'not pumped'}</span><span class="edit">✎</span></button>`;
   }
   const many = sd.bags.length > 1;
   const assigned = sd.bags.reduce((a, b) => a + (b.ml || 0), 0);
   const bag = (b, i) => `<div class="bag">
       <div class="bag-top"><b>${many ? `Bag ${i + 1}` : 'Storage'}</b>
-        ${many ? `<span class="num-in"><button data-pstep="${k}.bags.${i}.ml:-5">−</button><input type="number" inputmode="numeric" min="0" data-pin="${k}.bags.${i}.ml" value="${b.ml || 0}"><span>ml</span><button data-pstep="${k}.bags.${i}.ml:5">+</button></span>
+        ${many ? `<span class="num-in"><button data-pstep="${k}.bags.${i}.ml:-5">−</button><input type="number" inputmode="decimal" min="0" step="any" data-pin="${k}.bags.${i}.ml" value="${volNum(b.ml || 0)}"><span>${volUnit()}</span><button data-pstep="${k}.bags.${i}.ml:5">+</button></span>
           <button class="rm" data-rmbag="${k}:${i}" aria-label="Remove bag">✕</button>` : ''}</div>
       ${placeChips(b, (w, v) => `data-p${w}="${k}:${i}:${v}"`)}
     </div>`;
   const left = sd.ml - assigned;
   return `<div class="amount pside ${sd.ml > 0 ? 'on' : ''}"><div class="top"><span class="label">${side(k)}</span>
-      <span class="num-in big"><button data-pstep="${k}.ml:-5">−</button><input type="number" inputmode="numeric" min="0" data-pin="${k}.ml" value="${sd.ml}"><span>ml</span><button data-pstep="${k}.ml:5">+</button></span></div>
+      <span class="num-in big"><button data-pstep="${k}.ml:-5">−</button><input type="number" inputmode="decimal" min="0" step="any" data-pin="${k}.ml" value="${volNum(sd.ml)}"><span>${volUnit()}</span><button data-pstep="${k}.ml:5">+</button></span></div>
     ${sd.ml > 0 ? `<div class="top" style="margin-top:8px"><span class="fine" style="margin:0">Minutes</span>
       <span class="num-in"><button data-pstep="${k}.min:-1">−</button><input type="number" inputmode="numeric" min="0" data-pin="${k}.min" value="${sd.min}"><span>min</span><button data-pstep="${k}.min:1">+</button></span></div>
       <button class="storebtn ${sd.open ? 'on' : ''}" data-pstore="${k}" aria-expanded="${sd.open}">Add storage details<span>${sd.open ? '▴' : '▾'}</span></button>
       ${sd.open ? `${sd.bags.map(bag).join('')}
-      ${many ? `<p class="counter ${left ? 'off' : ''}" id="cnt-${k}">${left > 0 ? `${left} ml still to put in a bag` : left < 0 ? `${-left} ml too many` : 'All ml in bags ✓'}</p>` : ''}
-      <button class="notebtn" data-addbag="${k}">+ Add bag</button>` : ''}` : '<p class="fine" style="margin:6px 0 0">0 ml = not pumped</p>'}
+      ${many ? `<p class="counter ${left ? 'off' : ''}" id="cnt-${k}">${left > 0 ? `${vol(left)} still to put in a bag` : left < 0 ? `${vol(-left)} too many` : 'All milk in bags ✓'}</p>` : ''}
+      <button class="notebtn" data-addbag="${k}">+ Add bag</button>` : ''}` : `<p class="fine" style="margin:6px 0 0">0 ${volUnit()} = not pumped</p>`}
   </div>`;
 }
 function comboBlock() {
@@ -90,12 +91,12 @@ function comboBlock() {
   const many = c.bags.length > 1;
   const bag = (b, i) => `<div class="bag">
       <div class="bag-top"><b>${many ? `Bag ${i + 1}` : 'Quantity'}</b>
-        ${many || i > 0 ? `<span class="num-in"><button data-cstep="${i}:-5">−</button><input type="number" inputmode="numeric" min="0" data-cin="${i}" value="${b.ml || 0}"><span>ml</span><button data-cstep="${i}:5">+</button></span>
-          <button class="rm" data-crmbag="${i}" aria-label="Remove bag">✕</button>` : `<span class="combo-ml"><b data-cml="0">${b.ml}</b> ml</span>`}</div>
+        ${many || i > 0 ? `<span class="num-in"><button data-cstep="${i}:-5">−</button><input type="number" inputmode="decimal" min="0" step="any" data-cin="${i}" value="${volNum(b.ml || 0)}"><span>${volUnit()}</span><button data-cstep="${i}:5">+</button></span>
+          <button class="rm" data-crmbag="${i}" aria-label="Remove bag">✕</button>` : `<span class="combo-ml"><b data-cml="0">${volNum(b.ml)}</b> ${volUnit()}</span>`}</div>
       ${placeChips(b, (w, v) => `data-c${w}="${i}:${v}"`)}
     </div>`;
-  return `<button class="btn wide storebtn-all ${c.open ? 'on' : ''}" data-act="combine" aria-expanded="${c.open}">Combine all${c.open ? ` · ${total} ml ▴` : ' ▾'}</button>
-    ${c.open ? `<div class="amount pside on combo"><div class="top"><span class="label">Left + Right</span><span class="label">${total} ml</span></div>
+  return `<button class="btn wide storebtn-all ${c.open ? 'on' : ''}" data-act="combine" aria-expanded="${c.open}">Combine all${c.open ? ` · ${vol(total)} ▴` : ' ▾'}</button>
+    ${c.open ? `<div class="amount pside on combo"><div class="top"><span class="label">Left + Right</span><span class="label">${vol(total)}</span></div>
       ${c.bags.map(bag).join('')}
       ${many ? '<p class="fine" style="margin:8px 0 0">Bag 1 holds what the other bags don\'t, so the bags always add up to the total.</p>' : ''}
       <button class="notebtn" data-caddbag="1">+ Add bag</button></div>` : ''}`;
@@ -117,12 +118,12 @@ function pumpBody() {
     <div class="btn-row">${sh.saved
       ? '<button class="btn" data-act="close">Cancel</button>' // after Back: keeps what was already saved
       : `<button class="btn danger ${sh.confirmDiscard ? 'sure' : ''}" data-act="discardsession">${sh.confirmDiscard ? 'Tap again to discard' : 'Cancel'}</button>`}
-      <button class="btn primary pumpsave" data-act="savepump" ${sh.saving || problem || !total ? 'disabled' : ''}>${sh.saving ? 'Saving…' : `Save · ${total} ml`}</button></div>`;
+      <button class="btn primary pumpsave" data-act="savepump" ${sh.saving || problem || !total ? 'disabled' : ''}>${sh.saving ? 'Saving…' : `Save · ${vol(total)}`}</button></div>`;
 }
 // Number fields in the pump card update the state as you type (no redraw, so the keyboard stays up).
 function pumpInput(el) {
   const sh = S.sheet;
-  const v = Math.max(0, Math.round(Number(el.value) || 0));
+  const v = Math.max(0, volIn(el.value) || 0); // typed in this phone's units, kept in ml
   if (el.dataset.cin != null) return setComboMl(sh, +el.dataset.cin, v);
   const path = el.dataset.pin.split('.');
   let o = sh.sides;
@@ -231,10 +232,10 @@ async function savePump() {
 function pumpedBody() {
   const sh = S.sheet;
   const group = k => sh.labels.filter(l => l.side === k);
-  return `<div class="pumped-page"><div class="sheet-title"><h2>Saved · ${sh.total} ml</h2><button class="iconbtn" data-act="close" aria-label="Close">✕</button></div>
+  return `<div class="pumped-page"><div class="sheet-title"><h2>Saved · ${vol(sh.total)}</h2><button class="iconbtn" data-act="close" aria-label="Close">✕</button></div>
     <div class="section-label">Write on the bag${sh.labels.length > 1 ? 's' : ''}</div>
     ${['left', 'right', 'both'].filter(k => group(k).length).map(k => `<div class="fine" style="margin:8px 0 4px"><b>${k === 'both' ? 'Left + Right combined' : side(k)}</b></div>
-      ${group(k).map(l => `<div class="label-card ${l.place}"><span class="code">${esc(l.code)}</span><span>${PLACE[l.place]} · ${CONTAINER[l.container]} · ${l.ml} ml</span></div>`).join('')}`).join('')}
+      ${group(k).map(l => `<div class="label-card ${l.place}"><span class="code">${esc(l.code)}</span><span>${PLACE[l.place]} · ${CONTAINER[l.container]} · ${vol(l.ml)}</span></div>`).join('')}`).join('')}
     ${sh.offline ? '<p class="fine">No signal, so the numbers were given on this phone. They only clash if the other phone saved the same breast while offline too.</p>' : ''}
     <div class="btn-row sheet-foot"><button class="btn" data-act="pumpback">Back</button><button class="btn primary" data-act="close">Done</button></div></div>`;
 }
@@ -263,10 +264,10 @@ function pumpButton({ list, now }) {
 }
 
 function describe(e) {
-  if (e.type === 'feed') return { ic: '🫙', what: `Pumped · ${e.ml || 0} ml` }; // logged before Pump had its own button
+  if (e.type === 'feed') return { ic: '🫙', what: `Pumped · ${vol(e.ml || 0)}` }; // logged before Pump had its own button
   if (e.type === 'pumpsession') return { ic: '🫙', what: e.end == null ? 'Pumping…' : `Pump ${dur(e.end - e.start)} · not saved yet, tap to finish` };
   const m = e.end > e.start ? ` · ${dur(e.end - e.start)}` : '';
-  return { ic: '🫙', what: `Pumped ${side(e.kind)} · ${e.ml || 0} ml${m}${e.code ? ` · ${e.code}` : ''}` };
+  return { ic: '🫙', what: `Pumped ${side(e.kind)} · ${vol(e.ml || 0)}${m}${e.code ? ` · ${e.code}` : ''}` };
 }
 
 function pumpEdit(d) {
@@ -274,8 +275,8 @@ function pumpEdit(d) {
   return {
     title: `Edit pump${d.code ? ` · ${d.code}` : ''}`,
     hasEnd: d.end != null && d.end !== d.start,
-    extra: `<p class="fine">${side(d.kind)} breast · ${d.ml || 0} ml${d.bags?.length ? ` · ${d.bags.map(b => `${esc(b.code)} ${PLACE[b.place]} ${b.ml} ml`).join(', ')}`
-        : `${d.fridgeMl ? ` · fridge ${d.fridgeMl} ml (${esc(d.code)})` : ''}${d.freezerMl ? ` · freezer ${d.freezerMl} ml (${esc(d.code)}-F)` : ''}`}.
+    extra: `<p class="fine">${side(d.kind)} breast · ${vol(d.ml || 0)}${d.bags?.length ? ` · ${d.bags.map(b => `${esc(b.code)} ${PLACE[b.place]} ${vol(b.ml)}`).join(', ')}`
+        : `${d.fridgeMl ? ` · fridge ${vol(d.fridgeMl)} (${esc(d.code)})` : ''}${d.freezerMl ? ` · freezer ${vol(d.freezerMl)} (${esc(d.code)}-F)` : ''}`}.
         Changing the end time also moves the use-by dates. To change amounts, open the bag in Milk stock. Deleting this removes its bags from stock.</p>`,
     // Moving a pump's time moves its bags' pumped time (and so their use-by dates).
     afterSave(x, changed) { if ('start' in changed || 'end' in changed) for (const pid of x.portions || []) db.saveMilk(pid, { pumpedAt: x.end ?? x.start }); },
@@ -290,7 +291,7 @@ export default {
   describe,
   edit: pumpEdit,
   button: pumpButton,
-  today: ({ totals: t }) => (t.pumpMl ? { order: 30, html: `<b>${t.pumpMl}</b><span>ml pumped</span>` } : ''),
+  today: ({ totals: t }) => (t.pumpMl ? { order: 30, html: `<b>${volNum(t.pumpMl)}</b><span>${volUnit()} pumped</span>` } : ''),
   sheets: { pump: { body: () => pumpBody() }, pumped: { body: () => pumpedBody() } },
   // A pump session opens the Pump page (once stopped) instead of the edit card.
   openRecord: e => (e.type === 'pumpsession' ? (e.end != null && openPumpCard(e), true) : false),
@@ -316,12 +317,12 @@ export default {
     if (ds.pstep) {
       const [path, d] = ds.pstep.split(':'), parts = path.split('.');
       let o = sh.sides; for (const k of parts.slice(0, -1)) o = o[k];
-      const f = parts.at(-1); o[f] = Math.max(0, (o[f] || 0) + +d);
+      const f = parts.at(-1); o[f] = Math.max(0, (o[f] || 0) + stepMl(+d));
       if (parts.length === 2 && f === 'ml' && sh.sides[parts[0]].bags.length === 1) sh.sides[parts[0]].bags[0].ml = o[f];
     }
     if (ds.ppeek) sh.sides[ds.ppeek].peek = true;
     if (ds.pstore) { const sd = sh.sides[ds.pstore]; sd.open = !sd.open; if (sd.open) sh.combo.open = false; }
-    if (ds.cstep) { const [i, d] = ds.cstep.split(':').map(Number); setComboMl(sh, i, Math.max(0, (sh.combo.bags[i].ml || 0) + d)); }
+    if (ds.cstep) { const [i, d] = ds.cstep.split(':').map(Number); setComboMl(sh, i, Math.max(0, (sh.combo.bags[i].ml || 0) + stepMl(d))); }
     if (ds.cplace) { const [i, v] = ds.cplace.split(':'); sh.combo.bags[+i].place = v; }
     if (ds.ccont) { const [i, v] = ds.ccont.split(':'); sh.combo.bags[+i].container = v; }
     if (ds.caddbag) { const prev = sh.combo.bags.at(-1); sh.combo.bags.push({ ml: 0, place: prev.place, container: prev.container }); }
@@ -350,14 +351,14 @@ export default {
     const sh = S.sheet;
     for (const k of ['left', 'right']) {
       const el = document.getElementById('cnt-' + k), sd = sh.sides[k];
-      if (el) { const l = sd.ml - sd.bags.reduce((a, b) => a + (b.ml || 0), 0); el.textContent = l > 0 ? `${l} ml still to put in a bag` : l < 0 ? `${-l} ml too many` : 'All ml in bags ✓'; el.classList.toggle('off', !!l); }
+      if (el) { const l = sd.ml - sd.bags.reduce((a, b) => a + (b.ml || 0), 0); el.textContent = l > 0 ? `${vol(l)} still to put in a bag` : l < 0 ? `${vol(-l)} too many` : 'All milk in bags ✓'; el.classList.toggle('off', !!l); }
     }
     sh.combo.bags.forEach((b, i) => {
-      const inp = document.querySelector(`[data-cin="${i}"]`); if (inp && inp !== ev.target) inp.value = b.ml;
-      const t = document.querySelector(`[data-cml="${i}"]`); if (t) t.textContent = b.ml;
+      const inp = document.querySelector(`[data-cin="${i}"]`); if (inp && inp !== ev.target) inp.value = volNum(b.ml);
+      const t = document.querySelector(`[data-cml="${i}"]`); if (t) t.textContent = volNum(b.ml);
     });
     const problem = pumpProblem(sh), total = pumpTotal(sh), btn = $('[data-act="savepump"]');
-    if (btn) { btn.disabled = !!problem || !total; btn.textContent = `Save · ${total} ml`; }
+    if (btn) { btn.disabled = !!problem || !total; btn.textContent = `Save · ${vol(total)}`; }
     const pr = $('#pump-problem'); if (pr) pr.textContent = problem || pumpHint(sh, total);
     return true;
   },

@@ -288,19 +288,23 @@ html.home-fixed .screen { padding-bottom: 0; }
 .setup p { color: var(--muted); margin: 0 0 24px; }
 
 /* ---------- Toast ---------- */
+/* One rule for where it sits: right on top of whatever is at the bottom of the screen. Today: the big buttons;
+   other tabs: the tab bar; a card or a page: the bottom edge. Slim: one line, 44 px. */
 #toast {
-  position: fixed; left: 12px; right: 12px; bottom: calc(var(--bar-total) + 12px + env(safe-area-inset-bottom)); z-index: 20;
-  max-width: 536px; margin: 0 auto; background: var(--text); color: var(--bg); border-radius: 16px;
-  padding: 10px 10px 10px 16px; display: flex; align-items: center; gap: 8px; font-weight: 600;
-  box-shadow: 0 8px 24px rgb(0 0 0 / .3);
+  position: fixed; left: 12px; right: 12px; bottom: calc(12px + env(safe-area-inset-bottom)); z-index: 20;
+  max-width: 536px; margin: 0 auto; background: var(--text); color: var(--bg); border-radius: 12px;
+  padding: 4px 4px 4px 14px; min-height: 44px; display: flex; align-items: center; gap: 4px; font-weight: 600; font-size: 14px;
+  box-shadow: 0 4px 14px rgb(0 0 0 / .25);
 }
+body:has(.tabbar) #toast { bottom: calc(var(--tabbar-h) + 8px + env(safe-area-inset-bottom)); }
+body:has(.bar) #toast { bottom: calc(var(--bar-total) + 4px + env(safe-area-inset-bottom)); }
 #toast { transition: transform .18s ease, opacity .18s ease; touch-action: pan-y; }
 /* With a card open, the toast stays at the bottom (just lower, where the buttons were), and the
    card gets extra room underneath so its last buttons can scroll clear of the toast. */
-#sheet:not([hidden]) ~ #toast { bottom: calc(12px + env(safe-area-inset-bottom)); }
+body:has(#sheet:not([hidden])) #toast { bottom: calc(12px + env(safe-area-inset-bottom)); }
 body.toast-on #sheet { padding-bottom: calc(96px + env(safe-area-inset-bottom)); }
-#toast .msg { flex: 1; }
-#toast button { color: var(--bg); font-weight: 800; padding: 10px 12px; min-height: 44px; border-radius: 10px; background: color-mix(in srgb, var(--bg) 12%, transparent); }
+#toast .msg { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+#toast button { color: var(--bg); font-weight: 800; font-size: 14px; padding: 6px 10px; min-height: 36px; border-radius: 9px; background: color-mix(in srgb, var(--bg) 12%, transparent); }
 
 /* ---------- Sleep card ---------- */
 .sleep-go {

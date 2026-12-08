@@ -8,6 +8,7 @@
 // The app only keeps the last 7 days of feeds, sleeps and diapers live; for 30 days (or a visit longer ago) the
 // report loads the older days once when it opens.
 
+import { vol } from '../units.js';
 import * as db from '../db.js';
 import * as L from '../logic.js';
 import { S, esc, toast, render, all, dur, navRow } from '../core.js';
@@ -75,7 +76,7 @@ export function build(kind = S.pedPeriod || '7', now = Date.now()) {
   if (avg) {
     const per = avg.days ? `a day, over ${avg.days} full day${avg.days === 1 ? '' : 's'}` : 'today so far';
     add('🍼', 'Feeding, sleep and diapers', [
-      feedOn && `Feeds: ${avg.feeds} ${per}${avg.bottleMl ? ` · bottle ${avg.bottleMl} ml` : ''}${avg.breastMin ? ` · breast ${avg.breastMin} min` : ''}`,
+      feedOn && `Feeds: ${avg.feeds} ${per}${avg.bottleMl ? ` · bottle ${vol(avg.bottleMl)}` : ''}${avg.breastMin ? ` · breast ${avg.breastMin} min` : ''}`,
       isOn('sleep') && `Sleep: ${dur(avg.sleepMs)} ${per}`,
       isOn('diaper') && `Diapers: ${avg.wet} wet · ${avg.dirty} dirty ${per}`,
     ].filter(Boolean));

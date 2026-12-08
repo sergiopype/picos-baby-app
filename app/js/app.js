@@ -14,6 +14,7 @@ import {
 } from './features.js';
 import { readTemp, optLabel } from './features/sleep.js';
 import { isOther, keepFeedInputs } from './features/bottle.js';
+import { units, imperial, volNum, volUnit, volIn } from './units.js';
 
 // ---------- Day and night look ----------
 // 'auto' (default): light by day, the dim warm night look from 10 PM to 6 AM (the Nights window).
@@ -88,8 +89,10 @@ function runShortcut() {
 // ---------- Rendering ----------
 // Four tabs at the bottom: Today, Health, Reports, More. Every other view (Growth, Milk stock, Contacts,
 // Settings…) is a page opened from a tab; its ← goes back to that tab. S.tab = the tab underneath.
-const TABS = [['home', '🏠', 'Today'], ['health', '🩺', 'Health'], ['reports', '📊', 'Reports'], ['more', '☰', 'More']];
-const isTab = v => TABS.some(t => t[0] === v);
+// Milestones can be its own tab (default) or a row inside Health: Settings → Tab bar (per phone).
+export const mileTab = () => store.get('mileTab') !== 'health' && isOn('milestones');
+const tabsNow = () => [['home', '🏠', 'Today'], ['health', '🩺', 'Health'], ...(mileTab() ? [['milestones', '⭐', 'Milestones']] : []), ['reports', '📊', 'Reports'], ['more', '☰', 'More']];
+const isTab = v => tabsNow().some(t => t[0] === v);
 S.tab ||= 'home';
 const ctxNow = () => { const list = shownRecords(all()), now = Date.now(); return { list, now, totals: L.todayTotals(list, now) }; };
 // A tab only shows when something is in it (Health needs a switched-on health feature).
@@ -106,6 +109,12 @@ hooks.render = function renderApp() {
   if (S.view === 'activity') return renderActivity(app);
   if (S.view === 'settings') return renderSettings(app);
   if (S.view === 'feature') return renderFeaturePage(app);
+  if (S.view === 'milestones' && mileTab()) { // as a tab: the same page, with the tab bar and no back arrow
+    viewDef('milestones').render(app);
+    app.querySelector('.screen')?.classList.add('tab-screen');
+    app.querySelector('.topbar [data-nav="home"]')?.remove();
+    return app.insertAdjacentHTML('beforeend', dock(ctxNow()));
+  }
   const v = viewDef(S.view);
   if (v && isOn(v.feature.id)) return v.render(app);
   if (S.view !== 'home') S.view = S.tab = 'home'; // its feature was switched off
@@ -116,7 +125,7 @@ hooks.render = function renderApp() {
 // then the tab bar.
 function dock(ctx, withButtons = false) {
   const buttons = withButtons ? collect('button', ctx) : '';
-  const tabs = TABS.filter(([id]) => tabShown(id)).map(([id, icon, label]) => `<button class="tab ${S.view === id ? 'on' : ''}" data-tab="${id}" aria-label="${label}">
+  const tabs = tabsNow().filter(([id]) => tabShown(id)).map(([id, icon, label]) => `<button class="tab ${S.view === id ? 'on' : ''}" data-tab="${id}" aria-label="${label}">
       <span class="tab-ic">${icon}</span>${label}</button>`).join('');
   return `${buttons ? `<div class="bar"><div class="bar-wrap"><div class="bar-inner">${buttons}</div></div></div>` : ''}
   <nav class="tabbar"><div class="tabbar-inner">${tabs}</div></nav>`;
@@ -221,7 +230,7 @@ function recordRows(list) {
     const { ic, what } = describe(e);
     const picked = S.sel?.has(e.id);
     rows += `<button class="row ${S.sel ? 'selecting' : ''} ${picked ? 'picked' : ''}" data-edit="${e.id}">${S.sel ? `<span class="tick" aria-hidden="true">${picked ? '✓' : ''}</span>` : ''}<span class="ic">${ic}</span><span class="main">
-      <div class="what">${esc(what)}${whoTag(e.by)}${S.pending.has(e.id) ? ' <span class="waiting-mark">⏳</span>' : ''}</div>
+      <div class="what">${esc(what)}${whoTag(e.by)}${S.pending.has(e.id) ? ' <span class="waiting-mark" title="Not synced yet">🔄</span>' : ''}</div>
       ${e.note ? `<div class="note">${esc(e.note)}</div>` : ''}</span><span class="time">${clock(e.start)}</span></button>`;
   }
   return rows;
@@ -278,7 +287,7 @@ function editBody() {
       ? `<div class="field"><span>Ended</span><button class="btn wide" data-act="endnow">Still going · tap to stop now</button></div>`
       : `<label class="field"><span>Ended</span><input type="datetime-local" id="ed-end" value="${toInput(d.end)}"></label>`) : ''}
     ${c.extra || ''}
-    ${c.hasMl ? `<label class="field"><span>Amount (ml)</span><input type="number" inputmode="numeric" id="ed-ml" value="${d.ml ?? ''}"></label>` : ''}
+    ${c.hasMl ? `<label class="field"><span>Amount (${volUnit()})</span><input type="number" inputmode="decimal" step="any" id="ed-ml" value="${d.ml != null ? volNum(d.ml) : ''}"></label>` : ''}
     ${c.after || ''}
     <label class="field"><span>Note</span><textarea id="note">${esc(d.note)}</textarea></label>
     <p class="sub" style="color:var(--muted);font-size:14px;margin:0 0 10px">Logged by ${esc(d.by || 'unknown')}</p>
@@ -290,8 +299,9 @@ function readEditInputs() {
   const d = S.sheet.draft;
   const s = fromInput($('#ed-start')?.value); if (s) d.start = s;
   if ($('#ed-end')) d.end = fromInput($('#ed-end').value);
-  if ($('#ed-ml')) d.ml = Number($('#ed-ml').value) || 0;
-  if ($('#ed-leftover')) Object.assign(d, L.bottleResult(d.preparedMl, Number($('#ed-leftover').value) || 0));
+  // Typed in this phone's units; an untouched box keeps the stored ml exactly.
+  if ($('#ed-ml') && $('#ed-ml').value !== String(d.ml != null ? volNum(d.ml) : '')) d.ml = volIn($('#ed-ml').value) || 0;
+  if ($('#ed-leftover') && $('#ed-leftover').value !== String(volNum(d.leftoverMl ?? 0))) Object.assign(d, L.bottleResult(d.preparedMl, volIn($('#ed-leftover').value) || 0));
   if (d.type === 'sleep') {
     if ($('#sl-temp')) d.tempC = readTemp();
     if ($('#sl-light') && $('#sl-light').checked !== !!d.nightLight) d.nightLight = $('#sl-light').checked;
@@ -337,6 +347,14 @@ function renderSettings(app) {
       <label class="field"><span>Birth date (or due date)</span><input id="s-birth" type="date" value="${esc(S.baby?.birth || '')}"></label>
       <button class="btn primary wide" data-act="savebaby">Save</button></div>
     ${featuresPanel()}
+    <div class="panel"><h3>Tab bar</h3>
+      <p style="margin:0 0 8px">Where Milestones sits.</p>
+      <div class="seg">${[['tab', '⭐ Own tab'], ['health', 'Inside Health']].map(([v, l]) => `<button class="chip ${(store.get('mileTab') || 'tab') === v ? 'on' : ''}" data-miletab="${v}">${l}</button>`).join('')}</div>
+      <p class="fine" style="margin:6px 0 0">Just for this phone. Nothing is lost when you move it.</p></div>
+    <div class="panel"><h3>Units</h3>
+      <div class="seg">${[['metric', 'Metric'], ['imperial', 'Imperial']].map(([v, l]) => `<button class="chip ${units() === v ? 'on' : ''}" data-units="${v}">${l}</button>`).join('')}</div>
+      <p style="margin:8px 0 0">${imperial() ? 'oz for milk, lb and oz for weight, inches for length, °F for temperature.' : 'ml for milk, kg for weight, cm for length, °C for temperature.'}</p>
+      <p class="fine" style="margin:6px 0 0">Just for this phone. Records are always kept in metric, so Notion and the other phone are not affected.</p></div>
     <div class="panel"><h3>This phone belongs to</h3>
       <div class="seg">${PEOPLE.map(p => `<button class="chip ${S.me === p ? 'on' : ''}" data-me="${p}">${p}</button>`).join('')}</div></div>
     <div class="panel"><h3>Day and night</h3>
@@ -519,6 +537,8 @@ document.addEventListener('click', ev => {
     if (e && ownerOf(e)?.openRecord?.(e)) return;
     return openEdit(ds.edit);
   }
+  if (ds.miletab) { store.set('mileTab', ds.miletab); return render(); }
+  if (ds.units) { store.set('units', ds.units); return render(); }
   if (ds.look) { store.set('look', ds.look); applyTheme(); return render(); }
   if (ds.me) { S.me = ds.me; store.set('me', ds.me); return render(); }
   if (ds.featpage) { S.featPage = ds.featpage; history.pushState({ view: 'feature' }, ''); S.view = 'feature'; window.scrollTo(0, 0); return render(); }

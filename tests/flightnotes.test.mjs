@@ -68,6 +68,7 @@ check(await until(async () => (await text('.playcard')).includes('1 today') && (
 // Multi-select in Activity: long press, pick two more, delete twice, Undo.
 await A.click('[data-nav="activity"]'); await A.locator('.activity-screen').waitFor();
 const n0 = await A.locator('.row[data-edit]').count();
+await sleep(300); // let the list settle (a sync redraw can swap the rows)
 const r0 = A.locator('.row[data-edit]').nth(0), box = await r0.boundingBox();
 await A.mouse.move(box.x + 40, box.y + 10); await A.mouse.down(); await sleep(700); await A.mouse.up(); await sleep(150);
 check(await until(() => visible('.selbar')) && (await text('.selbar h1')) === '1 selected', 'Long press: "1 selected"');

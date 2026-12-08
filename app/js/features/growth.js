@@ -11,6 +11,7 @@
 // Health tab: one card with the latest measurement, how long ago, and the change since the one before.
 // Its page (opens from the card) lists every measurement, newest first, each with its change.
 
+import { weight, length, imperial } from '../units.js';
 import * as L from '../logic.js';
 import * as db from '../db.js';
 import { S, $, esc, toast, logEntry, closeSheet, drawSheet, openSheet, render, toInput, fromInput } from '../core.js';
@@ -21,29 +22,39 @@ const placeName = p => PLACES.find(x => x[0] === p)?.[1] || '';
 // ---------- Reading what's typed ----------
 // Weight in kg ("4.12" or "4,12"). A number of 100 or more is read as grams ("4120").
 // Returns grams, null when empty, or NaN when it can't be a baby's weight.
-export function parseWeight(v) {
-  const s = String(v ?? '').trim().replace(',', '.');
+// In imperial, pounds ("9.5") or pounds and ounces ("9 lb 4 oz", "9 4").
+export function parseWeight(v, imp = imperial()) {
+  const s = String(v ?? '').trim().replace(/,/g, '.');
   if (!s) return null;
-  const n = Number(s);
-  if (!(n > 0)) return NaN;
-  const g = Math.round(n >= 100 ? n : n * 1000);
+  let g;
+  if (imp) {
+    const nums = (s.match(/\d+(?:\.\d+)?/g) || []).map(Number);
+    if (!nums.length || nums.length > 2 || /[^\d.\slbsoz]/i.test(s)) return NaN;
+    g = Math.round((nums[0] * 16 + (nums[1] || 0)) * 28.3495);
+  } else {
+    const n = Number(s);
+    if (!(n > 0)) return NaN;
+    g = Math.round(n >= 100 ? n : n * 1000);
+  }
   return g >= 300 && g <= 40000 ? g : NaN;
 }
 // Length or head size in cm, kept to one decimal. null when empty, NaN when it can't be right.
-export function parseCm(v) {
+// In imperial it's typed in inches and kept in cm.
+export function parseCm(v, imp = imperial()) {
   const s = String(v ?? '').trim().replace(',', '.');
   if (!s) return null;
-  const n = Number(s);
+  const n = Number(s) * (imp ? 2.54 : 1);
   return n >= 10 && n <= 150 ? Math.round(n * 10) / 10 : NaN;
 }
 
 // ---------- Showing numbers ----------
-export const kg = g => `${(g / 1000).toFixed(2)} kg`;
-export const cm = n => `${Number(n.toFixed(1))} cm`;
+export const kg = g => weight(g);
+export const cm = n => length(n);
 const sign = n => (n > 0 ? '+' : n < 0 ? '−' : '±');
 // "+120 g", "−40 g", "+1.5 cm", "no change"
 export function deltaText(field, d) {
   if (!d) return 'no change';
+  if (imperial()) return field === 'weightG' ? `${sign(d)}${Number((Math.abs(d) / 28.3495).toFixed(1))} oz` : `${sign(d)}${Number((Math.abs(d) / 2.54).toFixed(1))} in`;
   return field === 'weightG' ? `${sign(d)}${Math.abs(d)} g` : `${sign(d)}${Number(Math.abs(d).toFixed(1))} cm`;
 }
 // "4.12 kg · 55 cm · head 37.5 cm"
@@ -123,15 +134,22 @@ function renderPage(app) {
 }
 
 // ---------- Add a measurement ----------
+// Labels and examples for the boxes, in this phone's units.
+const U = () => imperial()
+  ? { w: 'lb', wMode: 'text', wEg: '9 lb 1 oz', l: 'in', lEg: '21.9', hEg: '14.8' }
+  : { w: 'kg', wMode: 'decimal', wEg: '4.12', l: 'cm', lEg: '55.5', hEg: '37.5' };
+// A stored number shown back in a box, in this phone's units.
+const wBox = g => g == null ? '' : imperial() ? `${Math.floor(g / 28.3495 / 16)} lb ${Math.round(g / 28.3495 % 16)} oz` : (g / 1000).toFixed(2);
+const lBox = c => c == null ? '' : imperial() ? Number((c / 2.54).toFixed(1)) : c;
 const today = () => toInput(Date.now()).slice(0, 10);
 
 function addBody() {
   const d = S.sheet.draft;
   return `<div class="sheet-title"><h2>Add measurement</h2><button class="iconbtn" data-act="close" aria-label="Close">✕</button></div>
     <label class="field"><span>Date</span><input type="date" id="gr-date" value="${esc(d.date)}" max="${today()}"></label>
-    <label class="field"><span>Weight (kg)</span><input id="gr-weight" inputmode="decimal" value="${esc(d.weight)}" placeholder="e.g. 4.12" autocomplete="off"></label>
-    <label class="field"><span>Length (cm)</span><input id="gr-length" inputmode="decimal" value="${esc(d.length)}" placeholder="e.g. 55.5" autocomplete="off"></label>
-    <label class="field"><span>Head size (cm)</span><input id="gr-head" inputmode="decimal" value="${esc(d.head)}" placeholder="e.g. 37.5" autocomplete="off"></label>
+    <label class="field"><span>Weight (${U().w})</span><input id="gr-weight" inputmode="${U().wMode}" value="${esc(d.weight)}" placeholder="e.g. ${U().wEg}" autocomplete="off"></label>
+    <label class="field"><span>Length (${U().l})</span><input id="gr-length" inputmode="decimal" value="${esc(d.length)}" placeholder="e.g. ${U().lEg}" autocomplete="off"></label>
+    <label class="field"><span>Head size (${U().l})</span><input id="gr-head" inputmode="decimal" value="${esc(d.head)}" placeholder="e.g. ${U().hEg}" autocomplete="off"></label>
     <div class="section-label">Measured at</div>
     <div class="timeline-chips">${PLACES.map(([k, l]) => `<button class="chip ${d.place === k ? 'on' : ''}" data-gplace="${k}">${l}</button>`).join('')}</div>
     <p class="fine" style="margin:4px 0 12px">Fill in only what was measured. You can add a note afterwards.</p>
@@ -155,9 +173,9 @@ function saveAdd() {
   keepAdd();
   const d = S.sheet.draft;
   const weightG = parseWeight(d.weight), lengthCm = parseCm(d.length), headCm = parseCm(d.head);
-  if (Number.isNaN(weightG)) return toast('Weight looks wrong. Type it in kg, e.g. 4.12', []);
-  if (Number.isNaN(lengthCm)) return toast('Length looks wrong. Type it in cm, e.g. 55.5', []);
-  if (Number.isNaN(headCm)) return toast('Head size looks wrong. Type it in cm, e.g. 37.5', []);
+  if (Number.isNaN(weightG)) return toast(`Weight looks wrong. Type it in ${U().w}, e.g. ${U().wEg}`, []);
+  if (Number.isNaN(lengthCm)) return toast(`Length looks wrong. Type it in ${U().l}, e.g. ${U().lEg}`, []);
+  if (Number.isNaN(headCm)) return toast(`Head size looks wrong. Type it in ${U().l}, e.g. ${U().hEg}`, []);
   if (weightG == null && lengthCm == null && headCm == null) return toast('Type at least one number', []);
   closeSheet();
   const m = { weightG, lengthCm, headCm };
@@ -179,16 +197,17 @@ export default {
   edit: d => ({
     title: 'Edit growth',
     hasEnd: false,
-    extra: `<label class="field"><span>Weight (kg)</span><input id="ed-weight" inputmode="decimal" value="${d.weightG != null ? (d.weightG / 1000).toFixed(2) : ''}" autocomplete="off"></label>
-      <label class="field"><span>Length (cm)</span><input id="ed-length" inputmode="decimal" value="${d.lengthCm ?? ''}" autocomplete="off"></label>
-      <label class="field"><span>Head size (cm)</span><input id="ed-head" inputmode="decimal" value="${d.headCm ?? ''}" autocomplete="off"></label>
+    extra: `<label class="field"><span>Weight (${U().w})</span><input id="ed-weight" inputmode="${U().wMode}" value="${wBox(d.weightG)}" autocomplete="off"></label>
+      <label class="field"><span>Length (${U().l})</span><input id="ed-length" inputmode="decimal" value="${lBox(d.lengthCm)}" autocomplete="off"></label>
+      <label class="field"><span>Head size (${U().l})</span><input id="ed-head" inputmode="decimal" value="${lBox(d.headCm)}" autocomplete="off"></label>
       <label class="field"><span>Measured at</span><select id="ed-place">${PLACES.map(([k, l]) => `<option value="${k}" ${d.place === k ? 'selected' : ''}>${l}</option>`).join('')}</select></label>`,
     keys: ['weightG', 'lengthCm', 'headCm', 'place'],
     beforeSave(x) {
       x.end = x.start;
       // A number that can't be right keeps the old value; an emptied box clears it.
-      const read = (id, parse, k) => { if (!$(id)) return; const v = parse($(id).value); if (!Number.isNaN(v)) x[k] = v; };
-      read('#ed-weight', parseWeight, 'weightG'); read('#ed-length', parseCm, 'lengthCm'); read('#ed-head', parseCm, 'headCm');
+      // An untouched box keeps the stored number exactly (no rounding drift through lb/in).
+      const read = (id, parse, k, box) => { if (!$(id) || String($(id).value) === String(box(x[k]))) return; const v = parse($(id).value); if (!Number.isNaN(v)) x[k] = v; };
+      read('#ed-weight', parseWeight, 'weightG', wBox); read('#ed-length', parseCm, 'lengthCm', lBox); read('#ed-head', parseCm, 'headCm', lBox);
       if ($('#ed-place')) x.place = $('#ed-place').value;
     },
   }),

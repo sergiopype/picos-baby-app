@@ -9,7 +9,7 @@
 
 import * as db from '../db.js';
 import * as L from '../logic.js';
-import { S, $, esc, toast, closeSheet, drawSheet, openSheet, render, logEntry, navRow } from '../core.js';
+import { S, $, esc, toast, closeSheet, drawSheet, openSheet, render, logEntry, navRow, store } from '../core.js';
 import { today, startFor, dayOf, dateText, agoText, allOf, healthRow, pageTop, delBtn } from './kit.js';
 
 // [key, title, usual age in months] (CDC "Learn the signs. Act early." milestones; every baby has their own pace)
@@ -50,6 +50,7 @@ export function upNext(list = S.entries, now = Date.now(), birth = S.baby?.birth
 
 // ---------- Health tab ----------
 function card({ list, now }) {
+  if (store.get('mileTab') !== 'health') return ''; // it's its own tab
   const last = milestones(list)[0];
   return { order: 60, html: healthRow('milestones', '⭐', 'Milestones', last ? `${last.title} · ${agoText(last.start, now)}` : 'Add the firsts as they happen') };
 }
@@ -78,7 +79,7 @@ function renderReport(app) {
   app.innerHTML = `<div class="screen report-screen" style="padding-bottom:40px">${pageTop('Milestone report', ms.length ? `${ms.length} milestone${ms.length === 1 ? '' : 's'}` : '')}
     <div class="panel report-doc"><h2>${esc(name)}'s milestones</h2>${S.baby?.birth ? `<p>Born ${esc(dateText(new Date(`${S.baby.birth}T12:00`).getTime()))}</p>` : ''}
       ${ms.length ? `<ol class="mile-timeline">${ms.map(m => `<li><span class="age">${esc(ageAt(m.start) || '')}</span><b>${esc(m.title)}</b><small>${esc(dateText(m.start))}${m.note ? ` · ${esc(m.note)}` : ''}</small></li>`).join('')}</ol>`
-        : '<div class="empty">No milestones yet. Add them on Health → Milestones.</div>'}</div>
+        : `<div class="empty">No milestones yet. Add them on ${store.get('mileTab') === 'health' ? 'Health → Milestones' : 'the Milestones tab'}.</div>`}</div>
     <div class="btn-row noprint"><button class="btn" data-act="mileshare">Share as text</button><button class="btn" data-act="mileprint">Print or PDF</button></div>
   </div>`;
 }

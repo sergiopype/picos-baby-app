@@ -3,6 +3,7 @@
 // V2 only moved this code into its own file: its behaviour and look are exactly as in V1.
 // Data: the "milk" collection (one document per bag), not entries.
 
+import { vol, volNum, volUnit, volIn } from '../units.js';
 import * as db from '../db.js';
 import * as L from '../logic.js';
 import {
@@ -19,7 +20,7 @@ function stockLine({ now }) {
   const flag = st.expired ? `<span class="dc-st flag bad">${st.expired} expired</span>` : st.soon ? `<span class="dc-st flag soon">${st.soon} use soon</span>` : '';
   const amounts = st.room || st.fridge || st.freezer
     ? [st.room ? ['room', 'Room', st.room] : null, ['fridge', 'Fridge', st.fridge], ['freezer', 'Freezer', st.freezer]].filter(Boolean)
-      .map(([, l, ml]) => `<span class="sl-col"><small>${l}</small> <b>${ml} ml</b></span>`).join('')
+      .map(([, l, ml]) => `<span class="sl-col"><small>${l}</small> <b>${vol(ml)}</b></span>`).join('')
     : '<span class="sl-col"><small>Empty</small></span>';
   return { order: 30, html: `<button class="dc stockline" data-nav="stock"><span class="dc-e">🥛</span><span class="dc-t sl-title">Milk stock</span>
     <span class="sl-row">${amounts}</span>${flag}</button>` };
@@ -29,7 +30,7 @@ function milkRow(p, attrs, on, extra = '') {
   const f = L.milkFlag(p), dc = defrostClass(p);
   return `<button class="milkrow ${on ? 'on' : ''} ${f} ${dc}" ${attrs}>
     <span class="code">${esc(p.code)}</span>
-    <span class="mid"><b>${p.left === p.ml ? `${p.left} ml` : `${p.left} of ${p.ml} ml`}</b> · ${PLACE[p.place]}${p.container ? ` · ${CONTAINER[p.container]}` : ''}
+    <span class="mid"><b>${p.left === p.ml ? vol(p.left) : `${volNum(p.left)} of ${vol(p.ml)}`}</b> · ${PLACE[p.place]}${p.container ? ` · ${CONTAINER[p.container]}` : ''}
       <small>${dc === 'defrosting' ? `<b class="ready-in">ready in ${dur(L.readyAt(p) - Date.now())}</b> · ` : ''}pumped ${shortDate(p.pumpedAt)}, ${clock(p.pumpedAt)} · ${untilText(L.milkExpiry(p))}</small></span>${extra}</button>`;
 }
 // "Use now" on a bag that is still defrosting: asks first, then marks it ready.
@@ -50,11 +51,11 @@ export function askUseNow(id) {
 function renderStock(app) {
   const stock = L.stockList(S.milk), st = L.stockTotals(S.milk);
   const room = stock.filter(p => p.place === 'room'), fridge = stock.filter(p => L.inFridge(p) && p.place !== 'room'), frozen = stock.filter(p => !L.inFridge(p));
-  const section = (name, list, empty) => `<div class="day">${PLACE_EMOJI[{ 'Room temp': 'room', Fridge: 'fridge', Freezer: 'freezer' }[name]]} ${name} · ${list.reduce((a, p) => a + p.left, 0)} ml</div>
-    ${list.length ? list.map(p => milkRow(p, `data-milk="${p.id}"`, false, `${S.milkPending.has(p.id) ? '<span class="waiting-mark">⏳</span>' : ''}<span class="chev">›</span>`)).join('') : `<div class="empty" style="padding:12px">${empty}</div>`}`;
+  const section = (name, list, empty) => `<div class="day">${PLACE_EMOJI[{ 'Room temp': 'room', Fridge: 'fridge', Freezer: 'freezer' }[name]]} ${name} · ${vol(list.reduce((a, p) => a + p.left, 0))}</div>
+    ${list.length ? list.map(p => milkRow(p, `data-milk="${p.id}"`, false, `${S.milkPending.has(p.id) ? '<span class="waiting-mark" title="Not synced yet">🔄</span>' : ''}<span class="chev">›</span>`)).join('') : `<div class="empty" style="padding:12px">${empty}</div>`}`;
   app.innerHTML = `<div class="screen" style="padding-bottom:40px">
     <div class="topbar"><button class="iconbtn" data-nav="home" aria-label="Back">←</button><div class="grow"><h1>Milk stock</h1>
-      <div class="sub">${st.fridge + st.freezer} ml in ${stock.length} bag${stock.length === 1 ? '' : 's'}${st.expired ? ` · <span class="flag bad">${st.expired} expired</span>` : ''}${st.soon ? ` · <span class="flag soon">${st.soon} use soon</span>` : ''}</div></div></div>
+      <div class="sub">${vol(st.fridge + st.freezer)} in ${stock.length} bag${stock.length === 1 ? '' : 's'}${st.expired ? ` · <span class="flag bad">${st.expired} expired</span>` : ''}${st.soon ? ` · <span class="flag soon">${st.soon} use soon</span>` : ''}</div></div></div>
     ${room.length ? section('Room temp', room, '') : ''}
     ${section('Fridge', fridge, 'Nothing in the fridge.')}
     ${section('Freezer', frozen, 'Nothing in the freezer.')}
@@ -77,7 +78,7 @@ function milkBody() {
     <p class="mk-line mk-side">🤱 ${side(p.side)} breast${p.container ? ` · ${CONTAINER[p.container]}` : ''}</p>
     ${defrostLine}
     <div class="expiry ${f}"><span>${f === 'expired' ? 'Expired:' : 'Expiry:'}</span><b>${longDate(L.milkExpiry(p))}</b></div>
-    <label class="field"><span>Milk left (ml, of ${p.ml})</span><input type="number" inputmode="numeric" id="mk-left" value="${sh.leftVal ?? p.left}"></label>
+    <label class="field"><span>Milk left (${volUnit()}, of ${volNum(p.ml)})</span><input type="number" inputmode="decimal" step="any" id="mk-left" value="${sh.leftVal ?? volNum(p.left)}"></label>
     ${note}
     ${p.place === 'freezer' ? '<button class="btn wide defrost-btn" data-act="defrost">💧 Defrost · move to fridge</button>' : ''}
     ${dc === 'defrosting' ? `<button class="btn wide defrost-btn" data-usenow="${p.id}">Use now</button>` : ''}
@@ -86,7 +87,8 @@ function milkBody() {
 }
 function saveMilkEdit() {
   const p = S.sheet.draft, fields = {};
-  const left = Math.max(0, Math.round(Number($('#mk-left').value) || 0));
+  // Typed in this phone's units; an untouched box keeps the ml exactly.
+  const box = $('#mk-left').value, left = box === String(volNum(p.left)) ? p.left : Math.max(0, volIn(box) || 0);
   if (left !== p.left) fields.left = left;
   const note = ($('#mk-note')?.value ?? p.note ?? '').trim(); if (note !== (p.note || '')) fields.note = note;
   if (Object.keys(fields).length) db.saveMilk(p.id, fields);

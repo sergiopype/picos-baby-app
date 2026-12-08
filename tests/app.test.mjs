@@ -48,7 +48,7 @@ check(await has(B, 'Pico'), 'B: joined and sees baby name from A');
 
 // Records are not on the home screen; the 📋 button opens the Activity screen
 check(await A.locator('#app .row').count() === 0 && await A.isVisible('.tabbar [data-tab="reports"]'), 'Today has no record list; Reports is in the tab bar');
-check(JSON.stringify(await A.locator('.tabbar .tab').evaluateAll(els => els.map(e => e.getAttribute('aria-label')))) === JSON.stringify(['Today', 'Health', 'Reports', 'More']), 'Tab bar: Today, Health, Reports, More');
+check(JSON.stringify(await A.locator('.tabbar .tab').evaluateAll(els => els.map(e => e.getAttribute('aria-label')))) === JSON.stringify(['Today', 'Health', 'Milestones', 'Reports', 'More']), 'Tab bar: Today, Health, Milestones, Reports, More');
 await A.click('[data-tab="reports"]');
 check(await A.isVisible('.reports-screen [data-nav="activity"]') && !(await A.isVisible('.bar .act.feed')), 'Reports tab: an Activity detail row; the big buttons are only on Today');
 await A.click('.reports-screen [data-nav="activity"]'); check(await has(A, 'Nothing logged yet'), 'Activity detail opens the list (empty)');
@@ -244,7 +244,7 @@ check(await B.isVisible('#cnt-left:has-text("40 ml still to put in a bag")') && 
 await B.fill('[data-pin="left.bags.1.ml"]', '20');
 await B.click('[data-addbag="left"]');
 await B.click('[data-pplace="left:2:freezer"]');
-check(await B.inputValue('[data-pin="left.bags.2.ml"]') === '20' && await B.isVisible('#cnt-left:has-text("All ml in bags")'), 'New bag gets the ml left over (20)');
+check(await B.inputValue('[data-pin="left.bags.2.ml"]') === '20' && await B.isVisible('#cnt-left:has-text("All milk in bags")'), 'New bag gets the ml left over (20)');
 // Right: 60 ml at room temperature in a bottle, stopped earlier (18 min)
 await B.fill('[data-pin="right.ml"]', '60'); await B.press('[data-pin="right.ml"]', 'Tab');
 await B.click('[data-pstore="right"]');
@@ -317,8 +317,8 @@ await A.click('[data-act="stopbottle"]'); await A.fill('#leftover', '10');
 check(await A.isVisible('#eaten:has-text("Baby ate 20 ml")'), 'Leftover 10 of 30: shows baby ate 20 ml');
 await A.screenshot({ path: shots + '/13-bottle-stop.png' });
 await A.click('[data-act="savebottle"]');
-check(await hasRow(B, 'Bottle · 20 ml (10 left over)') && await hasRow(B, 'sleepy'), 'B: bottle row shows eaten, left over, and the note');
-await toAct(A); await A.click('.row:has-text("10 left over")');
+check(await hasRow(B, 'Bottle · 20 ml (10 ml left over)') && await hasRow(B, 'sleepy'), 'B: bottle row shows eaten, left over, and the note');
+await toAct(A); await A.click('.row:has-text("10 ml left over")');
 check(await A.inputValue('#ed-leftover') === '10' && await A.isVisible('#ed-end'), 'Edit shows the left over and end time');
 await A.click('[data-act="close"]'); await toHome(A);
 await A.click('[data-act="feed"]'); await A.click('.bottle-btn'); await A.click('[data-src="other"]');

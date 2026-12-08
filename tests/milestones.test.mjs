@@ -8,7 +8,8 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
 let fails = 0; const check = (ok, m) => { console.log((ok ? 'PASS ' : 'FAIL ') + m); if (!ok) fails++; };
 const phone = { ...devices['Galaxy S9+'], viewport: { width: 384, height: 832 }, deviceScaleFactor: 2, colorScheme: 'light' };
 const browser = await chromium.launch();
-const A = await (await browser.newContext(phone)).newPage(), B = await (await browser.newContext(phone)).newPage();
+const ctxPhone = async () => { const c = await browser.newContext(phone); await c.addInitScript(() => localStorage.setItem("picos.mileTab", "health")); return c; }; // this test covers Milestones on the Health tab (Settings → Tab bar)
+const A = await (await ctxPhone()).newPage(), B = await (await ctxPhone()).newPage();
 for (const [n, p] of [['A', A], ['B', B]]) p.on('pageerror', e => { console.log(n, 'pageerror', e.message); fails++; });
 const until = async (fn, ms = 8000) => { const t = Date.now(); while (Date.now() - t < ms) { if (await fn()) return true; await sleep(200); } return false; };
 const visible = (p, sel) => p.locator(sel).count().then(n => n > 0);
