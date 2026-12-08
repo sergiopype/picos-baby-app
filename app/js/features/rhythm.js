@@ -143,7 +143,7 @@ export default {
     if (ds.rhn) { S.rhythmDays = +ds.rhn; render(); return true; }
     if (ds.rhday) {
       S.af = { types: [], when: 'all', who: 'any', order: 'new', open: false, day: +ds.rhday };
-      S.backTo = 'rhythm'; // ← goes back here, not to Reports
+      (S.stack ||= []).push('rhythm'); // ← goes back here, then to Reports
       history.pushState({ view: 'activity' }, ''); S.view = 'activity'; window.scrollTo(0, 0); render(); return true;
     }
     return false;

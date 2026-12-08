@@ -13,9 +13,9 @@ const A = await (await browser.newContext(phone)).newPage(), B = await (await br
 for (const [n, p] of [['A', A], ['B', B]]) p.on('pageerror', e => { console.log(n, 'pageerror', e.message); fails++; });
 const until = async (fn, ms = 8000) => { const t = Date.now(); while (Date.now() - t < ms) { if (await fn()) return true; await sleep(200); } return false; };
 const text = async (p, sel) => ((await p.locator(sel).first().textContent()) || '').replace(/\s+/g, ' ').trim();
-const toHome = async p => { if (await p.isVisible('.topbar [data-nav="home"]')) { await p.click('.topbar [data-nav="home"]'); await p.locator('.tabbar').waitFor(); } if (!(await p.isVisible('.now'))) await p.click('[data-tab="home"]'); await p.locator('.now').waitFor(); };
+const toHome = async p => { for (let i = 0; i < 4 && !(await p.isVisible('.tabbar')) && await p.isVisible('.topbar [data-nav="home"]'); i++) { await p.click('.topbar [data-nav="home"]'); await new Promise(r => setTimeout(r, 250)); } await p.locator('.tabbar').waitFor(); if (!(await p.isVisible('.now'))) await p.click('[data-tab="home"]'); await p.locator('.now').waitFor(); };
 const toSettings = async p => { await toHome(p); await p.click('[data-tab="more"]'); await p.click('[data-nav="settings"]'); };
-const toReports = async p => { await toHome(p); await p.click('[data-tab="reports"]'); await p.locator('.tab.on[data-tab="reports"]').waitFor(); };
+const toReports = async p => { await toHome(p); await p.click('[data-tab="more"]'); await p.click('[data-nav="reports"]'); await p.locator('.reports-screen').waitFor(); };
 const hideToast = async p => { await p.evaluate(() => document.querySelector('#toast')?.setAttribute('hidden', '')); await sleep(300); };
 const ymd = d => { const t = new Date(); t.setDate(t.getDate() + d); return t.toLocaleDateString('en-CA'); };
 
@@ -85,7 +85,7 @@ check((await text(A, '.so-food:has-text("Carrot")')).includes('2×') && (await t
 await A.screenshot({ path: shots + '/solids-foods.png', fullPage: true });
 
 // Activity: its chip, its rows, edit.
-await toReports(A); await A.click('[data-nav="activity"]');
+await toHome(A); await A.click('[data-tab="more"]'); await A.click('.actbtn[data-nav="activity"]');
 await A.click('[data-act="filters"]');
 check(await A.isVisible('[data-ftype="solid"]'), 'Activity filter has a 🥣 Solids chip');
 await A.click('[data-ftype="solid"]');

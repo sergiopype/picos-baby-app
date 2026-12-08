@@ -22,8 +22,7 @@ function diaperBody() {
       ${timeChips()}
       <div class="section-label">Colour (optional, pick before tapping)</div>
       <div class="timeline-chips">${Object.entries(COLORS).map(([n, c]) => `<button class="chip ${sh.color === n ? 'on' : ''}" data-color="${n}"><span class="swatch" style="background:${c}"></span>${n}</button>`).join('')}</div>
-      ${sh.moreOpen ? `<div class="section-label">Anything else? (optional)</div>${flagChips(sh.flags ||= [], 'data-dflag')}`
-        : `<button class="notebtn" data-dmore="1">+ Accident, leak or rash</button>`}
+      <div class="section-label">Anything else? (optional)</div>${flagChips(sh.flags ||= [], 'data-dflag')}
       ${noteBlock()}
       <div class="choices three diaper-go" style="--c:var(--diaper)">
         <button class="big-choice primary" data-diaper="wet"><span class="emoji">💧</span>Wet</button>

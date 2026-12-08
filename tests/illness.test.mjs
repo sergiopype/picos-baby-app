@@ -14,7 +14,7 @@ for (const [n, p] of [['A', A], ['B', B]]) p.on('pageerror', e => { console.log(
 const until = async (fn, ms = 8000) => { const t = Date.now(); while (Date.now() - t < ms) { if (await fn()) return true; await sleep(200); } return false; };
 const visible = (p, sel) => p.locator(sel).count().then(n => n > 0);
 const text = async (p, sel) => ((await p.locator(sel).first().textContent()) || '').replace(/\s+/g, ' ').trim();
-const toHome = async p => { if (await p.isVisible('.topbar [data-nav="home"]')) { await p.click('.topbar [data-nav="home"]'); await p.locator('.tabbar').waitFor(); } if (!(await p.isVisible('.now'))) await p.click('[data-tab="home"]'); await p.locator('.now').waitFor(); };
+const toHome = async p => { for (let i = 0; i < 4 && !(await p.isVisible('.tabbar')) && await p.isVisible('.topbar [data-nav="home"]'); i++) { await p.click('.topbar [data-nav="home"]'); await new Promise(r => setTimeout(r, 250)); } await p.locator('.tabbar').waitFor(); if (!(await p.isVisible('.now'))) await p.click('[data-tab="home"]'); await p.locator('.now').waitFor(); };
 const toHealth = async p => { await toHome(p); await p.click('[data-tab="health"]'); await p.locator('.tab.on[data-tab="health"]').waitFor(); };
 const toSettings = async p => { await toHome(p); await p.click('[data-tab="more"]'); await p.click('[data-nav="settings"]'); };
 const hideToast = async p => { await p.evaluate(() => document.querySelector('#toast')?.setAttribute('hidden', '')); await sleep(300); };
@@ -93,7 +93,7 @@ check(await visible(B, '.li:has-text("Illness") .badge.late'), 'With an amber "i
 await B.screenshot({ path: shots + '/illness-health.png' });
 
 // Reports.
-await toHome(A); await A.click('[data-tab="reports"]'); await A.click('[data-nav="activity"]'); await A.locator('.activity-screen').waitFor();
+await toHome(A); await A.click('[data-tab="more"]'); await A.click('[data-nav="activity"]'); await A.locator('.activity-screen').waitFor();
 check(await until(async () => await visible(A, '.row:has-text("38.4 °C · Armpit")') && await visible(A, '.row:has-text("Paracetamol · 2.5 ml")')), 'Reports shows the temperature and the medicine');
 await A.click('[data-act="filters"]');
 check(await visible(A, '[data-ftype="illness"]'), 'Reports filter has a 🤒 Illness chip');

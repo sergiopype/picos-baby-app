@@ -83,6 +83,7 @@ export default {
     if (ds.sday) {
       // Opens Activity detail with only that day.
       S.af = { types: [], when: '7d', who: 'any', order: 'new', open: false, day: +ds.sday };
+      (S.stack ||= []).push(S.view); // back returns to Reports
       history.pushState({ view: 'activity' }, ''); S.view = 'activity'; window.scrollTo(0, 0); render(); return true;
     }
     if (ds.sdayClear != null) { S.af.day = null; render(); return true; }

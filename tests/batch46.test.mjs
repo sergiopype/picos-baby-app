@@ -103,7 +103,7 @@ await A.click('#sheet [data-act="close"]'); await sleep(200);
 await toHome(); await health(); await A.click('[data-nav="visits"]'); await sleep(400);
 check(await until(() => visible('.askbox:has-text("To ask the doctor · 1"):has-text("Small red spots")')), 'Doctor visits page: "🩺 To ask the doctor · 1"');
 check(await visible('.askbox:has-text("Diaper")'), 'List item shows where it came from');
-await toHome(); await A.click('[data-tab="reports"]'); await sleep(250);
+await toHome(); await A.click('[data-tab="more"]'); await A.click('[data-nav="reports"]'); await sleep(250);
 await A.click('[data-nav="pedreport"]').catch(() => {}); await sleep(400);
 check(await A.evaluate(async () => (await import('./js/features/pedreport.js')).reportText().includes('Small red spots')), 'Pediatrician report lists it');
 await toHome(); await health(); await A.click('[data-nav="visits"]'); await sleep(400);

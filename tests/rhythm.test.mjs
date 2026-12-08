@@ -14,7 +14,7 @@ A.on('pageerror', e => { console.log('pageerror', e.message); fails++; });
 const until = async (fn, ms = 10000) => { const t = Date.now(); while (Date.now() - t < ms) { if (await fn()) return true; await sleep(200); } return false; };
 const visible = (p, sel) => p.locator(sel).count().then(n => n > 0);
 const text = async (p, sel) => ((await p.locator(sel).first().textContent()) || '').replace(/\s+/g, ' ').trim();
-const toHome = async p => { if (await p.isVisible('.topbar [data-nav="home"]')) { await p.click('.topbar [data-nav="home"]'); await p.locator('.tabbar').waitFor(); } if (!(await p.isVisible('.now'))) await p.click('[data-tab="home"]'); await p.locator('.now').waitFor(); };
+const toHome = async p => { for (let i = 0; i < 4 && !(await p.isVisible('.tabbar')) && await p.isVisible('.topbar [data-nav="home"]'); i++) { await p.click('.topbar [data-nav="home"]'); await new Promise(r => setTimeout(r, 250)); } await p.locator('.tabbar').waitFor(); if (!(await p.isVisible('.now'))) await p.click('[data-tab="home"]'); await p.locator('.now').waitFor(); };
 const stat = label => text(A, `.rh-stat:has(small:text-is("${label}"))`);
 
 // The maths.
@@ -61,9 +61,9 @@ check(seeded > 300, `Seeded 20 days (${seeded} records)`);
 await sleep(1500);
 
 // Reports → Daily rhythm, Last 7 days.
-await A.click('[data-tab="reports"]'); await A.locator('.reports-screen').waitFor();
+await A.click('[data-tab="more"]'); await A.click('[data-nav="reports"]'); await A.locator('.reports-screen').waitFor();
 const rows = await A.locator('.reports-screen .list .li b').allTextContents();
-check(rows[1] === 'Daily rhythm', `Reports row under Activity detail (${rows})`);
+check(rows[0] === 'Daily rhythm', `Daily rhythm is the first Reports row (${rows})`);
 await A.click('[data-nav="rhythm"]');
 check(await until(async () => (await A.locator('.rh-row').count()) === 7), 'Last 7 days: 7 rows');
 check((await text(A, '.rh-row >> nth=0')).startsWith('Today'), 'Newest on top: Today');
@@ -95,7 +95,7 @@ check(await A.isVisible('.reports-screen'), 'Back again returns to Reports');
 await toHome(A); await A.click('[data-tab="more"]'); await A.click('[data-nav="settings"]');
 check(await A.isVisible('[data-feat="rhythm"][aria-checked="true"]'), 'Daily rhythm is in Settings → Features, on');
 await A.click('[data-feat="rhythm"]');
-await toHome(A); await A.click('[data-tab="reports"]');
+await toHome(A); await A.click('[data-tab="more"]'); await A.click('[data-nav="reports"]');
 check(await until(async () => !(await visible(A, '[data-nav="rhythm"]'))), 'Switched off: no Daily rhythm row');
 
 console.log(fails ? `\n${fails} FAILED` : '\nALL RHYTHM TESTS PASSED');

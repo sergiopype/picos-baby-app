@@ -13,7 +13,7 @@ const A = await (await browser.newContext(phone)).newPage(), B = await (await br
 for (const [n, p] of [['A', A], ['B', B]]) p.on('pageerror', e => { console.log(n, 'pageerror', e.message); fails++; });
 const until = async (fn, ms = 8000) => { const t = Date.now(); while (Date.now() - t < ms) { if (await fn()) return true; await sleep(200); } return false; };
 const text = async (p, sel) => ((await p.locator(sel).first().textContent()) || '').replace(/\s+/g, ' ').trim();
-const toSettings = async p => { await p.click('[data-tab="more"]'); await p.click('[data-nav="settings"]'); };
+const toSettings = async p => { for (let i = 0; i < 4 && !(await p.isVisible('.tabbar')); i++) { await p.goBack(); await new Promise(r => setTimeout(r, 250)); } await p.click('[data-tab="more"]'); await p.click('[data-nav="settings"]'); };
 const toHome = async p => { while (!(await p.isVisible('.tabbar'))) { await p.goBack(); await sleep(200); } if (!(await p.isVisible('.now'))) await p.click('[data-tab="home"]'); await p.locator('.now').waitFor(); };
 
 // The maths.
@@ -81,7 +81,7 @@ await A.mouse.wheel(0, -200); await A.click('[data-tab="more"]'); await sleep(80
 check(!(await awake(A)).some(d => d.night === '2026-12-05'), 'Nothing is saved in the afternoon');
 
 // Morning: the Nights card on Reports, on both phones; nothing new on Today.
-const toReports = async p => { await toHome(p); await p.click('[data-tab="reports"]'); await p.locator('.tab.on[data-tab="reports"]').waitFor(); };
+const toReports = async p => { await toHome(p); await p.click('[data-tab="more"]'); await p.click('[data-nav="reports"]'); await p.locator('.reports-screen').waitFor(); };
 for (const p of [A, B]) { await p.clock.setFixedTime(new Date(2026, 11, 5, 7, 30).getTime()); await p.reload(); await p.locator('.now').waitFor(); }
 check(await A.locator('.hrow.night, .nights').count() === 0, 'Today has no night row');
 await toReports(A);
@@ -101,7 +101,7 @@ const each = await text(A, '.nt-each');
 check(/Sergio up 1 time · longest sleep 4 h/.test(each) && /Ana Rita up 1 time · longest sleep 4 h 01/.test(each), `Each of you: up once each, longest sleep (${each})`);
 check(await A.locator('.nt-tab tbody tr').count() === 6, 'Then the 6 nights before, one row each');
 check(/This week, as a team: up 1 time, 1 of them together/.test(await text(A, '.nights .nt-sum')), 'And the 7-night team total');
-await A.goBack(); await A.locator('.tab.on[data-tab="reports"]').waitFor();
+await A.goBack(); await A.locator('.reports-screen').waitFor();
 check(true, 'Back from the page returns to Reports');
 await toReports(B); await B.click('[data-nav="nights"]');
 check(await until(async () => (await B.locator('.nights .nt-last').count()) === 1), 'The other phone shows it too');

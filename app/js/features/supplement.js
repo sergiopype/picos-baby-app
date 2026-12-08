@@ -62,6 +62,13 @@ function cardHtml({ list, now }) {
     return `<button class="dc supline" data-act="addsup"><span class="dc-e">💊</span><span class="dc-t sl-title">Supplement</span>
       <span class="dc-s">Add one, e.g. Vitamin D</span><span class="dc-st">+ Add</span></button>`;
   }
+  // More than one: one button that opens a card to tick which were given (Dec 9); it shows the status.
+  if (sups.length > 1) {
+    const done = sups.filter(s => dosesToday(list, s.id, now).length >= perDay(s)).length, all = done === sups.length;
+    return `<div class="dc supcard multi"><button class="sup-manage" data-nav="supplements" aria-label="Manage supplements"><span class="dc-e">💊</span>
+      <span class="dc-t">Supplements</span></button><span class="dc-s">${esc(sups.map(s => s.name).join(' · '))}</span>
+      <button class="sup-btn ${all ? 'done' : ''}" data-act="supgive">${all ? '✓ Given' : done ? `${done} of ${sups.length}` : 'Give'}</button></div>`;
+  }
   const rows = sups.map(s => {
     const doses = dosesToday(list, s.id, now), done = doses.length >= perDay(s);
     const btn = done
@@ -72,6 +79,20 @@ function cardHtml({ list, now }) {
   }).join('');
   return `<div class="dc supcard"><button class="sup-manage" data-nav="supplements" aria-label="Manage supplements"><span class="dc-e">💊</span>
     <span class="dc-t">${sups.length > 1 ? 'Supplements' : 'Supplement'}</span></button>${rows}</div>`;
+}
+
+// The "which were given?" card: a tick per supplement still due today; given ones show who and when.
+function giveBody() {
+  const sh = S.sheet, list = S.entries, now = Date.now(), on = new Set(sh.picks || []);
+  const rows = active().map(s => {
+    const doses = dosesToday(list, s.id, now), done = doses.length >= perDay(s);
+    return `<label class="check givepick ${done ? 'done' : ''}"><input type="checkbox" data-givepick="${s.id}" ${done || on.has(s.id) ? 'checked' : ''} ${done ? 'disabled' : ''}>
+      <span><b>${esc(s.name)}</b>${s.dose ? ` · ${esc(s.dose)}` : ''}<small>${esc(statusText(s, doses))}</small></span></label>`;
+  }).join('');
+  const n = on.size;
+  return `<div class="sheet-title"><h2>💊 Which were given?</h2><button class="iconbtn" data-act="close" aria-label="Close">✕</button></div>
+    ${rows}
+    <button class="btn primary wide" data-act="supconfirm" ${n ? '' : 'disabled'}>${n ? `Confirm ${n} given` : 'Tick what was given'}</button>`;
 }
 
 function give(id) {
@@ -149,10 +170,17 @@ export default {
   watch: () => db.watchSupplements(({ list }) => { S.supplements = list; render(); }),
   views: { supplements: renderPage },
   health: healthRow,
-  sheets: { supsetup: { body: setupBody, keep: keepSetup }, supgear: { body: gearBody } },
+  sheets: { supsetup: { body: setupBody, keep: keepSetup }, supgear: { body: gearBody }, supgive: { body: giveBody } },
   actions: {
     addsup: () => openSheet('supsetup', { draft: newDraft(), confirmDelete: false }),
     supgear: () => openSheet('supgear', {}),
+    supgive: () => openSheet('supgive', { picks: [] }),
+    supconfirm: () => {
+      const ids = S.sheet.picks || []; closeSheet();
+      const made = ids.map(id => S.supplements.find(x => x.id === id)).filter(Boolean)
+        .map(s => logEntry({ type: 'supplement', supId: s.id, name: s.name, dose: s.dose || '' }, { undo: false, extra: () => [] }));
+      toast(`${made.length} given`, [{ label: 'Undo', fn: () => made.forEach(id => db.saveEntry(id, { deleted: true })) }]);
+    },
     savesup: () => saveSetup(),
     delsup: () => {
       if (!S.sheet.confirmDelete) { keepSetup(); S.sheet.confirmDelete = true; return drawSheet(); }
@@ -161,7 +189,9 @@ export default {
       toast(`${name} deleted · its history stays`, [{ label: 'Undo', fn: () => db.saveSupplement(id, { deleted: false }) }]);
     },
   },
-  change(ev) { if (ev.target.id !== 'sup-today') return false; store.set('supToday', ev.target.checked ? 'on' : 'off'); render(); return true; },
+  change(ev) {
+    if (ev.target.dataset?.givepick) { const p = new Set(S.sheet.picks || []), id = ev.target.dataset.givepick; ev.target.checked ? p.add(id) : p.delete(id); S.sheet.picks = [...p]; drawSheet(); return true; }
+    if (ev.target.id !== 'sup-today') return false; store.set('supToday', ev.target.checked ? 'on' : 'off'); render(); return true; },
   tap(ds) {
     if (ds.give) { give(ds.give); return true; }
     if (ds.spPer) { keepSetup(); S.sheet.draft.perDay = +ds.spPer; drawSheet(); return true; }

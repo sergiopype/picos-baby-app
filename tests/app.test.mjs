@@ -25,8 +25,8 @@ const drag = (p, sel, dx, dy) => p.evaluate(({ sel, dx, dy }) => {
 const has = async (p, text, ms = 8000) => { try { await p.getByText(text, { exact: false }).first().waitFor({ timeout: ms }); return true; } catch { return false; } };
 // Records live on the Reports tab (the Activity list).
 const onAct = p => p.isVisible('.activity-screen');
-const toAct = async p => { if (!(await onAct(p))) { await p.click('[data-tab="reports"]'); await p.click('[data-nav="activity"]'); } await p.locator('.activity-screen').waitFor(); };
-const toHome = async p => { if (await p.isVisible('.topbar [data-nav="home"]')) { await p.click('.topbar [data-nav="home"]'); await p.locator('.tabbar').waitFor(); } if (!(await p.isVisible('.now'))) await p.click('[data-tab="home"]'); await p.locator('.now').waitFor(); };
+const toAct = async p => { if (!(await onAct(p))) { await p.click('[data-tab="more"]'); await p.click('[data-nav="activity"]'); } await p.locator('.activity-screen').waitFor(); };
+const toHome = async p => { for (let i = 0; i < 4 && !(await p.isVisible('.tabbar')) && await p.isVisible('.topbar [data-nav="home"]'); i++) { await p.click('.topbar [data-nav="home"]'); await new Promise(r => setTimeout(r, 250)); } await p.locator('.tabbar').waitFor(); if (!(await p.isVisible('.now'))) await p.click('[data-tab="home"]'); await p.locator('.now').waitFor(); };
 const hasRow = async (p, text) => { await toAct(p); const r = await has(p, text); await toHome(p); return r; };
 
 // Setup on A
@@ -47,13 +47,15 @@ await B.click('[data-setup="Ana Rita"]');
 check(await has(B, 'Pico'), 'B: joined and sees baby name from A');
 
 // Records are not on the home screen; the 📋 button opens the Activity screen
-check(await A.locator('#app .row').count() === 0 && await A.isVisible('.tabbar [data-tab="reports"]'), 'Today has no record list; Reports is in the tab bar');
-check(JSON.stringify(await A.locator('.tabbar .tab').evaluateAll(els => els.map(e => e.getAttribute('aria-label')))) === JSON.stringify(['Today', 'Health', 'Milestones', 'Reports', 'More']), 'Tab bar: Today, Health, Milestones, Reports, More');
-await A.click('[data-tab="reports"]');
-check(await A.isVisible('.reports-screen [data-nav="activity"]') && !(await A.isVisible('.bar .act.feed')), 'Reports tab: an Activity detail row; the big buttons are only on Today');
-await A.click('.reports-screen [data-nav="activity"]'); check(await has(A, 'Nothing logged yet'), 'Activity detail opens the list (empty)');
+check(await A.locator('#app .row').count() === 0 && await A.isVisible('.tabbar [data-tab="more"]'), 'Today has no record list; More is in the tab bar');
+check(JSON.stringify(await A.locator('.tabbar .tab').evaluateAll(els => els.map(e => e.getAttribute('aria-label')))) === JSON.stringify(['Today', 'Health', 'Milestones', 'Milk stock', 'More']), 'Tab bar: Today, Health, Milestones, Milk stock, More');
+await A.click('[data-tab="more"]');
+check(await A.isVisible('.actbtn[data-nav="activity"]') && await A.isVisible('[data-nav="reports"]') && !(await A.isVisible('.bar .act.feed')), 'More: Activity first, then Reports; the big buttons are only on Today');
+await A.click('[data-nav="reports"]'); check(!(await A.isVisible('.reports-screen [data-nav="activity"]')), 'Reports page has no Activity detail row');
+await A.goBack(); await A.locator('.actbtn').waitFor();
+await A.click('.actbtn[data-nav="activity"]'); check(await has(A, 'Nothing logged yet'), 'Activity detail opens the list (empty)');
 await A.goBack(); await sleep(300);
-check(await A.isVisible('.reports-screen'), 'Phone back from Activity detail returns to Reports');
+check(await A.isVisible('.actbtn'), 'Phone back from Activity returns to More');
 await A.goBack(); await sleep(300);
 check(await A.isVisible('.now') && !(await onAct(A)), 'Phone back button on a tab goes back to Today');
 await A.click('.topbar [data-nav="activity"]'); check(await onAct(A), 'The 📋 button on Today opens Activity detail (like the mockup)');
@@ -80,12 +82,12 @@ check(await has(A, 'Dirty · Yellow'), 'A: sees B\'s dirty yellow diaper');
 
 // Feed card layout: chips (with 10 min ago), Left/Right, full-width Bottle button
 await A.click('[data-act="feed"]');
-check(await A.isVisible('[data-offset="10"]:has-text("10 min ago")'), 'Feed card has a "10 min ago" chip');
+check(await A.isVisible('[data-offset="10"]:has-text("10 min")') && await A.isVisible('[data-offset="pick"]:has-text("Pick a time")') && !(await A.isVisible('[data-offset="30"]')), 'Feed card chips: Now · 5 · 10 · 15 min · Pick a time');
 check(await A.isVisible('.bottle-btn') && await A.locator('[data-act="startbottle"]').count() === 0, 'Bottle is a button; its panel opens on tap');
 { const r = await A.evaluate(() => { const g = s => document.querySelector(s).getBoundingClientRect(); return { ch: g('.choices'), b: g('.bottle-btn') }; });
   check(Math.abs(r.b.width - r.ch.width) < 2 && r.b.top > r.ch.bottom, 'Bottle button is as wide as Left + Right, below them'); }
 // "Other" bottle, backdated 30 min: amount only, timer, then stop with 0 left over
-await A.click('[data-offset="30"]'); await A.click('.bottle-btn'); await A.click('[data-src="other"]');
+await A.click('[data-offset="15"]'); await A.click('.bottle-btn'); await A.click('[data-src="other"]');
 check(await A.locator('.milkrow').count() === 0, 'Other hides the stock list');
 await A.click('[data-step="target:10"]'); await A.click('[data-step="target:10"]');
 check(await A.evaluate(() => document.querySelector('.notebtn').getBoundingClientRect().bottom < document.querySelector('[data-act="startbottle"]').getBoundingClientRect().top), '+ Add a note sits above Start bottle feeding');

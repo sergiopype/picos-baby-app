@@ -12,7 +12,7 @@ const A = await (await browser.newContext(phone)).newPage(), B = await (await br
 for (const [n, p] of [['A', A], ['B', B]]) p.on('pageerror', e => { console.log(n, 'pageerror', e.message); fails++; });
 const until = async (fn, ms = 8000) => { const t = Date.now(); while (Date.now() - t < ms) { if (await fn()) return true; await sleep(200); } return false; };
 const visible = (p, sel) => p.locator(sel).count().then(n => n > 0);
-const toHome = async p => { if (await p.isVisible('.topbar [data-nav="home"]')) { await p.click('.topbar [data-nav="home"]'); await p.locator('.tabbar').waitFor(); } if (!(await p.isVisible('.now'))) await p.click('[data-tab="home"]'); await p.locator('.now').waitFor(); };
+const toHome = async p => { for (let i = 0; i < 4 && !(await p.isVisible('.tabbar')) && await p.isVisible('.topbar [data-nav="home"]'); i++) { await p.click('.topbar [data-nav="home"]'); await new Promise(r => setTimeout(r, 250)); } await p.locator('.tabbar').waitFor(); if (!(await p.isVisible('.now'))) await p.click('[data-tab="home"]'); await p.locator('.now').waitFor(); };
 
 await A.goto(URL0); await A.fill('#su-name', 'Test baby'); await A.click('[data-setup="Sergio"]');
 await A.click('[data-tab="more"]'); await A.click('[data-nav="settings"]');
@@ -50,7 +50,7 @@ check((await A.textContent('.suprow')).includes('Given'), 'Done: the button read
 await sleep(500); await A.screenshot({ path: shots + '/sup-home-given.png' });
 
 // Activity: both doses show with 💊 and a filter chip; edit the dose.
-await A.click('[data-tab="reports"]'); await A.click('[data-nav="activity"]'); await A.locator('.activity-screen').waitFor();
+await A.click('[data-tab="more"]'); await A.click('[data-nav="activity"]'); await A.locator('.activity-screen').waitFor();
 const icons = await A.locator('.row .ic').allTextContents();
 check(icons.filter(x => x === '💊').length === 2, 'Activity shows the 2 doses');
 await A.click('[data-act="filters"]');
@@ -72,7 +72,7 @@ await A.check('#sp-paused'); await A.click('[data-act="savesup"]');
 check(await until(async () => (await A.textContent('.screen')).includes('Paused')), 'Manage page shows it as Paused');
 await toHome(A);
 check(!(await visible(A, '.suprow')) && await visible(A, '.supline'), 'Paused: gone from home');
-await A.click('[data-tab="reports"]'); await A.click('[data-nav="activity"]'); await A.locator('.activity-screen').waitFor();
+await A.click('[data-tab="more"]'); await A.click('[data-nav="activity"]'); await A.locator('.activity-screen').waitFor();
 check((await A.locator('.row .ic').allTextContents()).includes('💊'), 'Paused: doses stay in Activity');
 await toHome(A);
 

@@ -7,7 +7,7 @@ import * as L from './logic.js';
 import {
   S, store, $, esc, hooks, render, drawSheet, openSheet, closeSheet, toast, hideToast, toastAutoHide, stopToastTimer,
   toastActions, all, syncBadge, dur, clockTimer, ago, clock, toInput, fromInput, dayLabel, shortDate, whoTag, returnMilk, retakeMilk,
-  readNote, askDocBox, PEOPLE, WINDOW_DAYS, APP_VERSION, navRow,
+  readNote, askDocBox, pickedTime, PEOPLE, WINDOW_DAYS, APP_VERSION, navRow,
 } from './core.js';
 import {
   FEATURES, GROUPS, isOn, active, setOn, gotFeatures, ownerOf, shownRecords, sheetDef, viewDef, actionFn, collect,
@@ -15,7 +15,7 @@ import {
 import { readTemp, optLabel } from './features/sleep.js';
 import { isOther, keepFeedInputs } from './features/bottle.js';
 import { units, imperial, vol, volNum, volUnit, volIn } from './units.js';
-import { installPickers } from './picker.js';
+import { installPickers, openPicker } from './picker.js';
 
 // ---------- Day and night look ----------
 // 'auto' (default): light by day, the dim warm night look from 10 PM to 6 AM (the Nights window).
@@ -92,7 +92,16 @@ function runShortcut() {
 // Settings…) is a page opened from a tab; its ← goes back to that tab. S.tab = the tab underneath.
 // Milestones can be its own tab (default) or a row inside Health: Settings → Tab bar (per phone).
 export const mileTab = () => store.get('mileTab') !== 'health' && isOn('milestones');
-const tabsNow = () => [['home', '🏠', 'Today'], ['health', '🩺', 'Health'], ...(mileTab() ? [['milestones', '⭐', 'Milestones']] : []), ['reports', '📊', 'Reports'], ['more', '☰', 'More']];
+// Tabs (Dec 9): Today, Health, Milestones, Milk stock, More. Reports is a page inside More.
+const tabsNow = () => [['home', '🏠', 'Today'], ['health', '🩺', 'Health'], ...(mileTab() ? [['milestones', '⭐', 'Milestones']] : []),
+  ...(isOn('milkstock') ? [['stock', '🥛', 'Milk stock']] : []), ['more', '☰', 'More']];
+// A feature page shown as a tab: the same page, with the tab bar and no back arrow.
+function asTab(app, id) {
+  viewDef(id).render(app);
+  app.querySelector('.screen')?.classList.add('tab-screen');
+  app.querySelector('.topbar [data-nav="home"]')?.remove();
+  app.insertAdjacentHTML('beforeend', dock(ctxNow()));
+}
 const isTab = v => tabsNow().some(t => t[0] === v);
 S.tab ||= 'home';
 const ctxNow = () => { const list = shownRecords(all()), now = Date.now(); return { list, now, totals: L.todayTotals(list, now) }; };
@@ -111,12 +120,8 @@ hooks.render = function renderApp() {
   if (S.view === 'last24') return renderLast24(app);
   if (S.view === 'settings') return renderSettings(app);
   if (S.view === 'feature') return renderFeaturePage(app);
-  if (S.view === 'milestones' && mileTab()) { // as a tab: the same page, with the tab bar and no back arrow
-    viewDef('milestones').render(app);
-    app.querySelector('.screen')?.classList.add('tab-screen');
-    app.querySelector('.topbar [data-nav="home"]')?.remove();
-    return app.insertAdjacentHTML('beforeend', dock(ctxNow()));
-  }
+  if (S.view === 'milestones' && mileTab()) return asTab(app, 'milestones');
+  if (S.view === 'stock' && isOn('milkstock')) return asTab(app, 'stock');
   const v = viewDef(S.view);
   if (v && isOn(v.feature.id)) return v.render(app);
   if (S.view !== 'home') S.view = S.tab = 'home'; // its feature was switched off
@@ -147,8 +152,8 @@ function renderHome(app) {
       <button class="iconbtn" data-nav="activity" aria-label="Activity detail">📋</button></div>
     <div class="section-label">Handoff <span class="sl-hint">tap for the last 24 h ›</span></div>
     <div class="now handoff" role="button" tabindex="0" aria-label="Open the last 24 hours">${collect('tile', ctx)}${today}</div>
-    ${cards ? `<div class="section-label">Daily checks</div><div class="daily">${cards}</div>` : ''}
     ${care ? `<div class="section-label">Baby care <span class="sl-hint">tap to log</span></div><div class="weekly">${care}</div>` : ''}
+    ${cards ? `<div class="section-label">Daily checks</div><div class="daily">${cards}</div>` : ''}
     ${soon ? `<div class="section-label">Coming up</div><div class="reminds">${soon}</div>` : ''}
   </div>
   ${dock(ctx, true)}`;
@@ -170,12 +175,11 @@ function renderHealth(app) {
 // with filters) and each feature's report (Pediatrician report, Milestone report).
 function renderReports(app) {
   const ctx = ctxNow();
-  app.innerHTML = `<div class="screen tab-screen reports-screen">
-    <div class="topbar"><div class="grow"><h1>Reports</h1><div class="sub">Use the data to adjust routines</div></div></div>
+  app.innerHTML = `<div class="screen reports-screen" style="padding-bottom:40px">
+    <div class="topbar"><button class="iconbtn" data-nav="home" aria-label="Back">←</button><div class="grow"><h1>Reports</h1><div class="sub">Use the data to adjust routines</div></div></div>
     ${collect('report', ctx)}
-    <div class="list">${navRow('activity', '📋', 'Activity detail', 'Every log, filter by type or person')}${collect('reportrow', ctx)}</div>
-  </div>
-  ${dock(ctx)}`;
+    <div class="list">${collect('reportrow', ctx)}</div>
+  </div>`;
 }
 
 // More = the pages that aren't used every day: features' own pages (Contacts) and Settings.
@@ -183,8 +187,9 @@ function renderMore(app) {
   const row = navRow;
   const pages = active().filter(f => f.nav).map(f => row(f.nav.view, f.nav.icon, f.nav.label, f.about || ''));
   app.innerHTML = `<div class="screen tab-screen">
-    <div class="topbar"><div class="grow"><h1>More</h1><div class="sub">Setup and people</div></div></div>
-    <div class="list">${pages.join('')}
+    <div class="topbar"><div class="grow"><h1>More</h1><div class="sub">Records, reports, setup and people</div></div></div>
+    <button class="actbtn" data-nav="activity"><span class="ic">📋</span><span class="m"><b>Activity</b><small>All records · filter by type or person</small></span><span class="chev">›</span></button>
+    <div class="list">${row('reports', '📊', 'Reports', 'Stats, daily rhythm, night shifts, pediatrician and milestone reports')}${pages.join('')}
     ${row('settings', '⚙️', 'Settings', 'Features on or off, look, the other phone, backup')}</div>
   </div>
   ${dock(ctxNow())}`;
@@ -555,7 +560,7 @@ document.addEventListener('contextmenu', ev => { if (ev.target.closest('.activit
 // data-act="name" goes to the feature with that action, other data-* go to each feature's tap().
 document.addEventListener('click', ev => {
   const ho = ev.target.closest('.now.handoff');
-  if (ho && !ev.target.closest('[data-edit], [data-act], [data-nav]')) { S.sel = null; S.backTo = null; history.pushState({ view: 'last24' }, ''); S.view = 'last24'; S.af = afDefaults(); window.scrollTo(0, 0); return render(); }
+  if (ho && !ev.target.closest('[data-edit], [data-act], [data-nav]')) { S.sel = null; S.stack = []; history.pushState({ view: 'last24' }, ''); S.view = 'last24'; S.af = afDefaults(); window.scrollTo(0, 0); return render(); }
   const t = ev.target.closest('button, [data-edit]');
   if (!t) return;
   const ds = t.dataset;
@@ -571,7 +576,7 @@ document.addEventListener('click', ev => {
   if (ds.fwhen) { S.af.when = ds.fwhen; return render(); }
   if (ds.fwho) { S.af.who = ds.fwho; return render(); }
   if (ds.forder) { S.af.order = ds.forder; return render(); }
-  if (ds.nav) { if (ds.nav !== 'home') S.backTo = null; if (ds.nav !== 'home') history.pushState({ view: ds.nav }, ''); else if (S.view !== 'home') return history.back(); S.view = ds.nav; window.scrollTo(0, 0); return render(); }
+  if (ds.nav) { if (ds.nav !== 'home') S.stack = isTab(S.view) ? [] : [...(S.stack || []), S.view]; if (ds.nav !== 'home') history.pushState({ view: ds.nav }, ''); else if (S.view !== 'home') return history.back(); S.view = ds.nav; window.scrollTo(0, 0); return render(); }
   if (ds.edit && S.sel) {
     if (pressFired) { pressFired = false; return; }
     S.sel.has(ds.edit) ? S.sel.delete(ds.edit) : S.sel.add(ds.edit); S.sel.confirm = false; return render();
@@ -598,6 +603,7 @@ document.addEventListener('click', ev => {
   if (ds.feat) { const on = !isOn(ds.feat); setOn(ds.feat, on); toast(`${FEATURES.find(f => f.id === ds.feat).name} ${on ? 'on' : 'off'}`, []); return render(); }
 
   // Inside cards
+  if (ds.offset === 'pick') { const i = $('#tc-pick'); if (i) openPicker(i); return; }
   if (ds.offset != null) {
     if (S.sheet.showNote) S.sheet.note = readNote();
     sheetDef(S.sheet.kind)?.keep?.();
@@ -630,6 +636,12 @@ document.addEventListener('click', ev => {
 // Typing and changed fields inside feature cards.
 document.addEventListener('input', ev => { for (const f of FEATURES) if (f.input?.(ev)) return; });
 document.addEventListener('change', ev => {
+  if (ev.target.id === 'tc-pick' && S.sheet && ev.target.value) {
+    if (S.sheet.showNote) S.sheet.note = readNote();
+    sheetDef(S.sheet.kind)?.keep?.();
+    S.sheet.startOffset = 'custom'; S.sheet.customTime = pickedTime(ev.target.value);
+    return drawSheet();
+  }
   if (ev.target.id === 'askdoc' && S.sheet) { if (S.sheet.kind === 'edit') S.sheet.draft.askDoc = ev.target.checked; else S.sheet.askDoc = ev.target.checked; return; }
   for (const f of FEATURES) f.change?.(ev);
 });
@@ -647,6 +659,7 @@ async function loadOlder() {
 // Tabs: Today is the bottom of the back stack. Going from Today to another tab adds one step (so
 // Android back returns to Today); moving between the other tabs replaces it.
 function goTab(id) {
+  S.stack = [];
   if (id === S.view) { window.scrollTo(0, 0); return; }
   if (id === 'home') return history.back();
   if (S.view === 'home') history.pushState({ view: id }, ''); else history.replaceState({ view: id }, '');
@@ -658,7 +671,7 @@ window.addEventListener('popstate', () => {
   if (S.ignorePop) { S.ignorePop = false; return; }
   if (S.sheet) return closeSheet(true);
   if (S.view === 'feature') { S.view = 'settings'; return render(); } // a feature's page goes back to Settings
-  if (!isTab(S.view)) { S.view = S.backTo || S.tab; S.backTo = null; window.scrollTo(0, 0); return render(); } // backTo: a page opened from another page
+  if (!isTab(S.view)) { S.view = S.stack?.pop() || S.tab; window.scrollTo(0, 0); return render(); } // S.stack: the pages this one was opened from (Reports → Daily rhythm → Activity)
   if (S.view !== 'home') { S.view = S.tab = 'home'; render(); }
 });
 
