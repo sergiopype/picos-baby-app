@@ -14,7 +14,7 @@ for (const [n, p] of [['A', A], ['B', B]]) p.on('pageerror', e => { console.log(
 const until = async (fn, ms = 8000) => { const t = Date.now(); while (Date.now() - t < ms) { if (await fn()) return true; await sleep(200); } return false; };
 const visible = (p, sel) => p.locator(sel).count().then(n => n > 0);
 const text = async (p, sel) => ((await p.locator(sel).first().textContent()) || '').replace(/\s+/g, ' ').trim();
-const toHome = async p => { if (await p.isVisible('.topbar [data-nav="home"]')) { await p.click('.topbar [data-nav="home"]'); await p.locator('.tabbar').waitFor(); } if (!(await p.isVisible('.now'))) await p.click('[data-tab="home"]'); await p.locator('.now').waitFor(); };
+const toHome = async p => { for (let i = 0; i < 4 && !(await p.isVisible('.tabbar')) && await p.isVisible('.topbar [data-nav="home"]'); i++) { await p.click('.topbar [data-nav="home"]'); await new Promise(r => setTimeout(r, 250)); } await p.locator('.tabbar').waitFor(); if (!(await p.isVisible('.now'))) await p.click('[data-tab="home"]'); await p.locator('.now').waitFor(); };
 const toHealth = async p => { await toHome(p); await p.click('[data-tab="health"]'); await p.locator('.tab.on[data-tab="health"]').waitFor(); };
 const toSettings = async p => { await toHome(p); await p.click('[data-tab="more"]'); await p.click('[data-nav="settings"]'); };
 const hideToast = async p => { await p.evaluate(() => document.querySelector('#toast')?.setAttribute('hidden', '')); await sleep(300); };
@@ -84,12 +84,12 @@ await A.click('#toast [data-toast="0"]');
 check(await until(async () => (await A.locator('.rec-row').count()) === 2), 'Undo brings it back');
 
 // Reports: the rows, the filter, and the Milestone report.
-await toHome(A); await A.click('[data-tab="reports"]'); await A.locator('.reports-screen').waitFor();
+await toHome(A); await A.click('[data-tab="more"]'); await A.click('[data-nav="reports"]'); await A.locator('.reports-screen').waitFor();
 check(await until(async () => (await text(A, '.reports-screen .li:has-text("Milestone report") small')).startsWith('2 milestones')), `Reports: "Milestone report · ${await text(A, '.reports-screen .li:has-text("Milestone report") small')}"`);
-await A.click('[data-nav="activity"]'); await A.locator('.activity-screen').waitFor();
+await A.goBack(); await A.click('.actbtn[data-nav="activity"]'); await A.locator('.activity-screen').waitFor();
 check(await until(async () => visible(A, '.row:has-text("First smile")')), 'Activity detail shows the milestone');
 await A.click('[data-act="filters"]'); check(await visible(A, '[data-ftype="milestone"]'), 'Filter has a ⭐ Milestones chip'); await A.click('[data-act="filters"]');
-await A.goBack(); await A.locator('.reports-screen').waitFor();
+await A.goBack(); await A.locator('.actbtn').waitFor(); await A.click('[data-nav="reports"]'); await A.locator('.reports-screen').waitFor();
 await A.click('[data-nav="milereport"]');
 check(await A.isVisible('h2:has-text("Test baby\'s milestones")'), 'Milestone report: "<name>\'s milestones"');
 const tl = await A.locator('.mile-timeline li b').allTextContents();
@@ -101,7 +101,7 @@ await A.screenshot({ path: shots + '/milestones-report.png' });
 // Switch off: no row, no report.
 await toSettings(A); await A.click('[data-feat="milestones"]'); await toHealth(A);
 check(!(await visible(A, '.li:has-text("Milestones")')), 'Switched off: no Milestones row');
-await A.click('[data-tab="reports"]');
+await A.click('[data-tab="more"]'); await A.click('[data-nav="reports"]');
 check(!(await visible(A, '[data-nav="milereport"]')), 'Switched off: no Milestone report');
 
 console.log(fails ? `\n${fails} FAILED` : '\nALL MILESTONE TESTS PASSED');

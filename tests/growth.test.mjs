@@ -14,7 +14,7 @@ for (const [n, p] of [['A', A], ['B', B]]) p.on('pageerror', e => { console.log(
 const until = async (fn, ms = 8000) => { const t = Date.now(); while (Date.now() - t < ms) { if (await fn()) return true; await sleep(200); } return false; };
 const visible = (p, sel) => p.locator(sel).count().then(n => n > 0);
 const text = (p, sel) => p.textContent(sel).catch(() => '');
-const toHome = async p => { if (await p.isVisible('.topbar [data-nav="home"]')) { await p.click('.topbar [data-nav="home"]'); await p.locator('.tabbar').waitFor(); } if (!(await p.isVisible('.now'))) await p.click('[data-tab="home"]'); await p.locator('.now').waitFor(); };
+const toHome = async p => { for (let i = 0; i < 4 && !(await p.isVisible('.tabbar')) && await p.isVisible('.topbar [data-nav="home"]'); i++) { await p.click('.topbar [data-nav="home"]'); await new Promise(r => setTimeout(r, 250)); } await p.locator('.tabbar').waitFor(); if (!(await p.isVisible('.now'))) await p.click('[data-tab="home"]'); await p.locator('.now').waitFor(); };
 // Growth lives on the Health tab.
 const toHealth = async p => { await toHome(p); await p.click('[data-tab="health"]'); await p.locator('.tab.on[data-tab="health"]').waitFor(); };
 const day = n => { const d = new Date(Date.now() - n * 86400e3); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
@@ -80,7 +80,7 @@ check(await until(async () => (await A.locator('.gr-row').first().textContent())
 await toHome(A);
 
 // Activity: today's measurement (the 7-day default) with a 📏 chip.
-await A.click('[data-tab="reports"]'); await A.click('[data-nav="activity"]'); await A.locator('.activity-screen').waitFor();
+await A.click('[data-tab="more"]'); await A.click('[data-nav="activity"]'); await A.locator('.activity-screen').waitFor();
 check((await A.locator('.row .ic').allTextContents()).filter(x => x === '📏').length === 1, 'Activity shows the measurement from this week');
 await A.click('[data-act="filters"]');
 check(await visible(A, '[data-ftype="growth"]'), 'Activity filter has a 📏 Growth chip');

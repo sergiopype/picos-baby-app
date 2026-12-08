@@ -14,7 +14,7 @@ A.on('pageerror', e => { console.log('pageerror', e.message); fails++; });
 const until = async (fn, ms = 8000) => { const t = Date.now(); while (Date.now() - t < ms) { if (await fn()) return true; await sleep(200); } return false; };
 const visible = (p, sel) => p.locator(sel).count().then(n => n > 0);
 const text = async (p, sel) => ((await p.locator(sel).first().textContent()) || '').replace(/\s+/g, ' ').trim();
-const toSettings = async p => { await p.click('[data-tab="more"]'); await p.click('[data-nav="settings"]'); };
+const toSettings = async p => { for (let i = 0; i < 4 && !(await p.isVisible('.tabbar')); i++) { await p.goBack(); await new Promise(r => setTimeout(r, 250)); } await p.click('[data-tab="more"]'); await p.click('[data-nav="settings"]'); };
 
 // The numbers, checked in the real browser with a made-up week.
 await A.goto(URL0);
@@ -57,10 +57,10 @@ check(seeded > 100, `Seeded a week of records (${seeded})`);
 check(await until(() => A.evaluate(async n => (await import('./js/core.js')).all().length >= n, seeded), 60000), 'All of them are on the phone');
 
 // Reports: the card on top, the list under it.
-await A.click('[data-tab="reports"]'); await A.locator('.reports-screen').waitFor();
+await A.click('[data-tab="more"]'); await A.click('[data-nav="reports"]'); await A.locator('.reports-screen').waitFor();
 check(await until(async () => (await A.locator('.panel.stats .st-bar').count()) === 7), 'Reports opens with the Last 7 days card: 7 bars');
 const rowsTxt = await A.locator('.reports-screen .list .li b').allTextContents();
-check(rowsTxt[0] === 'Activity detail' && await A.evaluate(() => document.querySelector('.panel.stats').getBoundingClientRect().bottom <= document.querySelector('.reports-screen .list').getBoundingClientRect().top), `Under the card: the report rows (${rowsTxt})`);
+check(rowsTxt[0] === 'Daily rhythm' && await A.evaluate(() => document.querySelector('.panel.stats').getBoundingClientRect().bottom <= document.querySelector('.reports-screen .list').getBoundingClientRect().top), `Under the card: the report rows (${rowsTxt})`);
 check((await text(A, '.st-bar.today .st-d')) === 'Today' && await A.locator('.st-bar:last-child.today').count() === 1, 'The last bar is today (drawn lighter)');
 check((await text(A, '.st-unit')) === 'feeds per day', 'Opens on feeds per day');
 await until(async () => !(await A.locator('.st-avg b').allTextContents()).includes('–'));
@@ -94,7 +94,7 @@ check(await A.isVisible('.reports-screen'), 'Back returns to Reports');
 await toSettings(A);
 check(await A.isVisible('[data-feat="stats"][aria-checked="true"]') && await A.isVisible('.panel.features :text("Reports")'), 'Stats & Trends is in Settings under Reports, switched on');
 await A.click('[data-feat="diaper"]');
-await A.goBack(); await A.click('[data-tab="reports"]'); await A.locator('.reports-screen').waitFor();
+await A.goBack(); await A.click('[data-tab="more"]'); await A.click('[data-nav="reports"]'); await A.locator('.reports-screen').waitFor();
 check(!(await visible(A, '[data-smetric="wet"]')) && await A.locator('.st-avg').count() === 2, 'Diaper off: only Feeds and Sleep');
 await toSettings(A); await A.click('[data-feat="diaper"]');
 
@@ -103,8 +103,8 @@ await A.click('[data-featpage="stats"]');
 check(await A.isVisible('h1:has-text("Stats & Trends")') && await A.isVisible('text=More settings for this feature are coming'), 'Tapping "Stats & Trends" opens its page');
 await A.click('.feat-row.solo [data-feat="stats"]');
 await A.goBack(); await sleep(300); await A.goBack(); await sleep(300);
-await A.click('[data-tab="reports"]'); await A.locator('.reports-screen').waitFor();
-check(await until(async () => !(await visible(A, '.panel.stats')) && await visible(A, '.reports-screen [data-nav="activity"]')), 'Switched off: no card, Activity detail is still there');
+await A.click('[data-tab="more"]'); await A.click('[data-nav="reports"]'); await A.locator('.reports-screen').waitFor();
+check(await until(async () => !(await visible(A, '.panel.stats')) && await visible(A, '.reports-screen [data-nav="rhythm"]')), 'Switched off: no card, the report rows are still there');
 
 console.log(fails ? `\n${fails} FAILED` : '\nALL STATS TESTS PASSED');
 await browser.close();

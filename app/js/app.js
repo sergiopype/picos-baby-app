@@ -560,7 +560,7 @@ document.addEventListener('contextmenu', ev => { if (ev.target.closest('.activit
 // data-act="name" goes to the feature with that action, other data-* go to each feature's tap().
 document.addEventListener('click', ev => {
   const ho = ev.target.closest('.now.handoff');
-  if (ho && !ev.target.closest('[data-edit], [data-act], [data-nav]')) { S.sel = null; S.backTo = null; history.pushState({ view: 'last24' }, ''); S.view = 'last24'; S.af = afDefaults(); window.scrollTo(0, 0); return render(); }
+  if (ho && !ev.target.closest('[data-edit], [data-act], [data-nav]')) { S.sel = null; S.stack = []; history.pushState({ view: 'last24' }, ''); S.view = 'last24'; S.af = afDefaults(); window.scrollTo(0, 0); return render(); }
   const t = ev.target.closest('button, [data-edit]');
   if (!t) return;
   const ds = t.dataset;
@@ -576,7 +576,7 @@ document.addEventListener('click', ev => {
   if (ds.fwhen) { S.af.when = ds.fwhen; return render(); }
   if (ds.fwho) { S.af.who = ds.fwho; return render(); }
   if (ds.forder) { S.af.order = ds.forder; return render(); }
-  if (ds.nav) { if (ds.nav !== 'home') S.backTo = null; if (ds.nav !== 'home') history.pushState({ view: ds.nav }, ''); else if (S.view !== 'home') return history.back(); S.view = ds.nav; window.scrollTo(0, 0); return render(); }
+  if (ds.nav) { if (ds.nav !== 'home') S.stack = isTab(S.view) ? [] : [...(S.stack || []), S.view]; if (ds.nav !== 'home') history.pushState({ view: ds.nav }, ''); else if (S.view !== 'home') return history.back(); S.view = ds.nav; window.scrollTo(0, 0); return render(); }
   if (ds.edit && S.sel) {
     if (pressFired) { pressFired = false; return; }
     S.sel.has(ds.edit) ? S.sel.delete(ds.edit) : S.sel.add(ds.edit); S.sel.confirm = false; return render();
@@ -659,6 +659,7 @@ async function loadOlder() {
 // Tabs: Today is the bottom of the back stack. Going from Today to another tab adds one step (so
 // Android back returns to Today); moving between the other tabs replaces it.
 function goTab(id) {
+  S.stack = [];
   if (id === S.view) { window.scrollTo(0, 0); return; }
   if (id === 'home') return history.back();
   if (S.view === 'home') history.pushState({ view: id }, ''); else history.replaceState({ view: id }, '');
@@ -670,7 +671,7 @@ window.addEventListener('popstate', () => {
   if (S.ignorePop) { S.ignorePop = false; return; }
   if (S.sheet) return closeSheet(true);
   if (S.view === 'feature') { S.view = 'settings'; return render(); } // a feature's page goes back to Settings
-  if (!isTab(S.view)) { S.view = S.backTo || S.tab; S.backTo = null; window.scrollTo(0, 0); return render(); } // backTo: a page opened from another page
+  if (!isTab(S.view)) { S.view = S.stack?.pop() || S.tab; window.scrollTo(0, 0); return render(); } // S.stack: the pages this one was opened from (Reports → Daily rhythm → Activity)
   if (S.view !== 'home') { S.view = S.tab = 'home'; render(); }
 });
 

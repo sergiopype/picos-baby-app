@@ -12,7 +12,7 @@ const A = await (await browser.newContext(phone)).newPage(), B = await (await br
 for (const [n, p] of [['A', A], ['B', B]]) p.on('pageerror', e => { console.log(n, 'pageerror', e.message); fails++; });
 const until = async (fn, ms = 8000) => { const t = Date.now(); while (Date.now() - t < ms) { if (await fn()) return true; await sleep(200); } return false; };
 const toSettings = async p => { await p.click('[data-tab="more"]'); await p.click('[data-tab="more"]'); await p.click('[data-nav="settings"]'); };
-const toHome = async p => { if (await p.isVisible('.topbar [data-nav="home"]')) { await p.click('.topbar [data-nav="home"]'); await p.locator('.tabbar').waitFor(); } if (!(await p.isVisible('.now'))) await p.click('[data-tab="home"]'); await p.locator('.now').waitFor(); };
+const toHome = async p => { for (let i = 0; i < 4 && !(await p.isVisible('.tabbar')) && await p.isVisible('.topbar [data-nav="home"]'); i++) { await p.click('.topbar [data-nav="home"]'); await new Promise(r => setTimeout(r, 250)); } await p.locator('.tabbar').waitFor(); if (!(await p.isVisible('.now'))) await p.click('[data-tab="home"]'); await p.locator('.now').waitFor(); };
 // Pages like Contacts are rows on the More tab.
 const onMore = async (p, sel) => { await p.click('[data-tab="more"]'); await p.locator('.tab.on[data-tab="more"]').waitFor(); const v = await p.locator(sel).count() > 0; await p.click('[data-tab="home"]'); await p.locator('.now').waitFor(); return v; };
 const flip = async (p, id) => { await toSettings(p); await p.click(`[data-feat="${id}"]`); await toHome(p); };
@@ -48,7 +48,7 @@ const btns = await A.locator('.bar .act').evaluateAll(els => els.map(e => { cons
 const barW = await A.locator('.bar-inner').evaluate(e => e.getBoundingClientRect().width);
 check(btns.length === 3 && btns.every(b => b[0] === btns[0][0]) && btns.every(b => b[1] > barW / 3 - 12), `Three buttons left: one row, each a third of the width (${JSON.stringify(btns)})`);
 await A.screenshot({ path: shots + '/v2-home-diaper-off.png' });
-await A.click('[data-tab="reports"]'); await A.click('[data-nav="activity"]'); await A.locator('.activity-screen').waitFor();
+await A.click('[data-tab="more"]'); await A.click('[data-nav="activity"]'); await A.locator('.activity-screen').waitFor();
 check(!(await A.locator('.row .ic').allTextContents()).includes('🧷'), 'Diaper off: its records are hidden in Activity');
 await A.click('[data-act="filters"]');
 check(!(await visible(A, '[data-ftype="diaper"]')), 'Diaper off: no Diaper chip in the Activity filter');
@@ -58,7 +58,7 @@ await toHome(A);
 await flip(A, 'diaper');
 check(await visible(A, '.tile.diaper') && (await A.textContent('.tile.diaper')).includes('Wet'), 'Diaper on again: tile shows the earlier wet diaper');
 check(await until(() => visible(B, '.tile.diaper')), 'Diaper on again: back on B too');
-await A.click('[data-tab="reports"]'); await A.click('[data-nav="activity"]'); await A.locator('.activity-screen').waitFor();
+await A.click('[data-tab="more"]'); await A.click('[data-nav="activity"]'); await A.locator('.activity-screen').waitFor();
 check((await A.locator('.row .ic').allTextContents()).includes('🧷'), 'Diaper on again: its record is back in Activity');
 await toHome(A);
 

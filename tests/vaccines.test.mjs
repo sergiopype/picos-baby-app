@@ -15,7 +15,7 @@ const until = async (fn, ms = 8000) => { const t = Date.now(); while (Date.now()
 const visible = (p, sel) => p.locator(sel).count().then(n => n > 0);
 const text = async (p, sel) => ((await p.locator(sel).first().textContent()) || '').replace(/\s+/g, ' ').trim();
 const hideToast = p => p.evaluate(() => document.querySelector('#toast')?.setAttribute('hidden', ''));
-const toHome = async p => { if (await p.isVisible('.topbar [data-nav="home"]')) { await p.click('.topbar [data-nav="home"]'); await p.locator('.tabbar').waitFor(); } if (!(await p.isVisible('.now'))) await p.click('[data-tab="home"]'); await p.locator('.now').waitFor(); };
+const toHome = async p => { for (let i = 0; i < 4 && !(await p.isVisible('.tabbar')) && await p.isVisible('.topbar [data-nav="home"]'); i++) { await p.click('.topbar [data-nav="home"]'); await new Promise(r => setTimeout(r, 250)); } await p.locator('.tabbar').waitFor(); if (!(await p.isVisible('.now'))) await p.click('[data-tab="home"]'); await p.locator('.now').waitFor(); };
 const toVaccines = async p => { await toHome(p); await p.click('[data-tab="health"]'); await p.click('.vacline'); await p.locator('h1:has-text("Vaccines")').waitFor(); };
 const toSettings = async p => { await toHome(p); await p.click('[data-tab="more"]'); await p.click('[data-nav="settings"]'); };
 
@@ -125,7 +125,7 @@ await A.click('#toast [data-toast="0"]');
 check(await until(async () => (await A.locator('.vac-row').count()) === 5), 'Undo brings it back');
 
 // Reports: the dose given, with its own chip.
-await toHome(A); await A.click('[data-tab="reports"]'); await A.click('[data-nav="activity"]'); await A.locator('.activity-screen').waitFor();
+await toHome(A); await A.click('[data-tab="more"]'); await A.click('[data-nav="activity"]'); await A.locator('.activity-screen').waitFor();
 check(await until(async () => (await A.locator('.row:has-text("BCG (tuberculosis) given")').count()) === 1), 'Reports shows "BCG (tuberculosis) given"');
 await A.click('[data-act="filters"]');
 check(await visible(A, '[data-ftype="vaccine"]'), 'Reports filter has a 💉 Vaccines chip');

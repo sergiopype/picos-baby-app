@@ -39,7 +39,7 @@ check(tb && t2.y + t2.height <= tb.y + 1 && tb.y - (t2.y + t2.height) <= 16, 'He
 await toHome();
 await A.context().setOffline(true);
 await A.click('[data-act="diaper"]'); await A.click('[data-diaper="dirty"]');
-await A.click('[data-tab="reports"]'); await A.click('[data-nav="activity"]'); await sleep(300);
+await A.click('[data-tab="more"]'); await A.click('[data-nav="activity"]'); await sleep(300);
 check(await until(() => visible('.waiting-mark:has-text("🔄")')), 'Offline record shows 🔄');
 check(!(await A.locator('.what').filter({ hasText: '⏳' }).count()), 'No ⏳ on records');
 await A.context().setOffline(false);
@@ -49,7 +49,7 @@ check(await until(async () => !(await visible('.waiting-mark'))), '🔄 goes awa
 await toHome();
 check(await visible('[data-tab="milestones"]'), 'Milestones tab in the tab bar');
 const labels = await A.locator('.tabbar .tab').evaluateAll(b => b.map(x => x.dataset.tab));
-check(JSON.stringify(labels) === JSON.stringify(['home', 'health', 'milestones', 'reports', 'more']), `Tab order (${labels})`);
+check(JSON.stringify(labels) === JSON.stringify(['home', 'health', 'milestones', 'stock', 'more']), `Tab order (${labels})`);
 await A.click('[data-tab="milestones"]'); await sleep(200);
 check(await visible('.tabbar .tab.on[data-tab="milestones"]') && !(await visible('.topbar [data-nav="home"]')), 'Milestones tab opens as a tab (no back button)');
 await A.click('[data-tab="health"]'); await sleep(200);

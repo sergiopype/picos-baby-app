@@ -14,7 +14,7 @@ A.on('pageerror', e => { console.log('pageerror', e.message); fails++; });
 const until = async (fn, ms = 8000) => { const t = Date.now(); while (Date.now() - t < ms) { if (await fn()) return true; await sleep(200); } return false; };
 const visible = (p, sel) => p.locator(sel).count().then(n => n > 0);
 const text = async (p, sel) => ((await p.locator(sel).first().textContent()) || '').replace(/\s+/g, ' ').trim();
-const toHome = async p => { if (await p.isVisible('.topbar [data-nav="home"]')) { await p.click('.topbar [data-nav="home"]'); await p.locator('.tabbar').waitFor(); } if (!(await p.isVisible('.now'))) await p.click('[data-tab="home"]'); await p.locator('.now').waitFor(); };
+const toHome = async p => { for (let i = 0; i < 4 && !(await p.isVisible('.tabbar')) && await p.isVisible('.topbar [data-nav="home"]'); i++) { await p.click('.topbar [data-nav="home"]'); await new Promise(r => setTimeout(r, 250)); } await p.locator('.tabbar').waitFor(); if (!(await p.isVisible('.now'))) await p.click('[data-tab="home"]'); await p.locator('.now').waitFor(); };
 const toSettings = async p => { await toHome(p); await p.click('[data-tab="more"]'); await p.click('[data-nav="settings"]'); };
 const sec = title => text(A, `.ped-sec:has(h3:has-text("${title}"))`);
 
@@ -56,9 +56,9 @@ check(seeded > 200, `Seeded 12 days of records (${seeded})`);
 await sleep(1500);
 
 // Reports: the rows in the mockup's order (Night shifts, added later, last).
-await A.click('[data-tab="reports"]'); await A.locator('.reports-screen').waitFor();
+await A.click('[data-tab="more"]'); await A.click('[data-nav="reports"]'); await A.locator('.reports-screen').waitFor();
 const rows = await A.locator('.reports-screen .list .li b').allTextContents();
-check(JSON.stringify(rows) === '["Activity detail","Daily rhythm","Pediatrician report","Milestone report","Night shifts"]', `Reports rows in the mockup's order (${rows})`);
+check(JSON.stringify(rows) === '["Daily rhythm","Pediatrician report","Milestone report","Night shifts"]', `Reports rows in the mockup's order (${rows})`);
 await A.click('[data-nav="pedreport"]');
 check(await until(async () => (await text(A, '.ped-doc h2')) === 'Test baby · Pediatrician report'), 'Title: "<name> · Pediatrician report"');
 check((await text(A, '.ped-doc > p')).includes('7 weeks old'), `Born … · 7 weeks old (${await text(A, '.ped-doc > p')})`);
@@ -95,12 +95,12 @@ await A.click('[data-pedperiod="7"]');
 
 // Switch features off: their sections go. Then the report itself.
 await toSettings(A); await A.click('[data-feat="allergies"]'); await A.click('[data-feat="illness"]');
-await toHome(A); await A.click('[data-tab="reports"]'); await A.click('[data-nav="pedreport"]');
+await toHome(A); await A.click('[data-tab="more"]'); await A.click('[data-nav="reports"]'); await A.click('[data-nav="pedreport"]');
 const order2 = await A.locator('.ped-sec h3').allTextContents();
 check(!order2.some(t => t.includes('Allergies') || t.includes('Illness')) && order2.length === 6, `Allergies and Illness off: their sections go (${order2.length} left)`);
 await toSettings(A); await A.click('[data-feat="pedreport"]');
 check(await A.isVisible('.panel.features :text("Reports")') && (await A.locator('[data-feat="pedreport"][aria-checked="false"]').count()) === 1, 'Pediatrician report is in Settings under Reports, now off');
-await toHome(A); await A.click('[data-tab="reports"]');
+await toHome(A); await A.click('[data-tab="more"]'); await A.click('[data-nav="reports"]');
 check(await until(async () => !(await visible(A, '[data-nav="pedreport"]'))), 'Switched off: no Pediatrician report row');
 
 console.log(fails ? `\n${fails} FAILED` : '\nALL PEDIATRICIAN REPORT TESTS PASSED');

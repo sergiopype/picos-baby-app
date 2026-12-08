@@ -31,7 +31,7 @@ check(await A.evaluate(() => typeof navigator.storage?.persisted === 'function')
 await sleep(1500);
 
 const wet = p => p.evaluate(() => [...document.querySelectorAll('.activity-screen .row .what')].filter(e => /^Wet/.test(e.textContent)).length);
-const toAct = async p => { await p.click('[data-tab="reports"]'); await p.click('[data-nav="activity"]'); await p.locator('.activity-screen').waitFor(); };
+const toAct = async p => { await p.click('[data-tab="more"]'); await p.click('[data-nav="activity"]'); await p.locator('.activity-screen').waitFor(); };
 await toAct(B);
 
 // 3 AM, no WiFi. The app was closed earlier; it's opened again from scratch.
@@ -52,7 +52,7 @@ await A.click('[data-act="close"]').catch(() => {});
 check(await has(A, '2 waiting to sync', 2000), 'A offline: sleep started, "2 waiting to sync"');
 
 // Reports pages that look further back must not hang or loop while offline.
-await A.click('[data-tab="reports"]'); await A.click('[data-nav="rhythm"]'); await A.click('[data-rhn="30"]');
+await A.click('[data-tab="more"]'); await A.click('[data-nav="reports"]'); await A.click('[data-nav="rhythm"]'); await A.click('[data-rhn="30"]');
 let reqs = 0; const count = () => reqs++; A.on('request', count);
 await sleep(4000); A.off('request', count);
 check(await A.isVisible('.rh-row'), 'A offline: Daily rhythm, Last 30 days still shows the days it has');
