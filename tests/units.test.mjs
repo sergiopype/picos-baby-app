@@ -131,7 +131,7 @@ await A.evaluate(async () => { const db = await import('./js/db.js'); const now 
   await bag('mr1', { code: 'L-101', place: 'room', ml: 60, left: 60, pumpedAt: now - 30 * 60e3 });
   await bag('mx1', { code: 'L-102', place: 'fridge', ml: 70, left: 70, pumpedAt: now - 4.5 * D }); });
 await sleep(800);
-await A.click('[data-nav="stock"]'); await sleep(400);
+await A.click('[data-tab="stock"]'); await sleep(400);
 check(await visible('.milkrow:has-text("L-102") :text("Expired · check before using")'), 'Expired bag says "Expired · check before using"');
 await A.click('[data-milk="mr1"]'); await sleep(300);
 await A.check('#sheet [data-hot="mr1"]'); await sleep(400);

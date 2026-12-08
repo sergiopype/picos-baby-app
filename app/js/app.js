@@ -148,8 +148,7 @@ function renderHome(app) {
   const cards = collect('card', ctx), care = collect('care', ctx), soon = collect('soon', ctx);
   app.innerHTML = `<div class="screen tab-screen">
     <div class="topbar"><div class="grow"><h1>${esc(S.baby?.name || 'Baby')}</h1>
-      <div class="sub">${syncBadge()}${S.baby?.birth ? `<span>· ${esc(babyAge(S.baby.birth))}</span>` : ''}</div></div>
-      <button class="iconbtn" data-nav="activity" aria-label="Activity detail">📋</button></div>
+      <div class="sub">${syncBadge()}${S.baby?.birth ? `<span>· ${esc(babyAge(S.baby.birth))}</span>` : ''}</div></div></div>
     <div class="section-label">Handoff <span class="sl-hint">tap for the last 24 h ›</span></div>
     <div class="now handoff" role="button" tabindex="0" aria-label="Open the last 24 hours">${collect('tile', ctx)}${today}</div>
     ${care ? `<div class="section-label">Baby care <span class="sl-hint">tap to log</span></div><div class="weekly">${care}</div>` : ''}
