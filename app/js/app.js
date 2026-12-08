@@ -242,7 +242,7 @@ function recordRows(list) {
 // Tapping a record opens it to check or fix.
 function renderLast24(app) {
   const now = Date.now(), from = now - L.DAY, everything = shownRecords(all());
-  const list = everything.filter(e => e.start >= from || (e.end == null && ['feed', 'sleep', 'tummy', 'pump'].includes(e.type))) // plus anything still running.sort((a, b) => b.start - a.start);
+  const list = everything.filter(e => (e.start >= from && e.start <= now) || (e.end == null && e.start <= now && ['feed', 'sleep', 'tummy', 'pump'].includes(e.type))) // plus anything still running.sort((a, b) => b.start - a.start);
   const t = L.dayTotals(everything, from, now + 1, now);
   const sq = (n, label, sub = '') => `<div class="sq"><b>${n}</b><span>${label}</span>${sub ? `<small>${sub}</small>` : ''}</div>`;
   const sleeps = everything.filter(e => e.type === 'sleep' && (e.end ?? now) > from);

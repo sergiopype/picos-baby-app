@@ -32,7 +32,12 @@ const thawing = { ...bag('thaw', at(8, 0, -1), 'thawed'), thawedAt: now - 3 * 36
 const ready = { ...bag('thawready', at(8, 0, -1), 'thawed'), thawedAt: now - 13 * 3600e3 };
 const early = { ...thawing, id: 'early', readyAt: now - 60e3, usedEarly: true };
 check(L.isDefrosting(thawing, now) && !L.isDefrosting(ready, now) && !L.isDefrosting(early, now), 'Defrosted bag is not ready until 12 h, unless Use now was pressed');
-check(L.readyAt(thawing) === thawing.thawedAt + 12 * 3600e3 && L.milkExpiry(thawing) === thawing.thawedAt + 24 * 3600e3, 'Ready 12 h after Defrost, use-by still 24 h after Defrost');
+check(L.readyAt(thawing) === thawing.thawedAt + 12 * 3600e3 && L.milkExpiry(thawing) === thawing.thawedAt + 36 * 3600e3 && L.milkExpiry(early) === early.readyAt + 24 * 3600e3, 'Ready 12 h after Defrost; use-by is 24 h from fully thawed (or from Use now)');
+// Milk expiry by place (Dec 8): hot room 1 h, room 4 h, room → fridge keeps counting from pumping.
+const roomBag = bag('room1', now - 30 * 60e3, 'room');
+check(L.milkExpiry(roomBag) === roomBag.pumpedAt + 4 * 3600e3 && L.milkExpiry({ ...roomBag, hot: true }) === roomBag.pumpedAt + 3600e3, 'Room 4 h; ticked hot room or outside 1 h');
+check(L.milkExpiry({ ...roomBag, place: 'fridge' }) === roomBag.pumpedAt + 4 * 24 * 3600e3, 'Moved to the fridge: 4 days from pumping');
+check(!L.autoPick([{ ...bag('old', now - 5 * 24 * 3600e3, 'fridge'), left: 60 }], 60, now).length, 'Expired bags are never picked automatically');
 const bs = L.bottleStock([thawing, ready, bag('f', at(8, 0, -1))], now, now);
 check(bs.at(-1).p.id === 'thaw' && bs.at(-1).defrosting && !bs[0].defrosting, 'Bottle list shows defrosting bags after the ready ones');
 

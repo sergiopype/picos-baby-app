@@ -359,7 +359,7 @@ await A.click('.milkrow:has-text("L-001-C")');
 { const order = await A.evaluate(() => ['.mk-place', '.mk-pumped', '.mk-side', '.expiry', '#mk-left', '.notebtn', '[data-act="defrost"]', '[data-act="discard"]']
     .map(s => document.querySelector('#sheet ' + s)?.getBoundingClientRect().top ?? -1));
   check(order.every((y, i) => y > 0 && (i === 0 || y >= order[i - 1])), `Bag card order: place, pumped, side, expiry, milk left, + Add note, Defrost, Discard/Save (${order.map(Math.round).join(' ')})`); }
-check(await A.isVisible('.mk-place:has-text("🧊 Freezer (use within 6 months)")') && await A.isVisible('.expiry:has-text("Expiry:")'), 'Card shows 🧊 Freezer (use within 6 months) and Expiry:');
+check(await A.isVisible('.mk-place:has-text("🧊 Freezer (use within 6 months)")') && await A.isVisible('.expiry:has-text("Use by:")'), 'Card shows 🧊 Freezer (use within 6 months) and Use by:');
 await A.click('[data-act="mknote"]'); check(await A.isVisible('#mk-note'), '+ Add note opens the note box');
 await A.screenshot({ path: shots + '/14-bag-card.png' });
 await A.click('[data-act="defrost"]');
