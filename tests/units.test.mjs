@@ -14,7 +14,7 @@ const visible = sel => A.locator(sel).count().then(n => n > 0);
 const text = async sel => ((await A.locator(sel).first().textContent()) || '').replace(/\s+/g, ' ').trim();
 const box = sel => A.locator(sel).first().boundingBox();
 const toHome = async () => { await A.goto(URL0); await A.locator('.now').waitFor(); };
-const settings = async () => { await A.click('[data-tab="more"]'); await A.click('[data-nav="settings"]'); await sleep(200); };
+const settings = async (sub = 'general') => { await A.click('[data-tab="more"]'); await A.click('[data-nav="settings"]'); await A.click(`[data-nav="set-${sub}"]`); await sleep(200); };
 
 await A.goto(URL0);
 await A.fill('#su-name', 'Test baby'); await A.click('[data-setup="Sergio"]');
@@ -56,13 +56,13 @@ await A.click('[data-tab="health"]'); await sleep(200);
 check(!(await A.locator('#app').filter({ hasText: 'Milestones' }).locator('[data-nav="milestones"]').count()), 'Health has no Milestones line while it is a tab');
 
 // Settings → Tab bar: move it back into Health.
-await settings();
+await settings('layout');
 check(await visible('[data-miletab="tab"].on'), 'Settings: Tab bar → Own tab is picked');
 await A.click('[data-miletab="health"]'); await sleep(200);
 check(!(await visible('[data-tab="milestones"]')), 'Moved: no Milestones tab');
 await toHome(); await A.click('[data-tab="health"]'); await sleep(200);
 check(await visible('[data-nav="milestones"]'), 'Moved: Milestones is back on Health');
-await settings(); await A.click('[data-miletab="tab"]'); await sleep(200); await toHome();
+await settings('layout'); await A.click('[data-miletab="tab"]'); await sleep(200); await toHome();
 check(await visible('[data-tab="milestones"]'), 'Moved back to its own tab');
 
 // Units: Imperial.

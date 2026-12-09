@@ -31,8 +31,10 @@ check(unit.w1 === 4120 && unit.w2 === 4120 && unit.w3 === 4120 && unit.w4 === nu
 check(unit.c1 === 55.6 && Number.isNaN(unit.c2), 'Length keeps one decimal; 5 cm is refused');
 check(unit.d1 === '−40 g' && unit.d2 === '+1.5 cm' && unit.d3 === 'no change', 'Changes read "−40 g", "+1.5 cm", "no change"');
 
-await A.click('[data-tab="more"]'); await A.click('[data-nav="settings"]');
+await A.click('[data-tab="more"]'); await A.click('[data-nav="settings"]'); await A.click('[data-nav="set-family"]');
+if (!(await A.isVisible('#invite'))) { await A.click('.topbar [data-nav="home"]'); await A.click('[data-nav="set-family"]'); }
 const link = (await A.textContent('#invite')).trim();
+if (!(await A.isVisible('[data-feat]'))) { await A.click('.topbar [data-nav="home"]'); await A.click('[data-nav="set-features"]'); }
 check(await A.locator('[data-feat="growth"]').getAttribute('aria-checked') === 'true', 'Growth is in Settings → Features, switched on');
 await toHealth(A);
 await B.goto(link.replace('localhost:5173/', 'localhost:5173/?emu=1')); await B.click('[data-setup="Ana Rita"]');
@@ -93,7 +95,7 @@ await toHealth(A);
 check(await until(async () => (await text(A, '.growline')).includes('3.90 kg') && (await text(A, '.growline')).includes('First measurement')), 'After deleting the newest, Health shows the older one');
 
 // Switch off: card gone, V1 home layout.
-await A.click('[data-tab="more"]'); await A.click('[data-nav="settings"]'); await A.click('[data-feat="growth"]'); await toHome(A);
+await A.click('[data-tab="more"]'); await A.click('[data-nav="settings"]'); await A.click('[data-nav="set-features"]'); await A.click('[data-feat="growth"]'); await toHome(A);
 check(!(await visible(A, '.growline')) && await visible(A, '[data-tab="health"]'), 'Growth off: no Growth card (Health stays for Vaccines)');
 // Every Health feature off: the Health tab goes (nothing in it).
 await A.evaluate(async () => { const F = await import('./js/features.js'); for (const f of F.FEATURES) if (f.group === 'Health' && F.isOn(f.id) && f.health) F.setOn(f.id, false); });

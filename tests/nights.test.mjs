@@ -13,7 +13,7 @@ const A = await (await browser.newContext(phone)).newPage(), B = await (await br
 for (const [n, p] of [['A', A], ['B', B]]) p.on('pageerror', e => { console.log(n, 'pageerror', e.message); fails++; });
 const until = async (fn, ms = 8000) => { const t = Date.now(); while (Date.now() - t < ms) { if (await fn()) return true; await sleep(200); } return false; };
 const text = async (p, sel) => ((await p.locator(sel).first().textContent()) || '').replace(/\s+/g, ' ').trim();
-const toSettings = async p => { for (let i = 0; i < 4 && !(await p.isVisible('.tabbar')); i++) { await p.goBack(); await new Promise(r => setTimeout(r, 250)); } await p.click('[data-tab="more"]'); await p.click('[data-nav="settings"]'); };
+const toSettings = async p => { for (let i = 0; i < 8 && !(await p.isVisible('.tabbar')); i++) { await p.goBack(); await new Promise(r => setTimeout(r, 250)); } await p.click('[data-tab="more"]'); await p.click('[data-nav="settings"]'); await p.click('[data-nav="set-features"]'); };
 const toHome = async p => { while (!(await p.isVisible('.tabbar'))) { await p.goBack(); await sleep(200); } if (!(await p.isVisible('.now'))) await p.click('[data-tab="home"]'); await p.locator('.now').waitFor(); };
 
 // The maths.
@@ -57,7 +57,9 @@ await A.reload();
 await A.fill('#su-name', 'Test baby'); await A.click('[data-setup="Sergio"]');
 await A.locator('.now').waitFor();
 await toSettings(A);
+if (!(await A.isVisible('#invite'))) { await A.click('.topbar [data-nav="home"]'); await A.click('[data-nav="set-family"]'); }
 const link = (await A.textContent('#invite')).trim();
+if (!(await A.isVisible('[data-feat]'))) { await A.click('.topbar [data-nav="home"]'); await A.click('[data-nav="set-features"]'); }
 check(await A.locator('[data-feat="nights"][aria-checked="true"]').count() === 1, 'Night shifts is in Settings → Features, on by default');
 await B.goto(link.replace('localhost:5173/', 'localhost:5173/?emu=1')); await B.click('[data-setup="Ana Rita"]'); await B.locator('.now').waitFor();
 await toHome(A);

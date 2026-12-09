@@ -15,7 +15,7 @@ const until = async (fn, ms = 8000) => { const t = Date.now(); while (Date.now()
 const visible = (p, sel) => p.locator(sel).count().then(n => n > 0);
 const text = async (p, sel) => ((await p.locator(sel).first().textContent()) || '').replace(/\s+/g, ' ').trim();
 const toHome = async p => { for (let i = 0; i < 4 && !(await p.isVisible('.tabbar')) && await p.isVisible('.topbar [data-nav="home"]'); i++) { await p.click('.topbar [data-nav="home"]'); await new Promise(r => setTimeout(r, 250)); } await p.locator('.tabbar').waitFor(); if (!(await p.isVisible('.now'))) await p.click('[data-tab="home"]'); await p.locator('.now').waitFor(); };
-const toSettings = async p => { await p.click('[data-tab="more"]'); await p.click('[data-nav="settings"]'); };
+const toSettings = async p => { await p.click('[data-tab="more"]'); await p.click('[data-nav="settings"]'); await p.click('[data-nav="set-features"]'); };
 
 // The status words, checked in the real browser.
 await A.goto(URL0);
@@ -28,7 +28,9 @@ check(JSON.stringify(unit) === JSON.stringify(['not yet', 'today ✓', 'yesterda
 
 await A.fill('#su-name', 'Test baby'); await A.click('[data-setup="Sergio"]');
 await toSettings(A);
+if (!(await A.isVisible('#invite'))) { await A.click('.topbar [data-nav="home"]'); await A.click('[data-nav="set-family"]'); }
 const link = (await A.textContent('#invite')).trim();
+if (!(await A.isVisible('[data-feat]'))) { await A.click('.topbar [data-nav="home"]'); await A.click('[data-nav="set-features"]'); }
 check(['bath', 'massage', 'nails'].every(id => true) && await A.locator('[data-feat="bath"][aria-checked="true"]').count() === 1
   && await A.locator('[data-feat="massage"][aria-checked="true"]').count() === 1 && await A.locator('[data-feat="nails"][aria-checked="true"]').count() === 1,
   'Bath, Massage and Nails are in Settings → Features, switched on');

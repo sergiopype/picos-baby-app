@@ -73,7 +73,7 @@ await ctx.close();
 check(await look(p) === 'dark', 'Old "Light" setting becomes Auto (night look at 3 AM)');
 
 // The picker in Settings (per phone).
-await p.click('[data-tab="more"]'); await p.click('[data-nav="settings"]');
+await p.click('[data-tab="more"]'); await p.click('[data-nav="settings"]'); await p.click('[data-nav="set-appearance"]');
 const chips = await p.locator('[data-look]').allTextContents();
 check(JSON.stringify(chips) === JSON.stringify(['Auto', 'Match phone', 'Always light', 'Always night']), `Settings: four choices (${chips})`);
 check(await p.locator('[data-look="auto"].on').count() === 1, 'Auto is selected');

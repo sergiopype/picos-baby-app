@@ -11,7 +11,7 @@ const browser = await chromium.launch();
 const A = await (await browser.newContext(phone)).newPage(), B = await (await browser.newContext(phone)).newPage();
 for (const [n, p] of [['A', A], ['B', B]]) p.on('pageerror', e => { console.log(n, 'pageerror', e.message); fails++; });
 const until = async (fn, ms = 8000) => { const t = Date.now(); while (Date.now() - t < ms) { if (await fn()) return true; await sleep(200); } return false; };
-const toSettings = async p => { await p.click('[data-tab="more"]'); await p.click('[data-tab="more"]'); await p.click('[data-nav="settings"]'); };
+const toSettings = async p => { await p.click('[data-tab="more"]'); await p.click('[data-tab="more"]'); await p.click('[data-nav="settings"]'); await p.click('[data-nav="set-features"]'); };
 const toHome = async p => { for (let i = 0; i < 4 && !(await p.isVisible('.tabbar')) && await p.isVisible('.topbar [data-nav="home"]'); i++) { await p.click('.topbar [data-nav="home"]'); await new Promise(r => setTimeout(r, 250)); } await p.locator('.tabbar').waitFor(); if (!(await p.isVisible('.now'))) await p.click('[data-tab="home"]'); await p.locator('.now').waitFor(); };
 // Pages like Contacts are rows on the More tab.
 const onMore = async (p, sel) => { await p.click('[data-tab="more"]'); await p.locator('.tab.on[data-tab="more"]').waitFor(); const v = await p.locator(sel).count() > 0; await p.click('[data-tab="home"]'); await p.locator('.now').waitFor(); return v; };
@@ -21,7 +21,9 @@ const visible = (p, sel) => p.locator(sel).count().then(n => n > 0);
 // Setup: A makes the family, B joins with the invite link.
 await A.goto(URL0); await A.fill('#su-name', 'Test baby'); await A.click('[data-setup="Sergio"]');
 await toSettings(A);
+if (!(await A.isVisible('#invite'))) { await A.click('.topbar [data-nav="home"]'); await A.click('[data-nav="set-family"]'); }
 const link = (await A.textContent('#invite')).trim();
+if (!(await A.isVisible('[data-feat]'))) { await A.click('.topbar [data-nav="home"]'); await A.click('[data-nav="set-features"]'); }
 await B.goto(link.replace('localhost:5173/', 'localhost:5173/?emu=1')); await B.click('[data-setup="Ana Rita"]');
 await B.locator('.now').waitFor();
 
@@ -29,7 +31,9 @@ await B.locator('.now').waitFor();
 const rows = await A.locator('[data-feat]').evaluateAll(els => els.map(e => [e.dataset.feat, e.getAttribute('aria-checked')]));
 check(JSON.stringify(rows.map(r => r[0]).sort()) === JSON.stringify(['allergies', 'bath', 'bottle', 'breast', 'cabinet', 'contacts', 'cord', 'diaper', 'earnose', 'face', 'growth', 'illness', 'massage', 'milestones', 'milkstock', 'nails', 'nights', 'pedreport', 'play', 'pumping', 'rhythm', 'sleep', 'solid', 'stats', 'supplement', 'supplies', 'tummy', 'vaccines', 'visits']), `Features panel lists every feature (${rows.map(r => r[0]).join(', ')})`);
 check(rows.every(r => r[1] === (['solid', 'play'].includes(r[0]) ? 'false' : 'true')), 'All features start switched on, except Solid food (from about 6 months) and Play');
+await A.click('.topbar [data-nav="home"]'); await A.waitForTimeout(300);
 check(await A.isVisible('text=Picos Baby App V2'), 'Settings shows the app version V2');
+await A.click('[data-nav="set-features"]'); await A.waitForTimeout(300);
 for (let i = 0; i < 5; i++) { try { await A.locator('.panel.features').screenshot({ path: shots + '/v2-features-panel.png' }); break; } catch { await sleep(300); } } // the screen redraws when data arrives
 await toHome(A);
 

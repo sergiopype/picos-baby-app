@@ -60,15 +60,15 @@ check(!(await visible('.sup-list.got')), 'Clear the Got it list');
 
 // Settings switch hides it, items stay.
 await A.click('[data-nav="home"]'); await sleep(300);
-await A.click('[data-nav="settings"]'); await sleep(300);
+await A.click('[data-nav="settings"]'); await A.click('[data-nav="set-features"]'); await sleep(300);
 const sw = '.switch[data-feat="supplies"]';
 check(await visible(sw + '.on'), 'Settings has a Supplies list switch, on');
 if (SHOTS) { await A.locator(sw).scrollIntoViewIfNeeded(); await A.evaluate(() => { window.scrollBy(0, 200); document.querySelector('#toast').hidden = true; }); await shot('3-settings'); }
 await A.click(sw); await sleep(400);
-await A.goBack(); await sleep(300);
+for (let i = 0; i < 4 && !(await A.isVisible('.tabbar')); i++) { await A.goBack(); await sleep(300); }
 check(!(await visible('[data-nav="supplies"]')), 'Switched off: no row on More');
-await A.click('[data-nav="settings"]'); await sleep(300); await A.click(sw); await sleep(400);
-await A.goBack(); await sleep(300); await A.click('[data-nav="supplies"]'); await sleep(400);
+await A.click('[data-nav="settings"]'); await A.click('[data-nav="set-features"]'); await sleep(300); await A.click(sw); await sleep(400);
+for (let i = 0; i < 4 && !(await A.isVisible('.tabbar')); i++) { await A.goBack(); await sleep(300); } await A.click('[data-nav="supplies"]'); await sleep(400);
 check((await rows('.sup-list:not(.got) .m')).length === 3, 'Switched back on: items are still there');
 
 await browser.close();

@@ -108,7 +108,14 @@ const ctxNow = () => { const list = shownRecords(all()), now = Date.now(); retur
 // A tab only shows when something is in it (Health needs a switched-on health feature).
 const tabShown = id => id !== 'health' || !!collect('health', ctxNow());
 
-hooks.render = function renderApp() {
+hooks.render = function renderApp() { renderView(); addGear(); };
+// ⚙️ round gear at the top right of every tab and page (not Settings itself, not the setup screen).
+function addGear() {
+  if (!S.fid || !S.me || S.view === 'settings' || S.view === 'feature' || S.view.startsWith('set-')) return;
+  const top = document.querySelector('#app .topbar');
+  if (top && !top.querySelector('.gearbtn')) top.insertAdjacentHTML('beforeend', '<button class="gearbtn" data-nav="settings" aria-label="Settings">⚙️</button>');
+}
+function renderView() {
   const app = $('#app');
   document.documentElement.classList.remove('home-fixed');
   if (!S.fid || !S.me) return renderSetup(app);
@@ -119,6 +126,7 @@ hooks.render = function renderApp() {
   if (S.view === 'activity') return renderActivity(app);
   if (S.view === 'last24') return renderLast24(app);
   if (S.view === 'settings') return renderSettings(app);
+  if (S.view.startsWith('set-')) return renderSetPage(app, S.view.slice(4));
   if (S.view === 'feature') return renderFeaturePage(app);
   if (S.view === 'milestones' && mileTab()) return asTab(app, 'milestones');
   if (S.view === 'stock' && isOn('milkstock')) return asTab(app, 'stock');
@@ -185,11 +193,12 @@ function renderReports(app) {
 function renderMore(app) {
   const row = navRow;
   const pages = active().filter(f => f.nav).map(f => row(f.nav.view, f.nav.icon, f.nav.label, f.about || ''));
+  const later = (ic, t, d) => `<div class="li later"><span class="ic">${ic}</span><span class="m"><b>${t}</b><small>${d}</small></span><span class="soon-tag">Later</span></div>`;
   app.innerHTML = `<div class="screen tab-screen">
-    <div class="topbar"><div class="grow"><h1>More</h1><div class="sub">Records, reports, setup and people</div></div></div>
+    <div class="topbar"><div class="grow"><h1>More</h1><div class="sub">Extra features, records and reports</div></div></div>
     <button class="actbtn" data-nav="activity"><span class="ic">📋</span><span class="m"><b>Activity</b><small>All records · filter by type or person</small></span><span class="chev">›</span></button>
     <div class="list">${row('reports', '📊', 'Reports', 'Stats, daily rhythm, night shifts, pediatrician and milestone reports')}${pages.join('')}
-    ${row('settings', '⚙️', 'Settings', 'Features on or off, look, the other phone, backup')}</div>
+    ${later('🔔', 'Reminders', 'Feeds, supplements, vaccines')}${later('📔', 'Baby journal', 'Notes and photos of the days')}</div>
   </div>
   ${dock(ctxNow())}`;
 }
@@ -383,49 +392,81 @@ function saveEdit() {
 function inviteLink() { return `${location.origin}${location.pathname}#join=${S.fid}`; }
 
 // Settings → Features: one switch per feature, grouped. Shared by both phones.
+
+// Settings = an overview list; each row opens its own page (view "set-<id>"). Opens from the ⚙️ gear
+// at the top right of every tab and page.
+const SET_PAGES = [
+  ['baby', '👶', 'Baby', () => `${esc(S.baby?.name || 'Name')} · birth or due date`],
+  ['family', '👨‍👩‍👧', 'Family & sharing', () => `This phone: ${S.me} · add the other phone`],
+  ['features', '🧩', 'Features', () => `${FEATURES.filter(f => f.toggle !== false && isOn(f.id)).length} of ${FEATURES.filter(f => f.toggle !== false).length} on · what shows in the app`],
+  ['layout', '🗂', 'Layout', () => `Milestones ${(store.get('mileTab') || 'tab') === 'tab' ? 'as a tab' : 'inside Health'}`],
+  ['appearance', '🎨', 'Appearance', () => ({ auto: 'Auto (night look 10 PM–6 AM)', phone: 'Match phone', light: 'Light', night: 'Night' }[lookPick()])],
+  ['general', '⚙️', 'General', () => imperial() ? 'Imperial units' : 'Metric units'],
+  ['notifications', '🔔', 'Notifications', () => 'Coming with Reminders'],
+  ['account', '💳', 'Account & Subscription', () => `${S.me} · Free plan`],
+  ['data', '🔒', 'Data & privacy', () => 'Backup, Notion copy, sync'],
+  ['help', '❓', 'Help & resources', () => 'How-tos, sources, feedback'],
+];
+const NEW_GROUPS = [['Essentials', ['breast', 'bottle', 'pumping', 'sleep', 'diaper']], ['Activities', ['tummy', 'play', 'solid']],
+  ['Baby care', ['bath', 'massage', 'nails', 'face', 'earnose', 'cord']],
+  ['Health', ['contacts', 'supplement', 'growth', 'visits', 'vaccines', 'illness', 'cabinet', 'allergies']],
+  ['Logs', ['milestones']], ['Tools', ['milkstock', 'supplies']], ['Reports', ['stats', 'rhythm', 'nights', 'pedreport']]];
+const later = (t, d) => `<div class="li later"><span class="m"><b>${esc(t)}</b><small>${esc(d)}</small></span><span class="soon-tag">Later</span></div>`;
+const setTop = (title, sub = '') => `<div class="topbar"><button class="iconbtn" data-nav="home" aria-label="Back">←</button><div class="grow"><h1>${title}</h1>${sub ? `<div class="sub">${sub}</div>` : ''}</div></div>`;
+
+function renderSettings(app) {
+  app.innerHTML = `<div class="screen settings-screen" style="padding-bottom:40px">${setTop('Settings')}
+    <div class="list">${SET_PAGES.map(([id, ic, t, d]) => navRow('set-' + id, ic, t, d())).join('')}</div>
+    <p class="fine center version">Picos Baby App ${APP_VERSION}</p>
+  </div>`;
+}
+
 function featuresPanel() {
-  // Tap the name for the feature's own page (its settings); tap the switch to turn it on or off.
   const row = f => `<div class="feat-row"><button class="feat-name" data-featpage="${f.id}">
       <span class="feat-emoji">${f.emoji}</span><span class="feat-text"><b>${esc(f.name)} <span class="chev">›</span></b><small>${esc(f.about || '')}</small></span></button>
       <button class="switch ${isOn(f.id) ? 'on' : ''}" role="switch" aria-checked="${isOn(f.id)}" aria-label="${esc(f.name)} on or off" data-feat="${f.id}"><span></span></button></div>`;
-  const groups = GROUPS.map(g => [g, FEATURES.filter(f => f.group === g && f.toggle !== false)]).filter(([, l]) => l.length);
-  return `<div class="panel features"><h3>Features</h3>
-      <p>Switch features on or off for both phones. Tap a name for that feature's settings. Switching one off only hides it: its records are kept, still go to Notion, and come back when you switch it on again.</p>
-      ${groups.map(([g, l]) => `<div class="section-label">${g}</div>${l.map(row).join('')}`).join('')}</div>`;
+  const byId = id => FEATURES.find(f => f.id === id && f.toggle !== false);
+  return `<div class="panel features"><p style="margin-top:0">Switch features on or off for both phones. Tap a name for that feature's settings. Switching one off only hides it: its records are kept and come back when you switch it on again.</p>
+      ${NEW_GROUPS.map(([g, ids]) => `<div class="section-label">${g}</div>${ids.map(byId).filter(Boolean).map(row).join('')}${g === 'Logs' ? later('📔 Baby journal', 'Coming later') : ''}`).join('')}</div>`;
 }
 
-function renderSettings(app) {
-  app.innerHTML = `<div class="screen" style="padding-bottom:40px">
-    <div class="topbar"><button class="iconbtn" data-nav="home" aria-label="Back">←</button><div class="grow"><h1>Settings</h1></div></div>
-    <div class="panel"><h3>Baby</h3>
-      <label class="field"><span>Name</span><input id="s-name" value="${esc(S.baby?.name || '')}"></label>
+function renderSetPage(app, id) {
+  const [, ic, title] = SET_PAGES.find(x => x[0] === id) || [];
+  const seg = (attr, opts, cur) => `<div class="seg">${opts.map(([v, l]) => `<button class="chip ${cur === v ? 'on' : ''}" data-${attr}="${v}">${l}</button>`).join('')}</div>`;
+  const body = {
+    baby: () => `<div class="panel"><label class="field"><span>Name</span><input id="s-name" value="${esc(S.baby?.name || '')}"></label>
       <label class="field"><span>Birth date (or due date)</span><input id="s-birth" type="date" value="${esc(S.baby?.birth || '')}"></label>
-      <button class="btn primary wide" data-act="savebaby">Save</button></div>
-    ${featuresPanel()}
-    <div class="panel"><h3>Tab bar</h3>
-      <p style="margin:0 0 8px">Where Milestones sits.</p>
-      <div class="seg">${[['tab', '⭐ Own tab'], ['health', 'Inside Health']].map(([v, l]) => `<button class="chip ${(store.get('mileTab') || 'tab') === v ? 'on' : ''}" data-miletab="${v}">${l}</button>`).join('')}</div>
-      <p class="fine" style="margin:6px 0 0">Just for this phone. Nothing is lost when you move it.</p></div>
-    <div class="panel"><h3>Units</h3>
-      <div class="seg">${[['metric', 'Metric'], ['imperial', 'Imperial']].map(([v, l]) => `<button class="chip ${units() === v ? 'on' : ''}" data-units="${v}">${l}</button>`).join('')}</div>
-      <p style="margin:8px 0 0">${imperial() ? 'oz for milk, lb and oz for weight, inches for length, °F for temperature.' : 'ml for milk, kg for weight, cm for length, °C for temperature.'}</p>
-      <p class="fine" style="margin:6px 0 0">Just for this phone. Records are always kept in metric, so Notion and the other phone are not affected.</p></div>
-    <div class="panel"><h3>This phone belongs to</h3>
-      <div class="seg">${PEOPLE.map(p => `<button class="chip ${S.me === p ? 'on' : ''}" data-me="${p}">${p}</button>`).join('')}</div></div>
-    <div class="panel"><h3>Day and night</h3>
-      <div class="seg look-seg">${LOOKS.map(([v, l]) => `<button class="chip ${lookPick() === v ? 'on' : ''}" data-look="${v}">${l}</button>`).join('')}</div>
-      <p style="margin:8px 0 0">${{ auto: 'Light by day. From 10 PM to 6 AM the screen turns dim and warm by itself, so it doesn\'t wake anyone during night feeds.', phone: 'Follows the phone\'s own light or dark setting.', light: 'Always light, day and night.', night: 'Always the dim, warm night look.' }[lookPick()]}</p>
-      <p class="fine" style="margin:6px 0 0">Just for this phone.</p></div>
-    <div class="panel"><h3>Add the other phone</h3>
+      <button class="btn primary wide" data-act="savebaby">Save</button></div><div class="list">${later('📷 Photo · a second baby', 'Coming later')}</div>`,
+    family: () => `<div class="panel"><h3>This phone belongs to</h3>${seg('me', PEOPLE.map(p => [p, p]), S.me)}</div>
+      <div class="panel"><h3>Add the other phone</h3>
       <p>Send this link to the other phone and open it in Chrome. Anyone with the link can see and add entries, so only share it between the two of you.</p>
       <div class="mono" id="invite">${esc(inviteLink())}</div>
       <div class="btn-row"><button class="btn" data-act="share">Share link</button><button class="btn" data-act="copy">Copy</button></div></div>
-    <div class="panel"><h3>Backup</h3><p>Download everything logged in the last ${WINDOW_DAYS} days plus anything you loaded, as a spreadsheet file.</p>
+      <div class="list">${later('🧑‍🍼 Caregivers · read-only helper link', 'For grandparents or a nanny · coming later')}</div>`,
+    features: () => featuresPanel(),
+    layout: () => `<div class="panel"><h3>Tab bar</h3><p style="margin:0 0 8px">Where Milestones sits.</p>${seg('miletab', [['tab', '⭐ Own tab'], ['health', 'Inside Health']], store.get('mileTab') || 'tab')}
+      <p class="fine" style="margin:6px 0 0">Just for this phone. Nothing is lost when you move it.</p></div><div class="list">${later('Order of Today', 'Move the Handoff, Baby care and Daily checks · coming later')}</div>`,
+    appearance: () => `<div class="panel"><h3>Theme</h3>${seg('look', LOOKS, lookPick()).replace('class="seg"', 'class="seg look-seg"')}
+      <p style="margin:8px 0 0">${{ auto: 'Light by day. From 10 PM to 6 AM the screen turns dim and warm by itself.', phone: 'Follows the phone\'s own light or dark setting.', light: 'Always light, day and night.', night: 'Always the dim, warm night look.' }[lookPick()]}</p>
+      <p class="fine" style="margin:6px 0 0">Just for this phone.</p></div>`,
+    general: () => `<div class="panel"><h3>Units</h3>${seg('units', [['metric', 'Metric'], ['imperial', 'Imperial']], units())}
+      <p style="margin:8px 0 0">${imperial() ? 'oz for milk, lb and oz for weight, inches for length, °F for temperature.' : 'ml for milk, kg for weight, cm for length, °C for temperature.'}</p></div>
+      <div class="list">${later('12 or 24 hour clock', 'Coming later')}${later('Language', 'Coming later')}</div>`,
+    notifications: () => `<div class="list">${later('Reminders on or off', 'Feeds, supplements, vaccines')}${later('Quiet hours', 'No alerts at night unless urgent')}</div>
+      <p class="fine center">These come with Reminders. The reminders themselves will live on More.</p>`,
+    account: () => `<div class="panel acct"><div class="acct-top"><span class="acct-av">${S.me === 'Sergio' ? 'S' : 'AR'}</span><span><b>${esc(S.me)}</b><small>Family of 2 phones</small></span></div>
+      <div class="plan"><span>Plan</span><b>Free</b></div></div>
+      <div class="list">${later('✨ Picos Plus', 'Extra caregivers, reminders, export · coming later')}${later('Restore purchase', 'Coming later')}</div>`,
+    data: () => `<div class="panel"><h3>Backup</h3><p>Download everything logged in the last ${WINDOW_DAYS} days plus anything you loaded, as a spreadsheet file.</p>
       <button class="btn wide" data-act="csv">Download CSV</button></div>
-    <div class="panel"><h3>Sync</h3><p>${syncBadge()}</p><p>Entries are saved on this phone first and sent as soon as there's signal. Closing the app doesn't lose them.</p>
-      <p>Family ID (for the Notion copy): <span class="mono" style="display:block;margin-top:6px">${esc(S.fid)}</span></p></div>
-    <p class="fine center version">Picos Baby App ${APP_VERSION}</p>
-  </div>`;
+      <div class="panel"><h3>Notion copy</h3><p>Every hour, records are copied to your Notion page.</p>
+        <p>Family ID (for the Notion copy): <span class="mono" style="display:block;margin-top:6px">${esc(S.fid)}</span></p></div>
+      <div class="panel"><h3>Sync</h3><p>${syncBadge()}</p><p>Entries are saved on this phone first and sent as soon as there's signal.</p></div>
+      <div class="list">${later('Delete my data', 'Coming later')}</div>`,
+    help: () => `<div class="list">${later('How-tos', 'Short guides for each feature')}${later('Sources', 'AAP, WHO, CDC behind the app\'s advice')}${later('Send feedback', 'Tell us what to improve')}</div>
+      <p class="fine center version">Picos Baby App ${APP_VERSION}</p>`,
+  }[id];
+  app.innerHTML = `<div class="screen set-screen" style="padding-bottom:40px">${setTop(`${ic} ${esc(title)}`)}${body ? body() : ''}</div>`;
 }
 
 // A feature's own page (Settings → tap its name): its switch, what it does, and its settings.
@@ -669,7 +710,7 @@ function goTab(id) {
 window.addEventListener('popstate', () => {
   if (S.ignorePop) { S.ignorePop = false; return; }
   if (S.sheet) return closeSheet(true);
-  if (S.view === 'feature') { S.view = 'settings'; return render(); } // a feature's page goes back to Settings
+  if (S.view === 'feature') { S.view = 'set-features'; return render(); } // a feature's page goes back to Settings → Features
   if (!isTab(S.view)) { S.view = S.stack?.pop() || S.tab; window.scrollTo(0, 0); return render(); } // S.stack: the pages this one was opened from (Reports → Daily rhythm → Activity)
   if (S.view !== 'home') { S.view = S.tab = 'home'; render(); }
 });
