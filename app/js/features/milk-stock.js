@@ -72,7 +72,9 @@ function milkBody() {
     ${p.place === 'room' ? `<button class="btn wide defrost-btn" data-tofridge="${p.id}">❄️ Move to fridge · keeps ${L.MILK_RULES.fridgeDays} days from pumping</button>` : ''}
     ${dc === 'defrosting' ? `<button class="btn wide defrost-btn" data-usenow="${p.id}">Use now</button>` : ''}
     <div class="btn-row"><button class="btn danger" data-act="discard">${S.sheet.confirmDiscard ? 'Tap again to discard' : 'Discard'}</button>
-      <button class="btn primary" data-act="savemilk">Save</button></div>`;
+      <button class="btn primary" data-act="savemilk">Save</button></div>
+    <button class="linkbtn mk-delete" data-act="delmilk">${S.sheet.confirmDelete ? 'Tap again to delete this bag for good' : 'Delete · logged by mistake'}</button>
+    <p class="fine center mk-why">Discard = the milk was thrown away (it stays in the history). Delete = this bag was never real.</p>`;
 }
 function saveMilkEdit() {
   const p = S.sheet.draft, fields = {};
@@ -89,6 +91,13 @@ function defrostMilk() {
   db.saveMilk(p.id, { place: 'thawed', thawedAt: now, readyAt: null, usedEarly: false });
   closeSheet();
   toast(`${p.code} defrosting · ready in ${L.MILK_RULES.defrostHours} h, use within ${L.MILK_RULES.thawedHours} h`, [{ label: 'Undo', fn: () => db.saveMilk(p.id, { place: 'freezer', thawedAt: null }) }]);
+}
+// Delete: the bag never existed (logged twice by mistake). It leaves the stock and the history, with Undo.
+function deleteMilk() {
+  const p = S.sheet.draft;
+  db.saveMilk(p.id, { deleted: true });
+  closeSheet();
+  toast(`${p.code} deleted`, [{ label: 'Undo', fn: () => db.saveMilk(p.id, { deleted: false }) }]);
 }
 function discardMilk() {
   const p = S.sheet.draft;
@@ -113,6 +122,10 @@ export default {
       discardMilk();
     },
     savemilk: () => saveMilkEdit(),
+    delmilk: () => {
+      if (!S.sheet.confirmDelete) { S.sheet.leftVal = $('#mk-left')?.value; S.sheet.note = $('#mk-note')?.value ?? S.sheet.note; S.sheet.confirmDelete = true; return drawSheet(); }
+      deleteMilk();
+    },
   },
   // The "Hot room or outside" tick on a room-temperature bag: 1 hour instead of 4, saved right away.
   change(ev) {
