@@ -48,7 +48,7 @@ await A.goto(URL0 + '&do=sleep');
 check(await until(async () => { const s = await sleeps(); return s.length === 1 && s[0].end !== null; }), 'Sleep shortcut while asleep stops the running sleep (no second timer)');
 
 // Switched off: nothing happens
-await A.click('[data-tab="more"]'); await A.click('[data-nav="settings"]'); await A.click('[data-feat="diaper"]');
+await A.click('[data-tab="more"]'); await A.click('[data-nav="settings"]'); await A.click('[data-nav="set-features"]'); await A.click('[data-feat="diaper"]');
 await A.goto(URL0 + '&do=diaper'); await A.locator('.now').waitFor(); await sleep(1500);
 check(!(await A.isVisible('#sheet')), 'Diaper shortcut does nothing while Diaper is switched off');
 

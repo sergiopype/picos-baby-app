@@ -14,7 +14,7 @@ for (const [n, p] of [['A', A], ['B', B]]) p.on('pageerror', e => { console.log(
 const until = async (fn, ms = 8000) => { const t = Date.now(); while (Date.now() - t < ms) { if (await fn()) return true; await sleep(200); } return false; };
 const text = async (p, sel) => ((await p.locator(sel).first().textContent()) || '').replace(/\s+/g, ' ').trim();
 const toHome = async p => { for (let i = 0; i < 4 && !(await p.isVisible('.tabbar')) && await p.isVisible('.topbar [data-nav="home"]'); i++) { await p.click('.topbar [data-nav="home"]'); await new Promise(r => setTimeout(r, 250)); } await p.locator('.tabbar').waitFor(); if (!(await p.isVisible('.now'))) await p.click('[data-tab="home"]'); await p.locator('.now').waitFor(); };
-const toSettings = async p => { await toHome(p); await p.click('[data-tab="more"]'); await p.click('[data-nav="settings"]'); };
+const toSettings = async p => { await toHome(p); await p.click('[data-tab="more"]'); await p.click('[data-nav="settings"]'); await p.click('[data-nav="set-features"]'); };
 const toReports = async p => { await toHome(p); await p.click('[data-tab="more"]'); await p.click('[data-nav="reports"]'); await p.locator('.reports-screen').waitFor(); };
 const hideToast = async p => { await p.evaluate(() => document.querySelector('#toast')?.setAttribute('hidden', '')); await sleep(300); };
 const ymd = d => { const t = new Date(); t.setDate(t.getDate() + d); return t.toLocaleDateString('en-CA'); };
@@ -25,7 +25,9 @@ await A.fill('#su-name', 'Test baby'); await A.fill('#su-birth', ymd(-230)); awa
 await A.locator('.now').waitFor();
 check(await A.locator('.bar .act').count() === 4 && !(await A.isVisible('.act.solid')), 'Off by default: 4 big buttons, no Solids');
 await toSettings(A);
+if (!(await A.isVisible('#invite'))) { await A.click('.topbar [data-nav="home"]'); await A.click('[data-nav="set-family"]'); }
 const link = (await A.textContent('#invite')).trim();
+if (!(await A.isVisible('[data-feat]'))) { await A.click('.topbar [data-nav="home"]'); await A.click('[data-nav="set-features"]'); }
 check(await A.locator('[data-feat="solid"][aria-checked="false"]').count() === 1, 'Solid food is in Settings → Features, switched off');
 await A.click('[data-feat="solid"]');
 await toHome(A);

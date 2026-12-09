@@ -15,8 +15,10 @@ const visible = (p, sel) => p.locator(sel).count().then(n => n > 0);
 const toHome = async p => { for (let i = 0; i < 4 && !(await p.isVisible('.tabbar')) && await p.isVisible('.topbar [data-nav="home"]'); i++) { await p.click('.topbar [data-nav="home"]'); await new Promise(r => setTimeout(r, 250)); } await p.locator('.tabbar').waitFor(); if (!(await p.isVisible('.now'))) await p.click('[data-tab="home"]'); await p.locator('.now').waitFor(); };
 
 await A.goto(URL0); await A.fill('#su-name', 'Test baby'); await A.click('[data-setup="Sergio"]');
-await A.click('[data-tab="more"]'); await A.click('[data-nav="settings"]');
+await A.click('[data-tab="more"]'); await A.click('[data-nav="settings"]'); await A.click('[data-nav="set-family"]');
+if (!(await A.isVisible('#invite'))) { await A.click('.topbar [data-nav="home"]'); await A.click('[data-nav="set-family"]'); }
 const link = (await A.textContent('#invite')).trim();
+if (!(await A.isVisible('[data-feat]'))) { await A.click('.topbar [data-nav="home"]'); await A.click('[data-nav="set-features"]'); }
 check(await A.locator('[data-feat="supplement"]').getAttribute('aria-checked') === 'true', 'Supplement is in Settings → Features, switched on');
 await toHome(A);
 await B.goto(link.replace('localhost:5173/', 'localhost:5173/?emu=1')); await B.click('[data-setup="Ana Rita"]');
@@ -77,7 +79,7 @@ check((await A.locator('.row .ic').allTextContents()).includes('💊'), 'Paused:
 await toHome(A);
 
 // Switch the feature off: card and records hidden, V1 home again.
-await A.click('[data-tab="more"]'); await A.click('[data-nav="settings"]'); await A.click('[data-feat="supplement"]'); await toHome(A);
+await A.click('[data-tab="more"]'); await A.click('[data-nav="settings"]'); await A.click('[data-nav="set-features"]'); await A.click('[data-feat="supplement"]'); await toHome(A);
 check(!(await visible(A, '.supline')) && !(await visible(A, '.supcard')), 'Supplement off: no card on home');
 check(await A.locator('.now > .tile').count() === 4 && await A.locator('.bar .act').count() === 4, 'Supplement off: V1 home layout');
 

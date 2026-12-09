@@ -22,10 +22,12 @@ watch('A', A); watch('B', B);
 await A.goto(URL0);
 await A.fill('#su-name', 'Pico'); await A.fill('#su-birth', '2026-11-01'); await A.click('[data-setup="Sergio"]');
 await A.locator('.now').waitFor();
-await A.click('[data-tab="more"]'); await A.click('[data-nav="settings"]');
+await A.click('[data-tab="more"]'); await A.click('[data-nav="settings"]'); await A.click('[data-nav="set-family"]');
+if (!(await A.isVisible('#invite'))) { await A.click('.topbar [data-nav="home"]'); await A.click('[data-nav="set-family"]'); }
 const link = (await A.textContent('#invite')).trim();
+if (!(await A.isVisible('[data-feat]'))) { await A.click('.topbar [data-nav="home"]'); await A.click('[data-nav="set-features"]'); }
 await B.goto(link.replace('localhost:5173/', 'localhost:5173/?emu=1')); await has(B, 'Join the baby log'); await B.click('[data-setup="Ana Rita"]'); await B.locator('.now').waitFor();
-await A.click('.topbar [data-nav="home"]'); await sleep(300); if (!(await A.isVisible('.now'))) await A.click('[data-tab="home"]'); await A.locator('.now').waitFor();
+for (let i = 0; i < 4 && !(await A.isVisible('.tabbar')); i++) { await A.goBack(); await sleep(300); } if (!(await A.isVisible('.now'))) await A.click('[data-tab="home"]'); await A.locator('.now').waitFor();
 check(await until(() => A.evaluate(async () => !!(await navigator.serviceWorker.getRegistration())?.active)), 'A: the app\'s files are saved on the phone (service worker ready)');
 check(await A.evaluate(() => typeof navigator.storage?.persisted === 'function'), 'A: the browser offers "keep my data" storage (asked for on start)');
 await sleep(1500);

@@ -891,3 +891,14 @@ body:has(#sheet:not([hidden])) .fab { display: none; }
 .dc-wrap { position: relative; display: grid; }
 .dc-wrap > .dc { width: 100%; }
 .dc-edit { position: absolute; top: 6px; right: 6px; width: 30px; height: 30px; padding: 0; margin: 0; border-radius: 50%; border: 0; background: var(--card-2); box-shadow: none; font-size: 14px; line-height: 30px; }
+
+/* ⚙️ gear (top right of every tab and page) and the Settings pages */
+.gearbtn { flex: none; width: 40px; height: 40px; border-radius: 50%; padding: 0; margin: 0 0 0 auto; border: 1px solid var(--line); background: var(--card); box-shadow: none; font-size: 19px; line-height: 38px; }
+.li.later { opacity: .6; }
+.soon-tag { flex: none; font-size: 11px; font-weight: 700; color: var(--muted); background: var(--card-2); border-radius: 8px; padding: 3px 7px; }
+.set-screen .list { margin-top: 12px; }
+.acct-top { display: flex; align-items: center; gap: 12px; }
+.acct-top span:last-child { display: flex; flex-direction: column; }
+.acct-top small { color: var(--muted); }
+.acct-av { width: 46px; height: 46px; border-radius: 50%; background: var(--sergio); color: #fff; display: grid; place-items: center; font-weight: 800; }
+.plan { display: flex; justify-content: space-between; margin-top: 14px; padding-top: 12px; border-top: 1px solid var(--line); }

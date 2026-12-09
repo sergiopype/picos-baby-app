@@ -37,8 +37,10 @@ check(await has(A, 'Pico'), 'A: setup done, home shows baby name');
 await A.screenshot({ path: shots + '/1-empty.png' });
 
 // Invite link → B
-await A.click('[data-tab="more"]'); await A.click('[data-nav="settings"]');
+await A.click('[data-tab="more"]'); await A.click('[data-nav="settings"]'); await A.click('[data-nav="set-family"]');
+if (!(await A.isVisible('#invite'))) { await A.click('.topbar [data-nav="home"]'); await A.click('[data-nav="set-family"]'); }
 const link = (await A.textContent('#invite')).trim();
+if (!(await A.isVisible('[data-feat]'))) { await A.click('.topbar [data-nav="home"]'); await A.click('[data-nav="set-features"]'); }
 check(link.includes('#join='), 'Settings shows an invite link');
 await toHome(A);
 await B.goto(link.replace('?', '') .replace('localhost:5173/', 'localhost:5173/?emu=1'));

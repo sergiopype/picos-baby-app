@@ -54,7 +54,7 @@ check(await A.locator('.wk').count() === 5, 'Five cells left');
 
 // Play: off at first; on → card in Daily checks, page logs with one tap.
 check(!(await visible('.playcard')), 'Play is off until switched on');
-await A.click('[data-tab="more"]'); await A.click('[data-nav="settings"]'); await A.click('[data-feat="play"]');
+await A.click('[data-tab="more"]'); await A.click('[data-nav="settings"]'); await A.click('[data-nav="set-features"]'); await A.click('[data-feat="play"]');
 await sleep(1500); // let the switch reach the database before reloading
 await toHome();
 check(await visible('.playcard') && (await text('.playcard')).includes('Nothing yet today'), 'Play on: card in Daily checks');

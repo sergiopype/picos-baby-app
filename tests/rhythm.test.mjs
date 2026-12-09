@@ -92,7 +92,7 @@ await A.goBack(); await sleep(300);
 check(await A.isVisible('.reports-screen'), 'Back again returns to Reports');
 
 // Switch off.
-await toHome(A); await A.click('[data-tab="more"]'); await A.click('[data-nav="settings"]');
+await toHome(A); await A.click('[data-tab="more"]'); await A.click('[data-nav="settings"]'); await A.click('[data-nav="set-features"]');
 check(await A.isVisible('[data-feat="rhythm"][aria-checked="true"]'), 'Daily rhythm is in Settings → Features, on');
 await A.click('[data-feat="rhythm"]');
 await toHome(A); await A.click('[data-tab="more"]'); await A.click('[data-nav="reports"]');

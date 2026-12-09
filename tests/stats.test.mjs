@@ -14,7 +14,7 @@ A.on('pageerror', e => { console.log('pageerror', e.message); fails++; });
 const until = async (fn, ms = 8000) => { const t = Date.now(); while (Date.now() - t < ms) { if (await fn()) return true; await sleep(200); } return false; };
 const visible = (p, sel) => p.locator(sel).count().then(n => n > 0);
 const text = async (p, sel) => ((await p.locator(sel).first().textContent()) || '').replace(/\s+/g, ' ').trim();
-const toSettings = async p => { for (let i = 0; i < 4 && !(await p.isVisible('.tabbar')); i++) { await p.goBack(); await new Promise(r => setTimeout(r, 250)); } await p.click('[data-tab="more"]'); await p.click('[data-nav="settings"]'); };
+const toSettings = async p => { for (let i = 0; i < 8 && !(await p.isVisible('.tabbar')); i++) { await p.goBack(); await new Promise(r => setTimeout(r, 250)); } await p.click('[data-tab="more"]'); await p.click('[data-nav="settings"]'); await p.click('[data-nav="set-features"]'); };
 
 // The numbers, checked in the real browser with a made-up week.
 await A.goto(URL0);
@@ -94,7 +94,7 @@ check(await A.isVisible('.reports-screen'), 'Back returns to Reports');
 await toSettings(A);
 check(await A.isVisible('[data-feat="stats"][aria-checked="true"]') && await A.isVisible('.panel.features :text("Reports")'), 'Stats & Trends is in Settings under Reports, switched on');
 await A.click('[data-feat="diaper"]');
-await A.goBack(); await A.click('[data-tab="more"]'); await A.click('[data-nav="reports"]'); await A.locator('.reports-screen').waitFor();
+for (let i = 0; i < 8 && !(await A.isVisible('.tabbar')); i++) { await A.goBack(); await sleep(300); } await A.click('[data-tab="more"]'); await A.click('[data-nav="reports"]'); await A.locator('.reports-screen').waitFor();
 check(!(await visible(A, '[data-smetric="wet"]')) && await A.locator('.st-avg').count() === 2, 'Diaper off: only Feeds and Sleep');
 await toSettings(A); await A.click('[data-feat="diaper"]');
 
@@ -102,7 +102,7 @@ await toSettings(A); await A.click('[data-feat="diaper"]');
 await A.click('[data-featpage="stats"]');
 check(await A.isVisible('h1:has-text("Stats & Trends")') && await A.isVisible('text=More settings for this feature are coming'), 'Tapping "Stats & Trends" opens its page');
 await A.click('.feat-row.solo [data-feat="stats"]');
-await A.goBack(); await sleep(300); await A.goBack(); await sleep(300);
+for (let i = 0; i < 8 && !(await A.isVisible('.tabbar')); i++) { await A.goBack(); await sleep(300); }
 await A.click('[data-tab="more"]'); await A.click('[data-nav="reports"]'); await A.locator('.reports-screen').waitFor();
 check(await until(async () => !(await visible(A, '.panel.stats')) && await visible(A, '.reports-screen [data-nav="rhythm"]')), 'Switched off: no card, the report rows are still there');
 
