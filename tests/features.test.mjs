@@ -35,7 +35,7 @@ await toHome(A);
 
 // With everything on, Today has 4 handoff rows (feed, diaper, sleep, today's totals), 4 buttons, the milk stock line; Contacts is on More.
 check(await A.locator('.now > .tile').count() === 4 && await A.locator('.bar .act').count() === 4, 'All on: 4 handoff rows and 4 buttons');
-check(await onMore(A, '[data-nav="contacts"]') && await visible(A, '.stockline'), 'All on: Contacts on the More tab and milk stock line on Today');
+check(await onMore(A, '[data-nav="contacts"]') && await visible(A, '[data-tab="stock"]') && !(await visible(A, '.stockline')), 'All on: Contacts on the More tab, Milk stock tab, no milk stock card on Today');
 
 // Log a diaper, then switch Diaper off on A.
 await A.click('[data-act="diaper"]'); await A.click('[data-diaper="wet"]');
@@ -83,11 +83,11 @@ await flip(A, 'bottle');
 // Contacts, Milk stock, Pumping, Sleep off.
 for (const id of ['contacts', 'milkstock', 'pumping', 'sleep']) await flip(A, id);
 check(!(await onMore(A, '[data-nav="contacts"]')), 'Contacts off: no Contacts row on More');
-check(!(await visible(A, '.stockline')), 'Milk stock off: no milk stock line');
+check(!(await visible(A, '[data-tab="stock"]')), 'Milk stock off: no Milk stock tab');
 check(!(await visible(A, '.act.pump')) && !(await visible(A, '.act.sleep')) && !(await visible(A, '.tile.sleep')), 'Pumping and Sleep off: their tile and buttons are gone');
 await A.screenshot({ path: shots + '/v2-home-few-on.png' });
 for (const id of ['contacts', 'milkstock', 'pumping', 'sleep']) await flip(A, id);
-check(await A.locator('.now > .tile').count() === 4 && await A.locator('.bar .act').count() === 4 && await visible(A, '.stockline') && await onMore(A, '[data-nav="contacts"]'), 'All on again: everything is back');
+check(await A.locator('.now > .tile').count() === 4 && await A.locator('.bar .act').count() === 4 && await visible(A, '[data-tab="stock"]') && await onMore(A, '[data-nav="contacts"]'), 'All on again: everything is back');
 check(await until(async () => (await B.locator('.bar .act').count()) === 4), 'All on again on B');
 
 // The switch survives a reload (kept on the phone and in the database).

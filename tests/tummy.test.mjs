@@ -44,7 +44,7 @@ await B.locator('.now').waitFor();
 
 check((await text(A, '.tummycard')).includes('0 of 20 min') && (await text(A, '.tummycard .dc-st')) === '20 min left', 'Card: "0 of 20 min", "20 min left"');
 const order = await A.locator('.daily .dc .dc-t').allTextContents();
-check(JSON.stringify(order) === JSON.stringify(['Supplement', 'Tummy time', 'Milk stock']), `Order like the mockup: ${order}`);
+check(JSON.stringify(order) === JSON.stringify(['Supplement', 'Tummy time']), `Order like the mockup: ${order}`);
 
 // Start on A, see it running on B, stop on B.
 await A.click('.tummycard');

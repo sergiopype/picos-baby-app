@@ -66,7 +66,7 @@ await toHome();
 check(await until(async () => (await text('.playcard')).includes('1 today') && (await text('.playcard')).includes('Mirror play')), 'Card: "1 today", last Mirror play');
 
 // Multi-select in Activity: long press, pick two more, delete twice, Undo.
-await A.click('[data-nav="activity"]'); await A.locator('.activity-screen').waitFor();
+await A.click('[data-tab="more"]'); await A.click('.actbtn[data-nav="activity"]'); await A.locator('.activity-screen').waitFor();
 const n0 = await A.locator('.row[data-edit]').count();
 await sleep(300); // let the list settle (a sync redraw can swap the rows)
 const r0 = A.locator('.row[data-edit]').nth(0), box = await r0.boundingBox();

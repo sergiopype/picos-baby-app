@@ -46,7 +46,7 @@ check(await has(B, 'Join the baby log'), 'B: join screen');
 await B.click('[data-setup="Ana Rita"]');
 check(await has(B, 'Pico'), 'B: joined and sees baby name from A');
 
-// Records are not on the home screen; the 📋 button opens the Activity screen
+// Records are not on the home screen; Activity (all records) is the first button on More
 check(await A.locator('#app .row').count() === 0 && await A.isVisible('.tabbar [data-tab="more"]'), 'Today has no record list; More is in the tab bar');
 check(JSON.stringify(await A.locator('.tabbar .tab').evaluateAll(els => els.map(e => e.getAttribute('aria-label')))) === JSON.stringify(['Today', 'Health', 'Milestones', 'Milk stock', 'More']), 'Tab bar: Today, Health, Milestones, Milk stock, More');
 await A.click('[data-tab="more"]');
@@ -58,8 +58,7 @@ await A.goBack(); await sleep(300);
 check(await A.isVisible('.actbtn'), 'Phone back from Activity returns to More');
 await A.goBack(); await sleep(300);
 check(await A.isVisible('.now') && !(await onAct(A)), 'Phone back button on a tab goes back to Today');
-await A.click('.topbar [data-nav="activity"]'); check(await onAct(A), 'The 📋 button on Today opens Activity detail (like the mockup)');
-await A.goBack(); await sleep(300); await A.locator('.now').waitFor();
+check(await A.locator('.topbar [data-nav="activity"]').count() === 0, 'Today has no 📋 Records button at the top (Activity is in More)');
 
 // A starts left feed (2 taps)
 const t0 = Date.now();
@@ -176,7 +175,7 @@ for (const [w, hgt] of [[384, 832], [412, 915]]) {
   await A.setViewportSize({ width: w, height: hgt }); await sleep(200);
   const m = await A.evaluate(() => { const r = s => document.querySelector(s).getBoundingClientRect();
     window.scrollTo(0, 99999); const acts = [...document.querySelectorAll('.bar .act')].map(e => Math.round(e.getBoundingClientRect().top));
-    return { tiles: r('.now').bottom, stock: r('.stockline'), bar: r('.bar-inner'), tabs: r('.tabbar').top, h: innerHeight, acts }; });
+    return { tiles: r('.now').bottom, stock: r('.daily'), bar: r('.bar-inner'), tabs: r('.tabbar').top, h: innerHeight, acts }; });
   check(m.stock.top > m.tiles && m.stock.bottom <= m.bar.top && m.bar.bottom <= m.tabs && Math.round(m.tabs) < m.h && m.acts.length === 4 && m.acts.every(t => t === m.acts[0]),
     `Today ${w}x${hgt}: cards under the handoff, clear of the buttons; 4 buttons in one row above the tab bar`);
 }
@@ -187,9 +186,11 @@ check(await A.evaluate(() => document.querySelector('[data-diaper="wet"]').getBo
 await A.click('[data-act="close"]');
 
 // Pump and milk stock
-const stockText = async p => (await p.textContent('.stockline')).replace(/\s+/g, ' ').trim();
-const waitStock = async (p, txt) => { let l = ''; for (let i = 0; i < 25; i++) { l = await stockText(p); if (l.includes(txt)) return l; await sleep(300); } return l; };
-check(await A.textContent('.stockline .sl-title') === 'Milk stock' && (await stockText(A)).includes('Empty'), 'Home: milk stock line has its title and shows Empty');
+// Milk stock is a tab, not a Daily checks card: totals per place are the section headers on its page.
+const stockText = async p => (await p.locator('.day').allTextContents()).join(' · ').replace(/\s+/g, ' ').trim();
+const waitStock = async (p, txt) => { await p.click('[data-tab="stock"]'); let l = ''; for (let i = 0; i < 25; i++) { l = await stockText(p); if (l.includes(txt)) break; await sleep(300); } await toHome(p); return l; };
+check(await A.locator('.stockline').count() === 0 && !(await A.textContent('.daily')).includes('Milk stock'), 'Today: no Milk stock card in Daily checks');
+check((await waitStock(A, 'Fridge · 0 ml')).includes('Fridge · 0 ml'), 'Milk stock tab starts empty');
 check(await A.locator('.bar-inner .act').count() === 4, 'Today: four big buttons');
 await B.click('[data-act="pump"]');
 check(await B.locator('.act.pump.running:has-text("Stop pump")').waitFor({ timeout: 8000 }).then(() => true, () => false) && await B.locator('#sheet').isHidden(), 'First tap on Pump starts the timer without a card');
@@ -273,13 +274,8 @@ await Promise.all([A.click('[data-act="savepump"]'), B.click('[data-act="savepum
 const ca = (await codesOf(A))[0], cb = (await codesOf(B))[0];
 check(ca !== cb && [ca, cb].sort().join() === 'L-002-B,L-003-B', `Two phones saving at once get different numbers (${ca}, ${cb})`);
 await A.click('[data-act="close"]'); await B.click('[data-act="close"]');
-let line = await waitStock(A, 'Fridge 160 ml');
-check(line.includes('Room 60 ml') && line.includes('Fridge 160 ml') && line.includes('Freezer 20 ml'), `Stock line totals room, fridge and freezer (${line})`);
-{ const m = await A.evaluate(() => { const c = document.querySelector('.stockline').getBoundingClientRect(), t = document.querySelector('.stockline .sl-title').getBoundingClientRect();
-    const cols = [...document.querySelectorAll('.stockline .sl-col')].map(e => e.getBoundingClientRect());
-    return { n: cols.length, stacked: cols.every((r, i) => !i || r.top >= cols[i - 1].bottom - 1), inside: cols.every(r => r.right <= c.right + 1 && r.bottom <= c.bottom + 1), title: cols.every(r => r.top >= t.bottom - 1) }; });
-  check(m.n === 3 && m.stacked && m.inside && m.title, `Milk stock card: title on top, one line per place, nothing cut off (${JSON.stringify(m)})`); }
-await A.screenshot({ path: shots + '/15-home-stock.png' });
+let line = await waitStock(A, 'Fridge · 160 ml');
+check(line.includes('Room temp · 60 ml') && line.includes('Fridge · 160 ml') && line.includes('Freezer · 20 ml'), `Milk stock tab totals room, fridge and freezer (${line})`);
 // Closing the card without saving keeps the session
 await A.click('[data-act="pump"]'); await sleep(300); await A.click('[data-act="pump"]'); await A.click('[data-act="close"]');
 check(await A.isVisible('.act.pump:has-text("Finish pump")'), 'Closing the card unsaved leaves "Finish pump"');
@@ -305,16 +301,16 @@ check(await A.isVisible('#bottle-count:has-text("75 of 80 ml")') && await A.isDi
 await A.click(`[data-bstep="${l1}:5"]`);
 await A.screenshot({ path: shots + '/10-bottle-from-stock.png' });
 await A.click('[data-act="startbottle"]');
-line = await waitStock(B, 'Fridge 140 ml'); check(!line.includes('Room') && line.includes('Fridge 140 ml'), `B: stock drops when the bottle starts (${line})`);
+line = await waitStock(B, 'Fridge · 140 ml'); check(!line.includes('Room') && line.includes('Fridge · 140 ml'), `B: stock drops when the bottle starts (${line})`);
 await A.click('#toast [data-toast="0"]'); // undo
-line = await waitStock(B, 'Room 60 ml'); check(line.includes('Room 60 ml') && line.includes('Fridge 160 ml'), 'Undo puts the milk back');
+line = await waitStock(B, 'Room temp · 60 ml'); check(line.includes('Room temp · 60 ml') && line.includes('Fridge · 160 ml'), 'Undo puts the milk back');
 // 30 ml from one fridge bag; part of the bag stays in stock
 await A.click('[data-act="feed"]'); await A.click('.bottle-btn');
 for (let i = 0; i < 5; i++) await A.click('[data-step="target:-10"]'); // 80 → 30 ml
 await A.click('[data-pick]:has-text("L-001-1")');
 await A.click('[data-act="shownote"]'); await A.fill('#note', 'sleepy');
 await A.click('[data-act="startbottle"]');
-line = await waitStock(B, 'Fridge 130 ml'); check(line.includes('Fridge 130 ml'), 'Only the 30 ml taken leaves stock');
+line = await waitStock(B, 'Fridge · 130 ml'); check(line.includes('Fridge · 130 ml'), 'Only the 30 ml taken leaves stock');
 await A.click('.act.feed.running');
 await A.click('[data-act="stopbottle"]'); await A.fill('#leftover', '10');
 check(await A.isVisible('#eaten:has-text("Baby ate 20 ml")'), 'Leftover 10 of 30: shows baby ate 20 ml');
@@ -355,7 +351,7 @@ check(await rowCount() === total && await A.locator('.fdot').count() === 0 && !(
 await toHome(A);
 
 // Milk stock screen: thaw and discard
-await A.click('.stockline');
+await A.click('[data-tab="stock"]');
 check(await has(A, 'Milk stock') && await A.isVisible('.day:has-text("Room temp")') && await A.isVisible('.milkrow:has-text("L-001-C")'), 'Stock screen lists bags by place');
 await A.screenshot({ path: shots + '/11-stock.png' });
 await A.click('.milkrow:has-text("L-001-C")');
@@ -367,7 +363,7 @@ await A.click('[data-act="mknote"]'); check(await A.isVisible('#mk-note'), '+ Ad
 await A.screenshot({ path: shots + '/14-bag-card.png' });
 await A.click('[data-act="defrost"]');
 check(await A.locator('.milkrow.defrosting:has-text("L-001-C"):has-text("Defrosted"):has-text("ready in")').waitFor({ timeout: 8000 }).then(() => true, () => false), 'Defrosted bag moves to the fridge list, grey with "ready in"');
-await A.goBack(); await has(A, 'Last feed');
+await toHome(A);
 await A.click('[data-act="feed"]'); await A.click('.bottle-btn');
 check(await A.isVisible('.section-label:has-text("Defrosting")') && await A.locator('[data-pick]:has-text("L-001-C")').count() === 0 && await A.isVisible('[data-usenow]:has-text("L-001-C")'), 'Bottle list shows the defrosting bag, not pickable');
 await A.click('[data-usenow]:has-text("L-001-C")');
@@ -375,7 +371,7 @@ check(await A.isVisible('.confirm-box:has-text("before the 12 h defrost")'), 'Ta
 await A.click('[data-cf="no"]');
 check(await A.locator('.confirm').count() === 0 && await A.locator('[data-pick]:has-text("L-001-C")').count() === 0, 'Cancel leaves it defrosting');
 await A.click('[data-act="close"]');
-await A.click('.stockline'); await A.click('.milkrow:has-text("L-001-C")');
+await A.click('[data-tab="stock"]'); await A.click('.milkrow:has-text("L-001-C")');
 check(await A.isVisible('.defrost-state.defrosting') && await A.isVisible('[data-usenow]:has-text("Use now")'), 'A grey bag still opens, with a Use now button');
 await A.click('[data-usenow]'); await A.click('[data-cf="yes"]');
 check(await A.isVisible('.defrost-state.defrosted:has-text("used before the 12 h")'), 'Use now marks it ready (used early)');
@@ -384,7 +380,7 @@ check(await A.locator('.milkrow.defrosted:has-text("L-001-C")').waitFor({ timeou
 await A.screenshot({ path: shots + '/11-stock.png' });
 await A.click('.milkrow:has-text("R-001-A")'); await A.click('[data-act="discard"]'); await A.click('[data-act="discard"]');
 check(await A.locator('.milkrow:has-text("R-001-A")').waitFor({ state: 'detached', timeout: 8000 }).then(() => true, () => false), 'Discarded bag leaves the stock');
-await A.goBack(); await has(A, 'Last feed');
+await toHome(A);
 
 // Contacts
 await B.click('[data-tab=\"more\"]'); await B.click('[data-nav=\"contacts\"]'); await B.click('[data-act="addcontact"]');
