@@ -10,7 +10,7 @@
 
 import * as L from '../logic.js';
 import * as db from '../db.js';
-import { S, esc, clockTimer, dur, toast, logEntry, render } from '../core.js';
+import { S, esc, clockTimer, dur, toast, logEntry, render, hooks } from '../core.js';
 import { goalOf, setGoal } from '../features.js';
 
 export const GOAL_OPTIONS = [5, 10, 15, 20, 30, 45, 60];
@@ -37,8 +37,11 @@ function card({ list, now }) {
   const pill = run ? `<span class="dc-st tt-run">Stop</span>`
     : left ? `<span class="dc-st tt-left">${left} min left</span>` : '<span class="dc-st tt-done">✓ Done</span>';
   const sub = run ? `<span class="dc-s">On tummy <b data-timer="${run.start}">${clockTimer(now - run.start)}</b></span>` : `<span class="dc-s">${mins} of ${goal} min</span>`;
-  return { order: 27, html: `<button class="dc tummycard ${run ? 'running' : ''} ${!run && !left ? 'done' : ''}" data-act="tummy" aria-label="${run ? 'Stop tummy time' : 'Start tummy time'}">
-    <span class="dc-e">🧸</span><span class="dc-t">Tummy time</span>${sub}${pill}</button>` };
+  // ✏️ opens today's last finished session in the edit card (minutes, start, delete). Hidden until there is one.
+  const last = list.filter(e => e.type === 'tummy' && e.end != null && e.end >= L.startOfDay(now)).sort((a, b) => b.end - a.end)[0];
+  return { order: 27, html: `<div class="dc-wrap"><button class="dc tummycard ${run ? 'running' : ''} ${!run && !left ? 'done' : ''}" data-act="tummy" aria-label="${run ? 'Stop tummy time' : 'Start tummy time'}">
+    <span class="dc-e">🧸</span><span class="dc-t">Tummy time</span>${sub}${pill}</button>
+    ${last ? `<button class="dc-edit" data-edit="${last.id}" aria-label="Edit the last tummy time">✏️</button>` : ''}</div>` };
 }
 
 function toggle(list) {
@@ -46,7 +49,7 @@ function toggle(list) {
   if (run) {
     const end = Date.now();
     db.saveEntry(run.id, { end });
-    toast(`Tummy time ${dur(end - run.start)}`, [{ label: 'Undo', fn: () => db.saveEntry(run.id, { end: null }) }]);
+    toast(`Tummy time ${dur(end - run.start)}`, [{ label: 'Undo', fn: () => db.saveEntry(run.id, { end: null }) }, { label: 'Edit', fn: () => hooks.openEdit(run.id) }]);
     return;
   }
   logEntry({ type: 'tummy', start: Date.now(), end: null }, { toastText: 'Tummy time started', extra: () => [] });

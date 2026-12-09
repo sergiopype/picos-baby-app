@@ -32,8 +32,10 @@
     "test:shortcuts": "node tests/shortcuts.test.mjs",
     "test:offline": "node tests/offline.test.mjs",
     "test:look": "node tests/look.test.mjs",
-    "test": "node tests/logic.test.mjs && node tests/sync.test.mjs && node tests/app.test.mjs && node tests/features.test.mjs && node tests/supplement.test.mjs && node tests/growth.test.mjs && node tests/care.test.mjs && node tests/stats.test.mjs && node tests/vaccines.test.mjs && node tests/tummy.test.mjs && node tests/visits.test.mjs && node tests/cabinet.test.mjs && node tests/illness.test.mjs && node tests/milestones.test.mjs && node tests/allergies.test.mjs && node tests/pedreport.test.mjs && node tests/rhythm.test.mjs && node tests/solids.test.mjs && node tests/nights.test.mjs && node tests/shortcuts.test.mjs && node tests/offline.test.mjs && node tests/look.test.mjs && node tests/flightnotes.test.mjs && node tests/units.test.mjs && node tests/notion.test.mjs",
-    "test:flightnotes": "node tests/flightnotes.test.mjs"
+    "test": "node tests/logic.test.mjs && node tests/sync.test.mjs && node tests/app.test.mjs && node tests/features.test.mjs && node tests/supplement.test.mjs && node tests/growth.test.mjs && node tests/care.test.mjs && node tests/stats.test.mjs && node tests/vaccines.test.mjs && node tests/tummy.test.mjs && node tests/visits.test.mjs && node tests/cabinet.test.mjs && node tests/illness.test.mjs && node tests/milestones.test.mjs && node tests/allergies.test.mjs && node tests/pedreport.test.mjs && node tests/rhythm.test.mjs && node tests/solids.test.mjs && node tests/nights.test.mjs && node tests/shortcuts.test.mjs && node tests/offline.test.mjs && node tests/look.test.mjs && node tests/flightnotes.test.mjs && node tests/units.test.mjs && node tests/notion.test.mjs && node tests/supplies.test.mjs && node tests/batch50.test.mjs",
+    "test:flightnotes": "node tests/flightnotes.test.mjs",
+    "test:supplies": "node tests/supplies.test.mjs",
+    "test:batch50": "node tests/batch50.test.mjs"
   },
   "keywords": [],
   "author": "",
