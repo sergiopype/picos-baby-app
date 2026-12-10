@@ -35,11 +35,11 @@ check(await A.locator('.fab').isVisible(), 'Back after the card closes');
 await toPage('allergies'); await A.click('.fab'); await sleep(300);
 await A.fill('#al-name', 'Cow milk'); await A.fill('#al-note', 'Ask about formula'); await A.check('#askdoc'); await A.click('[data-act="saveallergy"]'); await sleep(500);
 await toPage('illness'); await A.click('[data-act="addill"]'); await sleep(300);
-await A.fill('#il-name', 'Cold'); await A.fill('#il-note', 'Is the cough normal?'); await A.check('#askdoc'); await A.click('[data-act="saveill"]'); await sleep(500);
+await A.fill('#il-note', 'Cold. Is the cough normal?'); await A.check('#askdoc'); await A.click('[data-act="saveill"]'); await sleep(500);
 await toPage('visits');
 check(await until(() => visible('.askbox:has-text("Ask about formula"):has-text("Allergy")') ), 'Allergy note on the doctor list');
 check(await visible('.askbox:has-text("Is the cough normal?"):has-text("Illness")'), 'Illness note on the doctor list');
-await A.check('.askbox [data-askcoll="allergies"]'); await sleep(600);
+await A.check('.askbox .askq:has-text("Ask about formula") input'); await sleep(600);
 check(await until(async () => !(await visible('.askbox:has-text("Ask about formula")'))), 'Ticked allergy note leaves the list');
 
 await browser.close();

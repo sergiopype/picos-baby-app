@@ -71,7 +71,7 @@ function keep() {
 function save() {
   keep();
   const d = S.sheet.draft;
-  const fields = { name: d.name.trim(), kind: d.kind || 'other', reaction: d.reaction.trim(), serious: !!d.serious, since: d.since || '', note: d.note.trim(), askDoc: !!(d.note.trim() && d.askDoc), deleted: false };
+  const fields = { name: d.name.trim(), kind: d.kind || 'other', reaction: d.reaction.trim(), serious: !!d.serious, since: d.since || '', note: d.note.trim(), askDoc: !!d.askDoc, deleted: false };
   if (!fields.name) return toast('Add what the baby is allergic to', []);
   if (d.isNew) Object.assign(fields, { createdAt: Date.now(), by: S.me });
   db.saveItem('allergies', d.id, fields);

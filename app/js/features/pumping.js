@@ -164,7 +164,7 @@ function needStorage(sh) {
 async function savePump() {
   const sh = S.sheet;
   if (sh.saving) return;
-  sh.note = readNote(); sh.askDoc = !!sh.note && readAsk();
+  sh.note = readNote(); sh.askDoc = readAsk();
   if (needStorage(sh)) return;
   sh.saving = true; drawSheet();
   const prev = sh.saved || { entry: {}, milk: [], seq: {} };

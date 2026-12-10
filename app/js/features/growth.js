@@ -15,7 +15,8 @@ import { weight, length, imperial } from '../units.js';
 import * as L from '../logic.js';
 import * as db from '../db.js';
 import { fab } from './kit.js';
-import { S, $, esc, toast, logEntry, closeSheet, drawSheet, openSheet, render, toInput, fromInput } from '../core.js';
+import { S, $, esc, toast, logEntry, closeSheet, drawSheet, openSheet, render, toInput, fromInput, navRow, store } from '../core.js';
+import { setGoal } from '../features.js';
 
 export const PLACES = [['clinic', 'Clinic'], ['home', 'Home']];
 const placeName = p => PLACES.find(x => x[0] === p)?.[1] || '';
@@ -113,6 +114,26 @@ function card({ list, now }) {
       <small class="gr-main">${esc(summary(m))} · ${esc(daysAgo(m.start, now))}</small><small class="gr-change">${esc(changeLine(ms))}</small></span><span class="chev">›</span></button>`;
 }
 
+// ---------- The gentle nudge to measure (Health tab only) ----------
+// Growth settings → "Remind me to measure" (shared by both phones, S.features.goal.growNudge):
+//   0 = by age (default: every 2 weeks under 6 months, then monthly), 14, 30 = every 2 weeks / monthly,
+//   -1 = only after check-ups (no scale at home), -2 = off. "Not now" hides it on this phone until the next interval.
+export const NUDGE = [[0, 'By age'], [14, 'Every 2 weeks'], [30, 'Monthly'], [-1, 'Only after check-ups'], [-2, 'Off']];
+const nudgeMode = () => S.features?.goal?.growNudge ?? 0;
+const everyDays = (mode, now) => (mode > 0 ? mode : S.baby?.birth && now - new Date(`${S.baby.birth}T00:00`).getTime() > 182 * L.DAY ? 30 : 14);
+export function nudge(list, now = Date.now(), mode = nudgeMode()) {
+  if (mode === -2 || +(store.get('growHide') || 0) > now) return '';
+  const last = measurements(list)[0];
+  if (mode === -1) {
+    const v = (S.visits || []).filter(x => !x.deleted && x.start <= now && x.start > now - 30 * L.DAY && (!last || x.start > last.start + L.DAY)).sort((a, b) => b.start - a.start)[0];
+    return v ? `Add the numbers from the ${v.title || 'check-up'}?` : '';
+  }
+  if (!last || now - last.start < everyDays(mode, now) * L.DAY) return '';
+  return `Last measured ${daysAgo(last.start, now)} · measure at home?`;
+}
+const nudgeHtml = ({ list, now }) => { const t = nudge(list, now); return t ? `<div class="grow-nudge"><span>${esc(t)}</span>
+  <button class="chip" data-act="addgrowth">Add</button><button class="chip ghost" data-gnot="1">Not now</button></div>` : ''; };
+
 // ---------- Growth page ----------
 function renderPage(app) {
   const ms = measurements(S.entries);
@@ -129,9 +150,47 @@ function renderPage(app) {
         ${line(m, i, 'weightG', 'Weight')}${line(m, i, 'lengthCm', 'Length')}${line(m, i, 'headCm', 'Head')}
         ${m.note ? `<div class="note">${esc(m.note)}</div>` : ''}</button>`).join('')
       || `<div class="empty">No measurements yet. After a check-up, add what the doctor read out.</div>`}
-    <p class="fine">Newest first. Each change is since the measurement before it. Tap one to fix or delete it. Charts come later with Reports.</p>
+    <p class="fine">Newest first. Each change is since the measurement before it. Tap one to fix or delete it. Graphs are on Reports → Growth graphs.</p>
   </div>`;
 }
+
+
+// ---------- Growth graphs (Reports) ----------
+// Three small line graphs (weight, length, head), one dot per measurement, by the baby's age (by date when no
+// birth date is saved). Plain lines only: no percentile bands, so nothing to compare against (Sergio, 2026-12-10).
+const FIELDS = [['weightG', 'Weight', g => (imperial() ? g / 453.592 : g / 1000), () => (imperial() ? 'lb' : 'kg'), kg],
+  ['lengthCm', 'Length', c => (imperial() ? c / 2.54 : c), () => (imperial() ? 'in' : 'cm'), cm],
+  ['headCm', 'Head', c => (imperial() ? c / 2.54 : c), () => (imperial() ? 'in' : 'cm'), cm]];
+const birthT = () => (S.baby?.birth ? new Date(`${S.baby.birth}T00:00`).getTime() : null);
+const axisAge = t => { const b = birthT(); if (b == null) return new Date(t).toLocaleDateString([], { day: 'numeric', month: 'short' });
+  const d = Math.round((t - b) / L.DAY); return d < 0 ? 'before birth' : d < 14 ? `${d} d` : d < 91 ? `${Math.floor(d / 7)} wk` : `${Math.floor(d / 30.44)} mo`; };
+const nice = v => Number(v.toFixed(v < 10 ? 1 : 0));
+function graph(pts, conv, unit) {
+  const W = 320, H = 150, P = { l: 34, r: 12, t: 12, b: 24 };
+  const xs = pts.map(p => p.t), ys = pts.map(p => conv(p.v));
+  let y0 = Math.min(...ys), y1 = Math.max(...ys); const pad = Math.max((y1 - y0) * 0.15, y1 * 0.02); y0 -= pad; y1 += pad;
+  const x0 = Math.min(...xs), x1 = Math.max(...xs), X = t => P.l + (x1 === x0 ? 0.5 : (t - x0) / (x1 - x0)) * (W - P.l - P.r);
+  const Y = v => P.t + (1 - (v - y0) / (y1 - y0)) * (H - P.t - P.b);
+  const grid = [0, 0.5, 1].map(f => { const v = y0 + f * (y1 - y0); return `<line x1="${P.l}" x2="${W - P.r}" y1="${Y(v)}" y2="${Y(v)}" class="gg-grid"/><text x="${P.l - 6}" y="${Y(v) + 4}" class="gg-y">${nice(v)}</text>`; }).join('');
+  const path = pts.map((p, i) => `${i ? 'L' : 'M'}${X(p.t).toFixed(1)},${Y(conv(p.v)).toFixed(1)}`).join('');
+  const dots = pts.map(p => `<circle cx="${X(p.t).toFixed(1)}" cy="${Y(conv(p.v)).toFixed(1)}" r="4" class="gg-dot"/>`).join('');
+  const xl = `<text x="${P.l}" y="${H - 6}" class="gg-x">${esc(axisAge(x0))}</text>${x1 > x0 ? `<text x="${W - P.r}" y="${H - 6}" class="gg-x" text-anchor="end">${esc(axisAge(x1))}</text>` : ''}`;
+  return `<svg viewBox="0 0 ${W} ${H}" class="gg-svg" role="img" aria-label="${esc(unit)} over time">${grid}<path d="${path}" class="gg-line"/>${dots}${xl}</svg>`;
+}
+function renderCharts(app) {
+  const ms = measurements(S.entries).slice().reverse(); // oldest first
+  const block = ([f, label, conv, unit, fmt]) => {
+    const pts = ms.filter(m => m[f] != null).map(m => ({ t: m.start, v: m[f] }));
+    const last = pts[pts.length - 1];
+    return `<div class="panel gg"><div class="gg-head"><b>${label}</b>${last ? `<span>${esc(fmt(last.v))} · ${esc(axisAge(last.t))}</span>` : ''}</div>
+      ${pts.length >= 2 ? graph(pts, conv, unit()) : `<p class="fine" style="margin:6px 0 0">${pts.length ? 'One measurement so far: the graph starts with the second.' : 'No measurements yet.'}</p>`}</div>`;
+  };
+  app.innerHTML = `<div class="screen" style="padding-bottom:40px">${pageTopG('Growth graphs', `${ms.length} measurement${ms.length === 1 ? '' : 's'}${birthT() ? ' · by age' : ''}`)}
+    ${FIELDS.map(block).join('')}
+    <p class="fine">Each dot is one measurement from the Growth page. ${birthT() ? 'Along the bottom: the baby\'s age.' : 'Add the birth date in Settings to see the baby\'s age along the bottom.'}</p>
+  </div>`;
+}
+const pageTopG = (t, sub) => `<div class="topbar"><button class="iconbtn" data-nav="home" aria-label="Back">←</button><div class="grow"><h1>${esc(t)}</h1><div class="sub">${esc(sub)}</div></div></div>`;
 
 // ---------- Add a measurement ----------
 // Labels and examples for the boxes, in this phone's units.
@@ -211,15 +270,22 @@ export default {
       if ($('#ed-place')) x.place = $('#ed-place').value;
     },
   }),
-  health: ctx => ({ order: 10, html: card(ctx) }), // its line on the Health tab (first, like the mockup)
+  health: ctx => ({ order: 10, html: card(ctx) + nudgeHtml(ctx) }),
+  settings: () => `<div class="panel"><h3>Remind me to measure</h3>
+    <p>A soft line under Growth on the Health tab when it's been a while. No pop-ups, nothing on Today.</p>
+    <div class="timeline-chips wrap">${NUDGE.map(([v, l]) => `<button class="chip ${nudgeMode() === v ? 'on' : ''}" data-gnudge="${v}">${l}</button>`).join('')}</div>
+    <p class="fine">By age: every 2 weeks under 6 months, then monthly. No scale at home? Pick "Only after check-ups": it asks for the numbers after a doctor visit. Shared by both phones.</p></div>`, // its line on the Health tab (first, like the mockup)
   watch: () => db.watchGrowth(({ list }) => { S.growth = list; render(); }),
-  views: { growth: renderPage },
+  views: { growth: renderPage, growthcharts: renderCharts },
+  reportrow: ({ list }) => { const n = measurements(list).length; return { order: 15, html: navRow('growthcharts', '📈', 'Growth graphs', n ? 'Weight, length and head, by age' : 'Add measurements on the Growth page') }; },
   sheets: { growthadd: { body: addBody, keep: keepAdd } },
   actions: {
     addgrowth: () => openSheet('growthadd', { draft: newDraft() }),
     savegrowth: () => saveAdd(),
   },
   tap(ds) {
+    if (ds.gnudge != null) { setGoal('growNudge', +ds.gnudge); render(); return true; }
+    if (ds.gnot) { const mode = nudgeMode(); store.set('growHide', String(Date.now() + (mode === -1 ? 30 : everyDays(mode, Date.now())) * L.DAY)); render(); return true; }
     if (ds.gplace) { keepAdd(); S.sheet.draft.place = ds.gplace; drawSheet(); return true; }
     if (ds.gedit) {
       // Older measurements aren't in the live week, so open the edit card from the all-time list.

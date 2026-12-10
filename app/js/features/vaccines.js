@@ -18,7 +18,7 @@
 import * as L from '../logic.js';
 import * as db from '../db.js';
 import { fab } from './kit.js';
-import { S, $, esc, toast, logEntry, closeSheet, drawSheet, openSheet, render, toInput, fromInput } from '../core.js';
+import { S, $, esc, toast, logEntry, closeSheet, drawSheet, openSheet, render, toInput, fromInput, askDocBox } from '../core.js';
 
 export const SOON_DAYS = 14;
 export const PLACES = [['clinic', 'Clinic'], ['home', 'Home']];
@@ -189,6 +189,7 @@ function keepAdd() {
   if ($('#vc-name')) d.name = $('#vc-name').value;
   if ($('#vc-date')) d.date = $('#vc-date').value;
   if ($('#vc-note')) d.note = $('#vc-note').value;
+  if ($('#askdoc')) d.askDoc = $('#askdoc').checked;
 }
 
 const whenFields = d => (d.when === 'date' ? { ageM: null, date: d.date } : { ageM: d.when, date: '' });
@@ -216,7 +217,7 @@ function editBody() {
   return `<div class="sheet-title"><h2>Edit vaccine</h2><button class="iconbtn" data-act="close" aria-label="Close">✕</button></div>
     <label class="field"><span>Name</span><input id="vc-name" value="${esc(d.name)}" autocomplete="off"></label>
     <div class="flabel">When</div>${whenChips(d, 'vewhen')}
-    <label class="field"><span>Note</span><textarea id="vc-note" placeholder="e.g. which clinic, brand">${esc(d.note || '')}</textarea></label>
+    <label class="field"><span>Note</span><textarea id="vc-note" placeholder="e.g. which clinic, brand">${esc(d.note || '')}</textarea></label>${askDocBox(d.askDoc, { noteId: 'vc-note', mile: false })}
     <div class="btn-row"><button class="btn danger" data-act="delvac">${S.sheet.confirmDelete ? 'Tap again to remove' : 'Remove'}</button>
       <button class="btn primary" data-act="saveeditvac">Save</button></div>`;
 }
@@ -226,7 +227,7 @@ function saveEdit() {
   const d = S.sheet.draft;
   if (!d.name.trim()) return toast('Add a name first', []);
   if (d.when === 'date' && !d.date) return toast('Pick the date first', []);
-  db.saveVaccine(d.id, { name: d.name.trim(), ...whenFields(d), note: (d.note || '').trim() });
+  db.saveVaccine(d.id, { name: d.name.trim(), ...whenFields(d), note: (d.note || '').trim(), askDoc: !!d.askDoc });
   closeSheet();
   toast('Saved', []);
 }
@@ -238,14 +239,14 @@ function giveBody() {
     <label class="field"><span>Given on</span><input type="date" id="vg-date" value="${esc(d.date)}" max="${today()}"></label>
     <div class="flabel">Where</div>
     <div class="timeline-chips">${PLACES.map(([k, l]) => `<button class="chip ${d.place === k ? 'on' : ''}" data-vplace="${k}">${l}</button>`).join('')}</div>
-    <label class="field"><span>Note (optional)</span><textarea id="vg-note" placeholder="e.g. batch number, any reaction">${esc(d.note)}</textarea></label>
+    <label class="field"><span>Note (optional)</span><textarea id="vg-note" placeholder="e.g. batch number, any reaction">${esc(d.note)}</textarea></label>${askDocBox(d.askDoc, { noteId: 'vg-note', mile: false })}
     <div class="btn-row"><button class="btn primary" data-act="savegive">Mark given</button></div>`;
 }
 
 function keepGive() {
   const d = S.sheet?.draft;
   if (!d || !$('#vg-date')) return;
-  d.date = $('#vg-date').value; d.note = $('#vg-note').value;
+  d.date = $('#vg-date').value; d.note = $('#vg-note').value; d.askDoc = !!$('#askdoc')?.checked;
 }
 
 // Given today: the time now. An earlier day: 12:00 that day.
@@ -258,7 +259,7 @@ function saveGive() {
   keepGive();
   const d = S.sheet.draft;
   closeSheet();
-  logEntry({ type: 'vaccine', vacId: d.vacId, name: d.name, place: d.place, start: startFor(d.date), note: d.note.trim() },
+  logEntry({ type: 'vaccine', vacId: d.vacId, name: d.name, place: d.place, start: startFor(d.date), note: d.note.trim(), askDoc: !!d.askDoc },
     { toastText: `${d.name} given`, extra: () => [] });
 }
 

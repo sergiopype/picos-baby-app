@@ -34,7 +34,7 @@ function saveRunningSleepText() {
   if (!running) return;
   const fields = {};
   const t = readTemp(); if (t !== (running.tempC ?? null)) fields.tempC = t;
-  const note = readNote(), askDoc = !!note && readAsk(); if (note !== (running.note || '')) fields.note = note;
+  const note = readNote(), askDoc = readAsk(); if (note !== (running.note || '')) fields.note = note;
   if (askDoc !== !!running.askDoc) fields.askDoc = askDoc;
   if (Object.keys(fields).length) db.saveEntry(running.id, fields);
   const mile = readMile(); if (mile.on || running.mileId) hooks.linkMile(running, mile, note);
@@ -85,7 +85,7 @@ function sleepBody() {
   return `<div class="sleepcard"><div class="sheet-title"><h2>Sleep</h2><button class="iconbtn" data-act="close" aria-label="Close">✕</button></div>
       <div class="sleep-status"><span class="emoji">😴</span><div><b>Sleeping since ${clock(st)}</b><small>${dur(Date.now() - st)} so far</small></div></div>
       <div class="section-label">Fell asleep earlier?</div>
-      <div class="timeline-chips">${back.map(([m, l]) => `<button class="chip" data-sback="${m}">${l}</button>`).join('')}<button class="chip" data-spick="1">Pick a time</button><input type="time" id="sl-pick" hidden value="${new Date(st).toTimeString().slice(0, 5)}"></div>
+      <div class="timeline-chips fit">${back.map(([m, l]) => `<button class="chip" data-sback="${m}">${l}</button>`).join('')}<button class="chip" data-spick="1">Pick a time</button><input type="time" id="sl-pick" hidden value="${new Date(st).toTimeString().slice(0, 5)}"></div>
       ${sleepDetails(sh.d)}
       ${noteBlock()}
       <p class="fine">Changes are saved as you make them. Close the card any time; it keeps counting. Tap Woke up at the bottom of Today when the baby wakes.</p>

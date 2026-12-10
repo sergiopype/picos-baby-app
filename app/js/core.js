@@ -129,7 +129,7 @@ export function logEntry(fields, { toastText, undo = true, extra = [] } = {}) {
   if (e.type === 'supplement') { e.end = e.start; Object.assign(e, { supId: fields.supId ?? null, name: fields.name ?? '', dose: fields.dose ?? '' }); }
   if (e.type === 'vaccine') { e.end = e.start; Object.assign(e, { vacId: fields.vacId ?? null, name: fields.name ?? '', place: fields.place ?? null }); }
   if (e.type === 'growth') { e.end = e.start; Object.assign(e, { weightG: fields.weightG ?? null, lengthCm: fields.lengthCm ?? null, headCm: fields.headCm ?? null, place: fields.place ?? null }); }
-  if (e.note && fields.askDoc) e.askDoc = true; // 🩺 Ask the doctor
+  if (fields.askDoc) e.askDoc = true; // 🩺 Ask the doctor (a note is optional)
   if (fields.more) Object.assign(e, fields.more); // a feature's own fields (Doctor visits, Illness, Milestones…)
   db.saveEntry(id, e);
   if (fields.mile?.on && hooks.linkMile(e, fields.mile)) toastText += ' · ⭐ milestone added'; // ⭐ Milestone tick
@@ -213,12 +213,13 @@ export function closeSheet(fromBack = false) {
   render();
 }
 
-// When it happened: Now · 5 · 10 · 15 min · Pick a time (the app's picker; a time later than now = yesterday).
+// When it happened: 5 · 10 · 15 min ago · Pick a time (the app's picker; a time later than now = yesterday).
+// No chip picked = the moment you tap Start or Save. Tapping a picked chip again un-picks it. Always one line.
 export function timeChips() {
-  const opts = [[null, 'Now'], [5, '5 min'], [10, '10 min'], [15, '15 min']];
+  const opts = [[5, '5 min'], [10, '10 min'], [15, '15 min']];
   const sel = S.sheet.startOffset ?? null, custom = sel === 'custom' && S.sheet.customTime;
   const t = new Date(custom ? S.sheet.customTime : Date.now()).toTimeString().slice(0, 5);
-  return `<div class="timeline-chips wrap">${opts.map(([v, l]) => `<button class="chip ${sel === v ? 'on' : ''}" data-offset="${v ?? ''}">${l}</button>`).join('')}<button class="chip ${custom ? 'on' : ''}" data-offset="pick">${custom ? `${clock(S.sheet.customTime)}${S.sheet.customTime < startOfToday() ? ' yesterday' : ''}` : 'Pick a time'}</button><input type="time" id="tc-pick" hidden value="${t}"></div>`;
+  return `<div class="timeline-chips fit">${opts.map(([v, l]) => `<button class="chip ${sel === v ? 'on' : ''}" data-offset="${v}">${l}</button>`).join('')}<button class="chip ${custom ? 'on' : ''}" data-offset="${custom ? 'unpick' : 'pick'}">${custom ? `${clock(S.sheet.customTime)}${S.sheet.customTime < startOfToday() ? ' yesterday' : ''}` : 'Pick a time'}</button><input type="time" id="tc-pick" hidden value="${t}"></div>`;
 }
 const startOfToday = () => { const d = new Date(); d.setHours(0, 0, 0, 0); return d.getTime(); };
 // "HH:MM" picked today, or yesterday if that's later than now.

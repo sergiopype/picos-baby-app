@@ -13,7 +13,10 @@
 
 import * as db from '../db.js';
 import { plan as vacPlan, doses as vacDoses } from './vaccines.js';
-import { S, $, esc, toast, closeSheet, drawSheet, openSheet, render, logEntry } from '../core.js';
+import { S, $, esc, toast, closeSheet, drawSheet, openSheet, render, logEntry, hooks } from '../core.js';
+import { ownerOf } from '../features.js';
+import { symName } from './illness.js';
+import { reactionText, reactionAsk } from './solids.js';
 import { today, startFor, dayOf, dateText, daysFromNow, relDays, agoText, allOf, chips, healthRow, remindCard, pageTop, delBtn } from './kit.js';
 
 export const KINDS = [['checkup', 'Check-up'], ['sick', 'Sick visit'], ['vaccines', 'Vaccines'], ['other', 'Other']];
@@ -38,6 +41,7 @@ export function nextAppointment(list = S.entries, now = Date.now()) {
   return n ? { ...n, days: daysFromNow(n.at, now), doctor: n.from.doctor || '' } : null;
 }
 const L_DAY = 864e5;
+const L_startOfDay = t => { const d = new Date(t); d.setHours(0, 0, 0, 0); return d.getTime(); };
 const past = (list = S.entries, now = Date.now()) => visits(list).filter(v => atOf(v) <= now);
 const whenText = (at, time, year = true) => `${dateText(at, year)}${time ? ` at ${time}` : ''}`;
 const pill = c => `<span class="vpill ${c ? 'ok' : ''}">${c ? 'Confirmed' : 'Planned'}</span>`;
@@ -54,27 +58,71 @@ function soon({ list, now }) {
   const n = next => next && next.days <= SOON_DAYS;
   const next = nextAppointment(list, now);
   if (!n(next)) return '';
+  const q = asksFor(next.from.id).length, given = new Set(vacDoses(list).map(e => e.vacId)), vac = (next.from.vacIds || []).filter(id => !given.has(id)).length;
   return { order: next.at, html: remindCard('visits', '🩺', next.title,
-    `${relDays(next.days)} · ${whenText(next.at, next.time, false)}${next.location ? ` · ${next.location}` : ''}`) };
+    `${relDays(next.days)} · ${whenText(next.at, next.time, false)}${next.location ? ` · ${next.location}` : ''}${q ? ` · ${q} question${q === 1 ? '' : 's'}` : ''}${vac ? ` · 💉 ${vac} vaccine${vac === 1 ? '' : 's'} due` : ''}`) };
 }
 
 // ---------- To ask the doctor ----------
-// Notes ticked "🩺 Ask the doctor" (any record, any day) gather here until ticked as discussed (askDone).
-const SRC = { feed: 'Feed', diaper: 'Diaper', sleep: 'Sleep', pump: 'Pumping', illness: 'Illness', allergy: 'Allergy' };
+// Anything ticked "🩺 Ask the doctor" (any record or item, any day, a note or not, ended or still going) is a question
+// until it's ticked as discussed (askDone). Each question sits on one appointment:
+//   askVisit = a visit's id (picked with the "For: … ▾" chip), 'none' (Not on a visit yet), or empty = the next one.
+// A question stays on its visit until the end of that visit's day; one still not discussed then moves on to the next.
+// Ticking it as discussed keeps it on that visit (askVisit), so a past visit shows the questions that were taken.
+const SRC = { feed: 'Feed', diaper: 'Diaper', sleep: 'Sleep', pump: 'Pumping', illness: 'Illness', allergy: 'Allergy', solid: 'Solids',
+  vaccine: 'Vaccines', vaccineplan: 'Vaccines', growth: 'Growth', tummy: 'Tummy time', care: 'Baby care' };
 const srcOf = e => (e.type === 'feed' ? (e.kind === 'bottle' ? 'Bottle' : 'Breast feed') : SRC[e.type] || 'Note');
-// Allergies and illnesses are kept apart from records (their own lists), so their ticked notes join here too.
+// Allergies, illnesses and the vaccine list are kept apart from records (their own lists), so their ticks join here too.
 const itemAsks = () => [
   ...(S.allergies || []).map(a => ({ ...a, type: 'allergy', coll: 'allergies', start: a.createdAt || 0 })),
   ...(S.illnesses || []).map(i => ({ ...i, type: 'illness', coll: 'illnesses', start: i.createdAt || startFor(i.startDay) })),
+  ...(S.vaccines || []).map(v => ({ ...v, type: 'vaccineplan', coll: 'vaccines', start: v.createdAt || 0 })),
 ];
-export const asks = () => [...(S.asks || []), ...itemAsks()].filter(e => !e.deleted && e.askDoc && !e.askDone && e.note).sort((a, b) => a.start - b.start);
-export const askLine = e => `${srcOf(e)} · ${dateText(e.start, false)} · ${e.by || ''}`.replace(/ · $/, '');
-function askBox(forWhat) {
-  const qs = asks();
+const allAsks = () => [...(S.asks || []), ...itemAsks()].filter(e => !e.deleted && e.askDoc);
+export const asks = () => allAsks().filter(e => !e.askDone).sort((a, b) => a.start - b.start);
+const span = i => { const a = new Date(`${i.startDay}T12:00`), b = i.endDay ? new Date(`${i.endDay}T12:00`) : null;
+  return b ? `${a.toLocaleDateString([], { month: 'short', day: 'numeric' })}–${a.getMonth() === b.getMonth() ? b.getDate() : b.toLocaleDateString([], { month: 'short', day: 'numeric' })}` : `since ${a.toLocaleDateString([], { month: 'short', day: 'numeric' })}`; };
+// The question's words: the note, or the record itself ("Temperature 38.2 °C"); an illness by its title, days and symptoms.
+export function askText(e) {
+  if (e.coll === 'illnesses') return [e.name || 'Illness', span(e), (e.symptoms || []).map(symName).join(', ')].filter(Boolean).join(' · ');
+  if (e.type === 'solid' && reactionText(e)) return reactionAsk(e);
+  if (e.note) return e.note;
+  if (e.coll === 'allergies') return `Allergy: ${e.name}${e.reaction ? ` (${e.reaction})` : ''}`;
+  if (e.coll === 'vaccines') return `${e.name} vaccine`;
+  const what = ownerOf(e)?.describe?.(e)?.what;
+  return what || srcOf(e);
+}
+export const askLine = e => `${srcOf(e)} · ${dateText(e.start, false)}${e.by ? ` · ${e.by}` : ''}${e.coll === 'illnesses' && e.note ? ` · ${e.note.split('\n').join(' ')}` : ''}`;
+// The appointments a question can sit on: upcoming ones plus today's (until the day is over).
+const slots = (now = Date.now()) => upcoming(S.entries, L_startOfDay(now));
+export function visitOf(e, ss = slots()) {
+  if (e.askVisit === 'none') return null;
+  return ss.find(u => u.from.id === e.askVisit && !u.legacy) || ss[0] || null;
+}
+export const asksFor = (id, ss = slots()) => asks().filter(e => visitOf(e, ss)?.from.id === id);
+const waiting = (ss = slots()) => asks().filter(e => !visitOf(e, ss));
+const putAsk = (e, f) => (e.coll ? db.saveItem(e.coll, e.id, f) : db.saveEntry(e.id, f));
+const redraw = () => setTimeout(() => { if (S.sheet?.kind === 'visit') drawSheet(); }, 60);
+const findAsk = id => allAsks().find(e => e.id === id);
+const qRow = (e, { chip = true } = {}) => {
+  const v = visitOf(e);
+  return `<div class="askq-row"><label class="check askq"><input type="checkbox" data-askdone="${e.id}"><span>${esc(askText(e))}<small>${esc(askLine(e))}</small></span></label>
+    ${chip ? `<button class="chip askfor" data-askfor="${e.id}">For: ${esc(v ? v.title : 'not on a visit yet')} ▾</button>` : ''}</div>`;
+};
+function askBox(title, qs, sub = '') {
   if (!qs.length) return '';
-  return `<div class="askbox"><b>🩺 To ask the doctor · ${qs.length}</b>${forWhat ? `<small class="muted">${esc(forWhat)}</small>` : ''}
-    ${qs.map(e => `<label class="check askq"><input type="checkbox" data-askdone="${e.id}" ${e.coll ? `data-askcoll="${e.coll}"` : ''}><span>${esc(e.note)}<small>${esc(askLine(e))}</small></span></label>`).join('')}
+  return `<div class="askbox"><b>🩺 ${esc(title)} · ${qs.length}</b>${sub ? `<small class="muted">${esc(sub)}</small>` : ''}
+    ${qs.map(e => qRow(e)).join('')}
     <small class="muted">Tick when discussed. Also in the Pediatrician report.</small></div>`;
+}
+// The small card behind the "For: … ▾" chip: pick the appointment, or none yet.
+function forBody() {
+  const e = findAsk(S.sheet.askId), cur = e && visitOf(e)?.from.id, ss = slots();
+  return `<div class="sheet-title"><h2>Which appointment?</h2><button class="iconbtn" data-act="close" aria-label="Close">✕</button></div>
+    ${e ? `<p class="fine" style="margin-top:0">${esc(askText(e))}</p>` : ''}
+    <div class="list">${ss.filter(u => !u.legacy).map(u => `<button class="li ${cur === u.from.id ? 'on' : ''}" data-askto="${u.from.id}"><span class="ic">🩺</span><span class="m"><b>${esc(u.title)}</b>
+      <small>${esc(whenText(u.at, u.time, false))}</small></span><span class="chev">${cur === u.from.id ? '✓' : ''}</span></button>`).join('')}
+      <button class="li ${e && !cur ? 'on' : ''}" data-askto="none"><span class="ic">⏸</span><span class="m"><b>Not on a visit yet</b><small>Keep it for later</small></span><span class="chev">${e && !cur ? '✓' : ''}</span></button></div>`;
 }
 
 // ---------- Visits page ----------
@@ -85,20 +133,35 @@ function renderPage(app) {
   const pastCard = v => `<button class="contact rec-row" data-visit="${v.id}"><div class="head"><span class="name">${esc(titleOf(v))}</span>
         <span class="role">${esc(whenText(v.start, v.time))}</span></div>
         <div class="when">${esc([kindName(v.kind), v.doctor, v.location].filter(Boolean).join(' · '))}</div>
-        ${v.note ? `<div class="note">${esc(v.note)}</div>` : ''}</button>`;
+        ${v.note ? `<div class="note">${esc(v.note)}</div>` : ''}${doneAt(v.id).length ? `<div class="when">🩺 ${doneAt(v.id).length} question${doneAt(v.id).length === 1 ? '' : 's'} discussed</div>` : ''}</button>`;
   const fold = (k, title, n, inner) => `<button class="vfold" data-vfold="${k}" aria-expanded="${open[k]}"><b>${title}</b><span>${n}</span><span class="chev">${open[k] ? '▴' : '▾'}</span></button>
     ${open[k] ? inner : ''}`;
-  const inUp = up.length && open.up, ups = up.map(upRow);
-  if (inUp) ups[0] += askBox('');
+  const ss = slots(now), ups = up.map(u => upRow(u) + askBox('Questions for this visit', asksFor(u.from.id, ss)));
+  const today_ = ss.filter(u => u.at <= now); // today's visit, already started: its questions stay until the day is over
   app.innerHTML = `<div class="screen" style="padding-bottom:40px">${pageTop('Doctor visits', `${ps.length} past · ${up.length} upcoming`, 'addvisit')}
-    ${inUp ? '' : askBox(up.length ? `For ${up[0].title}, ${whenText(up[0].at, up[0].time, false)}` : 'For your next visit')}
+    ${today_.map(u => askBox(`${u.title} today`, asksFor(u.from.id, ss))).join('')}
+    ${askBox('Not on a visit yet', waiting(ss), ss.length ? 'Tap For: to put one on an appointment' : 'They go on the next appointment you add')}
     ${fold('past', 'Past appointments', ps.length, ps.map(pastCard).join('') || '<div class="empty">No visits yet.</div>')}
     ${fold('up', 'Upcoming appointments', up.length, `<div class="list">${ups.join('')}</div>` + (up.length ? '' : '<div class="empty">Nothing booked.</div>'))}
     <p class="fine">Add any visit with its date and time: a past date files it under Past, a future one under Upcoming. Upcoming visits start as Planned; tick Confirmed once the clinic confirms. The next one shows under "Coming up" on Today from ${SOON_DAYS} days before.</p>
   </div>`;
 }
 
+const doneAt = id => allAsks().filter(e => e.askDone && e.askVisit === id);
+
 // ---------- Add / edit card ----------
+// 🩺 Questions for this visit: on an upcoming (or today's) visit, its open questions with ✕ to take one off and
+// "+ Add waiting questions"; on a past visit, the ones discussed there.
+function visitQs(d) {
+  if (!d.id) return '';
+  const ss = slots(), open = ss.some(u => u.from.id === d.id);
+  if (!open) { const qs = doneAt(d.id); return qs.length ? `<div class="askbox"><b>🩺 Discussed at this visit · ${qs.length}</b>${qs.map(e => `<div class="askq done">✓ ${esc(askText(e))}<small>${esc(askLine(e))}</small></div>`).join('')}</div>` : ''; }
+  const qs = asksFor(d.id, ss), w = waiting(ss);
+  return `<div class="askbox"><b>🩺 Questions for this visit · ${qs.length}</b>
+    ${qs.map(e => `<div class="askq-row"><label class="check askq"><input type="checkbox" data-askdone="${e.id}"><span>${esc(askText(e))}<small>${esc(askLine(e))}</small></span></label>
+      <button class="iconbtn askoff" data-askoff="${e.id}" aria-label="Take off this visit">✕</button></div>`).join('') || '<small class="muted">No questions yet. Tick 🩺 Ask the doctor on any record.</small>'}
+    ${w.length ? `<button class="btn wide" data-askadd="${d.id}">+ Add waiting questions (${w.length})</button>` : ''}</div>`;
+}
 const doctors = () => [...new Set([...S.contacts.filter(c => !c.deleted && ['Pediatrician', 'Hospital', 'Nurse line'].includes(c.role)).map(c => c.name),
   ...visits().map(v => v.doctor).filter(Boolean)])];
 
@@ -115,6 +178,7 @@ function body() {
       <datalist id="vi-doctors">${doctors().map(n => `<option value="${esc(n)}">`).join('')}</datalist></label>
     <label class="field"><span>Location</span><input id="vi-loc" value="${esc(d.location)}" list="vi-locs" placeholder="Clinic or hospital" autocomplete="off">
       <datalist id="vi-locs">${[...new Set(visits().map(v => v.location).filter(Boolean))].map(n => `<option value="${esc(n)}">`).join('')}</datalist></label>
+    ${visitQs(d)}
     <label class="field"><span>${future ? 'Notes' : 'What the doctor said'}</span><textarea id="vi-note" placeholder="${future ? 'Questions to ask, things to bring' : 'Advice, questions answered, anything to watch'}">${esc(d.note)}</textarea></label>
     <div class="btn-row">${d.id ? delBtn('delvisit', S.sheet.confirmDelete) : ''}<button class="btn primary" data-act="savevisit">Save</button></div>`;
 }
@@ -153,7 +217,9 @@ function save() {
     }
   }
   if (d.id) { db.saveEntry(d.id, { ...fields, start, end: start }); return toast('Saved', []); }
-  logEntry({ id: visitId, type: 'visit', start, end: start, note: fields.note, more: fields }, { toastText: `${fields.title} saved`, extra: () => [] });
+  const w = start > Date.now() ? waiting() : [];
+  logEntry({ id: visitId, type: 'visit', start, end: start, note: fields.note, more: fields }, { toastText: `${fields.title} saved`,
+    extra: () => (w.length ? [{ label: `Add the ${w.length} waiting question${w.length === 1 ? '' : 's'}`, fn: () => w.forEach(e => putAsk(e, { askVisit: visitId })) }] : []) });
 }
 
 const newDraft = () => ({ date: today(), time: '', kind: 'checkup', title: '', doctor: doctors()[0] || '', location: '', note: '', confirmed: false });
@@ -170,7 +236,7 @@ export default {
   soon,
   watch: () => [db.watchType('visit', ({ list }) => { S.visits = list; render(); }), db.watchAsk(({ list }) => { S.asks = list; render(); })],
   views: { visits: renderPage },
-  sheets: { visit: { body, keep } },
+  sheets: { visit: { body, keep }, askfor: { body: forBody } },
   actions: {
     addvisit: () => openSheet('visit', { draft: newDraft(), confirmDelete: false }),
     savevisit: () => save(),
@@ -183,10 +249,11 @@ export default {
   },
   change(ev) {
     if (ev.target.dataset?.askdone) {
-      const id = ev.target.dataset.askdone, coll = ev.target.dataset.askcoll;
-      const put = f => (coll ? db.saveItem(coll, id, f) : db.saveEntry(id, f));
-      put({ askDone: true });
-      toast('Marked as discussed', [{ label: 'Undo', fn: () => put({ askDone: false }) }]);
+      const e = findAsk(ev.target.dataset.askdone); if (!e) return true;
+      const was = { askDone: false, askVisit: e.askVisit || '' }, at = visitOf(e)?.from.id || e.askVisit || '';
+      if (S.sheet?.kind === 'visit') keep();
+      putAsk(e, { askDone: true, askVisit: at }); redraw();
+      toast('Marked as discussed', [{ label: 'Undo', fn: () => putAsk(e, was) }]);
       return true;
     }
     if (S.sheet?.kind !== 'visit') return false;
@@ -195,6 +262,16 @@ export default {
     return false;
   },
   tap(ds) {
+    if (ds.askfor) { if (S.sheet?.kind === 'visit') keep(); openSheet('askfor', { askId: ds.askfor, back: S.sheet?.kind === 'visit' ? S.sheet : null }); return true; }
+    if (ds.askto) {
+      const e = findAsk(S.sheet.askId), back = S.sheet.back;
+      if (e) putAsk(e, { askVisit: ds.askto });
+      if (back) { S.sheet = back; drawSheet(); } else closeSheet();
+      toast(ds.askto === 'none' ? 'Kept for later' : `Moved to ${visits().find(v => v.id === ds.askto)?.title || 'that visit'}`, []);
+      return true;
+    }
+    if (ds.askoff) { keep(); const e = findAsk(ds.askoff); if (e) putAsk(e, { askVisit: 'none' }); redraw(); return true; }
+    if (ds.askadd) { keep(); waiting().forEach(e => putAsk(e, { askVisit: ds.askadd })); redraw(); return true; }
     if (ds.vkind) { keep(); S.sheet.draft.kind = ds.vkind; drawSheet(); return true; }
     if (ds.vfold) { S.visitFold[ds.vfold] = !S.visitFold[ds.vfold]; render(); return true; }
     if (ds.visit) { const v = visits().find(x => x.id === ds.visit); if (v) openVisit(v); return true; }

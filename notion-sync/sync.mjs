@@ -212,7 +212,8 @@ function milkToNotion(p) {
 
 function contactToNotion(c) {
   return { ds: DS.contact, props: { Name: title(c.name || 'Unnamed'), Role: sel(c.role), Phone: { phone_number: c.phone || null },
-    Email: { email: c.email || null }, 'When to call': txt(c.when), Notes: txt(c.note) } };
+    Email: { email: c.email || null }, 'When to call': txt(c.when),
+    Notes: txt([c.location && `📍 ${c.location}`, c.note].filter(Boolean).join('\n')) } }; // 📍 Location (Dec 10) rides in Notes
 }
 
 // ---------- One collection ----------

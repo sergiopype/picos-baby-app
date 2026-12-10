@@ -83,7 +83,7 @@ check(await has(A, 'Dirty · Yellow'), 'A: sees B\'s dirty yellow diaper');
 
 // Feed card layout: chips (with 10 min ago), Left/Right, full-width Bottle button
 await A.click('[data-act="feed"]');
-check(await A.isVisible('[data-offset="10"]:has-text("10 min")') && await A.isVisible('[data-offset="pick"]:has-text("Pick a time")') && !(await A.isVisible('[data-offset="30"]')), 'Feed card chips: Now · 5 · 10 · 15 min · Pick a time');
+check(!(await A.isVisible('[data-offset=""]')) && await A.isVisible('[data-offset="10"]:has-text("10 min")') && await A.isVisible('[data-offset="pick"]:has-text("Pick a time")') && !(await A.isVisible('[data-offset="30"]')), 'Feed card chips: 5 · 10 · 15 min · Pick a time (no Now)');
 check(await A.isVisible('.bottle-btn') && await A.locator('[data-act="startbottle"]').count() === 0, 'Bottle is a button; its panel opens on tap');
 { const r = await A.evaluate(() => { const g = s => document.querySelector(s).getBoundingClientRect(); return { ch: g('.choices'), b: g('.bottle-btn') }; });
   check(Math.abs(r.b.width - r.ch.width) < 2 && r.b.top > r.ch.bottom, 'Bottle button is as wide as Left + Right, below them'); }
@@ -386,7 +386,7 @@ await toHome(A);
 
 // Contacts
 await B.click('[data-tab=\"more\"]'); await B.click('[data-nav=\"contacts\"]'); await B.click('[data-act="addcontact"]');
-await B.fill('#c-name', 'Dr. Test'); await B.fill('#c-phone', '+1 555 0100'); await B.fill('#c-when', 'Fever over 38 °C');
+await B.fill('#c-name', 'Dr. Test'); await B.fill('#c-phone', '+1 555 0100'); await B.fill('#c-loc', '1 Clinic Street');
 await B.click('[data-act="savecontact"]');
 check(await B.locator('a[href="tel:+15550100"]').waitFor({ timeout: 8000 }).then(() => true, () => false), 'Contact has tap-to-call link');
 await A.click('[data-tab=\"more\"]'); await A.click('[data-nav=\"contacts\"]');

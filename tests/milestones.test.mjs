@@ -73,7 +73,7 @@ await A.screenshot({ path: shots + '/milestones-page.png', fullPage: true });
 
 // The other phone's Health row.
 await toHealth(B);
-check(await until(async () => (await text(B, '.li:has-text("Milestones") small')) === 'Grabbed Dad\'s finger · today'), `Other phone, Health row: "${await text(B, '.li:has-text("Milestones") small')}"`);
+check(await until(async () => /^Grabbed Dad's finger · (at \d+ \w+|today)$/.test(await text(B, '.li:has-text("Milestones") small'))), `Other phone, Health row: "${await text(B, '.li:has-text("Milestones") small')}"`);
 
 // Edit, delete, Undo.
 await A.click('.rec-row:has-text("Grabbed")');
