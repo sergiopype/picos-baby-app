@@ -16,6 +16,7 @@ import { plan as vacPlan, doses as vacDoses } from './vaccines.js';
 import { S, $, esc, toast, closeSheet, drawSheet, openSheet, render, logEntry, hooks } from '../core.js';
 import { ownerOf } from '../features.js';
 import { symName } from './illness.js';
+import { reactionText, reactionAsk } from './solids.js';
 import { today, startFor, dayOf, dateText, daysFromNow, relDays, agoText, allOf, chips, healthRow, remindCard, pageTop, delBtn } from './kit.js';
 
 export const KINDS = [['checkup', 'Check-up'], ['sick', 'Sick visit'], ['vaccines', 'Vaccines'], ['other', 'Other']];
@@ -84,6 +85,7 @@ const span = i => { const a = new Date(`${i.startDay}T12:00`), b = i.endDay ? ne
 // The question's words: the note, or the record itself ("Temperature 38.2 °C"); an illness by its title, days and symptoms.
 export function askText(e) {
   if (e.coll === 'illnesses') return [e.name || 'Illness', span(e), (e.symptoms || []).map(symName).join(', ')].filter(Boolean).join(' · ');
+  if (e.type === 'solid' && reactionText(e)) return reactionAsk(e);
   if (e.note) return e.note;
   if (e.coll === 'allergies') return `Allergy: ${e.name}${e.reaction ? ` (${e.reaction})` : ''}`;
   if (e.coll === 'vaccines') return `${e.name} vaccine`;

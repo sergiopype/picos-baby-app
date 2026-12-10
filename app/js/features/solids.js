@@ -53,6 +53,11 @@ export function foods(ms = meals()) {
   }
   return [...by.values()].sort((a, b) => b.first - a.first);
 }
+// The 🩺 question for a meal with a reaction: "Rash after Carrot · red cheeks an hour later · <note>".
+export function reactionAsk(m) {
+  const r = (m.reactions || []).map(x => label(REACTIONS, x).toLowerCase()).join(', ') || 'reaction', foods = (m.foods || []).map(f => f.name).join(', ');
+  return [`${r[0].toUpperCase()}${r.slice(1)}${foods ? ` after ${foods}` : ''}`, m.reactionNote, m.note].filter(Boolean).join(' · ');
+}
 export const reactionText = m => [...(m.reactions || []).map(r => label(REACTIONS, r).toLowerCase()), m.reactionNote].filter(Boolean).join(', ');
 
 // Was this food eaten in any meal before `before` (other than meal `skipId`)?
@@ -207,7 +212,13 @@ export default {
     if (ds.sodrop != null) { keep(); d.foods = d.foods.filter(f => f !== ds.sodrop); drawSheet(); return true; }
     if (ds.soamount) { keep(); d.amount = d.amount === ds.soamount ? null : ds.soamount; drawSheet(); return true; }
     if (ds.soliked) { keep(); d.liked = d.liked === ds.soliked ? null : ds.soliked; drawSheet(); return true; }
-    if (ds.soreact) { keep(); d.reactions = d.reactions.includes(ds.soreact) ? d.reactions.filter(r => r !== ds.soreact) : [...d.reactions, ds.soreact]; drawSheet(); return true; }
+    if (ds.soreact) {
+      keep();
+      const adding = !d.reactions.includes(ds.soreact);
+      d.reactions = adding ? [...d.reactions, ds.soreact] : d.reactions.filter(r => r !== ds.soreact);
+      if (adding) { d.askDoc = true; S.sheet.showNote = true; } // a reaction goes to the doctor by itself (untick if it's nothing); one meal = one question
+      drawSheet(); return true;
+    }
     return false;
   },
 };

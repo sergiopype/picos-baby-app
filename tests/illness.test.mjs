@@ -52,7 +52,7 @@ check(!(await visible(A, '.illcard')), 'No illness card on Today while nothing i
 await A.click('.li:has-text("Illness")');
 await A.click('[data-act="addill"]');
 check(await A.isVisible('#sheet h2:has-text("Start an illness")'), 'Start an illness card');
-await A.fill('#il-name', 'Cold'); await A.click('[data-ilsym="fever"]'); await A.click('[data-ilsym="cough"]'); await A.click('[data-ilsym="cough"]'); await A.click('[data-ilsym="nose"]');
+await A.fill('#il-note', 'Cold'); await A.click('[data-ilsym="fever"]'); await A.click('[data-ilsym="cough"]'); await A.click('[data-ilsym="cough"]'); await A.click('[data-ilsym="nose"]');
 await A.screenshot({ path: shots + '/illness-start.png' });
 await A.click('[data-act="saveill"]');
 check((await text(A, '#toast')).includes('Cold started'), '"Cold started"');
@@ -124,9 +124,14 @@ check(await until(async () => (await text(B, '.li:has-text("Illness") small')) =
 await toHome(B);
 check(!(await visible(B, '.illcard')), 'No Today card after it ended');
 
-// A temperature with nothing active still works and lists under "Not part of an illness".
+// A temperature with nothing active still works. Cold ended today, so one taken today joins it by date (Dec 10);
+// one from before Cold started lists under "Not part of an illness".
 await A.click('[data-act="addtemp"]'); await A.fill('#ir-temp', '36.8'); await A.click('[data-act="saveillrec"]');
-check(await until(async () => (await text(A, '.screen')).includes('Not part of an illness') && await visible(A, '.row.ill-rec:has-text("36.8 °C")')), 'A temperature with nothing active: "Not part of an illness"');
+check(await until(async () => !(await visible(A, '.screen > .row.ill-rec:has-text("36.8 °C")'))), 'A temperature on the ended illness\'s day joins it by date');
+await A.click('[data-act="addtemp"]'); await A.fill('#ir-temp', '36.6');
+await A.evaluate(() => { const d = new Date(Date.now() - 3 * 864e5); d.setHours(9, 0, 0, 0); const p = n => String(n).padStart(2, '0'); document.querySelector('#ir-when').value = `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}T09:00`; });
+await A.click('[data-act="saveillrec"]');
+check(await until(async () => (await text(A, '.screen')).includes('Not part of an illness') && await visible(A, '.row.ill-rec:has-text("36.6 °C")')), 'One from before it started: "Not part of an illness"');
 await hideToast(A);
 await A.screenshot({ path: shots + '/illness-past.png', fullPage: true });
 

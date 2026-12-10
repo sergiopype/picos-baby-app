@@ -81,7 +81,7 @@ await A.screenshot({ path: shots + '/care-settings.png' });
 await A.goBack(); await sleep(300);
 check(await A.isVisible('.panel.features'), 'Back from the feature page returns to Settings');
 await A.click('[data-featpage="diaper"]');
-check(await A.isVisible('text=More settings for this feature are coming'), 'Other features have a page too (settings coming)');
+check(await A.isVisible('text=Nothing else to set here yet'), 'Other features have a page too (nothing else to set yet)');
 await A.goBack(); await sleep(300);
 await toHome(A);
 check(await until(async () => !(await visible(A, '.wk.care-bath.due'))), 'Every 4 days: the 3-day-old bath is no longer due');

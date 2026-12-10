@@ -1,5 +1,6 @@
-// Settings restructure (PR #51): a round ⚙️ gear at the top right of every tab and page opens Settings, an
-// overview of rows that each open their own page. More keeps only extras (no Settings row).
+// Settings restructure (PR #51): Settings is an overview of rows that each open their own page. Since Dec 10: only More
+// keeps the ⚙️ gear; a feature's page (or a tab that is one) has ⋮, which opens "<Feature> settings" with a ⚙️ Settings
+// button at the bottom; Today, Health, Last 24 h, Activity and Reports have a clean top corner.
 import { chromium } from 'playwright';
 const URL0 = 'http://localhost:5173/?emu=1';
 const sleep = ms => new Promise(r => setTimeout(r, ms));
@@ -10,13 +11,25 @@ A.on('pageerror', e => { console.log('pageerror', e.message); fails++; });
 const visible = sel => A.locator(sel).count().then(n => n > 0);
 await A.goto(URL0); await A.fill('#su-name', 'Test baby'); await A.click('[data-setup="Sergio"]'); await A.locator('.now').waitFor();
 
-check(await visible('.topbar .gearbtn'), 'Today has the ⚙️ gear');
-for (const t of ['health', 'milestones', 'stock', 'more']) { await A.click(`[data-tab="${t}"]`); await sleep(200); check(await visible('.topbar .gearbtn'), `${t} tab has the gear`); }
+check(!(await visible('.topbar .gearbtn')), 'Today: clean top corner');
+await A.click('[data-tab="health"]'); await sleep(200); check(!(await visible('.topbar .gearbtn')), 'Health: clean top corner');
+for (const t of ['milestones', 'stock']) { await A.click(`[data-tab="${t}"]`); await sleep(200); check(await visible('.topbar .gearbtn.dots[data-featset]'), `${t} tab has ⋮`); }
+await A.click('[data-tab="milestones"]'); await sleep(200); await A.click('.gearbtn.dots'); await sleep(300);
+check(await visible('h1:has-text("Milestones settings")') && await visible('.allset:has-text("Settings")'), '⋮ opens "Milestones settings" with ⚙️ Settings at the bottom');
+await A.goBack(); await sleep(300);
+check(await visible('.tab.on[data-tab="milestones"]'), 'Back returns to the Milestones tab');
+await A.click('[data-tab="more"]'); await sleep(200); check(await visible('.topbar .gearbtn[data-nav="settings"]'), 'More keeps the ⚙️ gear');
+await A.click('[data-nav="reports"]'); await sleep(200); check(!(await visible('.topbar .gearbtn')), 'Reports: clean top corner');
+await A.click('[data-nav="pedreport"]'); await sleep(200); check(await visible('.topbar .gearbtn.dots[data-featset="pedreport"]'), 'A report page belongs to its feature: ⋮');
+await A.goBack(); await sleep(200); await A.goBack(); await sleep(200);
+if (!(await visible('.tab.on[data-tab="more"]'))) await A.click('[data-tab="more"]');
 check(!(await visible('.screen [data-nav="settings"]:not(.gearbtn)')), 'More has no Settings row');
 check(await visible('.li.later:has-text("Reminders")') && await visible('.li.later:has-text("Baby journal")'), 'More shows Reminders and Baby journal as Later');
 await A.click('[data-nav="supplies"]'); await sleep(200);
-check(await visible('.topbar .gearbtn'), 'A page (Supplies list) has the gear');
+check(await visible('.topbar .gearbtn.dots'), 'A feature page (Supplies list) has ⋮');
 await A.click('.gearbtn'); await sleep(300);
+check(await visible('h1:has-text("Supplies list settings")') || await visible('h1:has-text("settings")'), '⋮ opens its own settings');
+await A.click('.allset'); await sleep(300);
 const rows = (await A.locator('.settings-screen .li b').allTextContents()).map(s => s.trim());
 check(JSON.stringify(rows) === JSON.stringify(['Baby', 'Family & sharing', 'Features', 'Layout', 'Appearance', 'General', 'Notifications', 'Account & Subscription', 'Data & privacy', 'Help & resources']), `Settings overview rows (${rows})`);
 check(!(await visible('.gearbtn')), 'No gear on Settings itself');
@@ -24,7 +37,7 @@ await A.click('[data-nav="set-features"]'); await sleep(300);
 const groups = (await A.locator('.panel.features .section-label').allTextContents()).map(s => s.trim());
 check(JSON.stringify(groups) === JSON.stringify(['Essentials', 'Activities', 'Baby care', 'Health', 'Logs', 'Tools', 'Reports']), `Feature groups (${groups})`);
 await A.click('[data-featpage="tummy"]'); await sleep(300);
-check(!(await visible('.gearbtn')), 'No gear on a feature\'s settings page');
+check(!(await visible('.gearbtn')) && await visible('h1:has-text("Tummy Time settings")'), 'Feature settings page: "Tummy Time settings", no gear');
 await A.goBack(); await sleep(300);
 check(await visible('.panel.features'), 'Back from a feature page returns to Features');
 await A.goBack(); await sleep(300);

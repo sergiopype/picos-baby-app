@@ -100,7 +100,7 @@ await toSettings(A); await A.click('[data-feat="diaper"]');
 
 // Its page (tap the name), then switch it off: no card, the list stays.
 await A.click('[data-featpage="stats"]');
-check(await A.isVisible('h1:has-text("Stats & Trends")') && await A.isVisible('text=More settings for this feature are coming'), 'Tapping "Stats & Trends" opens its page');
+check(await A.isVisible('h1:has-text("Stats & Trends settings")') && await A.isVisible('text=Nothing else to set here yet'), 'Tapping "Stats & Trends" opens its settings page');
 await A.click('.feat-row.solo [data-feat="stats"]');
 for (let i = 0; i < 8 && !(await A.isVisible('.tabbar')); i++) { await A.goBack(); await sleep(300); }
 await A.click('[data-tab="more"]'); await A.click('[data-nav="reports"]'); await A.locator('.reports-screen').waitFor();
