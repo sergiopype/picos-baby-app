@@ -1,7 +1,7 @@
 // Diaper: wet, dirty or both, with an optional colour. Records: type 'diaper'.
 
 import * as L from '../logic.js';
-import { S, esc, ago, agoLong, whoTag, logEntry, closeSheet, drawSheet, openSheet, timeChips, noteBlock, readNote, readAsk, sheetStart } from '../core.js';
+import { S, esc, ago, agoLong, whoTag, logEntry, closeSheet, drawSheet, openSheet, timeChips, noteBlock, readNote, readAsk, readMile, sheetStart } from '../core.js';
 
 export const COLORS = { Yellow: '#e8c547', Green: '#6b8e3a', Brown: '#8a5a2b', Black: '#222', Red: '#c0392b', White: '#f4f4f4' };
 const KIND = { wet: 'Wet', dirty: 'Dirty', both: 'Wet + dirty' };
@@ -72,9 +72,9 @@ export default {
     if (ds.deflag) { readEditInputs(); const f = S.sheet.draft.flags || []; S.sheet.draft.flags = f.includes(ds.deflag) ? f.filter(x => x !== ds.deflag) : [...f, ds.deflag]; drawSheet(); return true; }
     if (ds.dcolor != null) { readEditInputs(); S.sheet.draft.color = ds.dcolor || null; drawSheet(); return true; }
     if (ds.diaper) {
-      const startAt = sheetStart(), note = readNote(), askDoc = readAsk(), color = S.sheet.color, flags = S.sheet.flags || [];
+      const startAt = sheetStart(), note = readNote(), askDoc = readAsk(), mile = readMile(), color = S.sheet.color, flags = S.sheet.flags || [];
       closeSheet();
-      logEntry({ type: 'diaper', kind: ds.diaper, start: startAt, color: ds.diaper === 'wet' ? null : color, note, askDoc, ...(flags.length ? { more: { flags } } : {}) }, { toastText: `${KIND[ds.diaper]} diaper saved`, extra: () => [] });
+      logEntry({ type: 'diaper', kind: ds.diaper, start: startAt, color: ds.diaper === 'wet' ? null : color, note, askDoc, mile, ...(flags.length ? { more: { flags } } : {}) }, { toastText: `${KIND[ds.diaper]} diaper saved`, extra: () => [] });
       return true;
     }
     return false;

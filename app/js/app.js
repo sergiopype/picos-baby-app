@@ -7,7 +7,7 @@ import * as L from './logic.js';
 import {
   S, store, $, esc, hooks, render, drawSheet, openSheet, closeSheet, toast, hideToast, toastAutoHide, stopToastTimer,
   toastActions, all, syncBadge, dur, clockTimer, ago, clock, toInput, fromInput, dayLabel, shortDate, whoTag, returnMilk, retakeMilk,
-  readNote, askDocBox, pickedTime, PEOPLE, WINDOW_DAYS, APP_VERSION, navRow,
+  readNote, askDocBox, readMile, mileState, mileTitle, pickedTime, PEOPLE, WINDOW_DAYS, APP_VERSION, navRow,
 } from './core.js';
 import {
   FEATURES, GROUPS, isOn, active, setOn, gotFeatures, ownerOf, shownRecords, sheetDef, viewDef, actionFn, collect,
@@ -222,6 +222,7 @@ hooks.drawSheet = function drawSheetNow() {
   el.innerHTML = sh.kind === 'edit' ? editBody() : sheetDef(sh.kind)?.body() ?? '';
 };
 hooks.onSheetClose = sh => sheetDef(sh.kind)?.close?.(sh);
+hooks.mileOn = () => isOn('milestones');
 hooks.openEdit = openEdit;
 
 // ---------- Activity ----------
@@ -327,7 +328,7 @@ function renderActivity(app, tab = false) {
 function openEdit(id, focusNote = false) {
   const e = all().find(x => x.id === id);
   if (!e) return;
-  openSheet('edit', { id, draft: { ...e }, focusNote, confirmDelete: false });
+  openSheet('edit', { id, draft: { ...e }, focusNote, confirmDelete: false, ...mileState(e) });
   if (focusNote) setTimeout(() => $('#note')?.focus(), 50);
 }
 const editConfig = d => {
@@ -351,7 +352,7 @@ function editBody() {
     ${c.hasMl ? `<label class="field"><span>Amount (${volUnit()})</span><input type="number" inputmode="decimal" step="any" id="ed-ml" value="${d.ml != null ? volNum(d.ml) : ''}"></label>` : ''}
     ${c.after || ''}
     <label class="field"><span>Note</span><textarea id="note">${esc(d.note)}</textarea></label>
-    ${askDocBox(d.askDoc)}
+    ${askDocBox(d.askDoc, { mile: !['pump', 'pumpsession'].includes(d.type) })}
     <div class="btn-row"><button class="btn danger" data-act="delete">${S.sheet.confirmDelete ? 'Tap again to delete' : 'Delete'}</button>
       <button class="btn primary" data-act="saveedit">Save</button></div>`;
 }
@@ -383,6 +384,8 @@ function saveEdit() {
   if (!!d.askDoc !== !!orig.askDoc) changed.askDoc = !!d.askDoc;
   for (const k of ['kind', 'start', 'end', 'ml', 'color', 'note', 'leftoverMl', 'window', ...(c.keys || [])]) if ((d[k] ?? null) !== (orig[k] ?? null)) changed[k] = d[k] ?? null;
   if (Object.keys(changed).length) db.saveEntry(d.id, changed);
+  const mile = readMile(); // ⭐ Milestone tick: add, rename or remove the linked milestone
+  if (mile.on || orig.mileId) hooks.linkMile({ ...orig, ...d, mileId: orig.mileId }, mile, d.note);
   c.afterSave?.(d, changed);
   closeSheet();
   if (Object.keys(changed).length) toast('Saved', []);
@@ -660,8 +663,9 @@ document.addEventListener('click', ev => {
     case 'saveedit': return saveEdit();
     case 'delete':
       if (!S.sheet.confirmDelete) { readEditInputs(); S.sheet.confirmDelete = true; return drawSheet(); }
-      { const e = S.sheet.draft, id = e.id; db.saveEntry(id, { deleted: true }); returnMilk(e); closeSheet();
-        return toast('Deleted', [{ label: 'Undo', fn: () => { db.saveEntry(id, { deleted: false }); retakeMilk(e); } }]); }
+      { const e = S.sheet.draft, id = e.id, mid = mileState(e).mile ? e.mileId : null; // its ⭐ milestone goes too
+        db.saveEntry(id, { deleted: true }); if (mid) db.saveEntry(mid, { deleted: true }); returnMilk(e); closeSheet();
+        return toast('Deleted', [{ label: 'Undo', fn: () => { db.saveEntry(id, { deleted: false }); if (mid) db.saveEntry(mid, { deleted: false }); retakeMilk(e); } }]); }
     case 'savebaby': db.saveBaby({ name: $('#s-name').value.trim(), birth: $('#s-birth').value }); return toast('Saved', []);
     case 'share': return navigator.share ? navigator.share({ title: 'Baby log', url: inviteLink() }).catch(() => {}) : navigator.clipboard?.writeText(inviteLink()).then(() => toast('Link copied', []));
     case 'copy': return navigator.clipboard?.writeText(inviteLink()).then(() => toast('Link copied', []));
@@ -674,13 +678,22 @@ document.addEventListener('click', ev => {
 });
 
 // Typing and changed fields inside feature cards.
-document.addEventListener('input', ev => { for (const f of FEATURES) if (f.input?.(ev)) return; });
+document.addEventListener('input', ev => {
+  if (ev.target.id === 'mile-name' && S.sheet) { S.sheet.mileName = ev.target.value; return; }
+  for (const f of FEATURES) if (f.input?.(ev)) return;
+});
 document.addEventListener('change', ev => {
   if (ev.target.id === 'tc-pick' && S.sheet && ev.target.value) {
     if (S.sheet.showNote) S.sheet.note = readNote();
     sheetDef(S.sheet.kind)?.keep?.();
     S.sheet.startOffset = 'custom'; S.sheet.customTime = pickedTime(ev.target.value);
     return drawSheet();
+  }
+  if (ev.target.id === 'mile' && S.sheet) { // ⭐ Milestone: the name starts from the note
+    S.sheet.mile = ev.target.checked;
+    const name = $('#mile-name');
+    if (name && ev.target.checked && !name.value.trim()) { name.value = mileTitle($(`#${ev.target.dataset.note}`)?.value || ''); S.sheet.mileName = name.value; }
+    return;
   }
   if (ev.target.id === 'askdoc' && S.sheet) { if (S.sheet.kind === 'edit') S.sheet.draft.askDoc = ev.target.checked; else S.sheet.askDoc = ev.target.checked; return; }
   for (const f of FEATURES) f.change?.(ev);

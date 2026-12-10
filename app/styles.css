@@ -835,9 +835,13 @@ body.toast-on #sheet { padding-bottom: calc(96px + env(safe-area-inset-bottom));
 /* Notes: 📝 on a record row (tap the row to read it), red dot when it's on the "Ask the doctor" list. */
 .notemark { font-size: 15px; white-space: nowrap; }
 .askdot { color: var(--danger); font-size: 10px; margin-left: 1px; }
-.check.askdoc { display: flex; gap: 10px; align-items: flex-start; margin: 6px 0 10px; }
-.check.askdoc input { width: 22px; height: 22px; margin-top: 2px; }
-.check.askdoc small, .askq small { display: block; color: var(--muted); font-size: 13px; }
+.askq small { display: block; color: var(--muted); font-size: 13px; }
+/* Tick boxes under a note: 🩺 Ask the doctor · ⭐ Milestone on one slim row; the name field shows while ⭐ is ticked */
+.noteticks { display: flex; flex-wrap: wrap; gap: 4px 18px; margin: 4px 0 8px; }
+.check.askdoc { display: flex; gap: 8px; align-items: center; margin: 0; padding: 0; min-height: 36px; background: none; font-size: 15px; }
+.check.askdoc input { width: 20px; height: 20px; }
+.noteticks:not(:has(#mile:checked)) + .milename { display: none; }
+.milename { margin-top: 0; }
 .askbox { background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: 12px 14px; margin: 8px 0 14px; }
 .askbox > b { display: block; }
 .askbox > small.muted { display: block; color: var(--muted); font-size: 13px; margin-top: 4px; }

@@ -8,7 +8,7 @@
 // given in Illness matches one, and in the Pediatrician report.
 
 import * as db from '../db.js';
-import { S, $, esc, toast, closeSheet, drawSheet, openSheet, render, askDocBox } from '../core.js';
+import { S, $, esc, toast, closeSheet, drawSheet, openSheet, render, askDocBox, readMile, mileState, hooks } from '../core.js';
 import { chips, healthRow, pageTop, delBtn, dateText } from './kit.js';
 import { isOn } from '../features.js';
 
@@ -60,7 +60,7 @@ function body() {
     <label class="field"><span>What happens</span><input id="al-reaction" value="${esc(d.reaction)}" placeholder="e.g. rash, vomiting, swelling" autocomplete="off"></label>
     <div class="flabel">How serious</div>${chips([['mild', 'Mild'], ['serious', 'Serious']], d.serious ? 'serious' : 'mild', 'alsev')}
     <label class="field"><span>Since (optional)</span><input type="date" id="al-since" value="${esc(d.since)}"></label>
-    <label class="field"><span>Note (optional)</span><textarea id="al-note" placeholder="e.g. confirmed by the pediatrician">${esc(d.note)}</textarea></label>${askDocBox(d.askDoc)}
+    <label class="field"><span>Note (optional)</span><textarea id="al-note" placeholder="e.g. confirmed by the pediatrician">${esc(d.note)}</textarea></label>${askDocBox(d.askDoc, { noteId: 'al-note' })}
     <div class="btn-row">${d.isNew ? '' : delBtn('delallergy', S.sheet.confirmDelete, 'Remove')}<button class="btn primary" data-act="saveallergy">Save</button></div>`;
 }
 function keep() {
@@ -75,6 +75,8 @@ function save() {
   if (!fields.name) return toast('Add what the baby is allergic to', []);
   if (d.isNew) Object.assign(fields, { createdAt: Date.now(), by: S.me });
   db.saveItem('allergies', d.id, fields);
+  const mile = readMile(), since = d.since ? new Date(`${d.since}T12:00`).getTime() : null;
+  if (mile.on || d.mileId) hooks.linkMile({ id: d.id, type: 'allergy', start: since ?? d.createdAt ?? Date.now(), mileId: d.mileId }, mile, fields.note, f => db.saveItem('allergies', d.id, f));
   closeSheet();
   toast(d.isNew ? `${fields.name} added` : 'Saved', []);
 }
@@ -101,7 +103,7 @@ export default {
     if (ds.alsev) { keep(); S.sheet.draft.serious = ds.alsev === 'serious'; drawSheet(); return true; }
     if (ds.allergy) {
       const a = S.allergies.find(x => x.id === ds.allergy);
-      if (a) openSheet('allergy', { draft: { ...a, reaction: a.reaction || '', since: a.since || '', note: a.note || '', serious: !!a.serious }, confirmDelete: false });
+      if (a) openSheet('allergy', { draft: { ...a, reaction: a.reaction || '', since: a.since || '', note: a.note || '', serious: !!a.serious }, confirmDelete: false, ...mileState(a) });
       return true;
     }
     return false;

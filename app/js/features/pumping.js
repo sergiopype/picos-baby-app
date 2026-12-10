@@ -113,7 +113,7 @@ function pumpBody() {
   return `<div class="sheet-title"><h2>Pump · ${dur(sh.pEnd - sh.pStart)}</h2><button class="iconbtn" data-act="close" aria-label="Close">✕</button></div>
     ${pumpSideBlock('left')}${pumpSideBlock('right')}
     ${comboBlock()}
-    ${noteBlock()}
+    ${noteBlock({ mile: false })}
     <p class="fine" id="pump-problem">${problem || pumpHint(sh, total)}</p>
     <div class="btn-row">${sh.saved
       ? '<button class="btn" data-act="close">Cancel</button>' // after Back: keeps what was already saved
