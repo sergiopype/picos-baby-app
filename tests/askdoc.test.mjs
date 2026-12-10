@@ -76,7 +76,7 @@ check(await until(() => has('Allergy: Egg')), 'Allergy, no note: kept');
 // 5. Solids: a reaction ticks 🩺 by itself; one meal = one question
 await A.click('[data-act="close"]').catch(() => {}); await nav('home'); await sleep(300);
 await A.click('.bar [data-act="solid"]'); await sleep(300); await A.fill('#so-food', 'Carrot'); await A.click('[data-act="soadd"]');
-await A.click('[data-soreact="rash"]'); await sleep(200);
+await A.click('[data-act="soshownote"]'); await A.click('[data-soreact="rash"]'); await sleep(200);
 check(await visible('#sheet #askdoc:checked'), 'Picking a reaction ticks 🩺 Ask the doctor');
 await A.click('[data-soreact="vomit"]'); await A.click('[data-act="savesolid"]'); await sleep(600);
 let n = (await qs()).filter(([t]) => t.includes('after Carrot')).length;

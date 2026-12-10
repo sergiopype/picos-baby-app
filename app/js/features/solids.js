@@ -124,9 +124,9 @@ function body() {
     ${other ? `<p class="so-wait">${esc(other.name)} was a new food ${esc(agoDays(at, other.first))}. Pediatricians usually suggest waiting 2–3 days between new foods, so you can tell which one causes a reaction.</p>` : ''}
     <div class="section-label">How much</div>${chips(AMOUNTS, d.amount, 'soamount')}
     <div class="section-label">Liked it?</div>${chips(LIKED, d.liked, 'soliked')}
-    <div class="section-label">Any reaction? (optional)</div>${chips(REACTIONS, d.reactions, 'soreact')}
+    ${S.sheet.showNote ? `<div class="section-label">Any reaction?</div>${chips(REACTIONS, d.reactions, 'soreact')}
     ${d.reactions.length ? `<label class="field"><span>What happened</span><input id="so-rnote" value="${esc(d.reactionNote)}" placeholder="e.g. red cheeks an hour later" autocomplete="off"></label>` : ''}
-    ${S.sheet.showNote ? `<label class="field"><span>Note (optional)</span><textarea id="so-note" placeholder="e.g. mashed with breast milk">${esc(d.note)}</textarea></label>${askDocBox(d.askDoc, { noteId: 'so-note' })}`
+    <label class="field"><span>Note (optional)</span><textarea id="so-note" placeholder="e.g. mashed with breast milk">${esc(d.note)}</textarea></label>${askDocBox(d.askDoc, { noteId: 'so-note' })}`
     : '<button class="notebtn" data-act="soshownote">+ Add a note</button>'}
     <div class="btn-row">${d.id ? delBtn('delsolid', S.sheet.confirmDelete) : ''}<button class="btn primary" data-act="savesolid">Save</button></div>`;
 }
@@ -173,7 +173,7 @@ function save() {
 const blank = () => ({ foods: [], typed: '', amount: null, liked: null, reactions: [], reactionNote: '', note: '' });
 const openNew = () => openSheet('solid', { draft: blank(), confirmDelete: false, showNote: false });
 const openMeal = e => openSheet('solid', { draft: { ...blank(), ...e, foods: (e.foods || []).map(f => f.name), reactions: [...(e.reactions || [])],
-  reactionNote: e.reactionNote || '', note: e.note || '', askDoc: !!e.askDoc, when: toInput(e.start) }, confirmDelete: false, showNote: !!(e.note || e.askDoc || e.mileId), ...mileState(e) });
+  reactionNote: e.reactionNote || '', note: e.note || '', askDoc: !!e.askDoc, when: toInput(e.start) }, confirmDelete: false, showNote: !!(e.note || e.askDoc || e.mileId || (e.reactions || []).length), ...mileState(e) });
 
 export default {
   id: 'solid', name: 'Solid food', emoji: '🥣', group: 'Activities', defaultOn: false,

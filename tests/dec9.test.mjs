@@ -36,7 +36,7 @@ check(order.findIndex(t => /Baby care/.test(t)) < order.findIndex(t => /Daily ch
 // Diaper: chips and extras.
 await A.click('.bar [data-act="diaper"]'); await sleep(300);
 const chips = (await A.locator('#sheet [data-offset]').allTextContents()).map(s => s.trim());
-check(JSON.stringify(chips) === '["Now","5 min","10 min","15 min","Pick a time"]', `Diaper chips (${chips})`);
+check(JSON.stringify(chips) === '["5 min","10 min","15 min","Pick a time"]', `Diaper chips (${chips})`);
 check(await A.locator('#sheet [data-dflag]').count() === 3 && !(await visible('#sheet [data-dflag].on')), 'Accident, Leak, Rash showing, none picked');
 await A.click('#sheet [data-offset="pick"]'); await sleep(200);
 check(await visible('.pk .pk-card'), 'Pick a time opens the app picker');
@@ -44,7 +44,15 @@ check(await visible('.pk .pk-card'), 'Pick a time opens the app picker');
 const hhmm = await A.evaluate(() => { const d = new Date(Date.now() - 36e5); return d.toTimeString().slice(0, 5); });
 await A.evaluate(v => { document.querySelector('.pk')?.remove(); const i = document.querySelector('#tc-pick'); i.value = v; i.dispatchEvent(new Event('change', { bubbles: true })); }, hhmm);
 await sleep(200);
-check(await visible('#sheet [data-offset="pick"].on'), `The chip shows the picked time (${await text('#sheet [data-offset="pick"]')})`);
+check(await visible('#sheet [data-offset="unpick"].on'), `The chip shows the picked time (${await text('#sheet [data-offset="unpick"]')})`);
+await A.click('#sheet [data-offset="unpick"]'); await sleep(150);
+check(!(await visible('#sheet .chip.on[data-offset]')), 'Tapping the picked time again un-picks it');
+await A.evaluate(v => { const i = document.querySelector('#tc-pick'); i.value = v; i.dispatchEvent(new Event('change', { bubbles: true })); }, hhmm); await sleep(150);
+await A.click('#sheet [data-offset="5"]'); await A.click('#sheet [data-offset="5"]'); await sleep(150);
+check(!(await visible('#sheet [data-offset="5"].on')), 'Tapping 5 min twice goes back to now');
+await A.evaluate(v => { const i = document.querySelector('#tc-pick'); i.value = v; i.dispatchEvent(new Event('change', { bubbles: true })); }, hhmm); await sleep(150);
+const oneLine = await A.evaluate(() => { const cs = [...document.querySelectorAll('#sheet .timeline-chips.fit .chip')]; return new Set(cs.map(c => Math.round(c.getBoundingClientRect().top))).size === 1 && cs.every(c => c.getBoundingClientRect().right <= innerWidth); });
+check(oneLine, 'Time chips sit on one line inside the screen');
 await A.click('#sheet [data-diaper="wet"]'); await sleep(500);
 check(await A.evaluate(async () => { const { S } = await import('./js/core.js'); const e = S.entries.find(x => x.type === 'diaper'); return e && Math.abs(Date.now() - 36e5 - e.start) < 2 * 6e4; }), 'Diaper saved at the picked time');
 const later = await A.evaluate(async () => { const { pickedTime } = await import('./js/core.js'); const now = new Date(2026, 11, 9, 1, 0).getTime(); return (now - pickedTime('23:30', now)) / 6e4; });

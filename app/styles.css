@@ -947,3 +947,22 @@ body:has(#sheet:not([hidden])) .fab { display: none; }
 .ill-med small { display: block; color: var(--muted); font-size: 13px; }
 .ill-med.due small { color: var(--warn); font-weight: 700; }
 .mguide .li small { white-space: normal; overflow: visible; text-overflow: clip; }
+/* Contact card (Dec 10): name, role and address on the left (tap to open); 📍 Map over 📞 Call on the right */
+.contact.ccard { display: flex; gap: 12px; align-items: stretch; }
+.ccard .cc-info { flex: 1; min-width: 0; display: flex; flex-direction: column; align-items: flex-start; gap: 2px; background: none; border: 0; box-shadow: none; padding: 0; margin: 0; text-align: left; font: inherit; color: inherit; }
+.ccard .cc-info .name { flex: none; }
+.ccard .cc-loc { margin-top: auto; padding-top: 10px; font-size: 15px; color: var(--text); }
+.ccard .cc-acts { display: flex; flex-direction: column; gap: 8px; width: 120px; flex: none; justify-content: center; }
+.ccard .cc-btn { min-height: 48px; border-radius: 14px; display: grid; place-items: center; text-decoration: none; font-weight: 700; background: var(--card-2); color: var(--text); }
+.ccard .cc-btn.call { background: var(--ok); color: #10200f; }
+.cv-row { display: flex; gap: 12px; padding: 8px 0; border-bottom: 1px solid var(--line); }
+.cv-row:last-of-type { border-bottom: 0; }
+.cv-ic { font-size: 18px; }
+.cv-m { display: flex; flex-direction: column; min-width: 0; overflow-wrap: anywhere; white-space: pre-line; }
+.cv-m small { color: var(--muted); font-size: 12px; }
+.cv-m a { color: var(--text); }
+.cv-btns { justify-content: flex-end; }
+.cv-btns .btn { flex: 0 0 130px; }
+/* Time chips: always one line, the chips shrink a little to fit the screen */
+.timeline-chips.fit { flex-wrap: nowrap; overflow: visible; gap: 5px; }
+.timeline-chips.fit .chip { flex: 1 1 auto; min-width: 0; padding: 10px 4px; font-size: clamp(12.5px, 3.7vw, 15px); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; text-align: center; }

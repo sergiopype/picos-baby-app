@@ -36,19 +36,30 @@ const ROLES = ['Pediatrician', 'Hospital', 'Emergency', 'Nurse line', 'Pharmacy'
 
 function renderContacts(app) {
   const list = S.contacts.filter(c => !c.deleted).sort((a, b) => ROLES.indexOf(a.role) - ROLES.indexOf(b.role) || a.name.localeCompare(b.name));
-  const tel = p => String(p || '').replace(/[^\d+]/g, '');
   app.innerHTML = `<div class="screen" style="padding-bottom:40px">
     <div class="topbar"><button class="iconbtn" data-nav="home" aria-label="Back">←</button><div class="grow"><h1>Contacts</h1></div></div>${fab('addcontact')}
-    ${list.map(c => `<div class="contact"><div class="head"><span class="name">${esc(c.name)}</span><span class="role">${esc(c.role || '')}</span></div>
-      ${c.location ? `<div class="when">📍 ${esc(c.location)}</div>` : ''}${c.when ? `<div class="when"><b>Call when:</b> ${esc(c.when)}</div>` : ''}
-      ${c.note ? `<div class="when" style="color:var(--muted)">${esc(c.note)}</div>` : ''}
-      <div class="actions">${c.phone ? `<a class="call" href="tel:${esc(tel(c.phone))}">📞 Call</a>` : ''}
-        ${c.email ? `<a href="mailto:${esc(c.email)}">✉️ Email</a>` : ''}
-        ${c.location ? `<a href="${esc(mapsUrl(c.location))}" target="_blank" rel="noopener">📍 Map</a>` : ''}
-        <button data-contact="${c.id}">Edit</button></div></div>`).join('')
+    ${list.map(c => `<div class="contact ccard"><button class="cc-info" data-cview="${c.id}"><span class="name">${esc(c.name)}</span><span class="role">${esc(c.role || '')}</span>
+        ${c.location ? `<span class="cc-loc">${esc(c.location)}</span>` : ''}</button>
+      <div class="cc-acts">${c.location ? `<a class="cc-btn" href="${esc(mapsUrl(c.location))}" target="_blank" rel="noopener">📍 Map</a>` : ''}
+        ${c.phone ? `<a class="cc-btn call" href="tel:${esc(tel(c.phone))}">📞 Call</a>` : ''}</div></div>`).join('')
       || `<div class="empty">No contacts yet. Add the pediatrician, the hospital and the nurse line first.</div>`}
   </div>`;
 }
+
+// A contact opened from its card: everything about it, with ← Back and Edit at the bottom right.
+const tel = p => String(p || '').replace(/[^\d+]/g, '');
+function viewBody() {
+  const c = S.contacts.find(x => x.id === S.sheet.id) || {};
+  const row = (ic, label, val, href) => val ? `<div class="cv-row"><span class="cv-ic">${ic}</span><span class="cv-m"><small>${label}</small>${href ? `<a href="${esc(href)}" ${href.startsWith('http') ? 'target="_blank" rel="noopener"' : ''}>${esc(val)}</a>` : `<span>${esc(val)}</span>`}</span></div>` : '';
+  return `<div class="sheet-title"><h2>${esc(c.name || 'Contact')}</h2><button class="iconbtn" data-act="close" aria-label="Close">✕</button></div>
+    <div class="fine" style="margin-top:-6px">${esc(c.role || '')}</div>
+    <div class="panel cv">${row('📞', 'Phone', c.phone, c.phone && `tel:${tel(c.phone)}`)}${row('✉️', 'Email', c.email, c.email && `mailto:${c.email}`)}
+      ${row('📍', 'Location', c.location, c.location && mapsUrl(c.location))}${row('🕑', 'Call when', c.when)}${row('📝', 'Note', c.note)}
+      ${!c.phone && !c.email && !c.location && !c.note && !c.when ? '<p class="fine" style="margin:0">Nothing else saved yet. Tap Edit to add a phone or location.</p>' : ''}</div>
+    <div class="btn-row cv-btns"><button class="btn" data-act="close">← Back</button><button class="btn primary" data-act="editcontact">Edit</button></div>`;
+}
+const openEditContact = c => { const note = [c.when && `Call when: ${c.when}`, c.note].filter(Boolean).join('\n');
+  openSheet('contact', { draft: { ...c, note }, confirmDelete: false, showNote: !!note }); };
 
 function contactBody() {
   const c = S.sheet.draft;
@@ -80,11 +91,12 @@ export default {
   about: 'Pediatrician, hospital, nurse line and other numbers, with when to call.',
   nav: { view: 'contacts', icon: '📞', label: 'Contacts' },
   views: { contacts: renderContacts },
-  sheets: { contact: { body: contactBody, keep } },
+  sheets: { contact: { body: contactBody, keep }, contactview: { body: viewBody } },
   actions: {
     addcontact: () => openSheet('contact', { draft: { id: db.newId(), isNew: true, role: 'Pediatrician' }, confirmDelete: false }),
     savecontact: () => saveContact(),
     pickcontact: () => pickFromPhone(),
+    editcontact: () => { const c = S.contacts.find(x => x.id === S.sheet.id); if (c) openEditContact(c); },
     cshownote: () => { keep(); S.sheet.showNote = true; drawSheet(); $('#c-note')?.focus(); },
     delcontact: () => {
       if (!S.sheet.confirmDelete) { S.sheet.confirmDelete = true; return drawSheet(); }
@@ -92,10 +104,10 @@ export default {
     },
   },
   tap(ds) {
+    if (ds.cview) { openSheet('contactview', { id: ds.cview }); return true; }
     if (!ds.contact) return false;
     const c = S.contacts.find(x => x.id === ds.contact);
-    const note = [c.when && `Call when: ${c.when}`, c.note].filter(Boolean).join('\n');
-    openSheet('contact', { draft: { ...c, note }, confirmDelete: false, showNote: !!note });
+    if (c) openEditContact(c);
     return true;
   },
 };

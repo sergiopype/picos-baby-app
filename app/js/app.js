@@ -658,7 +658,8 @@ document.addEventListener('click', ev => {
   if (ds.offset != null) {
     if (S.sheet.showNote) S.sheet.note = readNote();
     sheetDef(S.sheet.kind)?.keep?.();
-    S.sheet.startOffset = ds.offset === '' ? null : ds.offset === 'custom' ? 'custom' : +ds.offset;
+    const v = ds.offset === 'unpick' ? null : +ds.offset;
+    S.sheet.startOffset = v === S.sheet.startOffset ? null : v; // tap a picked chip again = back to now
     return drawSheet();
   }
   if (ds.kind) { readEditInputs(); S.sheet.draft.kind = ds.kind; if (L.isBreast(S.sheet.draft) && S.sheet.draft.end === S.sheet.draft.start) S.sheet.draft.end = S.sheet.draft.start + 10 * L.MIN; return drawSheet(); }

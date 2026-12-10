@@ -213,12 +213,13 @@ export function closeSheet(fromBack = false) {
   render();
 }
 
-// When it happened: Now · 5 · 10 · 15 min · Pick a time (the app's picker; a time later than now = yesterday).
+// When it happened: 5 · 10 · 15 min ago · Pick a time (the app's picker; a time later than now = yesterday).
+// No chip picked = the moment you tap Start or Save. Tapping a picked chip again un-picks it. Always one line.
 export function timeChips() {
-  const opts = [[null, 'Now'], [5, '5 min'], [10, '10 min'], [15, '15 min']];
+  const opts = [[5, '5 min'], [10, '10 min'], [15, '15 min']];
   const sel = S.sheet.startOffset ?? null, custom = sel === 'custom' && S.sheet.customTime;
   const t = new Date(custom ? S.sheet.customTime : Date.now()).toTimeString().slice(0, 5);
-  return `<div class="timeline-chips wrap">${opts.map(([v, l]) => `<button class="chip ${sel === v ? 'on' : ''}" data-offset="${v ?? ''}">${l}</button>`).join('')}<button class="chip ${custom ? 'on' : ''}" data-offset="pick">${custom ? `${clock(S.sheet.customTime)}${S.sheet.customTime < startOfToday() ? ' yesterday' : ''}` : 'Pick a time'}</button><input type="time" id="tc-pick" hidden value="${t}"></div>`;
+  return `<div class="timeline-chips fit">${opts.map(([v, l]) => `<button class="chip ${sel === v ? 'on' : ''}" data-offset="${v}">${l}</button>`).join('')}<button class="chip ${custom ? 'on' : ''}" data-offset="${custom ? 'unpick' : 'pick'}">${custom ? `${clock(S.sheet.customTime)}${S.sheet.customTime < startOfToday() ? ' yesterday' : ''}` : 'Pick a time'}</button><input type="time" id="tc-pick" hidden value="${t}"></div>`;
 }
 const startOfToday = () => { const d = new Date(); d.setHours(0, 0, 0, 0); return d.getTime(); };
 // "HH:MM" picked today, or yesterday if that's later than now.
