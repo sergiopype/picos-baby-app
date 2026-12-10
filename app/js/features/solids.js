@@ -21,7 +21,7 @@
 
 import * as db from '../db.js';
 import * as L from '../logic.js';
-import { S, $, esc, toast, closeSheet, drawSheet, openSheet, render, logEntry, agoLong, timeChips, sheetStart, toInput, fromInput } from '../core.js';
+import { S, $, esc, toast, closeSheet, drawSheet, openSheet, render, logEntry, agoLong, timeChips, sheetStart, toInput, fromInput, askDocBox, readMile, mileState, hooks } from '../core.js';
 import { chips, pageTop, delBtn, dateText, allOf } from './kit.js';
 import { isOn } from '../features.js';
 import { matchMedicine } from './allergies.js';
@@ -121,7 +121,8 @@ function body() {
     <div class="section-label">Liked it?</div>${chips(LIKED, d.liked, 'soliked')}
     <div class="section-label">Any reaction? (optional)</div>${chips(REACTIONS, d.reactions, 'soreact')}
     ${d.reactions.length ? `<label class="field"><span>What happened</span><input id="so-rnote" value="${esc(d.reactionNote)}" placeholder="e.g. red cheeks an hour later" autocomplete="off"></label>` : ''}
-    <label class="field"><span>Note (optional)</span><textarea id="so-note" placeholder="e.g. mashed with breast milk">${esc(d.note)}</textarea></label>
+    ${S.sheet.showNote ? `<label class="field"><span>Note (optional)</span><textarea id="so-note" placeholder="e.g. mashed with breast milk">${esc(d.note)}</textarea></label>${askDocBox(d.askDoc, { noteId: 'so-note' })}`
+    : '<button class="notebtn" data-act="soshownote">+ Add a note</button>'}
     <div class="btn-row">${d.id ? delBtn('delsolid', S.sheet.confirmDelete) : ''}<button class="btn primary" data-act="savesolid">Save</button></div>`;
 }
 // An edited meal's time: unchanged if the time field wasn't touched (it only shows minutes).
@@ -131,7 +132,8 @@ const agoDays = (at, t) => { const n = Math.round((L.startOfDay(at) - L.startOfD
 function keep() {
   const d = S.sheet?.draft;
   if (!d || !$('#so-food')) return;
-  d.typed = $('#so-food').value; d.note = $('#so-note').value;
+  d.typed = $('#so-food').value;
+  if ($('#so-note')) { d.note = $('#so-note').value; d.askDoc = !!$('#askdoc')?.checked; }
   if ($('#so-rnote')) d.reactionNote = $('#so-rnote').value;
   if ($('#so-when')) d.when = $('#so-when').value;
 }
@@ -147,10 +149,15 @@ function save() {
   const ms = meals(), start = d.id ? whenOf(d) : sheetStart();
   const fields = { foods: d.foods.map(name => ({ name, isNew: !triedBefore(name, start, ms, d.id) })), amount: d.amount || null, liked: d.liked || null,
     reactions: d.reactions, reactionNote: d.reactions.length ? (d.reactionNote || '').trim() : '' };
+  const mile = readMile(), note = (d.note || '').trim(), askDoc = !!d.askDoc;
   closeSheet();
-  if (d.id) { db.saveEntry(d.id, { ...fields, start, end: start, note: (d.note || '').trim() }); return toast('Saved', []); }
+  if (d.id) {
+    db.saveEntry(d.id, { ...fields, start, end: start, note, askDoc });
+    if (mile.on || d.mileId) hooks.linkMile({ ...d, ...fields, type: 'solid', start, mileId: d.mileId }, mile, note);
+    return toast('Saved', []);
+  }
   const reacted = d.reactions.length > 0, suspect = fields.foods.find(f => f.isNew)?.name || d.foods[0];
-  logEntry({ type: 'solid', start, end: start, note: (d.note || '').trim(), more: fields }, {
+  logEntry({ type: 'solid', start, end: start, note, askDoc, mile, more: fields }, {
     toastText: `🥣 ${d.foods.join(', ')} saved`,
     extra: () => (reacted && isOn('allergies') && !matchMedicine(suspect)
       ? [{ label: 'Add allergy', fn: () => openSheet('allergy', { draft: { id: db.newItemId('allergies'), isNew: true, name: suspect, kind: 'food',
@@ -159,9 +166,9 @@ function save() {
   });
 }
 const blank = () => ({ foods: [], typed: '', amount: null, liked: null, reactions: [], reactionNote: '', note: '' });
-const openNew = () => openSheet('solid', { draft: blank(), confirmDelete: false });
+const openNew = () => openSheet('solid', { draft: blank(), confirmDelete: false, showNote: false });
 const openMeal = e => openSheet('solid', { draft: { ...blank(), ...e, foods: (e.foods || []).map(f => f.name), reactions: [...(e.reactions || [])],
-  reactionNote: e.reactionNote || '', note: e.note || '', when: toInput(e.start) }, confirmDelete: false });
+  reactionNote: e.reactionNote || '', note: e.note || '', askDoc: !!e.askDoc, when: toInput(e.start) }, confirmDelete: false, showNote: !!(e.note || e.askDoc || e.mileId), ...mileState(e) });
 
 export default {
   id: 'solid', name: 'Solid food', emoji: '🥣', group: 'Activities', defaultOn: false,
@@ -180,6 +187,7 @@ export default {
     solid: () => openNew(),
     soadd: () => { keep(); addTyped(); drawSheet(); $('#so-food')?.focus(); },
     savesolid: () => save(),
+    soshownote: () => { keep(); S.sheet.showNote = true; drawSheet(); $('#so-note')?.focus(); },
     delsolid: () => {
       if (!S.sheet.confirmDelete) { keep(); S.sheet.confirmDelete = true; return drawSheet(); }
       const { id } = S.sheet.draft;

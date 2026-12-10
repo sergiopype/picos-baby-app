@@ -129,7 +129,7 @@ export function logEntry(fields, { toastText, undo = true, extra = [] } = {}) {
   if (e.type === 'supplement') { e.end = e.start; Object.assign(e, { supId: fields.supId ?? null, name: fields.name ?? '', dose: fields.dose ?? '' }); }
   if (e.type === 'vaccine') { e.end = e.start; Object.assign(e, { vacId: fields.vacId ?? null, name: fields.name ?? '', place: fields.place ?? null }); }
   if (e.type === 'growth') { e.end = e.start; Object.assign(e, { weightG: fields.weightG ?? null, lengthCm: fields.lengthCm ?? null, headCm: fields.headCm ?? null, place: fields.place ?? null }); }
-  if (e.note && fields.askDoc) e.askDoc = true; // 🩺 Ask the doctor
+  if (fields.askDoc) e.askDoc = true; // 🩺 Ask the doctor (a note is optional)
   if (fields.more) Object.assign(e, fields.more); // a feature's own fields (Doctor visits, Illness, Milestones…)
   db.saveEntry(id, e);
   if (fields.mile?.on && hooks.linkMile(e, fields.mile)) toastText += ' · ⭐ milestone added'; // ⭐ Milestone tick

@@ -54,12 +54,12 @@ export function linkMile(src, { on, name } = {}, note = src.note || '', saveSrc 
 hooks.linkMile = linkMile;
 hooks.mileOf = id => milestones().find(m => m.id === id) || null;
 
-// The baby's age on a day: "3 days", "6 weeks", "4 months", "1 year 2 months". '' without a birth date.
+// The baby's age on a day: "3 days", "6 weeks", "4 months", "1 year 2 months", "before birth". '' without a birth date.
 export function ageAt(t, birth = S.baby?.birth) {
   if (!birth) return '';
   const b = new Date(`${birth}T00:00`), d = new Date(L.startOfDay(t));
   const days = Math.round((d - b) / L.DAY);
-  if (days < 0) return '';
+  if (days < 0) return 'before birth';
   if (days < 14) return days === 1 ? '1 day' : `${days} days`;
   if (days < 91) return `${Math.floor(days / 7)} weeks`;
   let m = (d.getFullYear() - b.getFullYear()) * 12 + d.getMonth() - b.getMonth() - (d.getDate() < b.getDate() ? 1 : 0);
@@ -67,6 +67,8 @@ export function ageAt(t, birth = S.baby?.birth) {
   const y = Math.floor(m / 12); m %= 12;
   return `${y} years${m ? ` ${m} month${m === 1 ? '' : 's'}` : ''}`;
 }
+// "at 6 weeks", or "before birth".
+export const ageLabel = (t, birth) => { const a = ageAt(t, birth); return a === 'before birth' || !a ? a : `at ${a}`; };
 const ageMonths = (now = Date.now(), birth = S.baby?.birth) => birth ? (now - new Date(`${birth}T00:00`)) / (30.44 * L.DAY) : 0;
 const usual = m => (m < 12 ? `around ${m} months` : m === 12 ? 'around 1 year' : `around ${m} months`);
 
@@ -81,13 +83,14 @@ export function upNext(list = S.entries, now = Date.now(), birth = S.baby?.birth
 function card({ list, now }) {
   if (store.get('mileTab') !== 'health') return ''; // it's its own tab
   const last = milestones(list)[0];
-  return { order: 60, html: healthRow('milestones', '⭐', 'Milestones', last ? `${last.title} · ${agoText(last.start, now)}` : 'Add the firsts as they happen') };
+  return { order: 60, html: healthRow('milestones', '⭐', 'Milestones', last ? `${last.title} · ${ageAt(last.start) ? ageLabel(last.start) : agoText(last.start, now)}` : 'Add the firsts as they happen') };
 }
 
 // ---------- Page ----------
 function renderPage(app) {
   const ms = milestones(), next = upNext();
   app.innerHTML = `<div class="screen" style="padding-bottom:40px">${pageTop('Milestones', ms.length ? `${ms.length} first${ms.length === 1 ? '' : 's'}` : '', 'addmile')}
+    ${ms.length && !S.baby?.birth ? '<p class="fine mile-nobirth">Add the birth date in <button class="inlink" data-nav="set-baby">Settings</button> to see the baby\'s age at each milestone.</p>' : ''}
     ${ms.map(m => `<button class="contact rec-row" data-mile="${m.id}"><div class="head"><span class="name">⭐ ${esc(m.title)}</span>
         <span class="role">${esc(dateText(m.start))}</span></div>
         ${ageAt(m.start) || m.fromType ? `<div class="when">${[ageAt(m.start) ? `at ${esc(ageAt(m.start))}` : '', fromText(m)].filter(Boolean).join(' · ')}</div>` : ''}${m.note ? `<div class="note">${esc(m.note)}</div>` : ''}</button>`).join('')

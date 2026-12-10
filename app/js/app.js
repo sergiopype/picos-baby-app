@@ -109,11 +109,17 @@ const ctxNow = () => { const list = shownRecords(all()), now = Date.now(); retur
 const tabShown = id => id !== 'health' || !!collect('health', ctxNow());
 
 hooks.render = function renderApp() { renderView(); addGear(); };
-// ⚙️ round gear at the top right of every tab and page (not Settings itself, not the setup screen).
+// Top right corner: on a feature's own page (or a tab or page that belongs to one), ⋮ opens that feature's
+// settings ("Illness settings"). More keeps the ⚙️ gear to the full Settings. Today, Health, Last 24 hours,
+// Activity and Reports have a clean corner (Sergio, 2026-12-10).
+const gearFor = view => (view === 'more' ? 'settings' : viewDef(view)?.feature.id || '');
 function addGear() {
   if (!S.fid || !S.me || S.view === 'settings' || S.view === 'feature' || S.view.startsWith('set-')) return;
-  const top = document.querySelector('#app .topbar');
-  if (top && !top.querySelector('.gearbtn')) top.insertAdjacentHTML('beforeend', '<button class="gearbtn" data-nav="settings" aria-label="Settings">⚙️</button>');
+  const top = document.querySelector('#app .topbar'), g = gearFor(S.view);
+  if (!top || !g || top.querySelector('.gearbtn')) return;
+  top.insertAdjacentHTML('beforeend', g === 'settings'
+    ? '<button class="gearbtn" data-nav="settings" aria-label="Settings">⚙️</button>'
+    : `<button class="gearbtn dots" data-featset="${g}" aria-label="${esc(FEATURES.find(f => f.id === g)?.name || '')} settings">⋮</button>`);
 }
 function renderView() {
   const app = $('#app');
@@ -239,7 +245,8 @@ function afFilter(list, f, now = Date.now()) {
   return out.sort((a, b) => (f.order === 'old' ? a.start - b.start : b.start - a.start));
 }
 // A record's note shows as 📝 (tap the row to read it); a red dot when it's on the "Ask the doctor" list.
-const noteMark = e => (e.note ? ` <span class="notemark" title="Note" aria-label="Has a note">📝${e.askDoc && !e.askDone ? '<sup class="askdot" aria-label="To ask the doctor">●</sup>' : ''}</span>` : '');
+const noteMark = e => (e.note ? ` <span class="notemark" title="Note" aria-label="Has a note">📝${e.askDoc && !e.askDone ? '<sup class="askdot" aria-label="To ask the doctor">●</sup>' : ''}</span>`
+  : e.askDoc && !e.askDone ? ' <span class="notemark" title="To ask the doctor" aria-label="To ask the doctor">🩺</span>' : '');
 function recordRows(list) {
   let rows = '', lastDay = null;
   for (const e of list) {
@@ -380,7 +387,6 @@ function saveEdit() {
   const c = editConfig(d);
   c.beforeSave?.(d);
   const changed = {};
-  if (!d.note) d.askDoc = false;
   if (!!d.askDoc !== !!orig.askDoc) changed.askDoc = !!d.askDoc;
   for (const k of ['kind', 'start', 'end', 'ml', 'color', 'note', 'leftoverMl', 'window', ...(c.keys || [])]) if ((d[k] ?? null) !== (orig[k] ?? null)) changed[k] = d[k] ?? null;
   if (Object.keys(changed).length) db.saveEntry(d.id, changed);
@@ -477,11 +483,12 @@ function renderFeaturePage(app) {
   const f = FEATURES.find(x => x.id === S.featPage);
   if (!f) { S.view = 'settings'; return renderSettings(app); }
   app.innerHTML = `<div class="screen" style="padding-bottom:40px">
-    <div class="topbar"><button class="iconbtn" data-nav="home" aria-label="Back">←</button><div class="grow"><h1>${f.emoji} ${esc(f.name)}</h1>
+    <div class="topbar"><button class="iconbtn" data-nav="home" aria-label="Back">←</button><div class="grow"><h1>${f.emoji} ${esc(f.name)} settings</h1>
       <div class="sub">${esc(f.group)}</div></div></div>
     <div class="panel"><div class="feat-row solo"><span class="feat-text"><b>${isOn(f.id) ? 'On' : 'Off'}</b><small>${esc(f.about || '')}</small></span>
       <button class="switch ${isOn(f.id) ? 'on' : ''}" role="switch" aria-checked="${isOn(f.id)}" aria-label="${esc(f.name)} on or off" data-feat="${f.id}"><span></span></button></div></div>
-    ${f.settings?.() || '<div class="panel"><p class="fine" style="margin:0">More settings for this feature are coming.</p></div>'}
+    ${f.settings?.() || '<div class="panel"><p class="fine" style="margin:0">Nothing else to set here yet.</p></div>'}
+    <button class="btn wide allset" data-nav="settings">⚙️ Settings</button>
   </div>`;
 }
 
@@ -642,7 +649,8 @@ document.addEventListener('click', ev => {
   if (ds.units) { store.set('units', ds.units); return render(); }
   if (ds.look) { store.set('look', ds.look); applyTheme(); return render(); }
   if (ds.me) { S.me = ds.me; store.set('me', ds.me); return render(); }
-  if (ds.featpage) { S.featPage = ds.featpage; history.pushState({ view: 'feature' }, ''); S.view = 'feature'; window.scrollTo(0, 0); return render(); }
+  if (ds.featset) { S.featPage = ds.featset; S.featFrom = S.view; history.pushState({ view: 'feature' }, ''); S.view = 'feature'; window.scrollTo(0, 0); return render(); }
+  if (ds.featpage) { S.featFrom = null; S.featPage = ds.featpage; history.pushState({ view: 'feature' }, ''); S.view = 'feature'; window.scrollTo(0, 0); return render(); }
   if (ds.feat) { const on = !isOn(ds.feat); setOn(ds.feat, on); toast(`${FEATURES.find(f => f.id === ds.feat).name} ${on ? 'on' : 'off'}`, []); return render(); }
 
   // Inside cards
@@ -723,7 +731,11 @@ function goTab(id) {
 window.addEventListener('popstate', () => {
   if (S.ignorePop) { S.ignorePop = false; return; }
   if (S.sheet) return closeSheet(true);
-  if (S.view === 'feature') { S.view = 'set-features'; return render(); } // a feature's page goes back to Settings → Features
+  if (S.view === 'feature') { // a feature's settings go back to where they were opened from: its page, or Settings → Features
+    const from = S.featFrom; S.featFrom = null;
+    S.view = from && (isTab(from) || (viewDef(from) && isOn(viewDef(from).feature.id))) ? from : from ? S.tab : 'set-features';
+    window.scrollTo(0, 0); return render();
+  }
   if (!isTab(S.view)) { S.view = S.stack?.pop() || S.tab; window.scrollTo(0, 0); return render(); } // S.stack: the pages this one was opened from (Reports → Daily rhythm → Activity)
   if (S.view !== 'home') { S.view = S.tab = 'home'; render(); }
 });

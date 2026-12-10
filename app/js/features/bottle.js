@@ -37,7 +37,7 @@ export function keepFeedInputs() {
 // Closing the card while a bottle runs saves a changed note.
 export function saveRunningBottleNote(sh) {
   if (!sh.runningId) return;
-  const e = all().find(x => x.id === sh.runningId), note = readNote(), askDoc = !!note && readAsk();
+  const e = all().find(x => x.id === sh.runningId), note = readNote(), askDoc = readAsk();
   if (e && e.end == null && (note !== (e.note || '') || askDoc !== !!e.askDoc)) db.saveEntry(e.id, { note, askDoc });
   const mile = readMile(); if (e && e.end == null && (mile.on || e.mileId)) hooks.linkMile(e, mile, note);
 }
@@ -141,7 +141,7 @@ function saveBottle() {
   if (!e) return closeSheet();
   const prepared = e.preparedMl ?? e.ml ?? 0;
   const { ml, leftoverMl } = L.bottleResult(prepared, readLeftover());
-  const end = Math.max(e.stoppedAt ?? Date.now(), e.start), note = readNote(), askDoc = !!note && readAsk();
+  const end = Math.max(e.stoppedAt ?? Date.now(), e.start), note = readNote(), askDoc = readAsk();
   db.saveEntry(e.id, { end, ml, leftoverMl, note, askDoc });
   const mile = readMile(); if (mile.on || e.mileId) hooks.linkMile(e, mile, note);
   sh.runningId = null;

@@ -34,7 +34,7 @@ function saveRunningSleepText() {
   if (!running) return;
   const fields = {};
   const t = readTemp(); if (t !== (running.tempC ?? null)) fields.tempC = t;
-  const note = readNote(), askDoc = !!note && readAsk(); if (note !== (running.note || '')) fields.note = note;
+  const note = readNote(), askDoc = readAsk(); if (note !== (running.note || '')) fields.note = note;
   if (askDoc !== !!running.askDoc) fields.askDoc = askDoc;
   if (Object.keys(fields).length) db.saveEntry(running.id, fields);
   const mile = readMile(); if (mile.on || running.mileId) hooks.linkMile(running, mile, note);

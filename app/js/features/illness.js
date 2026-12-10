@@ -1,7 +1,11 @@
 // Illness: when the baby is unwell, one place for the temperatures taken and the medicines given.
 //
-// - An illness ("Cold", "Ear infection") is an item in the "illnesses" collection: name, symptoms (list), startDay and
-//   endDay ("YYYY-MM-DD"; endDay '' while it's still going), note, deleted. At most one is "active" (no endDay).
+// - An illness is an item in the "illnesses" collection: symptoms (list: SYMPTOMS keys, or typed ones from "Other"),
+//   startDay and endDay ("YYYY-MM-DD"; endDay '' while it's still going), note (the "What is it?" box), name (its
+//   title, worked out on save: the first words of the note, else the symptoms, else "Unwell"), askDoc, deleted.
+//   At most one is "active" (no endDay).
+// - Its temperatures and medicines: the ones logged while it was active (illnessId), plus any other one whose day
+//   falls between its Started and Ended days (joined by date, Sergio 2026-12-10), so ones added afterwards count too.
 // - Each temperature or medicine is a record in "entries" (type 'illness'), so it shows in Reports, Notion and the
 //   Pediatrician report: kind 'temp' (tempC, site) or 'med' (medName, dose, medId from the Medicine cabinet), and
 //   illnessId / illnessName of the illness active when it was logged ('' if none).
@@ -23,13 +27,24 @@ export const SYMPTOMS = [['fever', 'Fever'], ['cough', 'Cough'], ['nose', 'Runny
   ['rash', 'Rash'], ['feeding', 'Not feeding well'], ['fussy', 'Fussy'], ['sleepy', 'Very sleepy']];
 export const SITES = [['armpit', 'Armpit'], ['ear', 'Ear'], ['forehead', 'Forehead'], ['rectal', 'Rectal']];
 export const FEVER_C = 38;
-const symName = k => SYMPTOMS.find(x => x[0] === k)?.[1] || k;
+export const symName = k => SYMPTOMS.find(x => x[0] === k)?.[1] || k;
 const siteName = k => SITES.find(x => x[0] === k)?.[1] || '';
 
 export const illnesses = () => S.illnesses.filter(i => !i.deleted).sort((a, b) => b.startDay.localeCompare(a.startDay) || (b.createdAt || 0) - (a.createdAt || 0));
 export const active = () => illnesses().find(i => !i.endDay) || null;
 export const records = (list = S.entries) => allOf('illness', list, S.illnessRecs || []);
-export const recordsOf = (id, list) => records(list).filter(e => e.illnessId === id);
+// Its title: the first line of "What is it?" (up to 6 words), else the symptoms, else "Unwell".
+export function illTitle(note = '', symptoms = []) {
+  const words = String(note).trim().split('\n')[0].trim().split(/\s+/).filter(Boolean), t = words.slice(0, 6).join(' ').replace(/[,;:.\-–]+$/, '');
+  if (t) return t[0].toUpperCase() + t.slice(1) + (words.length > 6 ? '…' : '');
+  return symptoms.length ? symptoms.map(symName).join(', ') : 'Unwell';
+}
+const inDays = (ill, t) => { const d = dayOf(t); return d >= ill.startDay && (!ill.endDay || d <= ill.endDay); };
+// Its records: logged under it, or (not under another illness that still exists) on one of its days.
+export function recordsOf(id, list) {
+  const ill = (S.illnesses || []).find(i => i.id === id && !i.deleted), live = new Set(illnesses().map(i => i.id));
+  return records(list).filter(e => e.illnessId === id || (ill && !live.has(e.illnessId) && inDays(ill, e.start)));
+}
 export const lastTemp = recs => recs.find(e => e.kind === 'temp' && e.tempC != null) || null;
 export const isFever = c => c != null && c >= FEVER_C;
 export const tempText = c => temp(c);
@@ -80,7 +95,7 @@ function renderPage(app) {
   const ill = active(), now = Date.now(), past = illnesses().filter(i => i.endDay);
   const recs = ill ? recordsOf(ill.id) : [], t = lastTemp(recs);
   const meds = [...new Map(recs.filter(e => e.kind === 'med').map(e => [e.medName, e])).values()]; // last dose of each medicine
-  const live = new Set(illnesses().map(i => i.id)), loose = records().filter(e => !live.has(e.illnessId)).slice(0, 10); // none, or its illness was deleted
+  const taken = new Set(illnesses().flatMap(i => recordsOf(i.id).map(e => e.id))), loose = records().filter(e => !taken.has(e.id)).slice(0, 10); // outside every illness
   app.innerHTML = `<div class="screen" style="padding-bottom:40px">${pageTop('Illness', ill ? `Day ${dayNum(ill, now)}` : 'Nothing active', ill ? '' : 'addill')}
     ${ill ? `<div class="panel ill-active">
         <button class="ill-head" data-illedit="${ill.id}"><b>${esc(ill.name)}</b><span>since ${esc(dateText(new Date(`${ill.startDay}T12:00`).getTime(), false))} · day ${dayNum(ill, now)}</span></button>
@@ -108,30 +123,36 @@ function renderPage(app) {
 
 // ---------- Illness card (start / edit) ----------
 function illBody() {
-  const d = S.sheet.draft;
+  const d = S.sheet.draft, recs = d.isNew ? [] : recordsOf(d.id);
+  const custom = d.symptoms.filter(k => !SYMPTOMS.some(x => x[0] === k));
   return `<div class="sheet-title"><h2>${d.isNew ? 'Start an illness' : 'Edit illness'}</h2><button class="iconbtn" data-act="close" aria-label="Close">✕</button></div>
-    <label class="field"><span>What is it?</span><input id="il-name" value="${esc(d.name)}" placeholder="e.g. Cold, Ear infection, Fever" autocomplete="off"></label>
-    <div class="flabel">Symptoms</div>${chips(SYMPTOMS, d.symptoms, 'ilsym')}
+    <div class="flabel">Symptoms</div>${chips([...SYMPTOMS, ...custom.map(k => [k, k]), ['other', '+ Other']], d.symptoms, 'ilsym')}
+    ${S.sheet.otherOpen ? `<div class="so-add"><input id="il-other" placeholder="Which symptom?" autocomplete="off" enterkeyhint="done"><button class="btn" data-act="iladdsym">Add</button></div>` : ''}
     <div class="two"><label class="field"><span>Started</span><input type="date" id="il-start" value="${esc(d.startDay)}"></label>
       <label class="field"><span>Ended</span><input type="date" id="il-end" value="${esc(d.endDay)}"></label></div>
-    <label class="field"><span>Note (optional)</span><textarea id="il-note" placeholder="e.g. caught it at day care">${esc(d.note)}</textarea></label>${askDocBox(d.askDoc, { noteId: 'il-note' })}
+    <label class="field"><span>What is it?</span><textarea id="il-note" rows="3" placeholder="e.g. Fever since the morning, not finishing his bottles">${esc(d.note)}</textarea></label>
+    ${askDocBox(d.askDoc, { noteId: 'il-note' })}
+    ${d.isNew ? '' : `<div class="flabel">Temperatures and medicines</div>
+      ${recRows(recs) || '<p class="fine" style="margin:0 0 8px">None on these days.</p>'}
+      <div class="btn-row ill-btns"><button class="btn" data-act="illaddtemp">🌡️ Temperature</button><button class="btn" data-act="illaddmed">💊 Medicine</button></div>`}
     <div class="btn-row">${d.isNew ? '' : delBtn('delill', S.sheet.confirmDelete)}<button class="btn primary" data-act="saveill">Save</button></div>`;
 }
 function illKeep() {
   const d = S.sheet?.draft;
-  if (!d || !$('#il-name')) return;
-  d.name = $('#il-name').value; d.startDay = $('#il-start').value; d.endDay = $('#il-end').value; d.note = $('#il-note').value; d.askDoc = !!$('#askdoc')?.checked;
+  if (!d || !$('#il-start')) return;
+  d.startDay = $('#il-start').value; d.endDay = $('#il-end').value; d.note = $('#il-note').value; d.askDoc = !!$('#askdoc')?.checked;
 }
-function illSave() {
+function illSave(stay = false) {
   illKeep();
   const d = S.sheet.draft;
-  const fields = { name: d.name.trim() || 'Unwell', symptoms: d.symptoms, startDay: d.startDay || today(), endDay: d.endDay || '', note: d.note.trim(), askDoc: !!(d.note.trim() && d.askDoc), deleted: false };
+  const note = d.note.trim(), fields = { name: illTitle(note, d.symptoms), symptoms: d.symptoms, startDay: d.startDay || today(), endDay: d.endDay || '', note, askDoc: !!d.askDoc, deleted: false };
   if (fields.endDay && fields.endDay < fields.startDay) return toast('It ended before it started', []);
   if (!fields.endDay && illnesses().some(i => !i.endDay && i.id !== d.id)) return toast('Another illness is still going: end it first', []);
   if (d.isNew) Object.assign(fields, { createdAt: Date.now(), by: S.me });
   db.saveItem('illnesses', d.id, fields);
   const mile = readMile();
   if (mile.on || d.mileId) hooks.linkMile({ id: d.id, type: 'illness', start: new Date(`${fields.startDay}T12:00`).getTime(), mileId: d.mileId }, mile, fields.note, f => db.saveItem('illnesses', d.id, f));
+  if (stay) return true;
   closeSheet();
   toast(d.isNew ? `${fields.name} started` : 'Saved', []);
 }
@@ -176,20 +197,35 @@ function recSave() {
   }
   const mile = readMile();
   closeSheet();
-  const askDoc = !!(d.note.trim() && d.askDoc);
+  const askDoc = !!d.askDoc;
   if (d.id) {
     db.saveEntry(d.id, { ...more, start, end: start, note: d.note.trim(), askDoc });
     if (mile.on || d.mileId) hooks.linkMile({ id: d.id, type: 'illness', start, mileId: d.mileId }, mile, d.note.trim());
     return toast('Saved', []);
   }
-  const ill = active();
+  const ill = d.illnessId ? illnesses().find(i => i.id === d.illnessId) : active();
   Object.assign(more, { illnessId: ill?.id || '', illnessName: ill?.name || '' });
   logEntry({ type: 'illness', start, end: start, note: d.note.trim(), askDoc, mile, more },
     { toastText: more.kind === 'temp' ? `${tempText(more.tempC)} saved` : `${more.medName} given`, extra: () => [] });
 }
+function addSym() {
+  illKeep();
+  const v = ($('#il-other')?.value || '').trim(), d = S.sheet.draft;
+  if (v && !d.symptoms.some(k => symName(k).toLowerCase() === v.toLowerCase())) d.symptoms = [...d.symptoms, v[0].toUpperCase() + v.slice(1)];
+  S.sheet.otherOpen = false; drawSheet();
+}
+function recFor(kind) {
+  const d = S.sheet.draft;
+  if (!illSave(true)) return;
+  const when = d.endDay ? new Date(`${d.endDay}T12:00`).getTime() : Date.now();
+  openSheet('illrec', { draft: { ...newRec(kind), when: toInput(Math.min(when, Date.now())), illnessId: d.id }, confirmDelete: false });
+}
 const newRec = kind => ({ kind, tempC: '', site: S.illSite || 'armpit', medName: '', dose: '', when: toInput(Date.now()), note: '', illnessId: active()?.id || '' });
 const openRec = e => openSheet('illrec', { draft: { ...e, tempC: e.tempC != null ? tempNum(e.tempC) : '', site: e.site || '', medName: e.medName || '', dose: e.dose || '', when: toInput(e.start), note: e.note || '' }, confirmDelete: false, ...mileState(e) });
-const openIll = i => openSheet('ill', { draft: { ...i, symptoms: [...(i.symptoms || [])], note: i.note || '', endDay: i.endDay || '' }, confirmDelete: false, ...mileState(i) });
+// An illness saved before the "What is it?" box: its old name goes on the box's first line, the old note below it.
+const boxText = i => { const n = (i.name || '').trim(), t = (i.note || '').trim(), auto = !n || n === 'Unwell' || n === illTitle(t, i.symptoms || []);
+  return auto ? t : t ? `${n}\n${t}` : n; };
+const openIll = i => openSheet('ill', { draft: { ...i, symptoms: [...(i.symptoms || [])], note: boxText(i), endDay: i.endDay || '' }, confirmDelete: false, ...mileState(i) });
 
 export default {
   id: 'illness', name: 'Illness', emoji: '🤒', group: 'Health', defaultOn: true,
@@ -218,6 +254,10 @@ export default {
       toast(`${name} deleted (its temperatures and medicines stay in Reports)`, [{ label: 'Undo', fn: () => db.saveItem('illnesses', id, { deleted: false }) }]);
     },
     addtemp: () => openSheet('illrec', { draft: newRec('temp'), confirmDelete: false }),
+    // From inside an illness card: save it first, then add a temperature or medicine to it (on its last day if it's over).
+    illaddtemp: () => recFor('temp'),
+    illaddmed: () => recFor('med'),
+    iladdsym: () => addSym(),
     addmedgiven: () => openSheet('illrec', { draft: newRec('med'), confirmDelete: false }),
     saveillrec: () => recSave(),
     delillrec: () => {
@@ -233,6 +273,7 @@ export default {
     return true;
   },
   tap(ds) {
+    if (ds.ilsym === 'other') { illKeep(); S.sheet.otherOpen = !S.sheet.otherOpen; drawSheet(); $('#il-other')?.focus(); return true; }
     if (ds.ilsym) { illKeep(); const s = S.sheet.draft.symptoms; S.sheet.draft.symptoms = s.includes(ds.ilsym) ? s.filter(x => x !== ds.ilsym) : [...s, ds.ilsym]; drawSheet(); return true; }
     if (ds.irsite) { recKeep(); S.sheet.draft.site = S.illSite = ds.irsite; drawSheet(); return true; }
     if (ds.irmed) { recKeep(); S.sheet.draft.medName = ds.irmed; drawSheet(); return true; }
