@@ -6,10 +6,14 @@
 //
 // Health tab: "Milestones · First smile · 2 days ago". Its page: the firsts, newest first, then "Coming up next":
 // the suggestions for around the baby's age not done yet (tap one to add it).
+//
+// ⭐ Milestone tick under any note (Feed, Diaper, Sleep, edit card, Illness, Allergies): saving makes a milestone
+// on the record's day with the note, plus fromId/fromType (shown as "from Feed"). The record keeps mileId.
+// Unticking later deletes that milestone; changing the note doesn't touch it.
 
 import * as db from '../db.js';
 import * as L from '../logic.js';
-import { S, $, esc, toast, closeSheet, drawSheet, openSheet, render, logEntry, navRow, store } from '../core.js';
+import { S, $, esc, toast, closeSheet, drawSheet, openSheet, render, logEntry, navRow, store, hooks, mileTitle } from '../core.js';
 import { today, startFor, dayOf, dateText, agoText, allOf, healthRow, pageTop, delBtn } from './kit.js';
 
 // [key, title, usual age in months] (CDC "Learn the signs. Act early." milestones; every baby has their own pace)
@@ -24,6 +28,31 @@ export const SUGGESTIONS = [
 const NEXT_MONTHS = 3; // "Coming up next": suggestions up to this many months past the baby's age
 
 export const milestones = (list = S.entries) => allOf('milestone', list, S.milestones || []);
+
+// Where a milestone made from a note came from: "from Feed".
+const FROM = { feed: 'Feed', diaper: 'Diaper', sleep: 'Sleep', illness: 'Illness', allergy: 'Allergies', tummy: 'Tummy time', solids: 'Solid food' };
+export const fromText = m => (m.fromType ? `from ${FROM[m.fromType] || m.fromType[0].toUpperCase() + m.fromType.slice(1)}` : '');
+const keyOf = title => SUGGESTIONS.find(s => s[1].toLowerCase() === title.toLowerCase())?.[0] || '';
+
+// Adds, renames or removes the milestone linked to a record (src: { id, type, start, mileId }).
+// saveSrc writes mileId back on the record (entries by default; items such as allergies pass their own).
+// Returns the milestone's id, or null when there is none.
+export function linkMile(src, { on, name } = {}, note = src.note || '', saveSrc = f => db.saveEntry(src.id, f)) {
+  const cur = src.mileId ? milestones().find(m => m.id === src.mileId) : null;
+  const title = (name || '').trim() || mileTitle(note);
+  if (on && title) {
+    if (cur) { if (cur.title !== title) db.saveEntry(cur.id, { title, key: keyOf(title) }); return cur.id; }
+    const id = db.newId(), start = src.start ?? Date.now();
+    db.saveEntry(id, { id, type: 'milestone', kind: null, start, end: start, ml: null, color: null, note: String(note || '').trim(),
+      by: S.me, createdAt: Date.now(), deleted: false, key: keyOf(title), title, age: ageAt(start), fromId: src.id, fromType: src.type || '' });
+    saveSrc({ mileId: id }); src.mileId = id;
+    return id;
+  }
+  if (!on && cur) { db.saveEntry(cur.id, { deleted: true }); saveSrc({ mileId: null }); src.mileId = null; }
+  return null;
+}
+hooks.linkMile = linkMile;
+hooks.mileOf = id => milestones().find(m => m.id === id) || null;
 
 // The baby's age on a day: "3 days", "6 weeks", "4 months", "1 year 2 months". '' without a birth date.
 export function ageAt(t, birth = S.baby?.birth) {
@@ -61,7 +90,7 @@ function renderPage(app) {
   app.innerHTML = `<div class="screen" style="padding-bottom:40px">${pageTop('Milestones', ms.length ? `${ms.length} first${ms.length === 1 ? '' : 's'}` : '', 'addmile')}
     ${ms.map(m => `<button class="contact rec-row" data-mile="${m.id}"><div class="head"><span class="name">⭐ ${esc(m.title)}</span>
         <span class="role">${esc(dateText(m.start))}</span></div>
-        ${ageAt(m.start) ? `<div class="when">at ${esc(ageAt(m.start))}</div>` : ''}${m.note ? `<div class="note">${esc(m.note)}</div>` : ''}</button>`).join('')
+        ${ageAt(m.start) || m.fromType ? `<div class="when">${[ageAt(m.start) ? `at ${esc(ageAt(m.start))}` : '', fromText(m)].filter(Boolean).join(' · ')}</div>` : ''}${m.note ? `<div class="note">${esc(m.note)}</div>` : ''}</button>`).join('')
       || '<div class="empty">No milestones yet. When the baby does something for the first time, add it here.</div>'}
     ${next.length ? `<div class="section-label">Coming up next</div><div class="list">${next.map(([k, t, mo]) =>
       `<button class="li" data-milesug="${k}"><span class="ic">☆</span><span class="m"><b>${esc(t)}</b><small>Usually ${usual(mo)}</small></span><span class="chev">+</span></button>`).join('')}</div>` : ''}
@@ -107,7 +136,7 @@ function save() {
   keep();
   const d = S.sheet.draft, title = d.title.trim();
   if (!title) return toast('Say what happened first', []);
-  const key = SUGGESTIONS.find(s => s[1] === title)?.[0] || '';
+  const key = keyOf(title);
   closeSheet();
   if (d.id) {
     const start = d.date === dayOf(d.start) ? d.start : startFor(d.date);

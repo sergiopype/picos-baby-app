@@ -5,7 +5,7 @@ import { tempNum, tempIn, tempUnit } from '../units.js';
 import * as db from '../db.js';
 import * as L from '../logic.js';
 import { openPicker } from '../picker.js';
-import { S, $, dur, ago, clock, whoTag, buzz, toast, logEntry, closeSheet, drawSheet, openSheet, openEdit, noteBlock, readNote, readAsk, all } from '../core.js';
+import { S, $, dur, ago, clock, whoTag, buzz, toast, logEntry, closeSheet, drawSheet, openSheet, openEdit, noteBlock, readNote, readAsk, readMile, hooks, all } from '../core.js';
 
 // Sleep options: [stored value, label]. Labels also go to Notion as-is.
 export const SLEEP_OPTS = {
@@ -37,6 +37,7 @@ function saveRunningSleepText() {
   const note = readNote(), askDoc = !!note && readAsk(); if (note !== (running.note || '')) fields.note = note;
   if (askDoc !== !!running.askDoc) fields.askDoc = askDoc;
   if (Object.keys(fields).length) db.saveEntry(running.id, fields);
+  const mile = readMile(); if (mile.on || running.mileId) hooks.linkMile(running, mile, note);
 }
 function openSleep() {
   const list = all(), running = L.runningSleep(list);

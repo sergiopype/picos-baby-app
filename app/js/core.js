@@ -45,7 +45,9 @@ export const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;'
 export const buzz = () => navigator.vibrate?.(25);
 
 // app.js fills these in, so features can redraw without importing app.js.
-export const hooks = { render: () => {}, drawSheet: () => {}, openEdit: () => {}, onSheetClose: () => {} };
+export const hooks = { render: () => {}, drawSheet: () => {}, openEdit: () => {}, onSheetClose: () => {},
+  // ⭐ Milestone tick under notes (set by app.js and the Milestones feature)
+  mileOn: () => false, mileOf: () => null, linkMile: () => null };
 export const render = () => hooks.render();
 export const drawSheet = () => hooks.drawSheet();
 export const openEdit = (id, focusNote) => hooks.openEdit(id, focusNote);
@@ -130,10 +132,11 @@ export function logEntry(fields, { toastText, undo = true, extra = [] } = {}) {
   if (e.note && fields.askDoc) e.askDoc = true; // 🩺 Ask the doctor
   if (fields.more) Object.assign(e, fields.more); // a feature's own fields (Doctor visits, Illness, Milestones…)
   db.saveEntry(id, e);
+  if (fields.mile?.on && hooks.linkMile(e, fields.mile)) toastText += ' · ⭐ milestone added'; // ⭐ Milestone tick
   if (e.uses?.length) for (const u of e.uses) db.adjustMilk(u.id, -u.ml);
   buzz();
   const actions = [];
-  if (undo) actions.push({ label: 'Undo', fn: () => { db.saveEntry(id, { deleted: true }); returnMilk(e); } });
+  if (undo) actions.push({ label: 'Undo', fn: () => { db.saveEntry(id, { deleted: true }); if (e.mileId) db.saveEntry(e.mileId, { deleted: true }); returnMilk(e); } });
   actions.push(...extra(id));
   if (e.type !== 'pump' && e.type !== 'pumpsession') actions.push({ label: 'Note', fn: () => openEdit(id, true) });
   toast(toastText, actions);
@@ -228,13 +231,29 @@ export function sheetStart() {
   if (o === 'custom') return S.sheet.customTime || Date.now();
   return o ? Date.now() - o * L.MIN : Date.now();
 }
-export function noteBlock() {
+export function noteBlock({ mile = true } = {}) {
   return S.sheet.showNote
-    ? `<label class="field"><span>Note (optional)</span><textarea id="note" placeholder="e.g. spit up a bit">${esc(S.sheet.note)}</textarea></label>${askDocBox(S.sheet.askDoc)}`
+    ? `<label class="field"><span>Note (optional)</span><textarea id="note" placeholder="e.g. spit up a bit">${esc(S.sheet.note)}</textarea></label>${askDocBox(S.sheet.askDoc, { mile })}`
     : `<button class="notebtn" data-act="shownote">+ Add a note</button>`;
 }
-// "Ask the doctor" tick under a note: the note joins the list on the next doctor visit.
-export const askDocBox = on => `<label class="check askdoc"><input type="checkbox" id="askdoc" ${on ? 'checked' : ''}><span>🩺 Ask the doctor<small>Adds this note to the next visit's list</small></span></label>`;
-// Read with the note, before the card closes.
+// The tick boxes under a note, side by side on one slim row:
+// 🩺 Ask the doctor (the note joins the list on the next doctor visit) and ⭐ Milestone (only when Milestones is on;
+// saving adds a milestone on the record's day, named in the "Milestone name" field that shows while it's ticked).
+export function askDocBox(on, { noteId = 'note', mile = true } = {}) {
+  const sh = S.sheet || {}, showMile = mile && hooks.mileOn();
+  return `<div class="noteticks"><label class="check askdoc"><input type="checkbox" id="askdoc" ${on ? 'checked' : ''}><span>🩺 Ask the doctor</span></label>${showMile
+    ? `<label class="check askdoc"><input type="checkbox" id="mile" data-note="${noteId}" ${sh.mile ? 'checked' : ''}><span>⭐ Milestone</span></label>` : ''}</div>${showMile
+    ? `<label class="field milename"><span>Milestone name</span><input id="mile-name" value="${esc(sh.mileName || '')}" placeholder="e.g. First smile" autocomplete="off"></label>` : ''}`;
+}
+// A milestone name from a note: its first sentence, at most 6 words.
+export function mileTitle(note = '') {
+  const first = String(note).trim().split(/[\n.!?]/)[0].trim().split(/\s+/).filter(Boolean);
+  const t = first.slice(0, 6).join(' ').replace(/[,;:\-–]+$/, '');
+  return t ? t[0].toUpperCase() + t.slice(1) : '';
+}
+// The ⭐ Milestone tick and name, read before the card closes.
+export const readMile = () => ({ on: !!($('#mile')?.checked ?? S.sheet?.mile), name: ($('#mile-name')?.value ?? S.sheet?.mileName ?? '').trim() });
+// For a card that opens an existing record: is it linked to a milestone, and its name.
+export const mileState = rec => { const m = rec?.mileId ? hooks.mileOf(rec.mileId) : null; return { mile: !!m, mileName: m?.title || '' }; };
 export const readAsk = () => !!($('#askdoc')?.checked ?? S.sheet?.askDoc);
 export const readNote = () => ($('#note')?.value ?? S.sheet.note ?? '').trim();
