@@ -29,24 +29,24 @@ export function matchMedicine(name) {
 const line = a => `${a.name}${a.reaction ? `: ${a.reaction}` : ''}`;
 // The red banner used on the cabinet and in the report.
 export const banner = (list = forMedicines()) => list.length
-  ? `<div class="allergy-banner"><b>⚠️ Allergies</b>${list.map(a => `<span>${esc(line(a))}${a.serious ? ' <em>serious</em>' : ''}</span>`).join('')}</div>` : '';
+  ? `<div class="allergy-banner"><b>⚠️ Allergies / Reactions</b>${list.map(a => `<span>${esc(line(a))}${a.serious ? ' <em>serious</em>' : ''}</span>`).join('')}</div>` : '';
 
 // ---------- Health tab ----------
 function card() {
   const list = allergies(), serious = list.filter(a => a.serious);
   const sub = list.length ? `${list.length} known · ${list.slice(0, 2).map(a => a.name).join(', ')}${list.length > 2 ? '…' : ''}` : 'None known';
-  return { order: 70, html: healthRow('allergies', '⚠️', 'Allergies', sub, { badge: serious.length ? '<span class="badge danger">serious</span>' : '' }) };
+  return { order: 70, html: healthRow('allergies', '⚠️', 'Allergies / Reactions', sub, { badge: serious.length ? '<span class="badge danger">serious</span>' : '' }) };
 }
 
 // ---------- Page ----------
 function renderPage(app) {
   const list = allergies();
-  app.innerHTML = `<div class="screen" style="padding-bottom:40px">${pageTop('Allergies', list.length ? `${list.length} known` : 'None known', 'addallergy')}
+  app.innerHTML = `<div class="screen" style="padding-bottom:40px">${pageTop('Allergies / Reactions', list.length ? `${list.length} known` : 'None known', 'addallergy')}
     ${list.map(a => `<button class="contact rec-row allergy-row ${a.serious ? 'serious' : ''}" data-allergy="${a.id}"><div class="head"><span class="name">${esc(a.name)}</span>
         <span class="role">${esc([kindName(a.kind), a.serious ? 'Serious' : ''].filter(Boolean).join(' · '))}</span></div>
         ${a.reaction ? `<div class="when">${esc(a.reaction)}</div>` : ''}
         ${a.since || a.note ? `<div class="note">${esc([a.since ? `Since ${dateText(new Date(`${a.since}T12:00`).getTime())}` : '', a.note].filter(Boolean).join(' · '))}</div>` : ''}</button>`).join('')
-      || '<div class="empty">None known. If the baby reacts to a food or a medicine, add it here so both of you, and the pediatrician, can see it.</div>'}
+      || '<div class="empty">None known. If the baby reacts to a food or a medicine, add it here so both of you, and the pediatrician, can see it. A Solids meal with a reaction picked adds its food here by itself.</div>'}
     <p class="fine">Serious ones are red. Medicine allergies and serious ones also show on the Medicine cabinet, warn you when you add that medicine in Illness, and are in the Pediatrician report.</p>
   </div>`;
 }
@@ -54,8 +54,8 @@ function renderPage(app) {
 // ---------- Add / edit ----------
 function body() {
   const d = S.sheet.draft;
-  return `<div class="sheet-title"><h2>${d.isNew ? 'Add allergy' : 'Edit allergy'}</h2><button class="iconbtn" data-act="close" aria-label="Close">✕</button></div>
-    <label class="field"><span>Allergic to</span><input id="al-name" value="${esc(d.name)}" placeholder="e.g. Cow's milk, Amoxicillin" autocomplete="off"></label>
+  return `<div class="sheet-title"><h2>${d.isNew ? 'Add allergy or reaction' : 'Edit allergy or reaction'}</h2><button class="iconbtn" data-act="close" aria-label="Close">✕</button></div>
+    <label class="field"><span>Allergic or reacts to</span><input id="al-name" value="${esc(d.name)}" placeholder="e.g. Cow's milk, Amoxicillin" autocomplete="off"></label>
     <div class="flabel">Type</div>${chips(KINDS, d.kind, 'alkind')}
     <label class="field"><span>What happens</span><input id="al-reaction" value="${esc(d.reaction)}" placeholder="e.g. rash, vomiting, swelling" autocomplete="off"></label>
     <div class="flabel">How serious</div>${chips([['mild', 'Mild'], ['serious', 'Serious']], d.serious ? 'serious' : 'mild', 'alsev')}
@@ -82,8 +82,8 @@ function save() {
 }
 
 export default {
-  id: 'allergies', name: 'Allergies', emoji: '⚠️', group: 'Health', defaultOn: true,
-  about: 'What the baby is allergic to and how serious it is, also shown with the medicines.',
+  id: 'allergies', name: 'Allergies / Reactions', emoji: '⚠️', group: 'Health', defaultOn: true,
+  about: 'What the baby is allergic or reacts to and how serious it is. A Solids meal with a reaction adds its food here by itself.',
   health: card,
   watch: () => db.watchCol('allergies', ({ list }) => { S.allergies = list; render(); }),
   views: { allergies: renderPage },

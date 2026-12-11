@@ -121,6 +121,7 @@ function body() {
     <div class="so-add"><input id="so-food" value="${esc(d.typed)}" placeholder="e.g. Carrot, Banana" autocomplete="off" enterkeyhint="done"><button class="btn" data-act="soadd">Add</button></div>
     ${recent.length ? `<div class="fine">Recent</div><div class="timeline-chips wrap">${recent.map(n => `<button class="chip" data-sofood="${esc(n)}">${esc(n)}</button>`).join('')}</div>` : ''}
     ${allergic.map(([n, a]) => `<div class="allergy-banner"><b>⚠️ ${esc(n)}: allergy</b><span>${esc(a.name)}${a.reaction ? `: ${esc(a.reaction)}` : ''}${a.serious ? ' <em>serious</em>' : ''}</span></div>`).join('')}
+    ${honeyEarly(d.foods, at) ? '<p class="so-wait so-honey">🍯 Honey isn\'t advised before 12 months (risk of infant botulism).</p>' : ''}
     ${other ? `<p class="so-wait">${esc(other.name)} was a new food ${esc(agoDays(at, other.first))}. Pediatricians usually suggest waiting 2–3 days between new foods, so you can tell which one causes a reaction.</p>` : ''}
     <div class="section-label">How much</div>${chips(AMOUNTS, d.amount, 'soamount')}
     <div class="section-label">Liked it?</div>${chips(LIKED, d.liked, 'soliked')}
@@ -130,6 +131,9 @@ function body() {
     : '<button class="notebtn" data-act="soshownote">+ Add a note</button>'}
     <div class="btn-row">${d.id ? delBtn('delsolid', S.sheet.confirmDelete) : ''}<button class="btn primary" data-act="savesolid">Save</button></div>`;
 }
+// Honey before 12 months: a gentle line (AAP / CDC advice), only for honey and only while the baby is under 1 year.
+export const honeyEarly = (foods, at = Date.now(), birth = S.baby?.birth) => !!birth && foods.some(n => /honey/i.test(n))
+  && at < new Date(`${birth}T00:00`).setFullYear(new Date(`${birth}T00:00`).getFullYear() + 1);
 // An edited meal's time: unchanged if the time field wasn't touched (it only shows minutes).
 const whenOf = d => (d.when === toInput(d.start) ? d.start : fromInput(d.when) || d.start);
 const agoDays = (at, t) => { const n = Math.round((L.startOfDay(at) - L.startOfDay(t)) / L.DAY); return n <= 0 ? 'today' : n === 1 ? 'yesterday' : `${n} days ago`; };
@@ -156,19 +160,37 @@ function save() {
     reactions: d.reactions, reactionNote: d.reactions.length ? (d.reactionNote || '').trim() : '' };
   const mile = readMile(), note = (d.note || '').trim(), askDoc = !!d.askDoc;
   closeSheet();
+  const reacted = d.reactions.length > 0, suspect = fields.foods.find(f => f.isNew)?.name || d.foods[0];
   if (d.id) {
     db.saveEntry(d.id, { ...fields, start, end: start, note, askDoc });
     if (mile.on || d.mileId) hooks.linkMile({ ...d, ...fields, type: 'solid', start, mileId: d.mileId }, mile, note);
-    return toast('Saved', []);
+    const al = reacted ? toAllergies(suspect, fields, start, d.id) : null;
+    return toast(al ? `Saved · ${al.name} ${al.added ? 'added to' : 'updated in'} Allergies / Reactions` : 'Saved', al ? [{ label: 'Undo', fn: al.undo }] : []);
   }
-  const reacted = d.reactions.length > 0, suspect = fields.foods.find(f => f.isNew)?.name || d.foods[0];
+  let al = null;
   logEntry({ type: 'solid', start, end: start, note, askDoc, mile, more: fields }, {
     toastText: `🥣 ${d.foods.join(', ')} saved`,
-    extra: () => (reacted && isOn('allergies') && !matchMedicine(suspect)
-      ? [{ label: 'Add allergy', fn: () => openSheet('allergy', { draft: { id: db.newItemId('allergies'), isNew: true, name: suspect, kind: 'food',
-        reaction: reactionText(fields), serious: d.reactions.includes('swelling'), since: new Date(start - new Date(start).getTimezoneOffset() * L.MIN).toISOString().slice(0, 10), note: '' }, confirmDelete: false }) }]
-      : []),
+    extra: id => { al = reacted ? toAllergies(suspect, fields, start, id) : null; return []; },
+    tail: () => (al ? ` · ${al.name} ${al.added ? 'added to' : 'updated in'} Allergies / Reactions` : ''),
+    alsoUndo: () => al?.undo(),
   });
+}
+// A meal with a reaction puts its food on Allergies / Reactions by itself: a new food item, or the reaction and its
+// date added to the one already there (once per meal). Swelling = serious. Returns { name, added, undo } or null.
+export function toAllergies(name, fields, start, mealId) {
+  if (!isOn('allergies') || !name) return null;
+  const day = new Date(start - new Date(start).getTimezoneOffset() * L.MIN).toISOString().slice(0, 10);
+  const what = reactionText(fields), serious = (fields.reactions || []).includes('swelling'), have = matchMedicine(name);
+  if (have) {
+    if ((have.meals || []).includes(mealId)) return null;
+    const was = { reaction: have.reaction || '', serious: !!have.serious, meals: have.meals || [] };
+    const add = `${what} (${dateText(start, false)})`;
+    db.saveItem('allergies', have.id, { reaction: was.reaction ? `${was.reaction}; ${add}` : add, serious: was.serious || serious, meals: [...was.meals, mealId] });
+    return { name: have.name, added: false, undo: () => db.saveItem('allergies', have.id, was) };
+  }
+  const id = db.newItemId('allergies');
+  db.saveItem('allergies', id, { name, kind: 'food', reaction: what, serious, since: day, note: '', askDoc: false, meals: [mealId], createdAt: Date.now(), by: S.me, deleted: false });
+  return { name, added: true, undo: () => db.saveItem('allergies', id, { deleted: true }) };
 }
 const blank = () => ({ foods: [], typed: '', amount: null, liked: null, reactions: [], reactionNote: '', note: '' });
 const openNew = () => openSheet('solid', { draft: blank(), confirmDelete: false, showNote: false });
