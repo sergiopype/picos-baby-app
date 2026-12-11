@@ -58,7 +58,7 @@ export const pageTop = (title, sub = '', addAct = '') => `<div class="topbar"><b
     <div class="grow"><h1>${esc(title)}</h1>${sub ? `<div class="sub">${esc(sub)}</div>` : ''}</div>
     </div>${addAct ? fab(addAct) : ''}`;
 // The round "+" that floats at the bottom right of a feature page, in front of everything (hidden while a card is open).
-const FAB_LABELS = { addvisit: 'Add visit', addallergy: 'Add allergy', addill: 'Add illness', addmed: 'Add medicine', addmile: 'Add milestone',
+const FAB_LABELS = { addvisit: 'Add visit', addallergy: 'Add allergy or reaction', addill: 'Add illness', addmed: 'Add medicine', addmile: 'Add milestone',
   solid: 'Add food', addvac: 'Add vaccine', addsup: 'Add supplement', addcontact: 'Add contact', addgrowth: 'Add measurement' };
 export const fab = act => `<button class="fab" data-act="${act}" aria-label="${FAB_LABELS[act] || 'Add'}">+</button>`;
 

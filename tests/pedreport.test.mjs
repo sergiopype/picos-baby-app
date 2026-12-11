@@ -90,7 +90,7 @@ check(!(await sec('Growth')).includes('4.10'), 'Growth shows only the latest');
 
 // Share text.
 const shared = await A.evaluate(async () => (await import('./js/features/pedreport.js')).reportText());
-check(shared.startsWith('Test baby · Pediatrician report') && shared.includes('⚠️ Allergies\n• Amoxicillin: Hives (serious)') && shared.includes('🤒 Illness'), 'Share text has the title, the sections and bullet lines');
+check(shared.startsWith('Test baby · Pediatrician report') && shared.includes('⚠️ Allergies / Reactions\n• Amoxicillin: Hives (serious)') && shared.includes('🤒 Illness'), 'Share text has the title, the sections and bullet lines');
 await A.click('[data-pedperiod="7"]');
 
 // Switch features off: their sections go. Then the report itself.

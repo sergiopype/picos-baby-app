@@ -109,11 +109,18 @@ const qRow = (e, { chip = true } = {}) => {
   return `<div class="askq-row"><label class="check askq"><input type="checkbox" data-askdone="${e.id}"><span>${esc(askText(e))}<small>${esc(askLine(e))}</small></span></label>
     ${chip ? `<button class="chip askfor" data-askfor="${e.id}">For: ${esc(v ? v.title : 'not on a visit yet')} ▾</button>` : ''}</div>`;
 };
-function askBox(title, qs, sub = '') {
-  if (!qs.length) return '';
-  return `<div class="askbox"><b>🩺 ${esc(title)} · ${qs.length}</b>${sub ? `<small class="muted">${esc(sub)}</small>` : ''}
+function askBox(title, qs, sub = '', done = [], key = title) {
+  if (!qs.length && !done.length) return '';
+  return `<div class="askbox"><b>🩺 ${esc(title)} · ${qs.length}</b>${sub && qs.length ? `<small class="muted">${esc(sub)}</small>` : ''}
     ${qs.map(e => qRow(e)).join('')}
-    <small class="muted">Tick when discussed. Also in the Pediatrician report.</small></div>`;
+    ${qs.length ? '<small class="muted">Tick when discussed. Also in the Pediatrician report.</small>' : ''}${doneFold(key, done)}</div>`;
+}
+// "✓ Discussed · N": the questions already ticked, kept in a fold (closed until tapped). Untick one = back to ask.
+function doneFold(key, done) {
+  if (!done.length) return '';
+  const open = !!(S.doneOpen ||= {})[key];
+  return `<div class="donefold"><button class="vfold dfold" data-donefold="${esc(key)}" aria-expanded="${open}"><b>✓ Discussed</b><span>${done.length}</span><span class="chev">${open ? '▴' : '▾'}</span></button>
+    ${open ? done.map(e => `<label class="check askq done"><input type="checkbox" checked data-askundo="${e.id}"><span>${esc(askText(e))}<small>${esc(askLine(e))}</small></span></label>`).join('') : ''}</div>`;
 }
 // The small card behind the "For: … ▾" chip: pick the appointment, or none yet.
 function forBody() {
@@ -133,21 +140,23 @@ function renderPage(app) {
   const pastCard = v => `<button class="contact rec-row" data-visit="${v.id}"><div class="head"><span class="name">${esc(titleOf(v))}</span>
         <span class="role">${esc(whenText(v.start, v.time))}</span></div>
         <div class="when">${esc([kindName(v.kind), v.doctor, v.location].filter(Boolean).join(' · '))}</div>
-        ${v.note ? `<div class="note">${esc(v.note)}</div>` : ''}${doneAt(v.id).length ? `<div class="when">🩺 ${doneAt(v.id).length} question${doneAt(v.id).length === 1 ? '' : 's'} discussed</div>` : ''}</button>`;
+        ${v.note ? `<div class="note">${esc(v.note)}</div>` : ''}</button>${doneAt(v.id).length ? `<div class="askbox pastq">${doneFold(v.id, doneAt(v.id))}</div>` : ''}`;
   const fold = (k, title, n, inner) => `<button class="vfold" data-vfold="${k}" aria-expanded="${open[k]}"><b>${title}</b><span>${n}</span><span class="chev">${open[k] ? '▴' : '▾'}</span></button>
     ${open[k] ? inner : ''}`;
-  const ss = slots(now), ups = up.map(u => upRow(u) + askBox('Questions for this visit', asksFor(u.from.id, ss)));
+  const ss = slots(now), ups = up.map(u => upRow(u) + askBox('Questions for this visit', asksFor(u.from.id, ss), '', u.at <= now ? [] : doneAt(u.from.id), u.from.id));
   const today_ = ss.filter(u => u.at <= now); // today's visit, already started: its questions stay until the day is over
   app.innerHTML = `<div class="screen" style="padding-bottom:40px">${pageTop('Doctor visits', `${ps.length} past · ${up.length} upcoming`, 'addvisit')}
-    ${today_.map(u => askBox(`${u.title} today`, asksFor(u.from.id, ss))).join('')}
-    ${askBox('Not on a visit yet', waiting(ss), ss.length ? 'Tap For: to put one on an appointment' : 'They go on the next appointment you add')}
+    ${today_.map(u => askBox(`${u.title} today`, asksFor(u.from.id, ss), '', doneAt(u.from.id), u.from.id)).join('')}
+    ${askBox('Not on a visit yet', waiting(ss), ss.length ? 'Tap For: to put one on an appointment' : 'They go on the next appointment you add', doneLoose())}
     ${fold('past', 'Past appointments', ps.length, ps.map(pastCard).join('') || '<div class="empty">No visits yet.</div>')}
     ${fold('up', 'Upcoming appointments', up.length, `<div class="list">${ups.join('')}</div>` + (up.length ? '' : '<div class="empty">Nothing booked.</div>'))}
     <p class="fine">Add any visit with its date and time: a past date files it under Past, a future one under Upcoming. Upcoming visits start as Planned; tick Confirmed once the clinic confirms. The next one shows under "Coming up" on Today from ${SOON_DAYS} days before.</p>
   </div>`;
 }
 
-const doneAt = id => allAsks().filter(e => e.askDone && e.askVisit === id);
+const doneAt = id => allAsks().filter(e => e.askDone && e.askVisit === id).sort((a, b) => a.start - b.start);
+// Discussed without a visit (ticked before questions had visits, or while waiting).
+const doneLoose = () => { const ids = new Set(visits().map(v => v.id)); return allAsks().filter(e => e.askDone && !ids.has(e.askVisit)).sort((a, b) => a.start - b.start); };
 
 // ---------- Add / edit card ----------
 // 🩺 Questions for this visit: on an upcoming (or today's) visit, its open questions with ✕ to take one off and
@@ -155,12 +164,12 @@ const doneAt = id => allAsks().filter(e => e.askDone && e.askVisit === id);
 function visitQs(d) {
   if (!d.id) return '';
   const ss = slots(), open = ss.some(u => u.from.id === d.id);
-  if (!open) { const qs = doneAt(d.id); return qs.length ? `<div class="askbox"><b>🩺 Discussed at this visit · ${qs.length}</b>${qs.map(e => `<div class="askq done">✓ ${esc(askText(e))}<small>${esc(askLine(e))}</small></div>`).join('')}</div>` : ''; }
+  if (!open) { const qs = doneAt(d.id); return qs.length ? `<div class="askbox"><b>🩺 Questions for this visit</b>${doneFold(d.id, qs)}</div>` : ''; }
   const qs = asksFor(d.id, ss), w = waiting(ss);
   return `<div class="askbox"><b>🩺 Questions for this visit · ${qs.length}</b>
     ${qs.map(e => `<div class="askq-row"><label class="check askq"><input type="checkbox" data-askdone="${e.id}"><span>${esc(askText(e))}<small>${esc(askLine(e))}</small></span></label>
       <button class="iconbtn askoff" data-askoff="${e.id}" aria-label="Take off this visit">✕</button></div>`).join('') || '<small class="muted">No questions yet. Tick 🩺 Ask the doctor on any record.</small>'}
-    ${w.length ? `<button class="btn wide" data-askadd="${d.id}">+ Add waiting questions (${w.length})</button>` : ''}</div>`;
+    ${w.length ? `<button class="btn wide" data-askadd="${d.id}">+ Add waiting questions (${w.length})</button>` : ''}${doneFold(d.id, doneAt(d.id))}</div>`;
 }
 const doctors = () => [...new Set([...S.contacts.filter(c => !c.deleted && ['Pediatrician', 'Hospital', 'Nurse line'].includes(c.role)).map(c => c.name),
   ...visits().map(v => v.doctor).filter(Boolean)])];
@@ -256,12 +265,20 @@ export default {
       toast('Marked as discussed', [{ label: 'Undo', fn: () => putAsk(e, was) }]);
       return true;
     }
+    if (ev.target.dataset?.askundo) {
+      const e = findAsk(ev.target.dataset.askundo); if (!e) return true;
+      if (S.sheet?.kind === 'visit') keep();
+      putAsk(e, { askDone: false }); redraw();
+      toast('Back on the list to ask', [{ label: 'Undo', fn: () => putAsk(e, { askDone: true }) }]);
+      return true;
+    }
     if (S.sheet?.kind !== 'visit') return false;
     if (ev.target.dataset?.vacpick) { const d = S.sheet.draft, id = ev.target.dataset.vacpick, set = new Set(d.vacIds || []); ev.target.checked ? set.add(id) : set.delete(id); d.vacIds = [...set]; return true; }
     if (['vi-date', 'vi-time'].includes(ev.target.id)) { keep(); drawSheet(); return true; }
     return false;
   },
   tap(ds) {
+    if (ds.donefold != null) { const o = S.doneOpen ||= {}; o[ds.donefold] = !o[ds.donefold]; if (S.sheet?.kind === 'visit') { keep(); drawSheet(); } else render(); return true; }
     if (ds.askfor) { if (S.sheet?.kind === 'visit') keep(); openSheet('askfor', { askId: ds.askfor, back: S.sheet?.kind === 'visit' ? S.sheet : null }); return true; }
     if (ds.askto) {
       const e = findAsk(S.sheet.askId), back = S.sheet.back;

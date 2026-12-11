@@ -68,11 +68,12 @@ check(!(await B.isVisible('[data-soreact]')), 'Reactions are folded inside + Add
 await B.click('[data-act="soshownote"]'); await B.click('[data-soreact="rash"]'); await B.fill('#so-rnote', 'red cheeks');
 await B.click('[data-soamount="half"]');
 await B.click('[data-act="savesolid"]');
-check(await until(async () => (await text(B, '#toast')).includes('Add allergy')), 'With a reaction the toast offers "Add allergy"');
-await B.click('#toast button:has-text("Add allergy")');
-check(await B.isVisible('#sheet h2:has-text("Add allergy")') && (await B.inputValue('#al-name')) === 'Pea' && (await B.inputValue('#al-reaction')).includes('rash, red cheeks'), 'Add allergy is filled in: Pea, "rash, red cheeks"');
-await B.click('[data-act="saveallergy"]');
-
+check(await until(async () => (await text(B, '#toast')).includes('Pea added to Allergies / Reactions')), `With a reaction, the food goes to Allergies / Reactions by itself: "${await text(B, '#toast')}"`);
+const pea = () => B.evaluate(async () => (await import('./js/core.js')).S.allergies.filter(a => !a.deleted && a.name === 'Pea'));
+check(await until(async () => { const p = await pea(); return p.length === 1 && p[0].kind === 'food' && p[0].reaction.includes('rash, red cheeks') && !p[0].serious; }), 'Allergy item: Pea, food, "rash, red cheeks", not serious');
+// Honey before 12 months: a gentle line.
+check(await B.evaluate(async () => { const S = await import('./js/features/solids.js'); const b = new Date(Date.now() - 200 * 864e5).toISOString().slice(0, 10), b2 = new Date(Date.now() - 400 * 864e5).toISOString().slice(0, 10);
+  return S.honeyEarly(['Honey'], Date.now(), b) && !S.honeyEarly(['Honey'], Date.now(), b2) && !S.honeyEarly(['Banana'], Date.now(), b); }), 'Honey line only for honey and under 12 months');
 // Third meal: pea now shows the allergy warning.
 await A.click('.act.solid');
 await until(() => A.isVisible('[data-sofood="Pea"]'));
@@ -97,6 +98,7 @@ await A.click('.row:has-text("Pea")');
 check(await A.isVisible('#sheet h2:has-text("Edit meal")'), 'Tap a meal: Edit meal');
 await A.click('[data-soliked="refused"]'); await A.click('[data-act="savesolid"]');
 check(await until(async () => (await text(A, '.row:has-text("Pea")')).includes('😖')), `Edited: "${await text(A, '.row:has-text("Pea")')}"`);
+check(await A.evaluate(async () => { const a = (await import('./js/core.js')).S.allergies.filter(x => !x.deleted && x.name === 'Pea'); return a.length === 1 && (a[0].reaction.match(/rash/g) || []).length === 1; }), 'Saving the meal again doesn\'t add or repeat the allergy');
 
 // Pediatrician report.
 await toReports(A); await A.click('[data-nav="pedreport"]');

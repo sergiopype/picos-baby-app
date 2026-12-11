@@ -78,7 +78,7 @@ const NEXT_MONTHS = 3; // "Coming up next": suggestions up to this many months p
 export const milestones = (list = S.entries) => allOf('milestone', list, S.milestones || []);
 
 // Where a milestone made from a note came from: "from Feed".
-const FROM = { feed: 'Feed', diaper: 'Diaper', sleep: 'Sleep', illness: 'Illness', allergy: 'Allergies', tummy: 'Tummy time', solids: 'Solid food' };
+const FROM = { feed: 'Feed', diaper: 'Diaper', sleep: 'Sleep', illness: 'Illness', allergy: 'Allergies / Reactions', tummy: 'Tummy time', solids: 'Solid food' };
 export const fromText = m => (m.fromType ? `from ${FROM[m.fromType] || m.fromType[0].toUpperCase() + m.fromType.slice(1)}` : '');
 const keyOf = title => SUGGESTIONS.find(s => s[1].toLowerCase() === title.toLowerCase())?.[0] || '';
 

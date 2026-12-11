@@ -35,7 +35,7 @@ await A.evaluate(async () => { const db = await import('./js/db.js'); db.saveIte
 // Health row, the last one, as in the mockup.
 await toHealth(A);
 const rows = await A.locator('.list .li b').allTextContents();
-check(rows[rows.length - 1] === 'Allergies', `Allergies is the last Health row (${rows})`);
+check(rows[rows.length - 1] === 'Allergies / Reactions', `Allergies / Reactions is the last Health row (${rows})`);
 check((await text(A, '.li:has-text("Allergies") small')) === 'None known', 'Allergies row: "None known"');
 
 // Add a mild food allergy, then a serious medicine one.
