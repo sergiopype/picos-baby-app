@@ -10,7 +10,7 @@
 import {
   initializeApp, initializeFirestore, persistentLocalCache, persistentMultipleTabManager,
   connectFirestoreEmulator, doc, collection, setDoc, onSnapshot, query, where, getDocs, serverTimestamp,
-  runTransaction, increment,
+  runTransaction, increment, writeBatch, getDoc,
 } from '../vendor/firebase.js';
 import { firebaseConfig } from '../config.js';
 
@@ -173,3 +173,36 @@ export function watchFeatures(cb) {
 export function watchBaby(cb) {
   return onSnapshot(doc(col('meta'), 'baby'), snap => cb(snap.exists() ? snap.data() : null));
 }
+
+// ---------- 🧪 Test baby (Settings → Test baby) ----------
+// Writes many documents in batches of 400 (Firestore takes at most 500 per batch). docs: [{ col, id, fields }].
+// Waits for the cloud to confirm each batch (closing the app halfway would lose the rest), so it needs signal.
+// progress(done, total) is called after each batch.
+export async function saveMany(docs, progress = () => {}) {
+  for (let i = 0; i < docs.length; i += 400) {
+    const b = writeBatch(db);
+    for (const { col: name, id, fields } of docs.slice(i, i + 400)) b.set(doc(col(name), id), { ...fields, updatedAt: Date.now(), syncedAt: serverTimestamp() }, { merge: true });
+    await b.commit();
+    progress(Math.min(i + 400, docs.length), docs.length);
+  }
+}
+// Every test document's id in one collection, from the cloud (throws "offline" when only the phone's copy answers).
+export async function demoIds(name) {
+  const snap = await getDocs(query(col(name), where('demo', '==', true)));
+  if (snap.metadata.fromCache) throw new Error('offline');
+  return snap.docs.map(d => d.id);
+}
+// Deletes for good (test data only; real records are only ever marked deleted). items: [{ col, id }].
+export async function deleteMany(items, progress = () => {}) {
+  for (let i = 0; i < items.length; i += 400) {
+    const b = writeBatch(db);
+    for (const { col: name, id } of items.slice(i, i + 400)) b.delete(doc(col(name), id));
+    await b.commit();
+    progress(Math.min(i + 400, items.length), items.length);
+  }
+}
+export async function readMeta(id) {
+  const snap = await getDoc(doc(col('meta'), id));
+  return snap.exists() ? snap.data() : null;
+}
+export const saveMeta = (id, fields) => write('meta', id, fields);

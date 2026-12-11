@@ -973,3 +973,6 @@ body:has(#sheet:not([hidden])) .fab { display: none; }
 .askq.done span { color: var(--muted); }
 .askbox.pastq { margin: -6px 0 10px; padding-top: 2px; }
 .askbox.pastq .vfold.dfold { border-top: 0; }
+/* 🧪 Test baby page: the story lines wrap instead of being cut */
+.story .li small { white-space: normal; overflow: visible; text-overflow: clip; }
+.story .li { cursor: default; }

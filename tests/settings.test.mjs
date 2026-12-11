@@ -31,7 +31,7 @@ await A.click('.gearbtn'); await sleep(300);
 check(await visible('h1:has-text("Supplies list settings")') || await visible('h1:has-text("settings")'), '⋮ opens its own settings');
 await A.click('.allset'); await sleep(300);
 const rows = (await A.locator('.settings-screen .li b').allTextContents()).map(s => s.trim());
-check(JSON.stringify(rows) === JSON.stringify(['Baby', 'Family & sharing', 'Features', 'Layout', 'Appearance', 'General', 'Notifications', 'Account & Subscription', 'Data & privacy', 'Help & resources']), `Settings overview rows (${rows})`);
+check(JSON.stringify(rows) === JSON.stringify(['Baby', 'Family & sharing', 'Features', 'Layout', 'Appearance', 'General', 'Notifications', 'Account & Subscription', 'Data & privacy', 'Help & resources', 'Test baby']), `Settings overview rows (${rows})`);
 check(!(await visible('.gearbtn')), 'No gear on Settings itself');
 await A.click('[data-nav="set-features"]'); await sleep(300);
 const groups = (await A.locator('.panel.features .section-label').allTextContents()).map(s => s.trim());

@@ -176,5 +176,13 @@ check(Object.values(pages).find(p => p.props['Prepared (ml)']?.number === 70)?.p
 check(mk('BPL-001').props.Status.select.name === 'Used' && mk('BPL-001-F').props.Place.select.name === 'Thawed', 'Used-up and thawed portions update in Notion');
 check(Object.values(pages).find(p => p.props.Type?.select?.name === 'Bottle' && !p.props['Prepared (ml)'])?.props['Amount (ml)'].number === 120, 'Edit updates the same Notion page (90 → 120 ml)');
 check(Object.values(pages).find(p => p.props.Kind)?.trash === true, 'Deleted diaper moves to Notion trash');
+// 🧪 Test baby records (demo: true) never reach Notion, and 600 of them don't hold up a real record behind them.
+const before = Object.keys(pages).length;
+await Promise.all(Array.from({ length: 600 }, (_, i) => put('entries', `demo-e${i}`, { type: 'diaper', kind: 'wet', start: now - i * 60e3, end: now - i * 60e3, by: 'Sergio', demo: true })));
+await put('milk', 'demo-m1', { code: 'L-001-B', side: 'left', place: 'fridge', ml: 50, left: 50, pumpedAt: now, by: 'Ana Rita', deleted: false, discarded: false, demo: true });
+await put('entries', 'real-after-demo', { type: 'diaper', kind: 'dirty', color: 'Yellow', start: now, end: now, by: 'Ana Rita' });
+const out3 = await run();
+console.log(out3.trim().replace(/^/gm, '     '));
+check(Object.keys(pages).length === before + 1 && out3.includes('600 test records skipped'), `Test records are skipped and the real record after 600 of them is copied in the same run (${Object.keys(pages).length - before} new)`);
 check(problems.length === 0, 'Every property and option matches the real Notion databases' + (problems.length ? ': ' + problems.join('; ') : ''));
 server.close(); console.log(fails ? `\n${fails} FAILED` : '\nALL NOTION TESTS PASSED'); process.exit(fails ? 1 : 0);
