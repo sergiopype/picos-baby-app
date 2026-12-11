@@ -1,10 +1,10 @@
 // Offline support: the app's own files are kept on the phone so it opens with no signal.
 // Strategy: show the saved copy instantly, fetch a fresh copy in the background for next time.
 // That's how updates arrive by themselves. Bump VERSION when files are added or removed.
-const VERSION = 'picos-v53'; // Dec 10: Ask the doctor per visit, Illness card + timings, growth graphs, milestone guide, contacts, ⋮ feature settings, one-line time chips
+const VERSION = 'picos-v54'; // Dec 11: 🧪 Test baby (load and remove 9 weeks of test records)
 const FILES = ['./', 'index.html', 'styles.css', 'config.js', 'js/app.js', 'js/core.js', 'js/features.js', 'js/db.js', 'js/logic.js', 'js/units.js', 'js/picker.js',
   'js/features/breast.js', 'js/features/bottle.js', 'js/features/feeding.js', 'js/features/pumping.js',
-  'js/features/milk-stock.js', 'js/features/sleep.js', 'js/features/diaper.js', 'js/features/contacts.js', 'js/features/supplies.js', 'js/features/supplement.js', 'js/features/growth.js', 'js/features/care.js', 'js/features/stats.js', 'js/features/vaccines.js', 'js/features/tummy.js', 'js/features/kit.js', 'js/features/visits.js', 'js/features/cabinet.js', 'js/features/illness.js', 'js/features/milestones.js', 'js/features/allergies.js', 'js/features/pedreport.js', 'js/features/rhythm.js', 'js/features/solids.js', 'js/features/nights.js', 'js/features/play.js',
+  'js/features/milk-stock.js', 'js/features/sleep.js', 'js/features/diaper.js', 'js/features/contacts.js', 'js/features/supplies.js', 'js/features/supplement.js', 'js/features/growth.js', 'js/features/care.js', 'js/features/stats.js', 'js/features/vaccines.js', 'js/features/tummy.js', 'js/features/kit.js', 'js/features/visits.js', 'js/features/cabinet.js', 'js/features/illness.js', 'js/features/milestones.js', 'js/features/allergies.js', 'js/features/pedreport.js', 'js/features/rhythm.js', 'js/features/solids.js', 'js/features/nights.js', 'js/features/play.js', 'js/testdata.js', 'js/testbaby.js',
   'vendor/firebase.js', 'manifest.webmanifest', 'icons/icon-192.png', 'icons/icon-512.png'];
 
 self.addEventListener('install', e => {

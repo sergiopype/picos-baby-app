@@ -219,28 +219,41 @@ function contactToNotion(c) {
 // ---------- One collection ----------
 async function syncCollection(collectionId, toNotion, isReady, state) {
   const cursorField = `${collectionId}Cursor`;
-  const items = await changedSince(collectionId, state[cursorField]);
-  let done = 0, skipped = 0;
-  for (const it of items) {
-    if (it.deleted) {
-      if (it.notionId) await notion('PATCH', `/v1/pages/${it.notionId}`, { in_trash: true });
-    } else if (!isReady(it)) {
-      skipped++;
-    } else {
-      const { ds, props } = toNotion(it);
-      if (it.notionId) {
-        await notion('PATCH', `/v1/pages/${it.notionId}`, { properties: props, in_trash: false });
-      } else {
-        const page = await notion('POST', '/v1/pages', { parent: { type: 'data_source_id', data_source_id: ds }, properties: props });
-        await setField(`/${collectionId}/${it.id}`, 'notionId', page.id);
+  let done = 0, skipped = 0, demo = 0, gone = 0;
+  // Pages of 500 changes, until there are none left (at most 20 pages a run: the rest waits for the next hour).
+  for (let page = 0; page < 20; page++) {
+    const items = await changedSince(collectionId, state[cursorField]);
+    let unsaved = false;
+    for (const it of items) {
+      if (it.demo) {
+        // 🧪 Test baby records (Settings → Test baby) never go to Notion. Only the cursor moves (saved once below).
+        demo++; state[cursorField] = it.syncedAt; unsaved = true;
+        continue;
       }
-      done++;
+      if (it.deleted) {
+        if (it.notionId) await notion('PATCH', `/v1/pages/${it.notionId}`, { in_trash: true });
+        gone++;
+      } else if (!isReady(it)) {
+        skipped++;
+      } else {
+        const { ds, props } = toNotion(it);
+        if (it.notionId) {
+          await notion('PATCH', `/v1/pages/${it.notionId}`, { properties: props, in_trash: false });
+        } else {
+          const page = await notion('POST', '/v1/pages', { parent: { type: 'data_source_id', data_source_id: ds }, properties: props });
+          await setField(`/${collectionId}/${it.id}`, 'notionId', page.id);
+        }
+        done++;
+      }
+      // Move the cursor after each item, so a crash halfway never skips anything.
+      state[cursorField] = it.syncedAt;
+      await setField('/meta/notion', cursorField, it.syncedAt);
+      unsaved = false;
     }
-    // Move the cursor after each item, so a crash halfway never skips anything.
-    state[cursorField] = it.syncedAt;
-    await setField('/meta/notion', cursorField, it.syncedAt);
+    if (unsaved) await setField('/meta/notion', cursorField, state[cursorField]);
+    if (items.length < 500) break;
   }
-  console.log(`${collectionId}: ${done} copied, ${skipped} still running, ${items.length - done - skipped} deletions`);
+  console.log(`${collectionId}: ${done} copied, ${skipped} still running, ${gone} deletions${demo ? `, ${demo} test records skipped` : ''}`);
 }
 
 const state = await fs('GET', '/meta/notion').then(fromDoc).catch(() => ({}));

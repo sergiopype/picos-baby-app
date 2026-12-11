@@ -16,6 +16,7 @@ import { readTemp, optLabel } from './features/sleep.js';
 import { isOther, keepFeedInputs } from './features/bottle.js';
 import { units, imperial, vol, volNum, volUnit, volIn } from './units.js';
 import { installPickers, openPicker } from './picker.js';
+import { testPage, testLine, testActions } from './testbaby.js';
 
 // ---------- Day and night look ----------
 // 'auto' (default): light by day, the dim warm night look from 10 PM to 6 AM (the Nights window).
@@ -415,6 +416,7 @@ const SET_PAGES = [
   ['account', '💳', 'Account & Subscription', () => `${S.me} · Free plan`],
   ['data', '🔒', 'Data & privacy', () => 'Backup, Notion copy, sync'],
   ['help', '❓', 'Help & resources', () => 'How-tos, sources, feedback'],
+  ['test', '🧪', 'Test baby', () => testLine()],
 ];
 const NEW_GROUPS = [['Essentials', ['breast', 'bottle', 'pumping', 'sleep', 'diaper']], ['Activities', ['tummy', 'play', 'solid']],
   ['Baby care', ['bath', 'massage', 'nails', 'face', 'earnose', 'cord']],
@@ -474,6 +476,7 @@ function renderSetPage(app, id) {
       <div class="list">${later('Delete my data', 'Coming later')}</div>`,
     help: () => `<div class="list">${later('How-tos', 'Short guides for each feature')}${later('Sources', 'AAP, WHO, CDC behind the app\'s advice')}${later('Send feedback', 'Tell us what to improve')}</div>
       <p class="fine center version">Picos Baby App ${APP_VERSION}</p>`,
+    test: () => testPage(),
   }[id];
   app.innerHTML = `<div class="screen set-screen" style="padding-bottom:40px">${setTop(`${ic} ${esc(title)}`)}${body ? body() : ''}</div>`;
 }
@@ -679,6 +682,7 @@ document.addEventListener('click', ev => {
     case 'share': return navigator.share ? navigator.share({ title: 'Baby log', url: inviteLink() }).catch(() => {}) : navigator.clipboard?.writeText(inviteLink()).then(() => toast('Link copied', []));
     case 'copy': return navigator.clipboard?.writeText(inviteLink()).then(() => toast('Link copied', []));
     case 'csv': return exportCsv();
+    case 'testload': case 'testremove': return testActions[ds.act]();
     case 'older': return loadOlder();
     case 'filters': S.af.open = !S.af.open; return render();
     case 'fclear': S.af = { ...afDefaults(), open: S.af.open }; return render();
