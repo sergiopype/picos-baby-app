@@ -116,7 +116,7 @@ export function syncBadge() {
   return `<span class="sync ${n || offline ? 'waiting' : ''}"><span class="dot"></span>${text}</span>`;
 }
 
-export function logEntry(fields, { toastText, undo = true, extra = [] } = {}) {
+export function logEntry(fields, { toastText, undo = true, extra = [], alsoUndo = null, tail = null } = {}) {
   const id = fields.id || db.newId();
   const now = Date.now();
   const e = { id, type: fields.type, kind: fields.kind ?? null, start: fields.start ?? now, end: fields.end ?? null,
@@ -136,8 +136,9 @@ export function logEntry(fields, { toastText, undo = true, extra = [] } = {}) {
   if (e.uses?.length) for (const u of e.uses) db.adjustMilk(u.id, -u.ml);
   buzz();
   const actions = [];
-  if (undo) actions.push({ label: 'Undo', fn: () => { db.saveEntry(id, { deleted: true }); if (e.mileId) db.saveEntry(e.mileId, { deleted: true }); returnMilk(e); } });
+  if (undo) actions.push({ label: 'Undo', fn: () => { db.saveEntry(id, { deleted: true }); if (e.mileId) db.saveEntry(e.mileId, { deleted: true }); returnMilk(e); alsoUndo?.(); } });
   actions.push(...extra(id));
+  if (tail) toastText += tail() || '';
   if (e.type !== 'pump' && e.type !== 'pumpsession') actions.push({ label: 'Note', fn: () => openEdit(id, true) });
   toast(toastText, actions);
   return id;

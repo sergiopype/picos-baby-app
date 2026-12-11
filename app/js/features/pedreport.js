@@ -65,7 +65,7 @@ export function build(kind = S.pedPeriod || '7', now = Date.now()) {
   const sections = [], add = (icon, title, lines, cls = '') => { if (lines.length) sections.push({ icon, title, lines, cls }); };
   const name = S.baby?.name || 'Baby', age = S.baby?.birth ? ageAt(now) : '';
 
-  if (isOn('allergies')) add('⚠️', 'Allergies', allergies().map(a => `${a.name}${a.reaction ? `: ${a.reaction}` : ''}${a.serious ? ' (serious)' : ''}`), 'warn');
+  if (isOn('allergies')) add('⚠️', 'Allergies / Reactions', allergies().map(a => `${a.name}${a.reaction ? `: ${a.reaction}` : ''}${a.serious ? ' (serious)' : ''}`), 'warn');
 
   if (isOn('growth')) {
     const ms = measurements(list);

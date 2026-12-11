@@ -81,10 +81,9 @@ check(await visible('#sheet #askdoc:checked'), 'Picking a reaction ticks 🩺 As
 await A.click('[data-soreact="vomit"]'); await A.click('[data-act="savesolid"]'); await sleep(600);
 let n = (await qs()).filter(([t]) => t.includes('after Carrot')).length;
 check(n === 1 && await has('Rash, vomiting after Carrot'), 'One question for the meal: "Rash, vomiting after Carrot"');
-const allergy = await A.locator('#toast button:has-text("Add allergy")').count();
-if (allergy) { await A.click('#toast button:has-text("Add allergy")'); await sleep(300); await A.click('[data-act="saveallergy"]'); await sleep(500); }
+check(await A.evaluate(async () => (await import('./js/core.js')).S.allergies.some(a => !a.deleted && a.name === 'Carrot')), 'Carrot went to Allergies / Reactions by itself');
 n = (await qs()).filter(([t]) => /Carrot/.test(t)).length;
-check(n === 1, `Add allergy doesn't add a second question (${n})`);
+check(n === 1, `The allergy item doesn't add a second question (${n})`);
 
 // 6. Vaccines: given, no note
 await A.evaluate(async () => { const db = await import('./js/db.js'); await db.saveVaccine('vx1', { name: 'Hep B', ageM: 0, date: '', note: '', deleted: false, createdAt: 1 }); });
@@ -120,7 +119,15 @@ const first = await A.getAttribute('#sheet .askq-row input[data-askdone]', 'data
 await A.check(`#sheet input[data-askdone="${first}"]`); await sleep(500);
 const done = await A.evaluate(async id => { const { S } = await import('./js/core.js'); return [...S.asks, ...S.illnesses, ...S.allergies].find(e => e.id === id); }, first);
 check(done?.askDone && done.askVisit === 'v1', 'Discussed: kept on this visit (askVisit)');
-await A.click('[data-act="close"]');
+check(await visible('#sheet [data-donefold="v1"]:has-text("1")') && !(await visible(`#sheet input[data-askundo="${first}"]`)), 'Edit visit: "✓ Discussed · 1" fold, closed');
+await A.click('#sheet [data-donefold="v1"]'); await sleep(200);
+check(await visible(`#sheet input[data-askundo="${first}"]:checked`), 'Opening the fold shows the discussed question, ticked');
+await A.click('[data-act="close"]'); await nav('visits'); await sleep(400);
+check(await visible('.screen [data-donefold="v1"]') && await visible(`.screen input[data-askundo="${first}"]`), 'Visits page: the discussed question stays under its visit (fold open)');
+await A.uncheck(`.screen input[data-askundo="${first}"]`); await sleep(500);
+check(await A.evaluate(async id => { const V = await import('./js/features/visits.js'); return V.asks().some(e => e.id === id); }, first), 'Unticking puts it back on the list to ask');
+await A.click('#toast [data-toast="0"]'); await sleep(500);
+check(!(await A.evaluate(async id => { const V = await import('./js/features/visits.js'); return V.asks().some(e => e.id === id); }, first)), 'Undo: discussed again');
 // Coming up card counts the questions and the vaccine due
 await nav('health'); await sleep(400);
 const soon = await A.textContent('.remind');

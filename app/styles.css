@@ -966,3 +966,10 @@ body:has(#sheet:not([hidden])) .fab { display: none; }
 /* Time chips: always one line, the chips shrink a little to fit the screen */
 .timeline-chips.fit { flex-wrap: nowrap; overflow: visible; gap: 5px; }
 .timeline-chips.fit .chip { flex: 1 1 auto; min-width: 0; padding: 10px 4px; font-size: clamp(12.5px, 3.7vw, 15px); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; text-align: center; }
+/* ✓ Discussed fold under a visit's questions */
+.donefold { margin-top: 6px; }
+.vfold.dfold { padding: 8px 2px; margin-bottom: 4px; border-bottom: 0; border-top: 1px solid var(--line); }
+.vfold.dfold b { font-size: 15px; }
+.askq.done span { color: var(--muted); }
+.askbox.pastq { margin: -6px 0 10px; padding-top: 2px; }
+.askbox.pastq .vfold.dfold { border-top: 0; }
