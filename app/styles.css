@@ -686,7 +686,8 @@ body.toast-on #sheet { padding-bottom: calc(96px + env(safe-area-inset-bottom));
 .rec-row .when { margin: 4px 0 0; color: var(--muted); font-size: var(--fs-body); }
 .rec-row .when.small { font-size: var(--fs-small); }
 .rec-row .note { margin-top: 6px; font-size: var(--fs-body); white-space: pre-wrap; }
-.two { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.two { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 10px; }
+.two .field, .two input { min-width: 0; } /* date and time boxes shrink instead of spilling out at big text sizes */
 .list .li .m small { overflow: hidden; text-overflow: ellipsis; }
 /* Medicine cabinet: expired amber, expiring soon in amber text */
 .med-row.expired { background: color-mix(in srgb, var(--warn) 14%, var(--card)); border-color: var(--warn); }
