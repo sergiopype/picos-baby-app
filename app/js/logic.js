@@ -36,6 +36,18 @@ export function nextSide(list) {
   return last ? (last.kind === 'left' ? 'right' : 'left') : 'left';
 }
 
+// The feed in progress on the Feed card (Dec 2026): Left / Right / bottle parts started from the card carry
+// open: true until "Stop feeding". A paused side has an end but stays open. Anything still running counts too.
+// Older than 6 h is ignored (a feed someone forgot to stop must not take over the card the next day).
+export const LONG_SIDE = 45 * MIN; // "Still feeding?" after this long on one side
+export function openFeed(list, now = Date.now()) {
+  const parts = list.filter(e => isBabyFeed(e) && (e.open || e.end == null) && now - e.start < 6 * HOUR).reverse(); // oldest first
+  if (!parts.length) return null;
+  const running = parts.find(e => e.end == null && isBreast(e)) || null, bottle = parts.find(e => e.end == null && isBottle(e)) || null;
+  const ms = k => parts.filter(e => e.kind === k).reduce((n, e) => n + ((e.end ?? now) - e.start), 0);
+  return { parts, running, bottle, start: parts[0].start, left: ms('left'), right: ms('right') };
+}
+
 export function lastAmount(list, kind, fallback = 60) {
   const last = list.find(e => e.type === 'feed' && e.kind === kind && e.ml > 0);
   return last ? last.ml : fallback;

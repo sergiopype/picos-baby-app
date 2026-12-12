@@ -105,7 +105,7 @@ export function runningBottleBody(e) {
       <div class="clock ${e.stoppedAt ? 'stopped' : ''}">${bottleClock(e)}</div>
       <div class="fine">${e.stoppedAt ? `Stopped at ${clock(e.stoppedAt)} · ` : ''}${vol(prepared)} prepared · ${from}<br>started ${clock(e.start)} · target ${vol(e.targetMl ?? prepared)}</div></div>`;
   if (!sh.stopping) return `${info}${noteBlock()}
-    <button class="save bottle-go running" data-act="stopbottle">⏹ Stop bottle feeding</button>`;
+    <button class="save stop-feeding" data-act="stopbottle">⏹ Stop feeding</button>`;
   sh.leftover ??= 0;
   const eaten = L.bottleResult(prepared, sh.leftover).ml;
   return `${info}
@@ -131,9 +131,11 @@ function startBottle() {
   }) : [];
   const preparedMl = source === 'breast' ? L.pickedMl(uses) : sh.target;
   const backdated = Date.now() - startAt > L.MIN;
-  closeSheet();
+  // The card stays open (the running bottle shows in it). A breast side still running stops: bottle instead.
+  const of = L.openFeed(all()); if (of?.running) db.saveEntry(of.running.id, { end: Date.now() });
+  sh.bottleOpen = false; sh.note = ''; sh.showNote = false;
   logEntry({ type: 'feed', kind: 'bottle', start: startAt, note, askDoc, mile, source, uses, targetMl: sh.target, preparedMl, ml: preparedMl,
-    leftoverMl: null, window: L.timeWindow(startAt) },
+    leftoverMl: null, window: L.timeWindow(startAt), more: { open: true } },
     { toastText: `Bottle started · ${vol(preparedMl)}${backdated ? ` at ${clock(startAt)}` : ''}`, extra: () => [] });
 }
 function saveBottle() {
@@ -145,10 +147,13 @@ function saveBottle() {
   db.saveEntry(e.id, { end, ml, leftoverMl, note, askDoc });
   const mile = readMile(); if (mile.on || e.mileId) hooks.linkMile(e, mile, note);
   sh.runningId = null;
+  const of = L.openFeed(all()), parts = of ? of.parts : [];
+  for (const p of parts) db.saveEntry(p.id, { open: false }); // Save also ends the whole feed
   closeSheet();
   buzz();
-  toast(`Bottle · ate ${vol(ml)}${leftoverMl ? `, ${vol(leftoverMl)} thrown away` : ''} · ${dur(end - e.start)}`, [
-    { label: 'Undo', fn: () => db.saveEntry(e.id, { end: null, ml: prepared, leftoverMl: null }) }, // stays stopped, leftover step again
+  const sides = of ? [of.left && `Left ${dur(of.left)}`, of.right && `Right ${dur(of.right)}`].filter(Boolean) : [];
+  toast(sides.length ? `${sides.join(' + ')} + bottle ${vol(ml)} saved` : `Bottle · ate ${vol(ml)}${leftoverMl ? `, ${vol(leftoverMl)} thrown away` : ''} · ${dur(end - e.start)}`, [
+    { label: 'Undo', fn: () => { db.saveEntry(e.id, { end: null, ml: prepared, leftoverMl: null }); for (const p of parts) db.saveEntry(p.id, { open: true }); } }, // stays stopped, leftover step again
     { label: 'Edit', fn: () => openEdit(e.id) },
   ]);
 }

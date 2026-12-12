@@ -1068,3 +1068,18 @@ body:has(#sheet:not([hidden])) .fab { display: none; }
 .ar-row .ar-tag { font-size: var(--fs-sm); color: var(--muted); background: var(--card-2); border-radius: var(--r-pill); padding: 3px 8px; white-space: nowrap; }
 .ar-row .ar-eye { background: none; border: 0; box-shadow: none; font-size: 20px; padding: 4px; margin: 0; min-height: 0; }
 .ar-row .ar-show { margin: 0; padding: 6px 14px; min-height: 0; }
+
+/* Feed card while the baby feeds (Dec 2026): the side that's running pulses and shows its timer;
+   a paused side shows its time; a big Stop feeding at the bottom ends the feed. */
+.feed-status { margin: 0 2px 10px; color: var(--muted); font-weight: 700; font-size: var(--fs-body); font-variant-numeric: tabular-nums; }
+.big-choice .side-clock { font-size: var(--fs-title); font-weight: 800; font-variant-numeric: tabular-nums; line-height: 1.1; }
+.big-choice.side-run { border-color: var(--feed); background: color-mix(in srgb, var(--feed) 22%, var(--card)); animation: side-pulse 1.6s ease-in-out infinite; }
+.big-choice.side-run small { color: var(--text); }
+.big-choice.side-run.long { border-color: var(--warn); background: color-mix(in srgb, var(--warn) 22%, var(--card)); animation-name: side-pulse-warn; }
+.big-choice.side-run.long small b { color: color-mix(in srgb, var(--warn) 70%, var(--text)); }
+.big-choice.side-done { border-color: color-mix(in srgb, var(--feed) 35%, transparent); }
+@keyframes side-pulse { 0%, 100% { border-color: var(--feed); } 50% { border-color: color-mix(in srgb, var(--feed) 15%, transparent); } }
+@keyframes side-pulse-warn { 0%, 100% { border-color: var(--warn); } 50% { border-color: color-mix(in srgb, var(--warn) 15%, transparent); } }
+.save.stop-feeding { width: 100%; margin-top: 16px; height: 64px; border-radius: var(--r-2xl); background: var(--text); color: var(--card); font-family: var(--font-head); font-weight: 800; font-size: var(--fs-lead); }
+.act.feed.paused { animation: none; outline-style: dashed; }
+@media (prefers-reduced-motion: reduce) { .big-choice.side-run { animation: none; } }
