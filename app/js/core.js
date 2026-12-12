@@ -72,6 +72,13 @@ export function clockTimer(ms) {
   const h = Math.floor(s / 3600), m = Math.floor((s % 3600) / 60);
   return h ? `${h}:${pad(m)}:${pad(s % 60)}` : `${pad(m)}:${pad(s % 60)}`;
 }
+// The Feed button's last-feed time: "2:40 PM", "Yest. 11:50 PM", then "3 d ago".
+export function feedClock(t, now = Date.now()) {
+  const hm = new Date(t).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
+  if (L.startOfDay(t) === L.startOfDay(now)) return hm;
+  if (L.startOfDay(t) === L.startOfDay(L.startOfDay(now) - 1)) return `Yest. ${hm}`;
+  return agoLong(t);
+}
 export const clock = t => new Date(t).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
 export function toInput(t) { const d = new Date(t); return new Date(t - d.getTimezoneOffset() * L.MIN).toISOString().slice(0, 16); }
 export function fromInput(v) { return v ? new Date(v).getTime() : null; }
