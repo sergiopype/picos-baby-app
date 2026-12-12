@@ -85,6 +85,13 @@
 /* Pictures and emoji are drawn at full brightness by the phone: soften them a touch. */
 [data-theme="dark"] img { filter: brightness(.8); }
 .seg.look-seg { display: grid; grid-template-columns: 1fr 1fr; }
+/* Text size bar: 4 buttons on one line, each label in its own size */
+.seg.ts-seg { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; }
+.seg.ts-seg .chip { display: flex; flex-direction: column; align-items: center; justify-content: flex-end; gap: 2px; min-width: 0; min-height: 62px; padding: 6px 2px; border-radius: var(--r-l, 14px); }
+.seg.ts-seg .chip b { line-height: 1; font-family: var(--font-head); }
+.seg.ts-seg .chip small { font-size: 11.5px; white-space: nowrap; font-weight: 600; }
+.ts-sample { margin-top: 10px; padding: 10px 12px; border-radius: var(--r-m, 12px); background: var(--card-2); font-size: var(--fs-text); line-height: 1.35; }
+.ts-sample span { color: var(--muted); font-size: var(--fs-small); }
 
 * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
 html, body { margin: 0; background: var(--bg); color: var(--text); }
@@ -679,7 +686,8 @@ body.toast-on #sheet { padding-bottom: calc(96px + env(safe-area-inset-bottom));
 .rec-row .when { margin: 4px 0 0; color: var(--muted); font-size: var(--fs-body); }
 .rec-row .when.small { font-size: var(--fs-small); }
 .rec-row .note { margin-top: 6px; font-size: var(--fs-body); white-space: pre-wrap; }
-.two { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.two { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 10px; }
+.two .field, .two input { min-width: 0; } /* date and time boxes shrink instead of spilling out at big text sizes */
 .list .li .m small { overflow: hidden; text-overflow: ellipsis; }
 /* Medicine cabinet: expired amber, expiring soon in amber text */
 .med-row.expired { background: color-mix(in srgb, var(--warn) 14%, var(--card)); border-color: var(--warn); }

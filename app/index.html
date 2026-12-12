@@ -14,6 +14,11 @@
       document.documentElement.dataset.theme = dark ? 'dark' : 'light';
       if (dark) document.querySelector('meta[name="theme-color"]').setAttribute('content', '#120d0a');
     })();
+    // Text size (Settings → Appearance), also before the page draws. Same numbers as js/textsize.js.
+    (function () {
+      var k = { small: .85, large: 1.03, xl: 1.15 }[(function () { try { return localStorage.getItem('picos.textSize'); } catch (e) {} })()];
+      if (k) document.documentElement.style.setProperty('--text-scale', k);
+    })();
   </script>
   <title>Picos Baby</title>
   <link rel="manifest" href="manifest.webmanifest">
