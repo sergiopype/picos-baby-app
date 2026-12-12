@@ -92,7 +92,7 @@ check((await text(A, '.so-food:has-text("Carrot")')).includes('2×') && (await t
 await A.screenshot({ path: shots + '/solids-foods.png', fullPage: true });
 
 // Activity: its chip, its rows, edit.
-await toHome(A); await A.click('[data-tab="more"]'); await A.click('.actbtn[data-nav="activity"]');
+await toHome(A); await A.click('[data-tab="more"]'); await A.click('[data-nav="activity"]');
 await A.click('[data-act="filters"]');
 check(await A.isVisible('[data-ftype="solid"]'), 'Activity filter has a 🥣 Solids chip');
 await A.click('[data-ftype="solid"]');

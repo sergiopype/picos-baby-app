@@ -22,7 +22,7 @@
 import * as db from '../db.js';
 import * as L from '../logic.js';
 import { S, $, esc, toast, closeSheet, drawSheet, openSheet, render, logEntry, agoLong, timeChips, sheetStart, toInput, fromInput, askDocBox, readMile, mileState, hooks } from '../core.js';
-import { chips, pageTop, delBtn, dateText, allOf } from './kit.js';
+import { chips, pageTop, delBtn, dateText, allOf, qbtn, listRow } from './kit.js';
 import { isOn } from '../features.js';
 import { matchMedicine } from './allergies.js';
 import { ageAt } from './milestones.js';
@@ -206,6 +206,9 @@ export default {
   openRecord: e => (openMeal(e), true),
   button,
   card,
+  // Arrange views: the List-view row on Today (＋ Meal opens the meal card).
+  cardRow: ({ list, now }) => { const t = todays(list, now), n = foods(meals(list)).length;
+    return { order: 28, html: listRow('solids', '🥣', 'Solids', `${t.length ? `${t.length} meal${t.length === 1 ? '' : 's'} today` : 'No meal yet today'} · ${n} food${n === 1 ? '' : 's'} tried`, qbtn('＋ Meal', 'data-act="solid"')) }; },
   today: ({ list, now }) => { const n = todays(list, now).length; return n ? { order: 45, html: `<b>${n}</b><span>solid meal${n === 1 ? '' : 's'}</span>` } : ''; },
   watch: () => db.watchType('solid', ({ list }) => { S.solids = list; render(); }),
   views: { solids: renderPage },

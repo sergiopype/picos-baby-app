@@ -9,6 +9,8 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
 let fails = 0; const check = (ok, m) => { console.log((ok ? 'PASS ' : 'FAIL ') + m); if (!ok) fails++; };
 const phone = { ...devices['Galaxy S9+'], viewport: { width: 384, height: 832 }, deviceScaleFactor: 2, colorScheme: 'light' };
 const browser = await chromium.launch();
+// These checks read Health's rows in List view; Tiles (the default since Dec 13) is tested in layout.test.mjs.
+{ const nc = browser.newContext.bind(browser); browser.newContext = async o => { const c = await nc(o); await c.addInitScript(() => localStorage.setItem('picos.healthView', 'list')); return c; }; }
 const A = await (await browser.newContext(phone)).newPage(), B = await (await browser.newContext(phone)).newPage();
 for (const [n, p] of [['A', A], ['B', B]]) p.on('pageerror', e => { console.log(n, 'pageerror', e.message); fails++; });
 const until = async (fn, ms = 8000) => { const t = Date.now(); while (Date.now() - t < ms) { if (await fn()) return true; await sleep(200); } return false; };
@@ -34,7 +36,7 @@ await A.evaluate(async () => { const db = await import('./js/db.js'); db.saveIte
 
 // Health row, the last one, as in the mockup.
 await toHealth(A);
-const rows = await A.locator('.list .li b').allTextContents();
+const rows = await A.locator('.list .li b, .daily .htile .dc-t').allTextContents();
 check(rows[rows.length - 1] === 'Allergies / Reactions', `Allergies / Reactions is the last Health row (${rows})`);
 check((await text(A, '.li:has-text("Allergies") small')) === 'None known', 'Allergies row: "None known"');
 

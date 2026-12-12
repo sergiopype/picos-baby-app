@@ -82,6 +82,41 @@ check((await btns()) === 'feed,diaper,sleep,pump', `Reset: Feed, Diaper, Sleep, 
 await A.evaluate(async () => { const { S, hooks } = await import('./js/core.js'); S.view = 'set-layout'; hooks.render(); }); await sleep(200);
 check(await visible('.li[data-nav="arrange"]:has-text("Arrange Today")'), 'Settings → Layout has Arrange Today (no longer "Later")');
 
+// ---------- Health and More (Dec 13) ----------
+await A.evaluate(async () => { const db = await import('./js/db.js'); db.saveSupplement('su1', { name: 'Vitamin D', perDay: 1, deleted: false, createdAt: Date.now() }); });
+await sleep(800);
+await A.evaluate(async () => { const { S, hooks } = await import('./js/core.js'); S.view = S.tab = 'health'; S.stack = []; hooks.render(); }); await sleep(300);
+check(await visible('#app .topbar .eyebtn[data-nav="arrange-health"]'), 'Health has 👁 (Arrange Health)');
+check(await visible('#app .hhand') && (await A.textContent('#app .hhand')).includes('Vitamin D'), 'Health handoff shows the supplement still due');
+check(await visible('#app .daily.two .htile[data-nav="supplements"]'), 'Health in Tiles view by default');
+check(await visible('#app .htile .act-r[data-give]'), 'A tile keeps its quick Give button');
+await A.click('#app .eyebtn'); await sleep(300);
+check(await visible('h1:has-text("Arrange Health")'), '👁 opens Arrange Health');
+const secs = await A.evaluate(() => [...document.querySelectorAll('.arrange-screen .section-label')].map(x => x.textContent.trim()));
+check(secs.indexOf('View') > secs.indexOf('Blocks on Health') && secs.indexOf('View') < secs.indexOf('Text size'), `View sits after the blocks (${secs.join(' | ')})`);
+check(await visible('.li[data-nav="set-features"]:has-text("Feature settings")'), 'Bottom row is "Feature settings"');
+check(!(await visible('.topbar .ar-done')) && await visible('.screen > .ar-done'), 'Done is at the bottom; only ← at the top');
+await A.click('[data-blkhide="hhand"]'); await sleep(150);
+check(await visible('[data-blkshow="hhand"]'), 'The Health handoff can be hidden');
+await A.click('[data-viewpick="list"]'); await sleep(150);
+await A.click('.ar-name[data-featset="supplement"]'); await sleep(300);
+check(await visible('h1:has-text("Supplement settings")'), 'Tapping a block name opens its settings');
+await A.goBack(); await sleep(300);
+check(await visible('h1:has-text("Arrange Health")'), 'Back returns to Arrange Health');
+await A.click('.ar-done'); await sleep(300);
+await A.evaluate(async () => { const { S, hooks } = await import('./js/core.js'); S.view = S.tab = 'health'; S.stack = []; hooks.render(); }); await sleep(300);
+check(!(await visible('#app .hhand')), 'Health handoff hidden on Health');
+check(await visible('#app .list .lrow[data-nav="supplements"] .act-r[data-give]'), 'Health in List view: row with its Give button');
+await A.click('#app .lrow[data-nav="supplements"] .m'); await sleep(300);
+check(await A.evaluate(async () => (await import('./js/core.js')).S.view) === 'supplements', 'Tapping a list row opens its page');
+await A.evaluate(async () => { const { S, hooks } = await import('./js/core.js'); S.view = S.tab = 'more'; S.stack = []; hooks.render(); }); await sleep(300);
+check(await visible('#app .topbar .eyebtn[data-nav="arrange-more"]') && await visible('#app .topbar .gearbtn'), 'More has 👁 next to ⚙️');
+check(await visible('#app .lrow[data-nav="activity"]') && await visible('#app .li.later'), 'More in List view, Later rows at the bottom');
+await A.evaluate(() => localStorage.setItem('picos.todayView', 'list'));
+await A.evaluate(async () => { const { S, hooks } = await import('./js/core.js'); S.view = S.tab = 'home'; S.stack = []; hooks.render(); }); await sleep(300);
+check(await visible('#app .lrow .act-r[data-act="tummy"]') && await visible('#app .lrow .act-r[data-care]'), 'Today in List view: Tummy ▶ Start and Baby care Log buttons');
+check(await visible('#app .now.handoff') && await A.locator('.bar .act').count() === 4, 'Today List view keeps the Handoff and the big buttons');
+
 await browser.close();
 console.log(fails ? `${fails} FAILED` : 'All layout checks passed');
 process.exit(fails ? 1 : 0);

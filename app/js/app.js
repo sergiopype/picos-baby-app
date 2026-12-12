@@ -17,7 +17,7 @@ import { isOther, keepFeedInputs } from './features/bottle.js';
 import { units, imperial, vol, volNum, volUnit, volIn } from './units.js';
 import { installPickers, openPicker } from './picker.js';
 import { testPage, testLine, testActions } from './testbaby.js';
-import { bigButtons, todayBlocks, renderArrange, layoutTap, buttonLeftOut } from './layout.js';
+import { bigButtons, todayBlocks, healthBlocks, moreBlocks, renderArrange, layoutTap, buttonLeftOut, tabOfPage } from './layout.js';
 import { applyTextSize, textSizePanel, textSizeTap, textSizeName } from './textsize.js';
 
 // ---------- Day and night look ----------
@@ -136,7 +136,7 @@ function renderView() {
   if (S.view === 'activity') return renderActivity(app);
   if (S.view === 'last24') return renderLast24(app);
   if (S.view === 'settings') return renderSettings(app);
-  if (S.view === 'arrange') return renderArrange(app, ctxNow());
+  if (tabOfPage(S.view)) return renderArrange(app, ctxNow(), tabOfPage(S.view));
   if (S.view.startsWith('set-')) return renderSetPage(app, S.view.slice(4));
   if (S.view === 'feature') return renderFeaturePage(app);
   if (S.view === 'milestones' && mileTab()) return asTab(app, 'milestones');
@@ -179,14 +179,14 @@ function renderHome(app) {
   ${dock(ctx, true)}`;
 }
 
-// Health = records for the doctor. On top, what's coming up (the next vaccines, like on Today); then each
-// health feature's line, in the mockup's order.
+// Health = records for the doctor: the Health handoff (last 24 h and what's due), Coming up, then each health
+// feature's block, in this phone's order and view (Tiles or List; 👁 → Arrange Health, layout.js).
 function renderHealth(app) {
   const ctx = ctxNow(), soon = collect('soon', ctx);
   app.innerHTML = `<div class="screen tab-screen">
-    <div class="topbar"><div class="grow"><h1>Health</h1><div class="sub">Records for the pediatrician</div></div></div>
-    ${soon ? `<div class="reminds">${soon}</div>` : ''}
-    <div class="list">${collect('health', ctx)}</div>
+    <div class="topbar"><div class="grow"><h1>Health</h1><div class="sub">Records for the pediatrician</div></div>
+      <button class="eyebtn" data-nav="arrange-health" aria-label="Arrange Health">👁</button></div>
+    ${healthBlocks(ctx, { soon: soon ? `<div class="section-label">Coming up</div><div class="reminds">${soon}</div>` : '' })}
   </div>
   ${dock(ctx)}`;
 }
@@ -202,16 +202,14 @@ function renderReports(app) {
   </div>`;
 }
 
-// More = the pages that aren't used every day: features' own pages (Contacts) and Settings.
+// More = the pages that aren't used every day: Activity, Reports, features' own pages (Contacts…), in this
+// phone's order and view (👁 → Arrange More, layout.js); the coming-later rows stay last. ⚙️ opens Settings.
 function renderMore(app) {
-  const row = navRow;
-  const pages = active().filter(f => f.nav).map(f => row(f.nav.view, f.nav.icon, f.nav.label, f.about || ''));
   const later = (ic, t, d) => `<div class="li later"><span class="ic">${ic}</span><span class="m"><b>${t}</b><small>${d}</small></span><span class="soon-tag">Later</span></div>`;
   app.innerHTML = `<div class="screen tab-screen">
-    <div class="topbar"><div class="grow"><h1>More</h1><div class="sub">Extra features, records and reports</div></div></div>
-    <button class="actbtn" data-nav="activity"><span class="ic">📋</span><span class="m"><b>Activity</b><small>All records · filter by type or person</small></span><span class="chev">›</span></button>
-    <div class="list">${row('reports', '📊', 'Reports', 'Stats, daily rhythm, night shifts, pediatrician and milestone reports')}${pages.join('')}
-    ${later('🔔', 'Reminders', 'Feeds, supplements, vaccines')}${later('📔', 'Baby journal', 'Notes and photos of the days')}</div>
+    <div class="topbar"><div class="grow"><h1>More</h1><div class="sub">Extra features, records and reports</div></div>
+      <button class="eyebtn" data-nav="arrange-more" aria-label="Arrange More">👁</button></div>
+    ${moreBlocks(ctxNow(), later('🔔', 'Reminders', 'Feeds, supplements, vaccines') + later('📔', 'Baby journal', 'Notes and photos of the days'))}
   </div>
   ${dock(ctxNow())}`;
 }
@@ -462,7 +460,7 @@ function renderSetPage(app, id) {
       <div class="list">${later('🧑‍🍼 Caregivers · read-only helper link', 'For grandparents or a nanny · coming later')}</div>`,
     features: () => featuresPanel(),
     layout: () => `<div class="panel"><h3>Tab bar</h3><p style="margin:0 0 8px">Where Milestones sits.</p>${seg('miletab', [['tab', '⭐ Own tab'], ['health', 'Inside Health']], store.get('mileTab') || 'tab')}
-      <p class="fine" style="margin:6px 0 0">Just for this phone. Nothing is lost when you move it.</p></div><div class="list">${navRow('arrange', '✏️', 'Arrange Today', 'Big buttons, and the order of the Handoff, Baby care, Daily checks and Coming up')}</div>`,
+      <p class="fine" style="margin:6px 0 0">Just for this phone. Nothing is lost when you move it.</p></div><div class="list">${navRow('arrange', '✏️', 'Arrange Today', 'Big buttons, and the order of the Handoff, Baby care, Daily checks and Coming up')}${navRow('arrange-health', '🩺', 'Arrange Health', 'Health handoff, Coming up and the health records · Tiles or List')}${navRow('arrange-more', '☰', 'Arrange More', 'Activity, Reports and the feature pages · Tiles or List')}</div>`,
     appearance: () => `<div class="panel"><h3>Theme</h3>${seg('look', LOOKS, lookPick()).replace('class="seg"', 'class="seg look-seg"')}
       <p style="margin:8px 0 0">${{ auto: 'Light by day. From 10 PM to 6 AM the screen turns dim and warm by itself.', phone: 'Follows the phone\'s own light or dark setting.', light: 'Always light, day and night.', night: 'Always the dim, warm night look.' }[lookPick()]}</p>
       <p class="fine" style="margin:6px 0 0">Just for this phone.</p></div>${textSizePanel()}`,
@@ -620,7 +618,7 @@ document.addEventListener('contextmenu', ev => { if (ev.target.closest('.activit
 document.addEventListener('click', ev => {
   const ho = ev.target.closest('.now.handoff');
   if (ho && !ev.target.closest('[data-edit], [data-act], [data-nav]')) { S.sel = null; S.stack = []; history.pushState({ view: 'last24' }, ''); S.view = 'last24'; S.af = afDefaults(); window.scrollTo(0, 0); return render(); }
-  const t = ev.target.closest('button, [data-edit]');
+  const t = ev.target.closest('button, [data-edit], .lrow[data-nav], .lrow[data-act], .htile[data-nav], .htile[data-act]'); // rows and tiles of the Arrange views (layout.js)
   if (!t) return;
   const ds = t.dataset;
   const list = all();
@@ -752,7 +750,7 @@ window.addEventListener('popstate', () => {
   if (S.sheet) return closeSheet(true);
   if (S.view === 'feature') { // a feature's settings go back to where they were opened from: its page, or Settings → Features
     const from = S.featFrom; S.featFrom = null;
-    S.view = from && (isTab(from) || (viewDef(from) && isOn(viewDef(from).feature.id))) ? from : from ? S.tab : 'set-features';
+    S.view = from && (isTab(from) || tabOfPage(from) || (viewDef(from) && isOn(viewDef(from).feature.id))) ? from : from ? S.tab : 'set-features';
     window.scrollTo(0, 0); return render();
   }
   if (!isTab(S.view)) { S.view = S.stack?.pop() || S.tab; window.scrollTo(0, 0); return render(); } // S.stack: the pages this one was opened from (Reports → Daily rhythm → Activity)

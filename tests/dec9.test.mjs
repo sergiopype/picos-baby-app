@@ -26,7 +26,7 @@ check(await visible('.reports-screen') && !(await visible('.reports-screen [data
 await A.click('[data-nav="rhythm"]'); await sleep(300); await A.goBack(); await sleep(300);
 check(await visible('.reports-screen'), 'Back from Daily rhythm returns to Reports');
 await A.goBack(); await sleep(300);
-check(await visible('.actbtn'), 'Back again returns to More');
+check(await visible('[data-nav="activity"]'), 'Back again returns to More');
 
 // Today order.
 await toHome();

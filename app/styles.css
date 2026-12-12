@@ -493,7 +493,7 @@ body.toast-on #sheet { padding-bottom: calc(96px + env(safe-area-inset-bottom));
 .sp-times { display: grid; grid-template-columns: repeat(auto-fit, minmax(110px, 1fr)); gap: 0 10px; }
 
 /* ---------- Growth: home card (latest measurement + change) and the Growth page ---------- */
-.growline {
+.growline:not(.htile) {
   width: 100%; display: flex; align-items: center; gap: 8px; margin: 10px 0 0; padding: 8px 12px;
   border-radius: var(--r-l); background: var(--card); font-size: var(--fs-body); text-align: left; box-shadow: var(--shadow-card);
 }
@@ -1050,7 +1050,7 @@ body:has(#sheet:not([hidden])) .fab { display: none; }
 /* Arrange Today (layout.js): per-phone big buttons and order of Today's blocks */
 .arrange-link { display: block; margin: 16px auto 4px; background: none; border: 1px dashed var(--line); border-radius: var(--r-pill); padding: 9px 16px; color: var(--muted); font: 600 var(--fs-body) var(--font-body); box-shadow: none; }
 .daily.ill-pin { margin-top: 8px; }
-.arrange-screen .ar-done { margin: 0; padding: 8px 18px; min-height: 0; }
+.arrange-screen .ar-done { margin: 16px 0 4px; }
 .arrange-screen .ar-note { margin: 0 2px 6px; }
 .ab-preview { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; margin-bottom: 10px; }
 .ab-tile { --c: var(--feed); background: var(--c); color: #fff; border-radius: var(--r-l); text-align: center; padding: 10px 2px; font: var(--w-head) var(--fs-small) var(--font-head); }
@@ -1068,3 +1068,31 @@ body:has(#sheet:not([hidden])) .fab { display: none; }
 .ar-row .ar-tag { font-size: var(--fs-sm); color: var(--muted); background: var(--card-2); border-radius: var(--r-pill); padding: 3px 8px; white-space: nowrap; }
 .ar-row .ar-eye { background: none; border: 0; box-shadow: none; font-size: 20px; padding: 4px; margin: 0; min-height: 0; }
 .ar-row .ar-show { margin: 0; padding: 6px 14px; min-height: 0; }
+
+/* Arrange views (layout.js): Health handoff, Tiles and List view, View picker, 👁 next to ⚙️ */
+.eyebtn + .gearbtn { margin-left: 8px; }
+.now.hhand { display: block; background: var(--card); border-radius: var(--r-2xl); padding: 12px 14px; }
+.hhand > .hrow { min-height: 0; display: grid; grid-template-columns: 22px minmax(0, 1fr) auto; gap: 8px; align-items: center; width: 100%; padding: 5px 0; border: 0; border-bottom: 1px solid var(--line); border-radius: 0; background: transparent; font-size: var(--fs-small); text-align: left; }
+.hhand > .hrow:last-child { border-bottom: 0; }
+.hh-empty { color: var(--muted); font-size: var(--fs-small); padding: 4px 2px; }
+.daily.two { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.dc.htile { cursor: pointer; text-align: left; }
+.dc.htile .ht-badges { margin-top: auto; display: flex; gap: 4px; flex-wrap: wrap; }
+.dc.htile .ht-badges .badge { margin: 0; }
+.act-r { flex: none; margin: 0; min-height: 0; font: 700 var(--fs-small) var(--font-body); border-radius: var(--r-m); padding: 7px 12px; border: 0; background: var(--card-2); color: var(--text); box-shadow: none; }
+.act-r.go { background: var(--diaper); color: #fff; }
+.act-r.done { background: color-mix(in srgb, var(--ok) 18%, var(--card)); color: var(--ok); }
+.act-r.mini { margin-top: auto; align-self: flex-start; background: var(--card); box-shadow: var(--shadow-card); font-size: var(--fs-sm); padding: 6px 10px; }
+.act-r.mini.go { background: var(--diaper); color: #fff; }
+.lrow { cursor: pointer; }
+.lrow .badge { flex: none; }
+.list.ill-pin { margin-top: 8px; }
+.vpicks { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-bottom: 6px; }
+.vpick { display: flex; flex-direction: column; align-items: center; gap: 2px; background: var(--card); border-radius: var(--r-card); box-shadow: var(--shadow-card); padding: 12px 8px; border: 2px solid transparent; margin: 0; color: var(--text); font: inherit; }
+.vpick.on { border-color: var(--text); }
+.vpick b { font-size: var(--fs-body); } .vpick small { color: var(--muted); font-size: var(--fs-sm); }
+.vpick i { display: block; width: 56px; height: 34px; margin-bottom: 6px; --g: var(--card-2); }
+.vp-tiles { background: linear-gradient(var(--g), var(--g)) 0 0/26px 15px no-repeat, linear-gradient(var(--g), var(--g)) 30px 0/26px 15px no-repeat, linear-gradient(var(--g), var(--g)) 0 19px/26px 15px no-repeat, linear-gradient(var(--g), var(--g)) 30px 19px/26px 15px no-repeat; }
+.vp-list { background: linear-gradient(var(--g), var(--g)) 0 0/56px 8px no-repeat, linear-gradient(var(--g), var(--g)) 0 13px/56px 8px no-repeat, linear-gradient(var(--g), var(--g)) 0 26px/56px 8px no-repeat; }
+.ar-row .ar-name { background: none; border: 0; box-shadow: none; padding: 0; margin: 0; text-align: left; font: inherit; color: inherit; min-height: 0; }
+.ar-row .ar-name .chev { color: var(--muted); font-weight: 400; }
