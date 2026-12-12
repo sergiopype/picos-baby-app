@@ -197,6 +197,11 @@ in Firebase, and in GitHub's encrypted secrets.
   Sick visit, Vaccines, Other), a title, the doctor (from Contacts or typed), what the doctor said and the next appointment.
   The next appointment shows under **Coming up** on Today and on top of the Health tab from 14 days before. Visits show in
   Reports and go to the Notion **🩺 Doctor Visits** table.
+  Its page (Dec 13): a "🩺 N questions waiting" bar, the **Next visit** as a big card with a day countdown, Later visits,
+  then Past visits by month (folded until tapped). One card per visit holds its questions, vaccines and notes; each kind has
+  its own colour. Questions ticked 🩺 Ask the doctor (or written into the question list, type `question`, not copied to
+  Notion) wait on the list until picked for a visit (`askVisit`); on the visit day each gets **✓ Asked** and the doctor's
+  answer (`askDone`, `askAnswer`), or "Keep for next time". Today's Coming up card lists them on the visit day.
 - **Medicine cabinet** (🧴, Settings → Features → Health): what you keep at home for the baby (name, strength, form,
   month of expiry, note). Its page is sorted by expiry: expired ones amber, the ones expiring in the next 2 months in
   amber text. The Health row says "4 items · 1 expires in March" (or "1 expired" with a badge). Stored in `medicines`.

@@ -132,8 +132,9 @@ export function makeTestData(now = Date.now()) {
     [20, 3640, null, null, 'home'], [27, 3820, 53.0, 36.5, 'clinic'], [35, 4130, null, null, 'home'], [42, 4480, 55.0, 37.7, 'clinic'], [52, 4850, null, null, 'home'], [61, 5210, 57.5, 38.9, 'clinic']])
     entry('growth', at(d, place === 'home' ? 8 : d === 0 ? 6 : 11), { weightG: g, lengthCm: len, headCm: head, place, by: place === 'home' ? SG : AR });
 
-  // 🩺 Questions for the doctor: ticked "Ask the doctor" on a note. askVisit + askDone = discussed at that visit.
-  const asked = (k, done) => (done ? { askDoc: true, askVisit: `demo-visit-${k}`, askDone: true } : { askDoc: true });
+  // 🩺 Questions for the doctor: ticked "Ask the doctor" on a note. askVisit + askDone = asked at that visit.
+  // Still to ask: picked for the next visit (demo-visit-d70), so the Doctor visits page shows them on it.
+  const asked = (k, done) => (done ? { askDoc: true, askVisit: `demo-visit-${k}`, askDone: true } : { askDoc: true, askVisit: 'demo-visit-d70' });
 
   // ----- The day-by-day simulation: feeds, sleep, diapers, bottles from the milk stock -----
   const spurt = d => (d >= 17 && d <= 21) || (d >= 40 && d <= 44);
@@ -223,7 +224,7 @@ export function makeTestData(now = Date.now()) {
   // Daily jobs: vitamin D, face, cord, baths, nails, massage, ear and nose, play.
   for (let d = 0; d <= DAYS; d++) {
     if (d >= 3 && ![15, 33, 47].includes(d)) job(d, 9, w => entry('supplement', w, { supId, name: 'Vitamin D', dose: '400 IU (1 drop)', by: pick([AR, SG]),
-      ...(d === 60 ? { note: 'Still the same dose after 2 months?', askDoc: true } : {}) }));
+      ...(d === 60 ? { note: 'Still the same dose after 2 months?', askDoc: true, askVisit: 'demo-visit-d70' } : {}) }));
     if (chance(0.85)) job(d, 8, w => entry('care', w, { kind: 'face', by: pick([AR, SG]) }));
     if (d <= 9) job(d, 10, w => entry('care', w, { kind: 'cord', by: pick([AR, SG]) }));
     if (d === 10) job(d, 10, w => entry('care', w, { kind: 'cordoff', by: SG, note: 'Came off during the diaper change' }));
@@ -280,7 +281,7 @@ export function makeTestData(now = Date.now()) {
         let note = i === 0 ? notes.join('. ') : '';
         let extra = {};
         if (d === 38 && h >= 7 && h < 11 && !out.entries.some(e => e.mileId === 'demo-mile-smile')) { note = 'First real smile, looking right at me 😊'; extra = { mileId: 'demo-mile-smile' }; }
-        if (d === 50 && h >= 12 && h < 16 && !out.entries.some(e => e.note?.startsWith('Spits up'))) { note = 'Spits up after most feeds. Reflux?'; extra = { askDoc: true }; }
+        if (d === 50 && h >= 12 && h < 16 && !out.entries.some(e => e.note?.startsWith('Spits up'))) { note = 'Spits up after most feeds. Reflux?'; extra = { askDoc: true, askVisit: 'demo-visit-d70' }; }
         const e = entry('feed', s, { kind: k, end: s + dur, by: AR, note, ...extra });
         if (extra.mileId) entry('milestone', s, { id: 'demo-mile-smile', key: 'smile', title: 'First smile', age: ageAt(s), note, fromId: e.id, fromType: 'feed', by: AR, createdAt: s + dur });
         s += dur + irnd(1, 3) * MIN;
@@ -310,7 +311,7 @@ export function makeTestData(now = Date.now()) {
       let note = '', ask = {};
       if (d === 3 && wet && !out.entries.some(e => e.note?.startsWith('Orange'))) { note = 'Orange spots in the wet diaper'; ask = asked('d5', true); }
       if (d === 25 && dirty && !out.entries.some(e => e.note?.startsWith('Green poop'))) { note = 'Green poop with mucus and a small streak of blood'; ask = asked('d27', true); }
-      if (d === 57 && dirty && !out.entries.some(e => e.note?.startsWith('Grunts'))) { note = 'Grunts and strains a lot before pooping'; ask = { askDoc: true }; }
+      if (d === 57 && dirty && !out.entries.some(e => e.note?.startsWith('Grunts'))) { note = 'Grunts and strains a lot before pooping'; ask = { askDoc: true, askVisit: 'demo-visit-d70' }; }
       entry('diaper', ds, { kind, color, by: night ? (chance(0.7) ? SG : AR) : pick([AR, SG]), note, ...ask, ...(flags.length ? { flags } : {}) });
       feedEnd = ds;
     }

@@ -49,7 +49,7 @@ check(!(await visible(A, '#vi-conf')), 'Visit today: no Confirmed tick');
 await A.fill('#vi-title', '1-month check-up'); await A.fill('#vi-loc', 'City Clinic'); await A.fill('#vi-note', 'Gaining well. Vitamin D daily.');
 await A.click('[data-act="savevisit"]');
 check((await text(A, '#toast')).includes('1-month check-up saved'), '"1-month check-up saved"');
-check(await until(async () => (await A.locator('.rec-row').count()) === 1 && (await text(A, '.rec-row')).includes('Check-up · Dr. Example · City Clinic')), 'The visit is under Past with type, doctor and location');
+check(await until(async () => (await A.locator('.vx.hero').count()) === 1 && (await text(A, '.vx.hero')).includes('City Clinic · Dr. Example')), "Today's visit is the Next visit Card, with doctor and location");
 
 // An upcoming visit: in 10 days at 10:30, confirmed; location offered from the last visit.
 await A.click('[data-act="addvisit"]');
@@ -59,8 +59,9 @@ await A.check('#vi-conf'); await A.click('[data-vkind="vaccines"]');
 await A.fill('#vi-title', '2-month vaccines'); await A.fill('#vi-loc', 'City Clinic');
 await A.screenshot({ path: shots + '/visits-add.png' });
 await A.click('[data-act="savevisit"]');
-check(await until(async () => (await text(A, '.vrow')).includes('2-month vaccines') && (await text(A, '.vrow')).includes('in 10 days') && (await text(A, '.vrow')).includes('10:30')
-  && (await text(A, '.vrow .vpill')) === 'Confirmed'), 'Upcoming row: title, in 10 days at 10:30, Confirmed pill');
+const later = '.vx:not(.hero):has-text("2-month vaccines")';
+check(await until(async () => await visible(A, later) && (await text(A, later)).includes('in 10 days') && (await text(A, later)).includes('10:30')
+  && (await text(A, `${later} .vpill`)) === 'Confirmed' && await visible(A, '.vx.k-vaccines')), 'Later Card: title, in 10 days at 10:30, Confirmed pill, vaccines colour');
 
 // The other phone: Coming up on Today (visit title, not "Next appointment"), and the Health row.
 check(await until(async () => (await text(B, '.reminds')).includes('2-month vaccines') && (await text(B, '.reminds')).includes('City Clinic')), 'Other phone, Today: "2-month vaccines · in 10 days … · City Clinic" under Coming up');
@@ -72,13 +73,16 @@ await B.screenshot({ path: shots + '/visits-health.png' });
 
 // A visit 5 weeks ago (older than the live week) shows, newest first.
 await A.evaluate(async () => { const db = await import('./js/db.js'), t = Date.now() - 35 * 86400e3; db.saveEntry('oldvisit', { type: 'visit', kind: 'checkup', title: 'Newborn check', doctor: 'Dr. Example', note: '', nextDate: '', nextTime: '', start: t, end: t, by: 'Ana Rita', deleted: false }); });
-check(await until(async () => (await A.locator('.rec-row').count()) === 2 && (await text(A, '.rec-row:nth-of-type(2), .rec-row >> nth=1')).includes('Newborn check')), 'A visit from 5 weeks ago shows, under the newer one');
+check(await until(async () => (await A.locator('[data-vopen]').count()) === 1 && (await text(A, '[data-vopen]')).includes('Newborn check')), 'A visit from 5 weeks ago shows under Past visits');
+await A.click('[data-vopen="oldvisit"]');
+check(await until(() => visible(A, '.vx.open [data-booknext="oldvisit"]')), 'Tap a past visit: it opens in place, with Edit and Book next');
+await A.click('[data-vopen="oldvisit"]');
 
 // Edit: change to a sick visit.
-await A.click('.rec-row:has-text("1-month check-up")');
+await A.click('.vx-h:has-text("1-month check-up")');
 check(await A.isVisible('#sheet h2:has-text("Edit visit")') && (await A.inputValue('#vi-note')) === 'Gaining well. Vitamin D daily.', 'Tap a visit: Edit visit with what was typed');
 await A.click('[data-vkind="sick"]'); await A.click('[data-act="savevisit"]');
-check(await until(async () => (await text(A, '.rec-row:has-text("1-month check-up")')).includes('Sick visit')), 'Edited: Sick visit');
+check(await until(() => visible(A, '.vx.k-sick:has-text("1-month check-up")')), 'Edited: Sick visit (its own colour)');
 
 // Reports.
 await toHome(A); await A.click('[data-tab="more"]'); await A.click('[data-nav="activity"]'); await A.locator('.activity-screen').waitFor();
