@@ -17,7 +17,7 @@
 
 import * as L from '../logic.js';
 import * as db from '../db.js';
-import { fab } from './kit.js';
+import { fab, hrow, inDay } from './kit.js';
 import { S, $, esc, toast, logEntry, closeSheet, drawSheet, openSheet, render, toInput, fromInput, askDocBox } from '../core.js';
 
 export const SOON_DAYS = 14;
@@ -278,6 +278,13 @@ export default {
     beforeSave(x) { x.end = x.start; if ($('#ed-vplace')) x.place = $('#ed-vplace').value; },
   }),
   health: card,
+  // Arrange views: Health handoff rows for vaccines overdue now, and any given in the last 24 h.
+  hand: ({ list, now }) => {
+    const rows = plan(list, now), late = rows.filter(r => !r.dose && r.status === 'overdue'), given = rows.filter(r => r.dose && inDay(r.dose.start, now));
+    const out = given.map(r => ({ order: 50, html: hrow('var(--ok)', `💉 ${esc(r.name)} <b>given</b>`, r.dose.by) }));
+    if (late.length) out.push({ order: 51, html: hrow('var(--warn)', `💉 ${esc(late[0].name)} <b>overdue</b>${late.length > 1 ? ` <span class="m">· +${late.length - 1} more</span>` : ''}`) });
+    return { items: out };
+  },
   soon,
   watch: () => {
     const a = db.watchVaccines(({ list }) => { S.vaccines = list; render(); });

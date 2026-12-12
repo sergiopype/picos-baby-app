@@ -11,6 +11,7 @@
 import * as L from '../logic.js';
 import * as db from '../db.js';
 import { S, esc, clockTimer, dur, toast, logEntry, render, hooks } from '../core.js';
+import { qbtn, listRow } from './kit.js';
 import { goalOf, setGoal } from '../features.js';
 
 export const GOAL_OPTIONS = [5, 10, 15, 20, 30, 45, 60];
@@ -74,6 +75,9 @@ export default {
   describe: e => ({ ic: '🧸', what: e.end == null ? 'Tummy time · running' : `Tummy time · ${dur(e.end - e.start)}` }),
   edit: d => ({ title: 'Edit tummy time', hasEnd: true }),
   card,
+  // Arrange views: the List-view row on Today (▶ Start / ⏹ Stop acts straight away).
+  cardRow: ({ list, now }) => { const run = running(list), mins = minutesToday(list, now), goal = goalNow(now), left = Math.max(0, goal - mins);
+    return { order: 27, html: listRow('', '🧸', 'Tummy time', run ? 'On tummy now' : `${mins} of ${goal} min${left ? ` · ${left} min left` : ' · ✓ done'}`, qbtn(run ? '⏹ Stop' : '▶ Start', 'data-act="tummy"', run ? 'go' : '')) }; },
   settings,
   actions: { tummy: list => toggle(list) },
   tap(ds) {

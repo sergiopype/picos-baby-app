@@ -2,7 +2,17 @@
 // Pediatrician report). Nothing here is a feature itself.
 
 import * as L from '../logic.js';
-import { esc, toInput, fromInput } from '../core.js';
+import { esc, toInput, fromInput, whoTag } from '../core.js';
+
+// Arrange views (layout.js). A Health handoff row: coloured dot, text (may hold <b>), who did it.
+export const hrow = (color, html, by = '') => `<div class="tile hrow" style="--c:${color}"><span class="hdot"></span><span class="htext">${html}</span>${whoTag(by)}</div>`;
+// A quick-action button on a row or tile (Give, ＋ Measure, 🌡️ Temp): acts straight away, no page in between.
+export const qbtn = (label, attrs, cls = '') => `<button class="act-r ${cls}" ${attrs}>${esc(label)}</button>`;
+// A row for the List view: tap the row for its page (nav), or the button on the right to act.
+export const listRow = (nav, icon, title, sub, right = '') => `<div class="li lrow" ${nav ? `data-nav="${nav}" role="button"` : ''}><span class="ic">${icon}</span>
+  <span class="m"><b>${esc(title)}</b><small>${esc(sub)}</small></span>${right}</div>`;
+const H24 = 864e5;
+export const inDay = (t, now) => t != null && t > now - H24 && t <= now;
 
 // "2026-12-04" for today (the phone's own day).
 export const today = () => toInput(Date.now()).slice(0, 10);

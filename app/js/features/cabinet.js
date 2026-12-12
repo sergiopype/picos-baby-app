@@ -8,7 +8,7 @@
 
 import * as db from '../db.js';
 import { S, $, esc, toast, closeSheet, drawSheet, openSheet, render } from '../core.js';
-import { chips, healthRow, pageTop, delBtn } from './kit.js';
+import { chips, healthRow, pageTop, delBtn, hrow } from './kit.js';
 import { banner as allergyBanner, matchMedicine } from './allergies.js';
 
 export const FORMS = [['syrup', 'Syrup'], ['drops', 'Drops'], ['suppository', 'Suppository'], ['cream', 'Cream'], ['spray', 'Spray'], ['tablet', 'Tablet'], ['other', 'Other']];
@@ -92,6 +92,8 @@ export default {
   id: 'cabinet', name: 'Medicine cabinet', emoji: '🧴', group: 'Health', defaultOn: true,
   about: 'The medicines you keep at home for the baby, and when they expire.',
   health: card,
+  // Arrange views: a Health handoff row while something in the cabinet has expired.
+  hand: ({ now }) => { const n = items().filter(m => status(m, now) === 'expired').length; return n ? { order: 60, html: hrow('var(--warn)', `🧴 <b>${n} medicine${n === 1 ? '' : 's'} expired</b>`) } : ''; },
   watch: () => db.watchCol('medicines', ({ list }) => { S.medicines = list; render(); }),
   views: { cabinet: renderPage },
   sheets: { med: { body, keep } },

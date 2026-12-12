@@ -14,7 +14,7 @@
 import { weight, length, imperial } from '../units.js';
 import * as L from '../logic.js';
 import * as db from '../db.js';
-import { fab } from './kit.js';
+import { fab, hrow, qbtn, inDay } from './kit.js';
 import { S, $, esc, toast, logEntry, closeSheet, drawSheet, openSheet, render, toInput, fromInput, navRow, store } from '../core.js';
 import { setGoal } from '../features.js';
 
@@ -271,6 +271,9 @@ export default {
     },
   }),
   health: ctx => ({ order: 10, html: card(ctx) + nudgeHtml(ctx) }),
+  // Arrange views: a handoff row when measured in the last 24 h, and the quick ＋ Measure button.
+  hand: ({ list, now }) => { const m = measurements(list)[0]; return m && inDay(m.start, now) ? { order: 30, html: hrow('var(--sleep)', `📏 <b>${esc(summary(m))}</b> <span class="m">· measured today</span>`, m.by) } : ''; },
+  quick: () => qbtn('＋ Measure', 'data-act="addgrowth"'),
   settings: () => `<div class="panel"><h3>Remind me to measure</h3>
     <p>A soft line under Growth on the Health tab when it's been a while. No pop-ups, nothing on Today.</p>
     <div class="timeline-chips wrap">${NUDGE.map(([v, l]) => `<button class="chip ${nudgeMode() === v ? 'on' : ''}" data-gnudge="${v}">${l}</button>`).join('')}</div>
