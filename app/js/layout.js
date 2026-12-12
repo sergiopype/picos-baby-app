@@ -5,6 +5,7 @@
 //                 They always sit at the bottom, above the tab bar.
 //   Blocks        Handoff, Baby care, Coming up and each Daily check card (Supplements, Tummy Time, Play, Solids)
 //                 in the order picked. Any block but the Handoff can be hidden from Today; the feature stays on.
+//   Text size     the same panel as Settings → Appearance (textsize.js).
 //   Illness       not movable: while the baby is ill its card sits right under the Handoff.
 //
 // Stored on this phone only (store keys bigBtns, todayOrder, todayHide): the records are shared by both phones,
@@ -14,6 +15,7 @@
 
 import { S, esc, store, toast, render, navRow } from './core.js';
 import { FEATURES, isOn, active, collectItems } from './features.js';
+import { textSizePanel } from './textsize.js';
 
 export const MAX_BUTTONS = 4;
 const read = k => { try { const v = JSON.parse(store.get(k) || 'null'); return Array.isArray(v) ? v : null; } catch { return null; } };
@@ -114,6 +116,7 @@ export function renderArrange(app, ctx) {
     <div class="ar-list" data-list="blk">${order.filter(id => !hide.includes(id)).map(blkRow).join('')}</div>
     ${isOn('illness') ? '<p class="fine ar-note">📌 While the baby is ill, the Illness card sits right under the Handoff.</p>' : ''}
     ${order.some(id => hide.includes(id)) ? `<div class="section-label">Hidden from Today</div><div class="ar-list">${order.filter(id => hide.includes(id)).map(hidRow).join('')}</div>` : ''}
+    <div class="section-label">Text size</div>${textSizePanel().replace('<h3>Text size</h3>', '')}
     <div class="list" style="margin-top:14px">${navRow('set-features', '🧩', 'Switch features on or off', 'For both phones · in Settings → Features')}</div>
     ${custom ? '<button class="arrange-link" data-act="layoutreset">↺ Back to the standard layout</button>' : ''}
   </div>`;

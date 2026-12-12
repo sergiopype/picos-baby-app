@@ -43,6 +43,7 @@ check(await visible('#toast:not([hidden]) button:has-text("Arrange")'), 'Solid f
 await A.click('#toast button:has-text("Arrange")'); await sleep(300);
 check(await visible('h1:has-text("Arrange Today")'), 'Arrange opens Arrange Today');
 check(await A.locator('.ab-tile').count() === 4, 'Preview shows 4 big buttons');
+check(await visible('.arrange-screen [data-textsize="large"]'), 'Arrange Today has the Text size choice');
 await A.click('[data-bigbtn="solid"]'); await sleep(200);
 check(await visible('#toast:not([hidden]):has-text("Up to 4")'), 'A 5th button is refused: switch one off first');
 await A.click('[data-bigbtn="pumping"]'); await sleep(150); await A.click('[data-bigbtn="solid"]'); await sleep(150);
