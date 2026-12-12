@@ -1,4 +1,4 @@
-// Solid food on two simulated phones (local emulator): off by default, the 5th button, logging meals (typed and
+// Solid food on two simulated phones (local emulator): off by default, its big button (swapped in for Pump), logging meals (typed and
 // recent foods, NEW, the 2–3 day note, reactions → Add allergy, allergy warning), the Today card and box, Foods tried,
 // Activity (chip, edit), the Pediatrician report, switch off.
 import { chromium, devices } from 'playwright';
@@ -33,11 +33,14 @@ await A.click('[data-feat="solid"]');
 await toHome(A);
 await B.goto(link.replace('localhost:5173/', 'localhost:5173/?emu=1')); await B.click('[data-setup="Ana Rita"]');
 await B.locator('.now').waitFor();
-check(await until(() => B.isVisible('.act.solid')), 'Switched on: the other phone gets the 5th button too');
+// Since Arrange Today (Dec 13): up to 4 big buttons, so Solids waits for a place; each phone swaps it in for Pump.
+await sleep(800);
+check(await B.locator('.bar .act').count() === 4 && !(await B.isVisible('.act.solid')), 'Switched on: still 4 big buttons (Solids not added as a 5th)');
+for (const P of [A, B]) await P.evaluate(async () => { localStorage.setItem('picos.bigBtns', JSON.stringify(['feed', 'diaper', 'sleep', 'solid'])); (await import('./js/core.js')).hooks.render(); });
+await sleep(200);
 const btns = await A.locator('.bar .act').allTextContents();
-check(btns.length === 5 && btns[4].includes('Solids'), `Bottom bar: ${btns.map(b => b.replace(/\s+/g, ' ').trim()).join(' | ')}`);
-const box = await A.locator('.bar .act.solid').boundingBox();
-check(box && box.width > 55 && box.x + box.width <= 384, `Five fit one row (Solids ${Math.round(box?.width)} px wide)`);
+check(btns.length === 4 && btns[3].includes('Solids'), `Swapped in for Pump: ${btns.map(b => b.replace(/\s+/g, ' ').trim()).join(' | ')}`);
+check(await until(() => B.isVisible('.act.solid')), 'The other phone shows Solids once it picks it');
 check((await text(A, '.solidcard')).includes('No meal yet today'), 'Daily checks card: "No meal yet today"');
 
 // First meal: carrot, typed.

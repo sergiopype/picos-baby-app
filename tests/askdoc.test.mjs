@@ -74,7 +74,8 @@ await A.fill('#al-name', 'Egg'); await A.check('#askdoc'); await A.click('[data-
 check(await until(() => has('Allergy: Egg')), 'Allergy, no note: kept');
 
 // 5. Solids: a reaction ticks 🩺 by itself; one meal = one question
-await A.click('[data-act="close"]').catch(() => {}); await nav('home'); await sleep(300);
+await A.click('[data-act="close"]').catch(() => {}); await A.evaluate(() => localStorage.setItem('picos.bigBtns', JSON.stringify(['feed', 'diaper', 'sleep', 'solid']))); // Solids swapped in for Pump (Arrange Today)
+await nav('home'); await sleep(300);
 await A.click('.bar [data-act="solid"]'); await sleep(300); await A.fill('#so-food', 'Carrot'); await A.click('[data-act="soadd"]');
 await A.click('[data-act="soshownote"]'); await A.click('[data-soreact="rash"]'); await sleep(200);
 check(await visible('#sheet #askdoc:checked'), 'Picking a reaction ticks 🩺 Ask the doctor');
