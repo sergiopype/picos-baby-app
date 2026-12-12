@@ -17,6 +17,7 @@ import { isOther, keepFeedInputs } from './features/bottle.js';
 import { units, imperial, vol, volNum, volUnit, volIn } from './units.js';
 import { installPickers, openPicker } from './picker.js';
 import { testPage, testLine, testActions } from './testbaby.js';
+import { applyTextSize, textSizePanel, textSizeTap, textSizeName } from './textsize.js';
 
 // ---------- Day and night look ----------
 // 'auto' (default): light by day, the dim warm night look from 10 PM to 6 AM (the Nights window).
@@ -40,6 +41,7 @@ function applyTheme() {
   document.querySelector('meta[name="theme-color"]')?.setAttribute('content', dark ? '#120d0a' : '#faf7f2');
 }
 applyTheme();
+applyTextSize();
 setInterval(applyTheme, 30000);
 document.addEventListener('visibilitychange', () => { if (!document.hidden) applyTheme(); }); // reopened at 3 AM: switch at once
 matchMedia('(prefers-color-scheme: dark)').addEventListener?.('change', applyTheme);
@@ -410,7 +412,7 @@ const SET_PAGES = [
   ['family', '👨‍👩‍👧', 'Family & sharing', () => `This phone: ${S.me} · add the other phone`],
   ['features', '🧩', 'Features', () => `${FEATURES.filter(f => f.toggle !== false && isOn(f.id)).length} of ${FEATURES.filter(f => f.toggle !== false).length} on · what shows in the app`],
   ['layout', '🗂', 'Layout', () => `Milestones ${(store.get('mileTab') || 'tab') === 'tab' ? 'as a tab' : 'inside Health'}`],
-  ['appearance', '🎨', 'Appearance', () => ({ auto: 'Auto (night look 10 PM–6 AM)', phone: 'Match phone', light: 'Light', night: 'Night' }[lookPick()])],
+  ['appearance', '🎨', 'Appearance', () => ({ auto: 'Auto (night look 10 PM–6 AM)', phone: 'Match phone', light: 'Light', night: 'Night' }[lookPick()]) + ' · ' + textSizeName() + ' text'],
   ['general', '⚙️', 'General', () => imperial() ? 'Imperial units' : 'Metric units'],
   ['notifications', '🔔', 'Notifications', () => 'Coming with Reminders'],
   ['account', '💳', 'Account & Subscription', () => `${S.me} · Free plan`],
@@ -459,7 +461,7 @@ function renderSetPage(app, id) {
       <p class="fine" style="margin:6px 0 0">Just for this phone. Nothing is lost when you move it.</p></div><div class="list">${later('Order of Today', 'Move the Handoff, Baby care and Daily checks · coming later')}</div>`,
     appearance: () => `<div class="panel"><h3>Theme</h3>${seg('look', LOOKS, lookPick()).replace('class="seg"', 'class="seg look-seg"')}
       <p style="margin:8px 0 0">${{ auto: 'Light by day. From 10 PM to 6 AM the screen turns dim and warm by itself.', phone: 'Follows the phone\'s own light or dark setting.', light: 'Always light, day and night.', night: 'Always the dim, warm night look.' }[lookPick()]}</p>
-      <p class="fine" style="margin:6px 0 0">Just for this phone.</p></div>`,
+      <p class="fine" style="margin:6px 0 0">Just for this phone.</p></div>${textSizePanel()}`,
     general: () => `<div class="panel"><h3>Units</h3>${seg('units', [['metric', 'Metric'], ['imperial', 'Imperial']], units())}
       <p style="margin:8px 0 0">${imperial() ? 'oz for milk, lb and oz for weight, inches for length, °F for temperature.' : 'ml for milk, kg for weight, cm for length, °C for temperature.'}</p></div>
       <div class="list">${later('12 or 24 hour clock', 'Coming later')}${later('Language', 'Coming later')}</div>`,
@@ -650,6 +652,7 @@ document.addEventListener('click', ev => {
   }
   if (ds.miletab) { store.set('mileTab', ds.miletab); return render(); }
   if (ds.units) { store.set('units', ds.units); return render(); }
+  if (textSizeTap(ds)) return render();
   if (ds.look) { store.set('look', ds.look); applyTheme(); return render(); }
   if (ds.me) { S.me = ds.me; store.set('me', ds.me); return render(); }
   if (ds.featset) { S.featPage = ds.featset; S.featFrom = S.view; history.pushState({ view: 'feature' }, ''); S.view = 'feature'; window.scrollTo(0, 0); return render(); }
