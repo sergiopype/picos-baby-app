@@ -3,19 +3,21 @@
 
 import * as db from '../db.js';
 import * as L from '../logic.js';
-import { side, dur, buzz, toast, logEntry, closeSheet, sheetStart, readNote, readAsk, readMile, clock } from '../core.js';
+import { S, side, dur, buzz, toast, logEntry, closeSheet, sheetStart, readNote, readAsk, readMile, clock, all } from '../core.js';
 import { feedTile, feedButton, feedsToday } from './feeding.js';
 import { feedEdit, feedSheet } from './bottle.js';
 
-function stopFeed(e) {
-  const end = Date.now();
-  db.saveEntry(e.id, { end });
-  buzz();
-  const other = e.kind === 'left' ? 'right' : 'left';
-  toast(`${side(e.kind)} · ${dur(end - e.start)} saved`, [
-    { label: 'Undo', fn: () => db.saveEntry(e.id, { end: null }) },
-    { label: `Start ${side(other)}`, fn: () => logEntry({ type: 'feed', kind: other }, { toastText: `${side(other)} breast started`, extra: () => [] }) },
-  ]);
+// "Stop feeding" on the Feed card: ends the side that's running and closes the feed (every part loses open).
+// The note typed on the card goes on the feed's first part.
+function stopFeeding() {
+  const of = L.openFeed(all());
+  if (!of) return closeSheet();
+  const now = Date.now(), note = S.sheet?.showNote ? readNote() : '', was = of.running;
+  for (const e of of.parts) db.saveEntry(e.id, { open: false, ...(e.end == null ? { end: now } : {}) });
+  if (note && !of.parts[0].note) db.saveEntry(of.parts[0].id, { note });
+  closeSheet(); buzz();
+  const sides = [of.left && `Left ${dur(of.left)}`, of.right && `Right ${dur(of.right)}`].filter(Boolean).join(' + ');
+  toast(`${sides || 'Feed'} saved`, [{ label: 'Undo', fn: () => { for (const e of of.parts) db.saveEntry(e.id, { open: true }); if (was) db.saveEntry(was.id, { end: null }); } }]);
 }
 
 export default {
@@ -30,14 +32,25 @@ export default {
   today: ctx => feedsToday(ctx),
   sheets: { feed: feedSheet },
   actions: {
-    stopfeed: list => { const r = L.runningFeed(list); return r && stopFeed(r); },
+    stopfeeding: () => stopFeeding(),
   },
+  // Left / Right on the Feed card. The card stays open while the baby feeds: tapping the other side
+  // switches (the first one stops), tapping the side that's running pauses it, tapping it again carries on.
   tap(ds) {
     if (!ds.feed) return false;
-    const startAt = sheetStart(), note = readNote(), askDoc = readAsk(), mile = readMile(), k = ds.feed;
+    const k = ds.feed, of = L.openFeed(all());
+    if (S.sheet?.showNote) S.sheet.note = readNote();
+    if (of) {
+      const now = Date.now();
+      if (of.running?.kind === k) { db.saveEntry(of.running.id, { end: now }); buzz(); toast(`${side(k)} paused · tap it to carry on`); return true; }
+      if (of.running) db.saveEntry(of.running.id, { end: now });
+      logEntry({ type: 'feed', kind: k, more: { open: true } }, { toastText: of.running ? `Switched to ${side(k)}` : `${side(k)} started`, extra: () => [] });
+      return true;
+    }
+    const startAt = sheetStart(), note = readNote(), askDoc = readAsk(), mile = readMile();
     const backdated = Date.now() - startAt > L.MIN;
-    closeSheet();
-    logEntry({ type: 'feed', kind: k, start: startAt, note, askDoc, mile }, { toastText: `${side(k)} breast started${backdated ? ` at ${clock(startAt)}` : ''}`, extra: () => [] });
+    S.sheet.note = ''; S.sheet.showNote = false;
+    logEntry({ type: 'feed', kind: k, start: startAt, note, askDoc, mile, more: { open: true } }, { toastText: `${side(k)} breast started${backdated ? ` at ${clock(startAt)}` : ''}`, extra: () => [] });
     return true;
   },
 };

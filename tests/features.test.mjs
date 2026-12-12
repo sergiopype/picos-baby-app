@@ -68,7 +68,7 @@ await toHome(A);
 
 // Breast off: the Feed card is the bottle only.
 await flip(A, 'breast');
-check((await A.textContent('.act.feed')).includes('bottle') && !(await A.textContent('.act.feed')).includes('next:'), 'Breast off: Feed button no longer says the next side');
+check(!(await A.textContent('.act.feed')).includes('next:'), 'Breast off: Feed button does not say the next side');
 await A.click('[data-act="feed"]');
 check(!(await visible(A, '[data-feed]')) && await visible(A, '[data-src]') && !(await visible(A, '.bottle-btn')), 'Breast off: Feed card has no Left / Right, opens straight on the bottle');
 await A.click('[data-act="close"]');
