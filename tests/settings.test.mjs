@@ -11,7 +11,7 @@ A.on('pageerror', e => { console.log('pageerror', e.message); fails++; });
 const visible = sel => A.locator(sel).count().then(n => n > 0);
 await A.goto(URL0); await A.fill('#su-name', 'Test baby'); await A.click('[data-setup="Sergio"]'); await A.locator('.now').waitFor();
 
-check(!(await visible('.topbar .gearbtn')), 'Today: clean top corner');
+check(!(await visible('.topbar .gearbtn')) && await visible('.topbar .eyebtn'), 'Today: no gear, only 👁 (Arrange Today)');
 await A.click('[data-tab="health"]'); await sleep(200); check(!(await visible('.topbar .gearbtn')), 'Health: clean top corner');
 for (const t of ['milestones', 'stock']) { await A.click(`[data-tab="${t}"]`); await sleep(200); check(await visible('.topbar .gearbtn.dots[data-featset]'), `${t} tab has ⋮`); }
 await A.click('[data-tab="milestones"]'); await sleep(200); await A.click('.gearbtn.dots'); await sleep(300);

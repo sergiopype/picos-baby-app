@@ -943,7 +943,7 @@ body:has(#sheet:not([hidden])) .fab { display: none; }
 .dc-edit { position: absolute; top: 6px; right: 6px; width: 30px; height: 30px; padding: 0; margin: 0; border-radius: 50%; border: 0; background: var(--card-2); box-shadow: none; font-size: var(--fs-small); line-height: 30px; }
 
 /* ⚙️ gear (top right of every tab and page) and the Settings pages */
-.gearbtn { flex: none; width: 40px; height: 40px; border-radius: 50%; padding: 0; margin: 0 0 0 auto; border: 1px solid var(--line); background: var(--card); box-shadow: none; font-size: var(--fs-lead); line-height: 38px; }
+.gearbtn, .eyebtn { flex: none; width: 40px; height: 40px; border-radius: 50%; padding: 0; margin: 0 0 0 auto; border: 1px solid var(--line); background: var(--card); box-shadow: none; font-size: var(--fs-lead); line-height: 38px; }
 .gearbtn.dots { font-size: var(--fs-title); font-weight: 800; color: var(--text); line-height: 36px; }
 .allset { margin-top: 14px; }
 .li.later { opacity: .6; }
@@ -1046,3 +1046,25 @@ body:has(#sheet:not([hidden])) .fab { display: none; }
 .dc.illcard { --dc-c: var(--danger); }
 /* Tab bar: highlight behind the open tab, in the accent colour */
 .tab.on .tab-ic { background: color-mix(in srgb, var(--accent) 22%, var(--card)); }
+
+/* Arrange Today (layout.js): per-phone big buttons and order of Today's blocks */
+.arrange-link { display: block; margin: 16px auto 4px; background: none; border: 1px dashed var(--line); border-radius: var(--r-pill); padding: 9px 16px; color: var(--muted); font: 600 var(--fs-body) var(--font-body); box-shadow: none; }
+.daily.ill-pin { margin-top: 8px; }
+.arrange-screen .ar-done { margin: 0; padding: 8px 18px; min-height: 0; }
+.arrange-screen .ar-note { margin: 0 2px 6px; }
+.ab-preview { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; margin-bottom: 10px; }
+.ab-tile { --c: var(--feed); background: var(--c); color: #fff; border-radius: var(--r-l); text-align: center; padding: 10px 2px; font: var(--w-head) var(--fs-small) var(--font-head); }
+.ab-tile span { display: block; font-size: var(--fs-title-s); margin-bottom: 2px; }
+.ab-tile.diaper { --c: var(--diaper); } .ab-tile.sleep { --c: var(--sleep); } .ab-tile.pump { --c: var(--pump); } .ab-tile.solid { --c: var(--solid); }
+.ar-list { display: flex; flex-direction: column; gap: 8px; margin-bottom: 6px; }
+.ar-row { display: flex; align-items: center; gap: 10px; background: var(--card); border-radius: var(--r-card); box-shadow: var(--shadow-card); padding: 10px 12px; }
+.ar-row.off { opacity: .6; }
+.ar-row.lift { position: relative; z-index: 2; opacity: 1; box-shadow: 0 10px 24px rgb(0 0 0 / .22); outline: 2px solid var(--sleep); }
+.ar-row .drag-h { touch-action: none; cursor: grab; color: var(--muted); font-size: 22px; padding: 6px 4px; margin: -6px -2px; user-select: none; }
+.ar-row .ar-e { font-size: var(--fs-title-s); }
+.ar-row .ar-m { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.ar-row .ar-m b { font-size: var(--fs-text); }
+.ar-row .ar-m small { color: var(--muted); font-size: var(--fs-small); }
+.ar-row .ar-tag { font-size: var(--fs-sm); color: var(--muted); background: var(--card-2); border-radius: var(--r-pill); padding: 3px 8px; white-space: nowrap; }
+.ar-row .ar-eye { background: none; border: 0; box-shadow: none; font-size: 20px; padding: 4px; margin: 0; min-height: 0; }
+.ar-row .ar-show { margin: 0; padding: 6px 14px; min-height: 0; }
