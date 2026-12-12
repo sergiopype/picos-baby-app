@@ -17,6 +17,7 @@ import { isOther, keepFeedInputs } from './features/bottle.js';
 import { units, imperial, vol, volNum, volUnit, volIn } from './units.js';
 import { installPickers, openPicker } from './picker.js';
 import { testPage, testLine, testActions } from './testbaby.js';
+import { bigButtons, todayBlocks, renderArrange, layoutTap, buttonLeftOut } from './layout.js';
 
 // ---------- Day and night look ----------
 // 'auto' (default): light by day, the dim warm night look from 10 PM to 6 AM (the Nights window).
@@ -109,7 +110,7 @@ const ctxNow = () => { const list = shownRecords(all()), now = Date.now(); retur
 // A tab only shows when something is in it (Health needs a switched-on health feature).
 const tabShown = id => id !== 'health' || !!collect('health', ctxNow());
 
-hooks.render = function renderApp() { renderView(); addGear(); };
+hooks.render = function renderApp() { if (S.dragging) return; renderView(); addGear(); }; // not while a row is being dragged (Arrange Today)
 // Top right corner: on a feature's own page (or a tab or page that belongs to one), ⋮ opens that feature's
 // settings ("Illness settings"). More keeps the ⚙️ gear to the full Settings. Today, Health, Last 24 hours,
 // Activity and Reports have a clean corner (Sergio, 2026-12-10).
@@ -133,6 +134,7 @@ function renderView() {
   if (S.view === 'activity') return renderActivity(app);
   if (S.view === 'last24') return renderLast24(app);
   if (S.view === 'settings') return renderSettings(app);
+  if (S.view === 'arrange') return renderArrange(app, ctxNow());
   if (S.view.startsWith('set-')) return renderSetPage(app, S.view.slice(4));
   if (S.view === 'feature') return renderFeaturePage(app);
   if (S.view === 'milestones' && mileTab()) return asTab(app, 'milestones');
@@ -143,32 +145,34 @@ function renderView() {
   renderHome(app);
 };
 
-// The bottom of every tab: the big buttons (Feed, Diaper, Sleep, Pump: one row, in thumb reach),
-// then the tab bar.
+// The bottom of every tab: the big buttons (up to 4, one row, in thumb reach; which ones and their order are
+// picked per phone in Arrange Today), then the tab bar.
 function dock(ctx, withButtons = false) {
-  const buttons = withButtons ? collect('button', ctx) : '';
+  const buttons = withButtons ? bigButtons(ctx) : '';
   const tabs = tabsNow().filter(([id]) => tabShown(id)).map(([id, icon, label]) => `<button class="tab ${S.view === id ? 'on' : ''}" data-tab="${id}" aria-label="${label}">
       <span class="tab-ic">${icon}</span>${label}</button>`).join('');
   return `${buttons ? `<div class="bar"><div class="bar-wrap"><div class="bar-inner">${buttons}</div></div></div>` : ''}
   <nav class="tabbar"><div class="tabbar-inner">${tabs}</div></nav>`;
 }
 
-// Today = the handoff summary (one compact card: last feed, diaper, sleep, today's totals), then the
-// daily checks (feature cards), then the big buttons. Every piece comes from the switched-on features.
+// Today = the handoff summary (one compact card: last feed, diaper, sleep, today's totals), Baby care, the
+// daily checks (feature cards) and Coming up, in the order this phone picked (Arrange Today, layout.js),
+// then the big buttons. Every piece comes from the switched-on features.
 function renderHome(app) {
   const ctx = ctxNow();
   // Each feature's total ("<b>7</b><span>feeds</span>") becomes one small chip.
   const totals = collect('today', ctx).replace(/<b>([\s\S]*?)<\/b><span>([\s\S]*?)<\/span>/g, '<div class="chip-t"><b>$1</b>$2</div>');
   const today = `<div class="tile today"><div class="label">Today</div><div class="today-grid">${totals}</div></div>`;
-  const cards = collect('card', ctx), care = collect('care', ctx), soon = collect('soon', ctx);
+  const care = collect('care', ctx), soon = collect('soon', ctx);
   app.innerHTML = `<div class="screen tab-screen">
     <div class="topbar"><div class="grow"><h1>${esc(S.baby?.name || 'Baby')}</h1>
-      <div class="sub">${syncBadge()}${S.baby?.birth ? `<span>· ${esc(babyAge(S.baby.birth))}</span>` : ''}</div></div></div>
-    <div class="section-label">Handoff <span class="sl-hint">tap for the last 24 h ›</span></div>
-    <div class="now handoff" role="button" tabindex="0" aria-label="Open the last 24 hours">${collect('tile', ctx)}${today}</div>
-    ${care ? `<div class="section-label">Baby care <span class="sl-hint">tap to log</span></div><div class="weekly">${care}</div>` : ''}
-    ${cards ? `<div class="section-label">Daily checks</div><div class="daily">${cards}</div>` : ''}
-    ${soon ? `<div class="section-label">Coming up</div><div class="reminds">${soon}</div>` : ''}
+      <div class="sub">${syncBadge()}${S.baby?.birth ? `<span>· ${esc(babyAge(S.baby.birth))}</span>` : ''}</div></div>
+      <button class="eyebtn" data-nav="arrange" aria-label="Arrange Today">👁</button></div>
+    ${todayBlocks(ctx, {
+      handoff: `<div class="section-label">Handoff <span class="sl-hint">tap for the last 24 h ›</span></div>
+        <div class="now handoff" role="button" tabindex="0" aria-label="Open the last 24 hours">${collect('tile', ctx)}${today}</div>`,
+      care: care ? `<div class="section-label">Baby care <span class="sl-hint">tap to log</span></div><div class="weekly">${care}</div>` : '',
+      soon: soon ? `<div class="section-label">Coming up</div><div class="reminds">${soon}</div>` : '' })}
   </div>
   ${dock(ctx, true)}`;
 }
@@ -456,7 +460,7 @@ function renderSetPage(app, id) {
       <div class="list">${later('🧑‍🍼 Caregivers · read-only helper link', 'For grandparents or a nanny · coming later')}</div>`,
     features: () => featuresPanel(),
     layout: () => `<div class="panel"><h3>Tab bar</h3><p style="margin:0 0 8px">Where Milestones sits.</p>${seg('miletab', [['tab', '⭐ Own tab'], ['health', 'Inside Health']], store.get('mileTab') || 'tab')}
-      <p class="fine" style="margin:6px 0 0">Just for this phone. Nothing is lost when you move it.</p></div><div class="list">${later('Order of Today', 'Move the Handoff, Baby care and Daily checks · coming later')}</div>`,
+      <p class="fine" style="margin:6px 0 0">Just for this phone. Nothing is lost when you move it.</p></div><div class="list">${navRow('arrange', '✏️', 'Arrange Today', 'Big buttons, and the order of the Handoff, Baby care, Daily checks and Coming up')}</div>`,
     appearance: () => `<div class="panel"><h3>Theme</h3>${seg('look', LOOKS, lookPick()).replace('class="seg"', 'class="seg look-seg"')}
       <p style="margin:8px 0 0">${{ auto: 'Light by day. From 10 PM to 6 AM the screen turns dim and warm by itself.', phone: 'Follows the phone\'s own light or dark setting.', light: 'Always light, day and night.', night: 'Always the dim, warm night look.' }[lookPick()]}</p>
       <p class="fine" style="margin:6px 0 0">Just for this phone.</p></div>`,
@@ -654,7 +658,14 @@ document.addEventListener('click', ev => {
   if (ds.me) { S.me = ds.me; store.set('me', ds.me); return render(); }
   if (ds.featset) { S.featPage = ds.featset; S.featFrom = S.view; history.pushState({ view: 'feature' }, ''); S.view = 'feature'; window.scrollTo(0, 0); return render(); }
   if (ds.featpage) { S.featFrom = null; S.featPage = ds.featpage; history.pushState({ view: 'feature' }, ''); S.view = 'feature'; window.scrollTo(0, 0); return render(); }
-  if (ds.feat) { const on = !isOn(ds.feat); setOn(ds.feat, on); toast(`${FEATURES.find(f => f.id === ds.feat).name} ${on ? 'on' : 'off'}`, []); return render(); }
+  if (ds.feat) {
+    const on = !isOn(ds.feat), name = FEATURES.find(f => f.id === ds.feat).name; setOn(ds.feat, on);
+    // All 4 big-button places taken: say so, and offer Arrange Today to swap one.
+    if (on && buttonLeftOut(ds.feat, ctxNow())) toast(`${name} on · its button isn't on Today yet`, [{ label: 'Arrange', fn: () => { S.stack = [...(S.stack || []), S.view]; history.pushState({ view: 'arrange' }, ''); S.view = 'arrange'; window.scrollTo(0, 0); render(); } }]);
+    else toast(`${name} ${on ? 'on' : 'off'}`, []);
+    return render();
+  }
+  if (layoutTap(ds, ctxNow())) return;
 
   // Inside cards
   if (ds.offset === 'pick') { const i = $('#tc-pick'); if (i) openPicker(i); return; }

@@ -1,7 +1,7 @@
 // Solid food: each meal the baby eats from about 6 months, and the list of every food tried.
 //
 // Ships switched OFF (defaultOn: false): turn it on in Settings → Features when the baby starts solids.
-// Then a 5th big button, 🥣 Solids, shows in the bottom bar next to Feed, Diaper, Sleep and Pump.
+// Its big button, 🥣 Solids, can then go in the bottom row (up to 4 big buttons: Settings → Layout → Arrange Today).
 //
 // Each meal is a record (type 'solid') in "entries":
 //   foods [{ name, isNew }]  what the baby ate (isNew: the first time this food was logged, set when saved)
@@ -199,7 +199,7 @@ const openMeal = e => openSheet('solid', { draft: { ...blank(), ...e, foods: (e.
 
 export default {
   id: 'solid', name: 'Solid food', emoji: '🥣', group: 'Activities', defaultOn: false,
-  about: 'Meals from about 6 months: foods, new ones, how much, liked it, reactions. Adds a 5th button.',
+  about: 'Meals from about 6 months: foods, new ones, how much, liked it, reactions. Its 🥣 button can go in the bottom row (Settings → Layout).',
   owns: e => e.type === 'solid',
   filter: ['solid', '🥣 Solids', 25],
   describe: e => ({ ic: '🥣', what: mealText(e) }),

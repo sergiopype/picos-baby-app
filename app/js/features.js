@@ -134,6 +134,11 @@ export function actionFn(name) {
 
 // Collects one part (tile, today, button, card, health) from the switched-on features, in order, once per slot.
 export function collect(part, ctx) {
+  return collectItems(part, ctx).map(x => x.html).join('');
+}
+// The same, one item each: [{ id, order, html }]; id = the item's slot (Feed) or the feature's id.
+// Today uses it to place each card and big button where this phone put it (layout.js).
+export function collectItems(part, ctx) {
   const seen = new Set(), out = [];
   active().forEach((f, i) => {
     let r = f[part]?.(ctx);
@@ -142,8 +147,8 @@ export function collect(part, ctx) {
     for (const item of [].concat(r.items || r)) {
       if (!item?.html) continue;
       if (item.slot) { if (seen.has(item.slot)) continue; seen.add(item.slot); }
-      out.push({ order: item.order ?? i * 10, html: item.html });
+      out.push({ id: item.slot || f.id, order: item.order ?? i * 10, html: item.html });
     }
   });
-  return out.sort((a, b) => a.order - b.order).map(x => x.html).join('');
+  return out.sort((a, b) => a.order - b.order);
 }
