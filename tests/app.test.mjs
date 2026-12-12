@@ -66,16 +66,27 @@ check(await A.locator('.topbar [data-nav="activity"]').count() === 0, 'Today has
 const t0 = Date.now();
 await A.click('[data-act="feed"]'); await A.click('[data-feed="left"]');
 console.log('     feed start took', Date.now() - t0, 'ms of automation');
-check(await has(A, 'Stop feed'), 'A: feed running, button turns into Stop feed');
-check(await has(B, 'Stop feed'), 'B: sees the running feed live');
+check(await A.locator('#sheet .big-choice.side-run[data-feed="left"]').waitFor({ timeout: 5000 }).then(() => true, () => false) && await A.isVisible('[data-act="stopfeeding"]'), 'A: Feed card stays open, Left runs on its button, Stop feeding at the bottom');
+check(await has(A, 'next side'), 'A: Right says next side');
+await A.click('[data-feed="right"]');
+check(await A.locator('#sheet .big-choice.side-run[data-feed="right"]').waitFor({ timeout: 5000 }).then(() => true, () => false) && await A.isVisible('#sheet .side-done[data-feed="left"]'), 'A: tap Right switches sides, Left is kept');
+await A.click('[data-feed="right"]');
+check(await A.locator('#sheet .side-done[data-feed="right"]:has-text("paused")').waitFor({ timeout: 5000 }).then(() => true, () => false), 'A: tap the running side pauses it');
+await A.click('[data-feed="right"]');
+check(await A.locator('#sheet .big-choice.side-run[data-feed="right"]').waitFor({ timeout: 5000 }).then(() => true, () => false), 'A: tap it again carries on');
+await A.click('#sheet [data-act="close"]');
+check(await has(A, 'Feeding'), 'A: after ✕ the feed keeps running, Feed button says Feeding');
+check(await has(B, 'Feeding'), 'B: sees the running feed live');
 await sleep(1200);
-await B.click('[data-act="stopfeed"]');
-check(await has(B, 'saved'), 'B: stopped the feed, toast shown');
+await B.click('.bar [data-act="feed"]'); await B.click('[data-act="stopfeeding"]');
+check(await has(B, 'saved'), 'B: Stop feeding on the card ends the feed, toast shown');
+check(await B.waitForFunction(async () => { const { S } = await import('./js/core.js'); return S.entries.filter(e => e.type === 'feed' && !e.deleted).every(e => e.end != null && !e.open); }, null, { timeout: 5000 }).then(() => true, () => false), 'Stop feeding closes every part of the feed');
 await drag(B, '#toast', 30, 0); await sleep(300);
 check(await B.isVisible('#toast'), 'Toast: a short drag does not dismiss it');
 await drag(B, '#toast', 160, 0); await sleep(400);
 check(!(await B.isVisible('#toast')), 'Toast: swiping it sideways dismisses it');
-check(await has(A, 'next: Right'), 'A: next side now Right');
+check(await has(A, 'next: Left'), 'A: next side now Left (Right was last)');
+check(/\d:\d\d/.test(await A.textContent('.bar .act.feed .hint')), 'A: Feed button shows the last feed time');
 
 // Diaper with colour on B
 await B.click('[data-act="diaper"]'); await B.click('[data-color="Yellow"]'); await B.click('[data-diaper="dirty"]');
@@ -93,10 +104,12 @@ check(await A.locator('.milkrow').count() === 0, 'Other hides the stock list');
 await A.click('[data-step="target:10"]'); await A.click('[data-step="target:10"]');
 check(await A.evaluate(() => document.querySelector('.notebtn').getBoundingClientRect().bottom < document.querySelector('[data-act="startbottle"]').getBoundingClientRect().top), '+ Add a note sits above Start bottle feeding');
 await A.click('[data-act="startbottle"]');
-check(await A.locator('.act.feed.running:has-text("Stop bottle")').waitFor({ timeout: 8000 }).then(() => true, e => (console.log(e.message.slice(0, 300)), false)), 'Home: Feed button turns into Stop bottle with a timer');
+check(await A.locator('#sheet [data-act="stopbottle"]').waitFor({ timeout: 8000 }).then(() => true, e => (console.log(e.message.slice(0, 300)), false)), 'Bottle started: the Feed card stays open on the running bottle');
+await A.click('#sheet [data-act="close"]');
+check(await A.locator('.act.feed.running:has-text("Bottle")').waitFor({ timeout: 8000 }).then(() => true, () => false), 'Home: Feed button shows the running bottle with a timer');
 check(await has(B, 'Bottle feeding'), 'B: sees the bottle feeding live');
 await A.click('[data-act="feed"]');
-check(await A.isVisible('[data-act="stopbottle"]:has-text("Stop bottle feeding")') && await A.isVisible('.bottle-running:has-text("80 ml prepared")'), 'Card shows the running bottle, 80 ml prepared, and Stop bottle feeding');
+check(await A.isVisible('[data-act="stopbottle"]:has-text("Stop feeding")') && await A.isVisible('.bottle-running:has-text("80 ml prepared")'), 'Card shows the running bottle, 80 ml prepared, and Stop feeding');
 await A.click('[data-act="stopbottle"]');
 check(await A.isVisible('#leftover') && await A.isVisible('[data-act="stopback"]') && await A.isVisible('[data-act="savebottle"]'), 'Stop asks for left over ml with Save and Back');
 { const c1 = await A.textContent('.bottle-running .clock'); await sleep(2200); const c2 = await A.textContent('.bottle-running .clock');
@@ -306,6 +319,7 @@ await A.click('[data-act="startbottle"]');
 line = await waitStock(B, 'Fridge · 140 ml'); check(!line.includes('Room') && line.includes('Fridge · 140 ml'), `B: stock drops when the bottle starts (${line})`);
 await A.click('#toast [data-toast="0"]'); // undo
 line = await waitStock(B, 'Room temp · 60 ml'); check(line.includes('Room temp · 60 ml') && line.includes('Fridge · 160 ml'), 'Undo puts the milk back');
+await A.click('#sheet [data-act="close"]'); // the Feed card stays open after Start
 // 30 ml from one fridge bag; part of the bag stays in stock
 await A.click('[data-act="feed"]'); await A.click('.bottle-btn');
 for (let i = 0; i < 5; i++) await A.click('[data-step="target:-10"]'); // 80 → 30 ml
@@ -313,7 +327,6 @@ await A.click('[data-pick]:has-text("L-001-1")');
 await A.click('[data-act="shownote"]'); await A.fill('#note', 'sleepy');
 await A.click('[data-act="startbottle"]');
 line = await waitStock(B, 'Fridge · 130 ml'); check(line.includes('Fridge · 130 ml'), 'Only the 30 ml taken leaves stock');
-await A.click('.act.feed.running');
 await A.click('[data-act="stopbottle"]'); await A.fill('#leftover', '10');
 check(await A.isVisible('#eaten:has-text("Baby ate 20 ml")'), 'Leftover 10 of 30: shows baby ate 20 ml');
 await A.screenshot({ path: shots + '/13-bottle-stop.png' });

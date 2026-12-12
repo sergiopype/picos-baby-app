@@ -14,6 +14,7 @@ import {
 } from './features.js';
 import { readTemp, optLabel } from './features/sleep.js';
 import { isOther, keepFeedInputs } from './features/bottle.js';
+import { feedSig } from './features/feeding.js';
 import { units, imperial, vol, volNum, volUnit, volIn } from './units.js';
 import { installPickers, openPicker } from './picker.js';
 import { testPage, testLine, testActions } from './testbaby.js';
@@ -70,7 +71,7 @@ function start() {
   const since = L.startOfDay() - (WINDOW_DAYS - 1) * L.DAY;
   S.olderFrom = since;
   unsub = [
-    db.watchEntries(since, ({ list, pending }) => { S.entries = list; S.pending = pending; render(); runShortcut(); if (S.sheet?.kind === 'feed' && (L.runningBottle(all())?.id ?? null) !== (S.sheet.runningId ?? null)) { keepFeedInputs(); if (!L.runningBottle(all())) { S.sheet.runningId = null; S.sheet.stopping = false; } drawSheet(); } }),
+    db.watchEntries(since, ({ list, pending }) => { S.entries = list; S.pending = pending; render(); runShortcut(); feedReopen(); if (S.sheet?.kind === 'feed' && ((L.runningBottle(all())?.id ?? null) !== (S.sheet.runningId ?? null) || feedSig(all()) !== S.sheet.sig)) { S.sheet.sig = feedSig(all()); keepFeedInputs(); if (!L.runningBottle(all())) { S.sheet.runningId = null; S.sheet.stopping = false; } drawSheet(); } }),
     db.watchContacts(({ list, pending }) => { S.contacts = list; S.contactsPending = pending; if (S.view === 'contacts') render(); }),
     db.watchBaby(b => { S.baby = b; render(); }),
     db.watchMilk(({ list, pending }) => { S.milk = list; S.milkPending = pending; if (S.sheet?.kind === 'feed' && S.sheet.bottleOpen && !S.sheet.runningId && document.activeElement?.id !== 'note') { keepFeedInputs(); drawSheet(); } render(); }),
@@ -85,6 +86,15 @@ function start() {
 // so a shortcut always does exactly what the button would. A switched-off feature has no button: nothing happens.
 let shortcut = new URLSearchParams(location.search).get('do');
 if (shortcut) { const q = new URLSearchParams(location.search); q.delete('do'); history.replaceState(null, '', location.pathname + (q.size ? '?' + q : '') + location.hash); }
+// A feed in progress that this phone started: opening the app goes straight back to the Feed card.
+let feedCheck = true;
+document.addEventListener('visibilitychange', () => { if (!document.hidden) { feedCheck = true; feedReopen(); } });
+function feedReopen() {
+  if (!feedCheck || !S.me || !S.entries) return;
+  feedCheck = false;
+  const of = L.openFeed(all());
+  if (of && !S.sheet && of.parts.some(e => e.by === S.me)) actionFn('feed')?.();
+}
 function runShortcut() {
   if (!shortcut) return;
   const act = shortcut; shortcut = null;
