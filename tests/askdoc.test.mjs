@@ -1,4 +1,4 @@
-// 🩺 Ask the doctor (Dec 10): every tick is kept, with or without a note, on ended records too, and each question sits
+// 🩺 Ask the doctor (Dec 10; visits part redone Dec 13): every tick is kept, with or without a note, on ended records too, and each question sits
 // on one appointment (the next one by itself, or the one picked with the "For: … ▾" chip). Opening a visit shows its
 // questions (✕ takes one off, "+ Add waiting questions"); ticking one as discussed keeps it on that visit. Illness:
 // the new card (Symptoms with Other, Started/Ended, "What is it?") and temperatures/medicines joined by date.
@@ -18,6 +18,7 @@ const ymd = d => { const t = new Date(); t.setDate(t.getDate() + d); return t.to
 // The open questions: [text, visit title or null]
 const qs = () => A.evaluate(async () => { const V = await import('./js/features/visits.js'); return V.asks().map(e => [V.askText(e), V.visitOf(e)?.title || null, e.id]); });
 const has = async (txt, visit) => (await qs()).some(([t, v]) => t.includes(txt) && (visit === undefined || v === visit));
+const askTextOf = (all, id) => all.find(q => q[2] === id)?.[0] || '';
 const nav = v => A.evaluate(async v => { const c = await import('./js/core.js'); c.closeSheet?.(); c.S.view = v; c.render(); }, v);
 
 await A.goto(URL0);
@@ -93,50 +94,77 @@ check(await visible('#sheet #askdoc'), 'Vaccine given card has 🩺 Ask the doct
 await A.check('#askdoc'); await A.click('[data-act="savegive"]'); await sleep(500);
 check(await until(() => has('Hep B')), 'Vaccine given, no note: kept');
 
-// 7. Appointments: the next one gets them all; For: chip moves one; visit card lists, ✕, + Add waiting
+// 7. Appointments (Dec 13 redesign): nothing lands on a visit by itself; pick per visit; ✓ Asked + the doctor's answer
 await A.evaluate(async () => { const db = await import('./js/db.js'); const now = Date.now(), D = 864e5;
   await db.saveEntry('v1', { id: 'v1', type: 'visit', kind: 'checkup', title: '6-month check-up', start: now + 3 * D, time: '10:00', by: 'Sergio', note: '', deleted: false });
   await db.saveEntry('v2', { id: 'v2', type: 'visit', kind: 'vaccines', title: 'Vaccines visit', start: now + 20 * D, time: '09:00', vacIds: ['vx1'], by: 'Sergio', note: '', deleted: false }); });
 await sleep(500);
 let all = await qs();
-check(all.length >= 6 && all.every(([, v]) => v === '6-month check-up'), `Every question goes on the next appointment (${all.length})`);
+check(all.length >= 6 && all.every(([, v]) => v === null), `Questions wait on the list, none on a visit by itself (${all.length})`);
 await nav('visits'); await sleep(400);
 await A.screenshot({ path: `${shots}/askdoc-visits.png`, fullPage: true });
-check(await visible('.askbox:has-text("Questions for this visit")'), 'Doctor visits: "Questions for this visit" under the appointment');
-await A.click('[data-askfor]'); await sleep(300);
-check(await visible('#sheet [data-askto="v1"]') && await visible('#sheet [data-askto="v2"]') && await visible('#sheet [data-askto="none"]'), 'For: chip lists both appointments and "Not on a visit yet"');
-const moved = (await qs())[0][2];
+check((await A.textContent('.vx-bar')).includes(`${all.length} questions waiting`), 'Doctor visits: "N questions waiting" bar on top');
+check(await visible('.vx.hero [data-askpick="v1"].vx-pick'), 'Next visit (check-up): a "Pick questions" button');
+check(await visible('.vx.k-vaccines:not(.hero)'), 'The vaccines visit is under Later');
+await A.click('.vx.hero [data-askpick="v1"]'); await sleep(300);
+check((await A.locator('#sheet [data-pickq].vx-add').count()) === all.length, 'Pick card: every waiting question with ＋ Add');
+const [q1, q2] = [all[0][2], all[1][2]];
+await A.click(`#sheet [data-pickq="${q1}"]`); await sleep(400); await A.click(`#sheet [data-pickq="${q2}"]`); await sleep(400);
+check(await visible(`#sheet [data-pickq="${q1}"].vx-added`) && await visible('#sheet .vx-done:has-text("2 picked")'), '＋ Add → ✓ Added, "Done · 2 picked"');
+await A.fill('#vq-new', 'Can we travel by plane?'); await A.click('#sheet [data-newq]'); await sleep(600);
+check(await has('Can we travel by plane?', '6-month check-up'), 'A question written in the pick card goes on this visit');
+await A.click('#sheet .vx-done'); await sleep(400);
+check((await A.locator('.vx.hero .vx-q').count()) === 3, 'The Next visit Card lists its 3 questions');
+await A.click(`.vx.hero [data-askoff="${q2}"]`); await sleep(500);
+check(await has(askTextOf(all, q2), null) && (await A.locator('.vx.hero .vx-q').count()) === 2, '✕ puts one back on the waiting list');
+// For… on the question list moves one to the other visit
+await A.click('[data-asklist]'); await sleep(300);
+await A.click(`#sheet [data-askfor="${q2}"]`); await sleep(300);
+check(await visible('#sheet [data-askto="v1"]') && await visible('#sheet [data-askto="v2"]') && await visible('#sheet [data-askto="none"]'), 'For… lists both appointments and "Not on a visit yet"');
 await A.click('#sheet [data-askto="v2"]'); await sleep(500);
-check((await qs()).find(q => q[2] === moved)?.[1] === 'Vaccines visit', 'For: chip moves the question to the other appointment');
-await A.click('.vrow[data-visit="v1"]'); await sleep(300);
-const inCard = await A.locator('#sheet .askq-row').count();
-check(inCard === all.length - 1, `Opening the appointment shows its ${inCard} questions`);
-await A.click('#sheet [data-askoff]'); await sleep(500);
-check(await visible('#sheet [data-askadd]:has-text("(1)")'), '✕ takes one off; "+ Add waiting questions (1)" appears');
-await A.click('#sheet [data-askadd]'); await sleep(500);
-check((await A.locator('#sheet .askq-row').count()) === inCard, '+ Add waiting questions puts it back');
-// tick one as discussed: it leaves the list and stays on this visit
-const first = await A.getAttribute('#sheet .askq-row input[data-askdone]', 'data-askdone');
-await A.check(`#sheet input[data-askdone="${first}"]`); await sleep(500);
-const done = await A.evaluate(async id => { const { S } = await import('./js/core.js'); return [...S.asks, ...S.illnesses, ...S.allergies].find(e => e.id === id); }, first);
-check(done?.askDone && done.askVisit === 'v1', 'Discussed: kept on this visit (askVisit)');
-check(await visible('#sheet [data-donefold="v1"]:has-text("1")') && !(await visible(`#sheet input[data-askundo="${first}"]`)), 'Edit visit: "✓ Discussed · 1" fold, closed');
-await A.click('#sheet [data-donefold="v1"]'); await sleep(200);
-check(await visible(`#sheet input[data-askundo="${first}"]:checked`), 'Opening the fold shows the discussed question, ticked');
-await A.click('[data-act="close"]'); await nav('visits'); await sleep(400);
-check(await visible('.screen [data-donefold="v1"]') && await visible(`.screen input[data-askundo="${first}"]`), 'Visits page: the discussed question stays under its visit (fold open)');
-await A.uncheck(`.screen input[data-askundo="${first}"]`); await sleep(500);
-check(await A.evaluate(async id => { const V = await import('./js/features/visits.js'); return V.asks().some(e => e.id === id); }, first), 'Unticking puts it back on the list to ask');
+check((await qs()).find(q => q[2] === q2)?.[1] === 'Vaccines visit', 'For… puts the question on the other appointment');
+await A.click('[data-act="close"]'); await sleep(300);
+// Before the day, the visit card has ✕ and Pick, no "Asked"
+await A.click('.vx.hero .vx-h'); await sleep(300);
+check((await A.locator('#sheet [data-askoff]').count()) === 2 && !(await visible('#sheet [data-asked]')), 'Edit visit before the day: picked questions with ✕, no "Asked" yet');
+await A.click('[data-act="close"]'); await sleep(300);
+// The visit day: ✓ Asked + answer; the other one back with "Keep for next time"
+await A.evaluate(async () => { const db = await import('./js/db.js'); const t = Date.now() - 3600e3; await db.saveEntry('v1', { start: t, end: t }); });
+await nav('visits'); await sleep(500);
+check(await visible('.vx.hero .vx-cnt:has-text("Today")') && await visible('.vx.hero .vx-open'), 'Visit day: "Today" Badge and "Open visit · tick what was asked"');
+await nav('home'); await sleep(400);
+check(await visible('.vx-today .vx-toask'), 'Today: Coming up lists the questions to ask on the visit day');
+await nav('visits'); await sleep(300);
+await A.click('.vx.hero .vx-open'); await sleep(300);
+await A.click(`#sheet [data-asked="${q1}"]`); await sleep(500);
+await A.fill(`#sheet [data-answer="${q1}"]`, 'Wait until after the vaccines.'); await A.locator('#vi-note').click(); await sleep(500);
+const done = await A.evaluate(async id => { const { S } = await import('./js/core.js'); return [...S.asks, ...S.illnesses, ...S.allergies, ...S.vaccines].find(e => e.id === id); }, q1);
+check(done?.askDone && done.askVisit === 'v1' && done.askAnswer === 'Wait until after the vaccines.', '✓ Asked keeps it on this visit, with the doctor\'s answer');
+const other = await A.getAttribute('#sheet [data-askkeep]', 'data-askkeep');
+await A.click('#sheet [data-askkeep]'); await sleep(500);
+check(await has(askTextOf(all, other) || 'Can we travel', null), '"Keep for next time" puts the other one back on the waiting list');
+await A.click('[data-act="savevisit"]'); await sleep(400);
+// Past (next day): shows under Past visits with "✓ 1 asked"; the list's Asked fold has it with the answer; ↩ undoes
+await A.evaluate(async () => { const db = await import('./js/db.js'); const t = Date.now() - 864e5 * 1.2; await db.saveEntry('v1', { start: t, end: t }); });
+await nav('visits'); await sleep(500);
+check(await visible('[data-vopen="v1"]:has-text("1 asked")'), 'Past visit Card: "✓ 1 asked"');
+await A.click('[data-vopen="v1"]'); await sleep(300);
+check(await visible('.vx.open .vx-ans:has-text("Wait until after the vaccines.")'), 'Opened: the question with the doctor\'s answer');
+await A.click('[data-asklist]'); await sleep(300); await A.click('#sheet [data-donefold="all"]'); await sleep(300);
+check(await visible(`#sheet [data-askundo="${q1}"]`), 'Question list: Asked fold has it');
+await A.click(`#sheet [data-askundo="${q1}"]`); await sleep(500);
+check(await has(askTextOf(all, q1), null), '↩ puts it back on the list to ask');
 await A.click('#toast [data-toast="0"]'); await sleep(500);
-check(!(await A.evaluate(async id => { const V = await import('./js/features/visits.js'); return V.asks().some(e => e.id === id); }, first)), 'Undo: discussed again');
-// Coming up card counts the questions and the vaccine due
+check(!(await A.evaluate(async id => { const V = await import('./js/features/visits.js'); return V.asks().some(e => e.id === id); }, q1)), 'Undo: asked again');
+await A.click('[data-act="close"]'); await sleep(300);
+// Coming up card counts the questions of the next visit and the vaccine due (the vaccines visit moved to 5 days away)
+await A.evaluate(async () => { const db = await import('./js/db.js'); const t = Date.now() + 5 * 864e5; await db.saveEntry('v2', { start: t, end: t }); }); await sleep(400);
 await nav('health'); await sleep(400);
 const soon = await A.textContent('.remind');
-check(/\d+ questions?/.test(soon), `Coming up shows the questions (${soon.replace(/\s+/g, ' ').trim()})`);
+check(/1 question/.test(soon) && /Vaccines visit/.test(soon), `Coming up shows the next visit's questions (${soon.replace(/\s+/g, ' ').trim()})`);
 // Pediatrician report lists them by their words
 const rep = await A.evaluate(async () => (await import('./js/features/pedreport.js')).reportText());
-check(rep.includes('Rash, vomiting after Carrot') && rep.includes('for 6-month check-up'), 'Pediatrician report: the questions with their appointment');
-
+check(rep.includes('Rash, vomiting after Carrot') && rep.includes('for Vaccines visit'), 'Pediatrician report: the questions, with the visit they are picked for');
 // 8. Illness while active: Today card with 🌡️ / 💊, next dose time, temperature check due (amber); "Quick checks"
 await A.evaluate(async () => { const db = await import('./js/db.js'); const now = Date.now(), H = 3600e3, d = new Date(now - 864e5).toLocaleDateString('en-CA');
   await db.saveItem('illnesses', 'ilA', { name: 'Cough', symptoms: ['cough'], startDay: d, endDay: '', tempEveryH: 4, note: 'Cough', createdAt: now, deleted: false });

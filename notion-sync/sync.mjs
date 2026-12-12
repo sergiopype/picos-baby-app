@@ -259,7 +259,8 @@ async function syncCollection(collectionId, toNotion, isReady, state) {
 const state = await fs('GET', '/meta/notion').then(fromDoc).catch(() => ({}));
 const hasTimer = e => e.type === 'sleep' || e.type === 'tummy' || (e.type === 'feed' && (e.kind === 'left' || e.kind === 'right' || e.kind === 'bottle'));
 // Pump sessions are only the timer; the Left/Right pump records made from them are what gets copied.
-const entryReady = e => e.type !== 'pumpsession' && typeof e.start === 'number' && (!hasTimer(e) || e.end != null);
+// Questions written straight into the Doctor visits question list stay in the app (they're not a record of the baby).
+const entryReady = e => e.type !== 'pumpsession' && e.type !== 'question' && typeof e.start === 'number' && (!hasTimer(e) || e.end != null);
 await syncCollection('entries', entryToNotion, entryReady, state);
 await syncCollection('contacts', contactToNotion, c => !!c.name, state);
 await syncCollection('milk', milkToNotion, p => typeof p.pumpedAt === 'number' && !!p.code, state);
