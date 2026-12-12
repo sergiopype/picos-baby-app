@@ -59,7 +59,10 @@ await A.mouse.up(); await sleep(300);
 check(await A.evaluate(() => document.querySelector('[data-list="blk"] .ar-row').dataset.id) === 'tummy', 'Dragging ≡ moves Tummy Time to the top');
 await A.click('[data-blkhide="care"]'); await sleep(200);
 check(await visible('[data-blkshow="care"]'), 'Hide moves Baby care to "Hidden from Today"');
-check(!(await visible('[data-blkhide="handoff"]')), 'The Handoff cannot be hidden');
+await A.click('[data-blkhide="handoff"]'); await sleep(200);
+check(await visible('[data-blkshow="handoff"]'), 'The Handoff can be hidden too');
+await home(); await sleep(200); check(!(await visible('#app .now.handoff')), 'Handoff hidden on Today');
+await A.click('#app .eyebtn'); await sleep(300); await A.click('[data-blkshow="handoff"]'); await sleep(200);
 
 await A.click('.ar-done'); await sleep(300); await home(); await sleep(200);
 const o = await order();

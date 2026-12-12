@@ -4,9 +4,9 @@
 //   Big buttons   up to 4 of the switched-on ones (Feed, Diaper, Sleep, Pump, Solids), in the order picked.
 //                 They always sit at the bottom, above the tab bar.
 //   Blocks        Handoff, Baby care, Coming up and each Daily check card (Supplements, Tummy Time, Play, Solids)
-//                 in the order picked. Any block but the Handoff can be hidden from Today; the feature stays on.
+//                 in the order picked. Any block can be hidden from Today (Sergio, Dec 13: the Handoff too); the feature stays on.
 //   Text size     the same panel as Settings → Appearance (textsize.js).
-//   Illness       not movable: while the baby is ill its card sits right under the Handoff.
+//   Illness       not movable: while the baby is ill its card sits right under the Handoff (on top if it's hidden).
 //
 // Stored on this phone only (store keys bigBtns, todayOrder, todayHide): the records are shared by both phones,
 // the layout is not, so neither parent changes the other's screen. Nothing saved = the standard layout.
@@ -66,14 +66,14 @@ function blockDefs(ctx) {
     ...cards,
     ...(has('soon') ? [{ id: 'soon', icon: '⏰', name: 'Coming up', note: 'Vaccines due and the next appointment' }] : [])];
 }
-const hiddenNow = () => (read('todayHide') || []).filter(id => id !== 'handoff');
+const hiddenNow = () => read('todayHide') || [];
 
 // Today's middle part, in this phone's order. parts = { handoff, care, soon } (HTML, with their section titles).
 export function todayBlocks(ctx, parts) {
   const cards = collectItems('card', ctx), hide = hiddenNow();
   const ill = cards.find(c => c.id === 'illness')?.html || '';
   const ids = orderIds(blockDefs(ctx).map(b => b.id), read('todayOrder')).filter(id => !hide.includes(id));
-  let out = '', run = '', labelled = false;
+  let out = !ids.includes('handoff') && ill ? `<div class="daily ill-pin">${ill}</div>` : '', run = '', labelled = false; // Handoff hidden: Illness goes on top
   const flush = () => { if (!run) return; out += `${labelled ? '' : '<div class="section-label">Daily checks</div>'}<div class="daily">${run}</div>`; labelled = true; run = ''; };
   for (const id of ids) {
     const card = cards.find(c => c.id === id);
@@ -100,7 +100,7 @@ export function renderArrange(app, ctx) {
   const blkRow = id => { const b = def(id);
     return `<div class="ar-row" data-drag="blk" data-id="${id}"><span class="drag-h" aria-label="Drag to move">≡</span><span class="ar-e">${b.icon}</span>
       <span class="ar-m"><b>${esc(b.name)}</b><small>${esc(b.note)}</small></span>
-      ${id === 'handoff' ? '<span class="ar-tag">always shown</span>' : `<button class="ar-eye" data-blkhide="${id}" aria-label="Hide ${esc(b.name)} from Today">👁</button>`}</div>`; };
+      <button class="ar-eye" data-blkhide="${id}" aria-label="Hide ${esc(b.name)} from Today">👁</button></div>`; };
   const hidRow = id => { const b = def(id);
     return `<div class="ar-row off"><span class="ar-e">${b.icon}</span><span class="ar-m"><b>${esc(b.name)}</b><small>Hidden from Today · the feature stays on</small></span>
       <button class="btn ar-show" data-blkshow="${id}">Show</button></div>`; };
@@ -114,7 +114,7 @@ export function renderArrange(app, ctx) {
     <div class="ar-list" data-list="btn">${btnOrder.map(btnRow).join('')}</div>
     <div class="section-label">Blocks on Today</div>
     <div class="ar-list" data-list="blk">${order.filter(id => !hide.includes(id)).map(blkRow).join('')}</div>
-    ${isOn('illness') ? '<p class="fine ar-note">📌 While the baby is ill, the Illness card sits right under the Handoff.</p>' : ''}
+    ${isOn('illness') ? '<p class="fine ar-note">📌 While the baby is ill, the Illness card sits right under the Handoff (on top if the Handoff is hidden).</p>' : ''}
     ${order.some(id => hide.includes(id)) ? `<div class="section-label">Hidden from Today</div><div class="ar-list">${order.filter(id => hide.includes(id)).map(hidRow).join('')}</div>` : ''}
     <div class="section-label">Text size</div>${textSizePanel().replace('<h3>Text size</h3>', '')}
     <div class="list" style="margin-top:14px">${navRow('set-features', '🧩', 'Switch features on or off', 'For both phones · in Settings → Features')}</div>
