@@ -1,29 +1,35 @@
-/* Light by default (Sergio's pick). Dark is a setting: always, or automatically at night. */
+/* Light by default (Sergio's pick). Dark is a setting: always, or automatically at night.
+   Look chosen by Sergio on Dec 12 in the app map's Style tab (Clean blue palette, his own accent, sleep and Sergio-tag colours).
+   The look before it is commit 3066e74 on main. */
+@font-face { font-family: "Comfortaa"; src: url("fonts/comfortaa.woff2") format("woff2"); font-weight: 400 700; font-display: swap; }
+@font-face { font-family: "Nunito"; src: url("fonts/nunito.woff2") format("woff2"); font-weight: 400 800; font-display: swap; }
+@font-face { font-family: "Plus Jakarta Sans"; src: url("fonts/plus-jakarta-sans.woff2") format("woff2"); font-weight: 400 800; font-display: swap; }
 :root {
-  --bg: #faf7f2;
+  --bg: #f6f7f8;
   --card: #ffffff;
-  --card-2: #f1ece4;
-  --line: #e2dbd0;
-  --text: #231f27;
-  --muted: #6f6776;
-  --feed: #d9792a;
-  --diaper: #2f9a83;
-  --sleep: #6e5ce0;
-  --pump: #c2557a;
-  --warn: #b7791f;
-  --danger: #d64545;
-  --ok: #7ccf86;
-  --sergio: #4f8ff0;
-  --anarita: #e070aa;
+  --card-2: #eef0f2;
+  --line: #e1e4e8;
+  --text: #14171a;
+  --muted: #59606a;
+  --accent: #919191;
+  --feed: #dd6f12;
+  --diaper: #0e8a72;
+  --sleep: #4b83dd;
+  --pump: #c33d74;
+  --warn: #b26b00;
+  --danger: #d0342c;
+  --ok: #22a55b;
+  --sergio: #1d469f;
+  --anarita: #c33d74;
   --on-accent: #ffffff;
   /* ---------- Style tokens ----------
      Every text size, corner, font and card shadow reads from these. Change one here and the whole app follows.
      --text-scale and --corner-scale resize all text or all corners at once (1 = as designed). */
-  --font-body: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
-  --font-head: var(--font-body);  /* page and card titles */
-  --font-num: var(--font-body);   /* big numbers */
+  --font-body: "Nunito", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  --font-head: "Comfortaa", var(--font-body);         /* page and card titles, big-button labels */
+  --font-num: "Plus Jakarta Sans", var(--font-body);  /* big numbers */
   --w-head: 700;
-  --text-scale: 1;
+  --text-scale: .92;
   --fs-xs: calc(11px * var(--text-scale));      /* tiny tags */
   --fs-sm: calc(12px * var(--text-scale));      /* who tags, flags, badges */
   --fs-label: calc(13px * var(--text-scale));   /* section titles, labels */
@@ -36,7 +42,7 @@
   --fs-big: calc(26px * var(--text-scale));     /* big values */
   --fs-number: calc(30px * var(--text-scale));  /* big numbers */
   --fs-display: calc(56px * var(--text-scale)); /* timers */
-  --corner-scale: 1;
+  --corner-scale: .5;
   --r-xs: calc(8px * var(--corner-scale));   /* tags, small marks */
   --r-s: calc(10px * var(--corner-scale));   /* icons, small boxes */
   --r-m: calc(12px * var(--corner-scale));   /* plain buttons, fields */
@@ -54,23 +60,24 @@
   color-scheme: light;
 }
 :root[data-theme="dark"] {
-  /* Night look: dim and warm. Low brightness and almost no blue, so a 3 AM glance doesn't wake anyone. */
-  --bg: #120d0a;
-  --card: #1c1511;
-  --card-2: #261d17;
-  --line: #34291f;
-  --text: #e6cfb3;
-  --muted: #9c8670;
-  --feed: #b77c45;
-  --diaper: #718e78;
-  --sleep: #8274a0;
-  --pump: #a86c7b;
-  --warn: #c39548;
-  --danger: #c8604f;
-  --ok: #8fae7e;
-  --sergio: #7f98bf;
-  --anarita: #c48aa2;
-  --on-accent: #120d0a;
+  /* Night look: dim and warm. Colours = the day colours with less colour and fixed brightness, so dark text on them stays readable (4.6:1 or more). Low brightness and almost no blue, so a 3 AM glance doesn't wake anyone. */
+  --bg: #0e0c0a;
+  --card: #181512;
+  --card-2: #221e1a;
+  --line: #302a24;
+  --text: #ead9c2;
+  --muted: #9d8d79;
+  --accent: #808080;
+  --feed: #ad7c52;
+  --diaper: #5f9a8c;
+  --sleep: #627ca8;
+  --pump: #a47085;
+  --warn: #b58a4a;
+  --danger: #aa6d6a;
+  --ok: #6a9a78;
+  --sergio: #687dac;
+  --anarita: #a47085;
+  --on-accent: #0e0c0a;
   color-scheme: dark;
 }
 /* Small white-on-colour labels would glare at night. */
@@ -1007,3 +1014,27 @@ body:has(#sheet:not([hidden])) .fab { display: none; }
 /* 🧪 Test baby page: the story lines wrap instead of being cut */
 .story .li small { white-space: normal; overflow: visible; text-overflow: clip; }
 .story .li { cursor: default; }
+
+/* ---------- Element styles chosen in the app map's Style tab (Dec 12) ---------- */
+/* Titles font on big-button labels, card titles and main buttons; their small second line stays in the text font. */
+.act, .dc .dc-t, .wide-save, .save.bottle-go, .amount .save, .big-choice { font-family: var(--font-head); }
+.act .hint, .big-choice small { font-family: var(--font-body); }
+.handoff .today-grid .chip-t b, .tile .big { font-family: var(--font-num); }
+/* Big button: soft coloured shadow */
+.act { box-shadow: 0 4px 12px color-mix(in srgb, var(--c) 45%, transparent); }
+/* Card: soft shadow */
+.now.handoff, .dc { box-shadow: var(--shadow-card); }
+/* Handoff card: tinted rows instead of dots */
+.handoff > .hrow { background: color-mix(in srgb, var(--c) 12%, transparent); border-bottom: 0; border-radius: var(--r-m); margin: 3px 0; padding: 6px 8px; grid-template-columns: minmax(0, 1fr) auto; }
+.handoff > .hrow .hdot { display: none; }
+.handoff > .hrow.running { margin: 3px 0; padding: 6px 8px; width: 100%; background: color-mix(in srgb, var(--c) 24%, var(--card)); }
+/* Summary box: numbers only */
+.handoff .today-grid .chip-t { background: transparent; }
+/* Daily check card: tinted by its colour */
+.dc { --dc-c: var(--accent); background: color-mix(in srgb, var(--dc-c) 13%, var(--card)); }
+.dc.supcard, .dc.supline { --dc-c: var(--diaper); }
+.dc.tummycard { --dc-c: var(--sleep); }
+.dc.playcard, .dc.solidcard { --dc-c: var(--feed); }
+.dc.illcard { --dc-c: var(--danger); }
+/* Tab bar: highlight behind the open tab, in the accent colour */
+.tab.on .tab-ic { background: color-mix(in srgb, var(--accent) 22%, var(--card)); }

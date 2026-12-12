@@ -35,7 +35,7 @@ for (const [time, want] of [['2026-12-05T21:59:00', 'light'], ['2026-12-05T22:00
   ({ ctx, p } = await open(time, 'light', base)); await p.locator('.now').waitFor();
   check(await look(p) === want, `Auto by default, ${time.slice(11, 16)}: ${want === 'dark' ? 'night look' : 'light'}`);
   if (time.endsWith('03:00:00')) {
-    check(await bg(p) === 'rgb(18, 13, 10)', `Night look is dim and warm (${await bg(p)})`);
+    check(await bg(p) === 'rgb(14, 12, 10)', `Night look is dim and warm (${await bg(p)})`);
     await p.screenshot({ path: shots + '/night-today.png' });
     await p.click('[data-tab="health"]'); await sleep(300); await p.screenshot({ path: shots + '/night-health.png' });
     await p.click('[data-tab="home"]'); await p.click('[data-act="feed"]'); await sleep(400); await p.screenshot({ path: shots + '/night-feed-card.png' });

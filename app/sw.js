@@ -1,11 +1,11 @@
 // Offline support: the app's own files are kept on the phone so it opens with no signal.
 // Strategy: show the saved copy instantly, fetch a fresh copy in the background for next time.
 // That's how updates arrive by themselves. Bump VERSION when files are added or removed.
-const VERSION = 'picos-v56'; // Dec 12: style tokens (text sizes, corners, fonts, card shadow as named values)
+const VERSION = 'picos-v57'; // Dec 12: Sergio's new look (colours, Comfortaa/Nunito/Plus Jakarta Sans fonts, square corners, tinted handoff and daily checks)
 const FILES = ['./', 'index.html', 'styles.css', 'config.js', 'js/app.js', 'js/core.js', 'js/features.js', 'js/db.js', 'js/logic.js', 'js/units.js', 'js/picker.js',
   'js/features/breast.js', 'js/features/bottle.js', 'js/features/feeding.js', 'js/features/pumping.js',
   'js/features/milk-stock.js', 'js/features/sleep.js', 'js/features/diaper.js', 'js/features/contacts.js', 'js/features/supplies.js', 'js/features/supplement.js', 'js/features/growth.js', 'js/features/care.js', 'js/features/stats.js', 'js/features/vaccines.js', 'js/features/tummy.js', 'js/features/kit.js', 'js/features/visits.js', 'js/features/cabinet.js', 'js/features/illness.js', 'js/features/milestones.js', 'js/features/allergies.js', 'js/features/pedreport.js', 'js/features/rhythm.js', 'js/features/solids.js', 'js/features/nights.js', 'js/features/play.js', 'js/testdata.js', 'js/testbaby.js',
-  'vendor/firebase.js', 'manifest.webmanifest', 'icons/icon-192.png', 'icons/icon-512.png'];
+  'vendor/firebase.js', 'manifest.webmanifest', 'icons/icon-192.png', 'icons/icon-512.png', 'fonts/comfortaa.woff2', 'fonts/nunito.woff2', 'fonts/plus-jakarta-sans.woff2'];
 
 self.addEventListener('install', e => {
   e.waitUntil(caches.open(VERSION).then(c => c.addAll(FILES.map(f => new Request(f, { cache: 'reload' }))) /* skip the browser's 10-min cache */).then(() => self.skipWaiting()));
