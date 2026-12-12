@@ -8,6 +8,8 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
 let fails = 0; const check = (ok, m) => { console.log((ok ? 'PASS ' : 'FAIL ') + m); if (!ok) fails++; };
 const phone = { ...devices['Galaxy S9+'], viewport: { width: 384, height: 832 }, deviceScaleFactor: 2, colorScheme: 'light' };
 const browser = await chromium.launch();
+// These checks read Health's rows in List view; Tiles (the default since Dec 13) is tested in layout.test.mjs.
+{ const nc = browser.newContext.bind(browser); browser.newContext = async o => { const c = await nc(o); await c.addInitScript(() => localStorage.setItem('picos.healthView', 'list')); return c; }; }
 const ctxPhone = async () => { const c = await browser.newContext(phone); await c.addInitScript(() => localStorage.setItem("picos.mileTab", "health")); return c; }; // this test covers Milestones on the Health tab (Settings → Tab bar)
 const A = await (await ctxPhone()).newPage(), B = await (await ctxPhone()).newPage();
 for (const [n, p] of [['A', A], ['B', B]]) p.on('pageerror', e => { console.log(n, 'pageerror', e.message); fails++; });
@@ -43,7 +45,7 @@ await B.goto(link.replace('localhost:5173/', 'localhost:5173/?emu=1')); await B.
 await B.locator('.now').waitFor();
 
 await toHealth(A);
-const rows = await A.locator('.list .li b').allTextContents();
+const rows = await A.locator('.list .li b, .daily .htile .dc-t').allTextContents();
 check(rows.indexOf('Milestones') === rows.indexOf('Medicine cabinet') + 1, `Health rows in the mockup's order (${rows})`);
 check((await text(A, '.li:has-text("Milestones") small')) === 'Add the firsts as they happen', 'Milestones row: "Add the firsts as they happen"');
 
@@ -88,10 +90,10 @@ check(await until(async () => (await A.locator('.rec-row').count()) === 2), 'Und
 // Reports: the rows, the filter, and the Milestone report.
 await toHome(A); await A.click('[data-tab="more"]'); await A.click('[data-nav="reports"]'); await A.locator('.reports-screen').waitFor();
 check(await until(async () => (await text(A, '.reports-screen .li:has-text("Milestone report") small')).startsWith('2 milestones')), `Reports: "Milestone report · ${await text(A, '.reports-screen .li:has-text("Milestone report") small')}"`);
-await A.goBack(); await A.click('.actbtn[data-nav="activity"]'); await A.locator('.activity-screen').waitFor();
+await A.goBack(); await A.click('[data-nav="activity"]'); await A.locator('.activity-screen').waitFor();
 check(await until(async () => visible(A, '.row:has-text("First smile")')), 'Activity detail shows the milestone');
 await A.click('[data-act="filters"]'); check(await visible(A, '[data-ftype="milestone"]'), 'Filter has a ⭐ Milestones chip'); await A.click('[data-act="filters"]');
-await A.goBack(); await A.locator('.actbtn').waitFor(); await A.click('[data-nav="reports"]'); await A.locator('.reports-screen').waitFor();
+await A.goBack(); await A.locator('[data-nav="activity"]').waitFor(); await A.click('[data-nav="reports"]'); await A.locator('.reports-screen').waitFor();
 await A.click('[data-nav="milereport"]');
 check(await A.isVisible('h2:has-text("Test baby\'s milestones")'), 'Milestone report: "<name>\'s milestones"');
 const tl = await A.locator('.mile-timeline li b').allTextContents();

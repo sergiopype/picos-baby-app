@@ -12,7 +12,7 @@
 
 import * as L from '../logic.js';
 import * as db from '../db.js';
-import { fab } from './kit.js';
+import { fab, hrow, qbtn, listRow, inDay } from './kit.js';
 import { S, $, esc, store, clock, toast, logEntry, closeSheet, drawSheet, openSheet, render } from '../core.js';
 
 const TIMES = [1, 2, 3];
@@ -47,6 +47,27 @@ function healthRow({ list, now }) {
   const sups = active(), s = sups[0];
   const sub = !s ? 'Add one, e.g. Vitamin D' : sups.length > 1 ? sups.map(x => x.name).join(', ') : `${s.name} · ${statusText(s, dosesToday(list, s.id, now))}`;
   return { order: 5, html: `<button class="li" data-nav="supplements"><span class="ic">💊</span><span class="m"><b>Supplements</b><small>${esc(sub)}</small></span><span class="chev">›</span></button>` };
+}
+// Arrange views: the Health handoff row, the quick Give button, and the List-view row on Today.
+function hand({ list, now }) {
+  const sups = active(); if (!sups.length) return '';
+  const given = sups.map(s => ({ s, d: dosesToday(list, s.id, now) })).filter(x => x.d.length), due = sups.filter(s => dosesToday(list, s.id, now).length < perDay(s));
+  const last = given.map(x => x.d[0]).sort((a, b) => b.start - a.start)[0];
+  const g = given.map(x => `${esc(x.s.name)} <b>${clock(x.d[0].start)}</b>`).join(', ');
+  const d = due.length ? esc(due.map(s => s.name).join(', ')) : '';
+  const text = g ? `${g}${d ? ` <span class="m">· ${d} still due</span>` : ''}` : `${d} <b>still due</b>`;
+  return { order: 10, html: hrow(due.length ? 'var(--warn)' : 'var(--ok)', `💊 ${text}`, last?.by) };
+}
+function quick({ list, now }) {
+  const sups = active();
+  if (!sups.length) return qbtn('＋ Add', 'data-act="addsup"');
+  const due = sups.filter(s => dosesToday(list, s.id, now).length < perDay(s));
+  if (!due.length) return qbtn('✓ Given', 'data-nav="supplements"', 'done');
+  return sups.length > 1 ? qbtn('Give', 'data-act="supgive"', 'go') : qbtn('Give', `data-give="${due[0].id}"`, 'go');
+}
+function cardRow(ctx) {
+  const sups = active();
+  return { order: 25, html: listRow('supplements', '💊', sups.length > 1 ? 'Supplements' : 'Supplement', sups.length ? sups.map(s => s.name).join(' · ') : 'Add one, e.g. Vitamin D', quick(ctx)) };
 }
 function gearBody() {
   return `<div class="sheet-title"><h2>⚙️ Supplement settings</h2><button class="iconbtn" data-act="close" aria-label="Close">✕</button></div>
@@ -170,6 +191,7 @@ export default {
   watch: () => db.watchSupplements(({ list }) => { S.supplements = list; render(); }),
   views: { supplements: renderPage },
   health: healthRow,
+  hand, quick, cardRow,
   sheets: { supsetup: { body: setupBody, keep: keepSetup }, supgear: { body: gearBody }, supgive: { body: giveBody } },
   actions: {
     addsup: () => openSheet('supsetup', { draft: newDraft(), confirmDelete: false }),

@@ -7,6 +7,7 @@
 
 import * as L from '../logic.js';
 import { S, esc, clock, logEntry, whoTag } from '../core.js';
+import { qbtn, listRow } from './kit.js';
 
 export const TYPES = [
   { k: 'gas', e: '🚲', n: 'Gas relief legs', hint: 'Bicycle legs, knees to tummy' },
@@ -48,6 +49,9 @@ export default {
   describe: e => ({ ic: T(e.kind).e, what: T(e.kind).n }),
   edit: () => ({ title: 'Edit play', hasEnd: false, kinds: TYPES.map(x => [x.k, `${x.e} ${x.n}`]), beforeSave(x) { x.end = x.start; } }),
   card,
+  // Arrange views: the List-view row on Today.
+  cardRow: ({ list, now }) => { const t = todayList(list, now), last = t[0];
+    return { order: 28, html: listRow('play', '🎲', 'Play', last ? `Last: ${T(last.kind).n} · ${t.length} today` : 'Nothing yet today', qbtn('Log play', 'data-nav="play"')) }; },
   views: { play: page },
   tap(ds) {
     if (ds.play) { logEntry({ type: 'play', kind: ds.play, start: Date.now(), end: Date.now() }, { toastText: `${T(ds.play).n} logged`, extra: () => [] }); return true; }

@@ -63,8 +63,8 @@ await toHealth(A);
 check(await until(async () => (await text(A, '.growline')).includes('4.12 kg · 55.5 cm · head 37.5 cm')), 'Health shows the latest: 4.12 kg · 55.5 cm · head 37.5 cm');
 check((await text(A, '.growline')).includes('+170 g since last time') && (await text(A, '.growline')).includes('· today'), 'Health shows "+170 g since last time" and "today"');
 check(await until(async () => (await text(B, '.growline')).includes('+170 g since last time')), 'The other phone sees it too');
-const fits = await A.evaluate(() => document.documentElement.scrollHeight <= innerHeight + 1);
-check(fits, 'Health tab fits on one screen with the Growth card');
+const fits = await A.evaluate(() => document.querySelector('.growline').getBoundingClientRect().top < innerHeight - 60);
+check(fits, 'The Growth block is on the first screen of Health (since Dec 13 the Health handoff sits on top)');
 await sleep(400); await A.screenshot({ path: shots + '/growth-home.png' });
 
 // Growth page: both, newest first, each with its change.

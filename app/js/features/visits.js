@@ -17,7 +17,7 @@ import { S, $, esc, toast, closeSheet, drawSheet, openSheet, render, logEntry, h
 import { ownerOf } from '../features.js';
 import { symName } from './illness.js';
 import { reactionText, reactionAsk } from './solids.js';
-import { today, startFor, dayOf, dateText, daysFromNow, relDays, agoText, allOf, chips, healthRow, remindCard, pageTop, delBtn } from './kit.js';
+import { today, startFor, dayOf, dateText, daysFromNow, relDays, agoText, allOf, chips, healthRow, remindCard, pageTop, delBtn, hrow, qbtn, inDay } from './kit.js';
 
 export const KINDS = [['checkup', 'Check-up'], ['sick', 'Sick visit'], ['vaccines', 'Vaccines'], ['other', 'Other']];
 const kindName = k => KINDS.find(x => x[0] === k)?.[1] || 'Visit';
@@ -242,6 +242,14 @@ export default {
   describe: e => ({ ic: '🩺', what: `${titleOf(e)}${e.doctor ? ` · ${e.doctor}` : ''}` }),
   openRecord: e => (openVisit(e), true),
   health: card,
+  // Arrange views: handoff rows for a visit in the last 24 h and an appointment today or tomorrow; quick ＋ Visit.
+  hand: ({ list, now }) => {
+    const out = [], last = past(list, now)[0], next = nextAppointment(list, now);
+    if (last && inDay(last.start, now)) out.push({ order: 40, html: hrow('var(--sergio)', `🩺 ${esc(titleOf(last))} <b>${esc(agoText(last.start, now))}</b>`, last.by) });
+    if (next && next.days <= 1) out.push({ order: 41, html: hrow('var(--warn)', `🩺 ${esc(next.title)} <b>${esc(relDays(next.days))}${next.time ? ` ${esc(next.time)}` : ''}</b>`) });
+    return { items: out };
+  },
+  quick: () => qbtn('＋ Visit', 'data-act="addvisit"'),
   soon,
   watch: () => [db.watchType('visit', ({ list }) => { S.visits = list; render(); }), db.watchAsk(({ list }) => { S.asks = list; render(); })],
   views: { visits: renderPage },

@@ -18,7 +18,7 @@ import { temp, tempNum, tempIn, tempUnit } from '../units.js';
 import * as db from '../db.js';
 import * as L from '../logic.js';
 import { S, $, esc, toast, closeSheet, drawSheet, openSheet, render, logEntry, clock, toInput, fromInput, askDocBox, readMile, mileState, hooks } from '../core.js';
-import { today, dayOf, dateText, daysFromNow, agoText, allOf, chips, healthRow, pageTop, delBtn } from './kit.js';
+import { today, dayOf, dateText, daysFromNow, agoText, allOf, chips, healthRow, pageTop, delBtn, hrow, qbtn, listRow, inDay } from './kit.js';
 import { items as cabinetItems, status as medStatus } from './cabinet.js';
 import { isOn } from '../features.js';
 import { matchMedicine } from './allergies.js';
@@ -100,6 +100,23 @@ function summary(ill, list, now) {
 function card({ list, now }) {
   const ill = active();
   return { order: 40, html: healthRow('illness', '🤒', 'Illness', ill ? summary(ill, list, now) : 'Nothing active', { badge: ill ? '<span class="badge late">ill</span>' : '' }) };
+}
+// Arrange views: Health handoff rows (last temperature, each medicine's next dose), the quick 🌡️ Temp button
+// and the List-view row on Today.
+function hand({ list, now }) {
+  const ill = active(); if (!ill) return '';
+  const t = lastTemp(recordsOf(ill.id, list)), out = [];
+  out.push({ order: 20, html: t && inDay(t.start, now)
+    ? hrow('var(--danger)', `🌡️ <b>${esc(tempText(t.tempC))}</b> ${clock(t.start)} <span class="m">· ${esc(ill.name)}, day ${dayNum(ill, now)}</span>`, t.by)
+    : hrow('var(--danger)', `🤒 ${esc(ill.name)} <b>day ${dayNum(ill, now)}</b>`) });
+  for (const x of timings(ill, list, now)) out.push({ order: 21, html: hrow(x.due ? 'var(--warn)' : 'var(--muted)', x.med ? `💊 ${esc(x.med)} <b>${esc(x.short)}</b>` : `<b>${esc(x.text)}</b>`) });
+  return { items: out };
+}
+const quick = () => (active() ? qbtn('🌡️ Temp', 'data-act="addtemp"') : '');
+function cardRow({ list, now }) {
+  const ill = active(); if (!ill) return '';
+  const t = lastTemp(recordsOf(ill.id, list)), ts = timings(ill, list, now);
+  return { order: 5, html: listRow('illness', '🤒', `${ill.name} · day ${dayNum(ill, now)}`, [t ? `${tempText(t.tempC)} at ${clock(t.start)}` : 'No temp yet', ...ts.map(x => x.text.replace(/^\S+ /, ''))].join(' · '), quick()) };
 }
 function todayCard({ list, now }) {
   const ill = active();
@@ -268,6 +285,7 @@ export default {
   openRecord: e => (openRec(e), true),
   health: card,
   card: todayCard,
+  hand, quick, cardRow,
   watch: () => [db.watchCol('illnesses', ({ list }) => { S.illnesses = list; render(); }), db.watchType('illness', ({ list }) => { S.illnessRecs = list; render(); })],
   views: { illness: renderPage },
   sheets: { ill: { body: illBody, keep: illKeep }, illrec: { body: recBody, keep: recKeep } },
