@@ -117,8 +117,11 @@ await A.fill('#vq-new', 'Can we travel by plane?'); await A.click('#sheet [data-
 check(await has('Can we travel by plane?', '6-month check-up'), 'A question written in the pick card goes on this visit');
 await A.click('#sheet .vx-done'); await sleep(400);
 check((await A.locator('.vx.hero .vx-q').count()) === 3, 'The Next visit Card lists its 3 questions');
-await A.click(`.vx.hero [data-askoff="${q2}"]`); await sleep(500);
-check(await has(askTextOf(all, q2), null) && (await A.locator('.vx.hero .vx-q').count()) === 2, '✕ puts one back on the waiting list');
+check(!(await visible(`.vx.hero [data-askoff]`)), 'The Next visit Card has no ✕ (removing happens inside the visit)');
+await A.click('.vx.hero .vx-h'); await sleep(300);
+await A.click(`#sheet [data-askoff="${q2}"]`); await sleep(500);
+await A.click('#sheet [data-act="close"]'); await sleep(300);
+check(await has(askTextOf(all, q2), null) && (await A.locator('.vx.hero .vx-q').count()) === 2, 'Visit card ✕ puts one back on the waiting list');
 // For… on the question list moves one to the other visit
 await A.click('[data-asklist]'); await sleep(300);
 await A.click(`#sheet [data-askfor="${q2}"]`); await sleep(300);
@@ -128,7 +131,7 @@ check((await qs()).find(q => q[2] === q2)?.[1] === 'Vaccines visit', 'For… put
 await A.click('[data-act="close"]'); await sleep(300);
 // Before the day, the visit card has ✕ and Pick, no "Asked"
 await A.click('.vx.hero .vx-h'); await sleep(300);
-check((await A.locator('#sheet [data-askoff]').count()) === 2 && !(await visible('#sheet [data-asked]')), 'Edit visit before the day: picked questions with ✕, no "Asked" yet');
+check((await A.locator('#sheet [data-askoff]').count()) === 2 && !(await visible('#sheet [data-asked]')), 'Visit card before the day: picked questions with ✕, no "Asked" yet');
 await A.click('[data-act="close"]'); await sleep(300);
 // The visit day: ✓ Asked + answer; the other one back with "Keep for next time"
 await A.evaluate(async () => { const db = await import('./js/db.js'); const t = Date.now() - 3600e3; await db.saveEntry('v1', { start: t, end: t }); });
@@ -145,7 +148,7 @@ check(done?.askDone && done.askVisit === 'v1' && done.askAnswer === 'Wait until 
 const other = await A.getAttribute('#sheet [data-askkeep]', 'data-askkeep');
 await A.click('#sheet [data-askkeep]'); await sleep(500);
 check(await has(askTextOf(all, other) || 'Can we travel', null), '"Keep for next time" puts the other one back on the waiting list');
-await A.click('[data-act="savevisit"]'); await sleep(400);
+await A.click('#sheet [data-act="close"]'); await sleep(400);
 // Past (next day): shows under Past visits with "✓ 1 asked"; the list's Asked fold has it with the answer; ↩ undoes
 await A.evaluate(async () => { const db = await import('./js/db.js'); const t = Date.now() - 864e5 * 1.2; await db.saveEntry('v1', { start: t, end: t }); });
 await nav('visits'); await sleep(500);

@@ -94,8 +94,15 @@ await A.click('[data-vopen="oldvisit"]');
 
 // Edit: change to a sick visit.
 await A.click('.vx-h:has-text("1-month check-up")');
-check(await A.isVisible('#sheet h2:has-text("Edit visit")') && (await A.inputValue('#vi-note')) === 'Gaining well. Vitamin D daily.', 'Tap a visit: Edit visit with what was typed');
+check(await A.isVisible('#sheet .vx-sum:has-text("1-month check-up")') && !(await visible(A, '#vi-title')) && (await A.inputValue('#vi-note')) === 'Gaining well. Vitamin D daily.', 'Tap a visit: locked card (summary, no detail fields) with the notes');
+await A.fill('#vi-note', 'Gaining well. Vitamin D daily. Next at 2 months.'); await A.click('#sheet .vx-sum');
+check(await until(async () => (await A.evaluate(async () => (await import('./js/core.js')).S.visits.find(v => v.title === '1-month check-up')?.note)) === 'Gaining well. Vitamin D daily. Next at 2 months.'), 'Notes save as you go (no Save button)');
+check(!(await visible(A, '#sheet [data-act="savevisit"]')) && !(await visible(A, '#sheet [data-act="delvisit"]')), 'Locked card: no Save, no Delete');
+await A.click('#sheet [data-vedit]');
+check(await visible(A, '#vi-title') && (await A.inputValue('#vi-title')) === '1-month check-up' && await visible(A, '#sheet [data-act="delvisit"]'), '✏️ unlocks the details, with Delete');
 await A.click('[data-vkind="sick"]'); await A.click('[data-act="savevisit"]');
+check(await until(() => visible(A, '#sheet .vx-sum.k-sick')), 'Save goes back to the locked card');
+await A.click('#sheet [data-act="close"]');
 check(await until(() => visible(A, '.vx.k-sick:has-text("1-month check-up")')), 'Edited: Sick visit (its own colour)');
 
 // Reports.
@@ -105,10 +112,10 @@ await A.click('[data-act="filters"]');
 check(await visible(A, '[data-ftype="visit"]'), 'Reports filter has a 🩺 Doctor visits chip');
 await A.click('[data-act="filters"]');
 await A.click('.row:has-text("1-month check-up")');
-check(await A.isVisible('#sheet h2:has-text("Edit visit")'), 'Tapping it in Reports opens the visit card');
+check(await A.isVisible('#sheet .vx-sum'), 'Tapping it in Reports opens the visit card');
 
-// Delete, Undo.
-await A.click('[data-act="delvisit"]'); await A.click('[data-act="delvisit"]');
+// Delete (behind ✏️), Undo.
+await A.click('#sheet [data-vedit]'); await A.click('[data-act="delvisit"]'); await A.click('[data-act="delvisit"]');
 check(await until(async () => !(await visible(A, '.row:has-text("1-month check-up")'))), 'Deleted');
 await A.click('#toast [data-toast="0"]');
 check(await until(async () => visible(A, '.row:has-text("1-month check-up")')), 'Undo brings it back');
