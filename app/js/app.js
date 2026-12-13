@@ -8,7 +8,7 @@ import {
   S, store, pastFab, pastBanner, manualTag, $, esc, hooks, render, drawSheet, openSheet, closeSheet, toast, hideToast, toastAutoHide, stopToastTimer,
   toastActions, all, syncBadge, dur, clockTimer, ago, clock, toInput, fromInput, dayLabel, shortDate, whoTag, returnMilk, retakeMilk,
   readNote, askDocBox, readMile, mileState, mileTitle, pickedTime, PEOPLE, WINDOW_DAYS, APP_VERSION, navRow,
-  h24, clockPick,
+  h24, clockPick, hm,
 } from './core.js';
 import {
   FEATURES, GROUPS, isOn, active, setOn, gotFeatures, ownerOf, shownRecords, sheetDef, viewDef, actionFn, collect,
@@ -280,15 +280,37 @@ function recordRows(list) {
   }
   return rows;
 }
-// Last 24 hours: opened by tapping the Handoff card on Today. Every record of the past 24 h, newest
-// first, with its details; then the counts for the same 24 h in a 2×2 grid and one line of extras.
-// Tapping a record opens it to check or fix.
+// Last 24 hours: opened by tapping the Handoff card on Today (everything) or on Health (health records only).
+// On top a slim strip with the 24 h counts, then the records, newest first, in white cards by part of the day
+// (L.l24Groups). One slim line per record: icon, what (first part bold, details grey), ✍️ 📝 who, time on the right.
+// A thin strip on the left in the record's Today colour. Tapping a record opens it to check or fix.
+const HEALTH_TYPES = ['supplement', 'illness', 'growth', 'visit', 'vaccine'];
+const healthAf = () => ({ ...afDefaults(), types: HEALTH_TYPES.filter(k => active().some(x => x.filter?.[0] === k)), health: true });
+const L24_RUNS = ['feed', 'sleep', 'tummy', 'pump'];
+const l24Running = e => e.end == null && L24_RUNS.includes(e.type);
+const L24_COLOR = { feed: 'feed', diaper: 'diaper', sleep: 'sleep', pump: 'pump', colostrum: 'colo' };
+const L24_PART = { morning: ['6 AM – 12 PM', '06:00 – 12:00'], afternoon: ['12 – 6 PM', '12:00 – 18:00'], evening: ['6 – 10 PM', '18:00 – 22:00'], night: ['10 PM – 6 AM', '22:00 – 06:00'] };
+const l24Name = k => ({ now: 'Now', today: 'Today', yesterday: 'Yesterday', lastnight: 'Last night', tonight: 'Tonight', nightbefore: 'Night before' }[k]
+  || k.replace(/^this /, 'This ').replace(/^yesterday /, 'Yesterday '));
+function l24Rows(list, now) {
+  return L.l24Groups(list, now, l24Running).map(g => {
+    const rows = g.items.map(e => {
+      const { ic, what } = describe(e), [a, ...b] = String(what).split(' · ');
+      return `<button class="l24-r ${g.key === 'now' ? 'run' : ''}" data-edit="${e.id}" style="--c:var(--${L24_COLOR[e.type] || 'accent'})"><span class="i">${ic}</span>
+        <span class="x"><b>${esc(a)}</b>${b.length ? `<span class="d"> · ${esc(b.join(' · '))}</span>` : ''}</span>
+        <span class="k">${e.manual ? '<span class="l24-mi" title="Manual input" aria-label="Manual input">✍️</span>' : ''}${noteMark(e)}${S.pending.has(e.id) ? '<span class="waiting-mark" title="Not synced yet">🔄</span>' : ''}${whoTag(e.by)}</span>
+        <span class="t">${hm(e.start)}</span></button>`;
+    }).join('');
+    const span = g.part ? `${L24_PART[g.part][h24() ? 1 : 0]} · ` : '';
+    return `<div class="l24-h">${l24Name(g.key)}<small>${span}${g.items.length}</small></div><div class="l24-g">${rows}</div>`;
+  }).join('');
+}
 function renderLast24(app) {
   const now = Date.now(), from = now - L.DAY, everything = shownRecords(all());
-  const f = S.af ||= afDefaults(), on = f.types.length > 0 || f.who !== 'any';
-  const all24 = everything.filter(e => (e.start >= from && e.start <= now) || (e.end == null && e.start <= now && ['feed', 'sleep', 'tummy', 'pump'].includes(e.type))) // plus anything still running
+  const f = S.af ||= afDefaults(), on = (f.types.length > 0 && !f.health) || f.who !== 'any';
+  const all24 = everything.filter(e => (e.start >= from && e.start <= now) || (e.start <= now && l24Running(e))) // plus anything still running
     .sort((a, b) => b.start - a.start);
-  // Same Type and Logged by filters as Activity; the 2×2 counts below stay for the whole 24 h.
+  // Same Type and Logged by filters as Activity; the counts on top stay for the whole 24 h.
   const list = all24.filter(e => (!f.types.length || f.types.includes(ownerOf(e)?.filter?.[0])) && (f.who === 'any' || e.by === f.who));
   const types = [...new Map(active().filter(x => x.filter).sort((a, b) => (a.filter[2] ?? 99) - (b.filter[2] ?? 99)).map(x => [x.filter[0], x.filter[1]]))];
   const panel = f.open ? `<div class="filters">
@@ -297,27 +319,23 @@ function renderLast24(app) {
       <div class="flabel">Logged by</div><div class="timeline-chips">${AF_WHO.map(([v, l]) => `<button class="chip ${f.who === v ? 'on' : ''}" data-fwho="${v}">${l}</button>`).join('')}</div>
     </div>` : '';
   const t = L.dayTotals(everything, from, now + 1, now);
-  const sq = (n, label, sub = '') => `<div class="sq"><b>${n}</b><span>${label}</span>${sub ? `<small>${sub}</small>` : ''}</div>`;
+  const num = (n, label, sub = '') => `<div><b>${n}</b><span>${label}${sub ? `<br>${sub}` : ''}</span></div>`;
+  const nums = [num(t.feeds, `feed${t.feeds === 1 ? '' : 's'}`, t.breastMin ? `${t.breastMin} min breast` : ''), num(volNum(t.bottleMl), `${volUnit()} bottle`),
+    ...(t.pumpMl ? [num(volNum(t.pumpMl), `${volUnit()} pumped`)] : []), num(`${t.wet}/${t.dirty}`, 'wet / dirty'), num(dur(t.sleepMs), 'sleep')];
   const sleeps = everything.filter(e => e.type === 'sleep' && (e.end ?? now) > from);
   const longest = Math.max(0, ...sleeps.map(e => Math.min(e.end ?? now, now) - Math.max(e.start, from)));
   const lastFeed = L.lastFeedSession(everything);
-  const extras = [longest && `Longest sleep <b>${dur(longest)}</b>`, t.pumpMl && `Pumped <b>${vol(t.pumpMl)}</b>`,
-    lastFeed && `Last feed <b>${ago(lastFeed.end ?? lastFeed.start)}</b>`].filter(Boolean);
+  const extras = [longest && `Longest sleep <b>${dur(longest)}</b>`, lastFeed && `Last feed <b>${ago(lastFeed.end ?? lastFeed.start)}</b>`].filter(Boolean);
+  const what = f.health ? 'health record' : 'record';
   app.innerHTML = `<div class="screen last24-screen" style="padding-bottom:40px">
     <div class="topbar"><button class="iconbtn" data-nav="home" aria-label="Back">←</button><div class="grow"><h1>Last 24 hours</h1>
-      <div class="sub">${on ? `${list.length} of ${all24.length}` : list.length} record${list.length === 1 ? '' : 's'} · since ${clock(from)} yesterday ${syncBadge()}</div></div>
+      <div class="sub">${on ? `${list.length} of ${all24.length}` : list.length} ${what}${list.length === 1 ? '' : 's'} · since ${clock(from)} yesterday ${syncBadge()}</div></div>
       ${on ? '<button class="fclear" data-act="fclear">Clear</button>' : ''}
       <button class="filterbtn ${f.open ? 'open' : ''}" data-act="filters" aria-expanded="${f.open}">Filter${on ? '<span class="fdot"></span>' : ''}</button></div>
     ${panel}
-    <div class="last24-list">${list.length ? recordRows(list) : `<div class="empty">${all24.length ? 'Nothing matches these filters.' : 'Nothing logged in the last 24 hours.'}</div>`}</div>
-    <div class="section-label">Last 24 h</div>
-    <div class="sq-grid">
-      ${sq(t.feeds, `feed${t.feeds === 1 ? '' : 's'}`, t.breastMin ? `${t.breastMin} min breast` : '')}
-      ${sq(volNum(t.bottleMl), `${volUnit()} bottle`)}
-      ${sq(`${t.wet}/${t.dirty}`, 'wet / dirty')}
-      ${sq(dur(t.sleepMs), 'sleep')}
-    </div>
-    ${extras.length ? `<p class="l24-extra">${extras.join(' · ')}</p>` : ''}
+    ${f.health ? '<div class="l24-only"><button class="chip on" data-act="l24all" aria-label="Health only. Tap to see everything">🩺 Health only ✕</button></div>'
+    : `<div class="l24-tot" style="--n:${nums.length}">${nums.join('')}</div>${extras.length ? `<p class="l24-extra">${extras.join(' · ')}</p>` : ''}`}
+    <div class="last24-list">${list.length ? l24Rows(list, now) : `<div class="empty">${f.health ? 'Nothing in health in the last 24 hours.' : all24.length ? 'Nothing matches these filters.' : 'Nothing logged in the last 24 hours.'}</div>`}</div>
   </div>${pastFab('pastadd')}`;
 }
 // On the Reports tab (tab = true) it has no ← and the tab bar underneath.
@@ -636,7 +654,7 @@ document.addEventListener('contextmenu', ev => { if (ev.target.closest('.activit
 // data-act="name" goes to the feature with that action, other data-* go to each feature's tap().
 document.addEventListener('click', ev => {
   const ho = ev.target.closest('.now.handoff');
-  if (ho && !ev.target.closest('[data-edit], [data-act], [data-nav]')) { S.sel = null; S.stack = []; history.pushState({ view: 'last24' }, ''); S.view = 'last24'; S.af = afDefaults(); window.scrollTo(0, 0); return render(); }
+  if (ho && !ev.target.closest('[data-edit], [data-act], [data-nav]')) { S.sel = null; S.stack = []; history.pushState({ view: 'last24' }, ''); S.view = 'last24'; S.af = ho.dataset.l24 === 'health' ? healthAf() : afDefaults(); window.scrollTo(0, 0); return render(); }
   const t = ev.target.closest('button, [data-edit], .lrow[data-nav], .lrow[data-act], .htile[data-nav], .htile[data-act]'); // rows and tiles of the Arrange views (layout.js)
   if (!t) return;
   const ds = t.dataset;
@@ -647,8 +665,8 @@ document.addEventListener('click', ev => {
   if (ds.nav === 'activity' || (ds.tab === 'reports' && S.view !== 'reports')) S.af = afDefaults(); // filters start fresh every time
   if (ds.tab || ds.nav) S.sel = null;
   if (ds.tab) return goTab(ds.tab);
-  if (ds.ftype) { const ty = S.af.types; S.af.types = ty.includes(ds.ftype) ? ty.filter(x => x !== ds.ftype) : [...ty, ds.ftype]; return render(); }
-  if (ds.fall != null) { S.af.types = []; return render(); }
+  if (ds.ftype) { S.af.health = false; const ty = S.af.types; S.af.types = ty.includes(ds.ftype) ? ty.filter(x => x !== ds.ftype) : [...ty, ds.ftype]; return render(); }
+  if (ds.fall != null) { S.af.health = false; S.af.types = []; return render(); }
   if (ds.fwhen) { S.af.when = ds.fwhen; return render(); }
   if (ds.fwho) { S.af.who = ds.fwho; return render(); }
   if (ds.forder) { S.af.order = ds.forder; return render(); }
@@ -718,6 +736,7 @@ document.addEventListener('click', ev => {
     case 'older': return loadOlder();
     case 'filters': S.af.open = !S.af.open; return render();
     case 'fclear': S.af = { ...afDefaults(), open: S.af.open }; return render();
+    case 'l24all': S.af = { ...afDefaults(), open: S.af.open }; return render(); // 🩺 Health only ✕: show everything
   }
   if (ds.act) actionFn(ds.act)?.(list, ds);
 });

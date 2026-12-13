@@ -59,4 +59,19 @@ check(L.pumpCode('both', 7) === 'LR-007' && L.bagCodes('LR-007', [{ place: 'frid
 check(L.comboProblem([{ ml: 50 }]) === null && L.comboProblem([{ ml: 45 }, { ml: 5 }]) === null && !!L.comboProblem([{ ml: 50 }, { ml: 0 }]), 'Every combined bag needs some ml');
 check(L.maxSeq([{ type: 'pump', kind: 'left', seq: 4 }, { type: 'pump', kind: 'left', lrSeq: 3, combined: true }]).both === 3, 'LR numbers counted on their own');
 
+// Last 24 hours groups: parts of the day, night as one group across midnight, running on top, short lists by day
+{
+  const now = at(20), rec = (h, m = 0, d = 0, x = {}) => ({ start: at(h, m, d), ...x });
+  const many = [rec(19, 30), rec(18, 10), rec(15), rec(9), rec(4), rec(1), rec(23, 30, -1), rec(22, 10, -1), rec(21, 0, -1), rec(14, 0, 0), rec(13, 0, 0), rec(12, 0, 0), rec(11, 0, 0), rec(10, 0, 0, { end: null, run: true })]
+    .sort((a, b) => b.start - a.start);
+  const g = L.l24Groups(many, now, e => !!e.run);
+  check(g[0].key === 'now' && g[0].items.length === 1, 'Running record on top in Now');
+  check(g.map(x => x.key).join() === 'now,this evening,this afternoon,this morning,lastnight,yesterday evening', `Parts of the day in order (${g.map(x => x.key).join()})`);
+  check(g.find(x => x.key === 'lastnight').items.length === 4, 'Last night = 10 PM yesterday to 6 AM today, one group');
+  const late = L.l24Groups([rec(23, 0), ...Array.from({ length: 12 }, (_, i) => rec(21, 0 + i))], at(23, 30));
+  check(late[0].key === 'tonight', 'After 10 PM: Tonight');
+  const few = L.l24Groups([rec(19), rec(9), rec(23, 0, -1)], now);
+  check(few.map(x => x.key).join() === 'today,yesterday', '12 or fewer: Today and Yesterday only');
+}
+
 console.log(fails ? `\n${fails} FAILED` : '\nALL LOGIC TESTS PASSED'); process.exit(fails ? 1 : 0);
