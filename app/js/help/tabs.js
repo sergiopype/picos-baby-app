@@ -1,5 +1,5 @@
 // Help text: the tabs and the record lists. Shape and rules: see ../help.js. Element names = the app map Legend.
-const checked = 'version 64 · Dec 13';
+const checked = 'version 68 · Dec 13';
 export default {
   today: { title: 'How Today works', checked,
     what: 'Your home screen for the shift: what happened last, what\'s due, and one tap to log a feed, diaper, sleep or pump.',
@@ -73,6 +73,7 @@ export default {
       ['Top bar', '← goes back to Today. Under the title: how many records, since when, and the Sync line.'],
       ['Filter', 'Show only some types or one parent.'],
       ['Record row', 'Each feed, diaper, sleep, pump and health record, newest first, with its Who tag. Tap one to fix or delete it.'],
+      ['+ Past record', 'The round button at the bottom right: opens Add a past record, to log anything that already happened.'],
       ['Last 24 h', 'The Summary box: counts for the day, longest sleep, ml pumped and when the last feed was.'],
     ],
     how: [

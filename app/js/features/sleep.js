@@ -5,7 +5,7 @@ import { tempNum, tempIn, tempUnit } from '../units.js';
 import * as db from '../db.js';
 import * as L from '../logic.js';
 import { openPicker } from '../picker.js';
-import { S, $, dur, ago, clock, whoTag, buzz, toast, logEntry, closeSheet, drawSheet, openSheet, openEdit, noteBlock, readNote, readAsk, readMile, hooks, all } from '../core.js';
+import { S, $, dur, ago, clock, whoTag, buzz, toast, logEntry, closeSheet, drawSheet, openSheet, openEdit, noteBlock, readNote, readAsk, readMile, hooks, all, pastFab } from '../core.js';
 
 // Sleep options: [stored value, label]. Labels also go to Notion as-is.
 export const SLEEP_OPTS = {
@@ -89,7 +89,7 @@ function sleepBody() {
       ${sleepDetails(sh.d)}
       ${noteBlock()}
       <p class="fine">Changes are saved as you make them. Close the card any time; it keeps counting. Tap Woke up at the bottom of Today when the baby wakes.</p>
-      <button class="btn wide closebtn" data-act="close">Close</button></div>`;
+      <button class="btn wide closebtn" data-act="close">Close</button></div>${pastFab('pastsleep')}`;
 }
 
 function describe(e) {

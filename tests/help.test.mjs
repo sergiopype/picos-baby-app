@@ -78,6 +78,12 @@ for (const [act, k] of [['feed', 'feed'], ['diaper', 'diaper'], ['sleep', 'sleep
   await go('home'); await A.click(`.bar [data-act="${act}"]`); await sleep(500); await matches(k, `${act} card`);
 }
 await go('home'); await A.click('.bar [data-act="feed"]'); await sleep(300); await A.click('[data-act="bottle"]'); await sleep(300); await matches('feed', 'Feed card, bottle panel');
+// + Past record (Feed, Sleep, Last 24 hours).
+for (const act of ['feed', 'sleep']) { await go('home'); await A.click(`.bar [data-act="${act}"]`); await sleep(400);
+  if (!(await visible('#sheet:not([hidden])'))) { await A.click(`.bar [data-act="${act}"]`); await sleep(400); } // Sleep was running: that tap was Woke up
+  await A.click('#sheet .pastfab'); await sleep(400); await matches('past', `${act} card → + Past record`); }
+await go('last24'); await A.click('#app .pastfab'); await sleep(400); await matches('past', 'Last 24 hours → Add a past record');
+check(await A.evaluate(async () => (await import('./js/help.js')).helpForSheet((await import('./js/core.js')).S.sheet?.kind) === 'past'), 'Past record cards open the Past record help');
 await go('activity'); await A.locator('#app [data-edit]').first().click(); await sleep(400); await matches('edit', 'Edit card');
 
 // ---------- Entry points ----------

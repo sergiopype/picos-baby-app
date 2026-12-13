@@ -1,20 +1,21 @@
 // Help text: the cards and features you log with. Shape and rules: see ../help.js. Element names = the app map Legend.
-const checked = 'version 64 · Dec 13';
+const checked = 'version 68 · Dec 13';
 export default {
   feed: { title: 'How the Feed card works', checked,
     what: 'Log a breast or bottle feed with a timer. The card remembers which side is next.',
     parts: [
       ['Time chips', 'Started earlier? Tap 5, 10 or 15 min, or Pick a time, before you start. Tap a picked Chip again to go back to now.'],
       ['Left and Right', 'Each starts a timer for that side. "next side" marks the one to start with. While feeding: tap the running side to pause, the other side to switch.'],
-      ['Bottle', 'Opens the bottle panel: Breast milk (pick bags from Milk stock, oldest first) or Other (formula), the amount with the Stepper, then ▶ Start bottle feeding.'],
+      ['Bottle', 'Opens the bottle panel: Breast milk (pick bags from Milk stock, oldest first) or Formula, the amount with the Stepper, then ▶ Start bottle feeding.'],
       ['Bags in the bottle panel', 'Grouped so the right milk is used first: the bags to use first, Other times of day, Defrosting · not ready yet (tap to use now), and Expired · check before using (never picked for you).'],
       ['+ Add a note', 'A note on this feed, with the 🩺 Ask the doctor and ⭐ Milestone Tick boxes.'],
       ['✕ and ⏹ Stop feeding', '✕ closes the Card and keeps the feed running. ⏹ Stop feeding ends it and saves it.'],
+      ['+ Past record', 'The round button at the bottom right: log a feed that already happened, without a timer (see How Past record works).'],
     ],
     how: [
       ['Feed from both sides', ['Tap Left.', 'When you switch, tap Right. The Left time is kept.', 'Tap ⏹ Stop feeding when done.']],
-      ['Log a feed you forgot to start', ['Tap Pick a time and choose when it started.', 'Tap the side, then ⏹ Stop feeding.']],
-      ['Give a bottle', ['Tap Bottle.', 'Pick Breast milk and tick the bags, or Other, and set the ml.', 'Tap ▶ Start bottle feeding. When done, say how much was left over.']],
+      ['Log a feed that already happened', ['Tap + Past record at the bottom right.', 'Pick when it started, tick the sides with their minutes (or a bottle), then Save past feed.']],
+      ['Give a bottle', ['Tap Bottle.', 'Pick Breast milk and tick the bags, or Formula, and set the ml.', 'Tap ▶ Start bottle feeding. When done, say how much was left over.']],
     ],
     know: ['The other phone sees the running timer straight away.', 'Next side is worked out from the last breast feed.', 'Milk taken from a bag comes off Milk stock by itself.'],
   },
@@ -43,6 +44,7 @@ export default {
       ['Room temperature and Night light', 'Optional: the room\'s temperature and whether a night light was on.'],
       ['+ Add a note', 'A note on this sleep, with 🩺 Ask the doctor and ⭐ Milestone.'],
       ['Close', 'Changes save as you make them. Closing the Card keeps the sleep running.'],
+      ['+ Past record', 'The round button at the bottom right: log a sleep that already ended (Fell asleep and Woke up), without a timer.'],
     ],
     how: [
       ['End a sleep', ['On Today, tap the Sleep button (it says Woke up).', 'The Pop-up has Undo.']],
@@ -57,12 +59,30 @@ export default {
       ['Minutes and Quantity', 'For each breast: the minutes and the ml (Stepper). 0 ml = not pumped.'],
       ['Storage', 'Add storage details (where each bag goes: room, fridge or freezer) or Combine all (Left + Right in one bag).'],
       ['+ Add a note', 'A note on this session.'],
+      ['+ Past record', 'On the Pump page: log a session that already happened, with a Started time on top and no timer.'],
       ['Save and Cancel', 'Save keeps the session and makes the bags; the codes to write on the bags show after saving. Cancel twice discards it.'],
     ],
     how: [
       ['Pump and store in the fridge', ['Tap Pump, pump, then tap Pump again.', 'Set the ml for each side.', 'Tap Add storage details, pick Fridge, then Save. Write the codes on the bags.']],
     ],
     know: ['Bags show in Milk stock, oldest first, with their use-by time.', 'The timer runs on both phones.'],
+  },
+  past: { title: 'How Past record works', checked,
+    what: 'Log something after it happened, without timers. Saved records get a ✍️ Manual input tag.',
+    parts: [
+      ['+ Past record', 'The round button at the bottom right of the Feed card, the Sleep card, the Pump page and Last 24 hours.'],
+      ['Add a past record', 'From Last 24 hours: a list of every activity that is switched on. Tap one to open its form.'],
+      ['Past feed', 'Started (no time picked = it just finished), each side with Tap if this side was used and How long (or Not sure), Which side first?, and Bottle too? for breast milk from the bags or Formula (how much was made and Left over). Save past feed.'],
+      ['Past sleep', 'Fell asleep and Woke up, then + Details (day or night, cover, where, sound…). Save past sleep.'],
+      ['Past pump', 'The normal Pump page with a Started time on top.'],
+      ['Tummy time, Baby care, Play, Supplement', 'One small form: Which one, When, and How long? (if you remember).'],
+      ['Diaper, Solids, Temperature, Medicine', 'Open their usual Card, where you pick the time.'],
+    ],
+    how: [
+      ['Log a night feed the next morning', ['Open Feed, tap + Past record.', 'Pick Started, tick the side(s) and minutes, then Save past feed.']],
+      ['Log a nap you forgot', ['Open Sleep, tap + Past record.', 'Set Fell asleep and Woke up, then Save past sleep.']],
+    ],
+    know: ['Past records count like any other: next side, Today, Reports and Notion.', 'A time in the future is refused.'],
   },
   edit: { title: 'How the edit card works', checked,
     what: 'Change or delete any record: its type, times, details and note.',
