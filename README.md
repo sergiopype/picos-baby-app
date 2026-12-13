@@ -276,6 +276,7 @@ npm test
 - `tests/supplement.test.mjs`: Supplement on two phones: set-up, Give, green when done, Activity, edit, pause, switch off.
 - `tests/growth.test.mjs`: Growth on two phones: number reading, a measurement older than the live week, change since last time, page, edit, delete, switch off.
 - `tests/care.test.mjs`: Baby care on two phones: the Today row, one-tap log and Undo, due after the gap, an old bath outside the live week, the feature page and its gap (shared), Reports chip and edit, switches.
+- `tests/help.test.mjs`: ❓ How this page works: every feature, page and card has help, the entry points (⋮ row, 👁 row, ? on cards), Back closes it, and every section title, field and main button on each page is mentioned in its help (update the help in the same PR as the page).
 - `tests/stats.test.mjs`: Stats & Trends: the day totals and averages, the card on Reports, switching Feeds / Sleep / Wet diapers, tapping a bar, switches.
 - `tests/vaccines.test.mjs`: Vaccines on two phones: due dates, empty start, add suggested and own, Coming up, mark given, an old dose, edit, remove and Undo, Reports, switch.
 - `tests/tummy.test.mjs`: Tummy Time on two phones: goal by age, minutes today, start and stop across phones, the card, its page, edit, switch.
