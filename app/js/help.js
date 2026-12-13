@@ -29,7 +29,7 @@ export const HELP = { ...tabs, ...logging, ...health, ...tools };
 // the help of the feature it belongs to.
 export const VIEW_HELP = { home: 'today', arrange: 'today', 'arrange-health': 'health', 'arrange-more': 'more' };
 export const SHEET_HELP = { growthadd: 'growth', visit: 'visits', vacadd: 'vaccines', ill: 'illness', med: 'cabinet', allergy: 'allergies',
-  dtypes: 'diaper', supsetup: 'supplements', mile: 'milestones', milk: 'stock', contact: 'contacts', solid: 'solids' };
+  dtypes: 'diaper', dtform: 'supplies', supitem: 'supplies', supsetup: 'supplements', mile: 'milestones', milk: 'stock', contact: 'contacts', solid: 'solids' };
 export const FEATURE_HELP = { breast: 'feed', bottle: 'feed', pumping: 'pump', milkstock: 'stock', supplement: 'supplements', solid: 'solids',
   bath: 'care', massage: 'care', nails: 'care', face: 'care', earnose: 'care', cord: 'care', stats: 'reports' };
 // Pages without a ⋮ or 👁 in their corner get a small ? instead.

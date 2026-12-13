@@ -209,7 +209,8 @@ function entryProps(e) {
     const kind = { wet: 'Wet', dirty: 'Dirty', both: 'Both' }[e.kind];
     const flags = (e.flags || []).map(f => ({ accident: 'Accident', leak: 'Leak', rash: 'Rash', blowout: 'Blowout', marks: 'Red marks' }[f] || f));
     // "Diaper used" (brand and size) only when the record has one, so the column is only needed once it's used.
-    const used = e.dbrand ? { 'Diaper used': txt(`${e.dbrand}${e.dline ? ` ${e.dline}` : ''} · Size ${e.dsize}`) } : {};
+    // A type deleted in the app leaves dbrand '' on its records: the column is emptied.
+    const used = typeof e.dbrand === 'string' ? { 'Diaper used': txt(e.dbrand ? `${e.dbrand}${e.dline ? ` ${e.dline}` : ''} · Size ${e.dsize}` : '') } : {};
     return { ds: DS.diaper, props: { Entry: title(`${kind}${e.color ? ` · ${e.color}` : ''}${flags.length ? ` · ${flags.join(', ')}` : ''}`), Time: date(e.start), Kind: sel(kind),
       Color: sel(e.color), 'Logged by': who(e.by), Notes: txt(e.note), ...used } };
   }
