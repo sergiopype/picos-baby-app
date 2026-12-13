@@ -51,7 +51,7 @@ check(fb && fb.source === 'other' && fb.preparedMl === made && fb.ml === made - 
 await A.click('.handoff, .hand, [data-nav="last24"]').catch(() => {});
 await sleep(300);
 if (!(await visible('.last24-screen'))) { await A.evaluate(() => import('./js/core.js').then(c => { c.S.view = 'last24'; c.render(); })); await sleep(300); }
-check(await visible('.last24-screen .row:has-text("Manual input")'), 'Last 24 hours shows ✍️ Manual input on those records');
+check(await visible('.last24-screen .l24-r .l24-mi[aria-label="Manual input"]'), 'Last 24 hours shows ✍️ (Manual input) on those records');
 check(await A.locator('#app .pastfab').isVisible(), 'Last 24 hours has the + Past record');
 await A.click('#app .pastfab'); await sleep(300);
 check(await visible('#sheet h2:has-text("Add a past record")'), '+ opens Add a past record');

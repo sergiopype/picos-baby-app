@@ -29,16 +29,16 @@ await A.evaluate(async H => { const db = await import('./js/db.js'); const now =
   await db.saveEntry('s1', { type: 'sleep', start: now - 5 * H, end: now - 3 * H, by: 'Ana Rita', note: '', deleted: false }); }, H);
 await sleep(800);
 await A.click('.now.handoff .today'); await sleep(400);
-const allRows = await A.locator('.last24-list .row').count();
+const allRows = await A.locator('.last24-list .l24-r').count();
 await A.click('[data-act="filters"]'); await sleep(200);
 check(await visible('.filters [data-fwho]') && await visible('.filters [data-ftype]'), 'Last 24 h: Filter opens Type and Logged by chips');
 await A.click('.filters [data-fwho="Ana Rita"]'); await sleep(300);
-const arRows = await A.locator('.last24-list .row').count();
+const arRows = await A.locator('.last24-list .l24-r').count();
 check(arRows === 2 && arRows < allRows, `Logged by Ana Rita: 2 of ${allRows} rows`);
 check(/2 of \d+ records/.test(await text('.last24-screen .sub')), `Sub-line says "X of Y" (${await text('.last24-screen .sub')})`);
-check(await A.locator('.sq-grid .sq').count() === 4, 'Counts grid still there (whole 24 h)');
+check(await A.locator('.l24-tot > div').count() >= 4, 'Counts strip still there (whole 24 h)');
 await A.click('[data-act="fclear"]'); await sleep(300);
-check(await A.locator('.last24-list .row').count() === allRows, 'Clear shows everything again');
+check(await A.locator('.last24-list .l24-r').count() === allRows, 'Clear shows everything again');
 
 // ---------- 2. Supplements ⚙️ ----------
 await A.evaluate(async () => { const db = await import('./js/db.js'); await db.saveSupplement('vd', { name: 'Vitamin D', dose: '1 drop', timesPerDay: 1, deleted: false, createdAt: Date.now() }); });
@@ -108,9 +108,9 @@ await A.click('#sheet [data-diaper="dirty"]'); await sleep(600);
 const askId = await A.evaluate(async () => { const { S } = await import('./js/core.js'); return S.entries.find(e => e.note === 'Small red spots')?.id; });
 check(!!askId && await A.evaluate(async id => { const { S } = await import('./js/core.js'); return S.entries.find(e => e.id === id).askDoc === true; }, askId), 'Saved with askDoc');
 await A.click('.now.handoff .today'); await sleep(400);
-check(await visible(`.last24-list .row[data-edit="${askId}"] .notemark .askdot`), 'Row shows 📝 with a red dot');
-check(!(await visible(`.last24-list .row[data-edit="${askId}"] .note`)), 'Note text not shown on the row');
-await A.click(`.last24-list .row[data-edit="${askId}"]`); await sleep(300);
+check(await visible(`.last24-list .l24-r[data-edit="${askId}"] .notemark .askdot`), 'Row shows 📝 with a red dot');
+check(!(await visible(`.last24-list .l24-r[data-edit="${askId}"] .note`)), 'Note text not shown on the row');
+await A.click(`.last24-list .l24-r[data-edit="${askId}"]`); await sleep(300);
 check((await A.inputValue('#sheet #note')) === 'Small red spots' && await visible('#sheet #askdoc:checked'), 'Tap the row: note and tick in the edit card');
 await A.click('#sheet [data-act="close"]'); await sleep(200);
 await toHome(); await health(); await A.click('[data-nav="visits"]'); await sleep(400);

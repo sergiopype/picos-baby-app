@@ -1,5 +1,5 @@
 // Help text: the tabs and the record lists. Shape and rules: see ../help.js. Element names = the app map Legend.
-const checked = 'version 73 · Dec 13';
+const checked = 'version 75 · Dec 13';
 export default {
   today: { title: 'How Today works', checked,
     what: 'Your home screen for the shift: what happened last, what\'s due, and one tap to log a feed, diaper, sleep or pump.',
@@ -21,11 +21,11 @@ export default {
     ],
     know: ['Everything you log shows on both phones.', 'Arrange is per phone: each parent can set up Today their own way.', 'The night look (dim and warm) turns on by itself from 10 PM to 6 AM; change it in Settings → Appearance.'],
   },
-  health: { title: 'How Health works', checked,
+  health: { title: 'How Health works', checked: 'version 74 · Dec 13',
     what: 'Everything for the pediatrician in one tab: what happened in the last 24 hours, what\'s due, and every health record.',
     parts: [
       ['Top bar', '👁 opens Arrange Health, where you choose the order, Tiles or List, and what to hide.'],
-      ['Health handoff', 'The last 24 hours and what\'s due: supplements given, temperatures, medicines, visits and vaccines. Rows hide when there\'s nothing to show.'],
+      ['Health handoff', 'The last 24 hours and what\'s due: supplements given, temperatures, medicines, visits and vaccines, in tinted rows like the Handoff on Today. Rows hide when there\'s nothing to show. Tap the card to see the last 24 hours of health records.'],
       ['Coming up card', 'Vaccines and doctor visits due soon or overdue. Tap one to open it.'],
       ['Health records', 'One tile (or Row) per health feature: Supplements, Growth, Doctor visits, Vaccines, Illness, Medicine cabinet, Allergies / Reactions, Milestones. Each shows its latest status; tap it to open its page.'],
       ['Quick buttons', 'Some tiles have a button for the most common step: Give, ＋ Measure, ＋ Visit, 🌡️ Temp.'],
@@ -67,19 +67,22 @@ export default {
     ],
     know: ['Deleting here deletes it on both phones and in the Notion copy.', 'Records of a switched-off feature are hidden, not deleted.', 'Pull down at the top to go back.'],
   },
-  last24: { title: 'How Last 24 hours works', checked,
+  last24: { title: 'How Last 24 hours works', checked: 'version 74 · Dec 13',
     what: 'What happened since this time yesterday, so a parent starting a shift can catch up in a few seconds.',
     parts: [
-      ['Top bar', '← goes back to Today. Under the title: how many records, since when, and the Sync line.'],
+      ['Top bar', '← goes back to where you came from (Today or Health). Under the title: how many records, since when, and the Sync line.'],
       ['Filter', 'Show only some types or one parent.'],
-      ['Record row', 'Each feed, diaper, sleep, pump and health record, newest first, with its Who tag. Tap one to fix or delete it.'],
+      ['Counts strip', 'At the top: feeds (and minutes of breastfeeding), ml bottle, ml pumped, wet / dirty diapers and sleep for the whole 24 hours. Under it: the longest sleep and when the last feed was.'],
+      ['Parts of the day', 'Records sit in white cards: Now (anything still running), This evening, This afternoon, This morning, Last night (10 PM to 6 AM, one card across midnight) and the same for yesterday. With 12 records or fewer they are grouped only by Today and Yesterday.'],
+      ['Record row', 'One slim line per record, newest first: icon, what it was (details in grey), then ✍️ if it was added afterwards, 📝 for a note, the Who tag, and the time on the right. The thin strip on the left is the Today colour: orange feed, green diaper, blue sleep, pink pump. Tap a row to fix or delete it.'],
+      ['Health only', 'Opened from the Health handoff, the page shows only health records (supplements, temperatures and medicines, growth, visits, vaccines). Tap 🩺 Health only ✕ to see everything.'],
       ['+ Past record', 'The round button at the bottom right: opens Add a past record, to log anything that already happened.'],
-      ['Last 24 h', 'The Summary box: counts for the day, longest sleep, ml pumped and when the last feed was.'],
     ],
     how: [
       ['Fix a record', ['Tap the Record row.', 'Change it and Save, or Delete.']],
+      ['See only health', ['On Health, tap the Health handoff card.', 'Tap 🩺 Health only ✕ to see everything again.']],
     ],
-    know: ['Opens when you tap the Handoff card on Today.', 'It always covers the last 24 hours, not the calendar day.'],
+    know: ['Opens when you tap the Handoff card on Today, or the Health handoff on Health.', 'It always covers the last 24 hours, not the calendar day.'],
   },
   reports: { title: 'How Reports works', checked,
     what: 'Use the data to adjust routines: trends for feeds, sleep and diapers, and reports to share with the pediatrician.',

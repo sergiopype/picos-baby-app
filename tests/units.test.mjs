@@ -98,7 +98,7 @@ const unit = await A.evaluate(() => import('./js/units.js').then(u => [u.temp(38
 check(JSON.stringify(unit) === JSON.stringify(['100.4 °F', 38, '4.1 oz', '7 lb 11 oz', '19.7 in']), `Conversions (${unit})`);
 
 // Last 24 hours: tapping the Handoff card opens every record of the past 24 h, newest first, the counts in a
-// 2×2 grid, and a record opens to edit with a summary on top.
+// strip on top, and a record opens to edit with a summary on top.
 await toHome(); await settings(); await A.click('[data-units="metric"]'); await sleep(200); await toHome();
 await A.evaluate(async () => { const db = await import('./js/db.js'); const now = Date.now(), H = 36e5;
   await db.saveEntry('old1', { type: 'diaper', kind: 'wet', start: now - 30 * H, by: 'Sergio', note: '', deleted: false });
@@ -107,11 +107,11 @@ await A.evaluate(async () => { const db = await import('./js/db.js'); const now 
 await sleep(800);
 await A.click('.now.handoff .today'); await sleep(400);
 check(await visible('.last24-screen h1:has-text("Last 24 hours")'), 'Handoff card opens Last 24 hours');
-const times = await A.locator('.last24-list .row').evaluateAll(r => r.length);
-check(times >= 2 && !(await A.locator('.last24-list .row[data-edit="old1"]').count()) && !(await A.locator('.last24-list .row[data-edit="fut1"]').count()), `Only the last 24 h listed, no future visits (${times} rows, the 30 h old one left out)`);
-check(await visible('.last24-list .row[data-edit="n1"] .notemark'), 'Notes show as 📝 in the list');
-check(await A.locator('.sq-grid .sq').count() === 4, '2×2 counts grid');
-await A.click('.last24-list .row[data-edit="n1"]'); await sleep(300);
+const times = await A.locator('.last24-list .l24-r').evaluateAll(r => r.length);
+check(times >= 2 && !(await A.locator('.last24-list .l24-r[data-edit="old1"]').count()) && !(await A.locator('.last24-list .l24-r[data-edit="fut1"]').count()), `Only the last 24 h listed, no future visits (${times} rows, the 30 h old one left out)`);
+check(await visible('.last24-list .l24-r[data-edit="n1"] .notemark'), 'Notes show as 📝 in the list');
+check(await A.locator('.l24-tot > div').count() >= 4, 'Counts strip on top');
+await A.click('.last24-list .l24-r[data-edit="n1"]'); await sleep(300);
 check(await visible('#sheet .rec-sum:has-text("Logged by Sergio")'), 'Record opens with a summary on top');
 // App-styled pickers: a tap on a time box opens our card (chips, columns, Done) instead of the phone's dial.
 const pkBefore = await A.inputValue('#ed-start');
