@@ -271,6 +271,7 @@ npm test
 - `tests/sync.test.mjs`: two phones, offline writes, closing the app while offline, edits from both phones, deletes, no duplicates.
 - `tests/offline.test.mjs`: the real app opened from scratch with no signal, logging, Reports pages offline, closed again, then everything reaches the other phone.
 - `tests/look.test.mjs`: Auto / Match phone / Always light / Always night at different hours, switching while open, the Settings picker.
+- `tests/picker.test.mjs`: the date and time picker: the band stays in the middle, the wheels loop (12 → 1, 59 → 00), the calendar always has 6 rows, and the 12 / 24 hour clock (no AM/PM wheel on 24 hour).
 - `tests/app.test.mjs`: the real screens on two simulated Android phones, end to end.
 - `tests/features.test.mjs`: the V2 feature switches on two phones: home, Feed card and Activity follow them, records survive off and on.
 - `tests/supplement.test.mjs`: Supplement on two phones: set-up, Give, green when done, Activity, edit, pause, switch off.

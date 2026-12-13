@@ -72,14 +72,20 @@ export function clockTimer(ms) {
   const h = Math.floor(s / 3600), m = Math.floor((s % 3600) / 60);
   return h ? `${h}:${pad(m)}:${pad(s % 60)}` : `${pad(m)}:${pad(s % 60)}`;
 }
+// 12 or 24 hour clock, per phone (Settings → General). Until it's picked, it follows the phone's language.
+export const phoneClock = () => /h2[34]/.test(new Intl.DateTimeFormat([], { hour: 'numeric' }).resolvedOptions().hourCycle || '') ? '24' : '12';
+export const clockPick = () => store.get('clock') || phoneClock();
+export const h24 = () => clockPick() === '24';
+// "2:40 PM" or "14:40"; two = "02:40 PM" (lists, where times line up).
+export const hm = (t, two = false) => new Date(t).toLocaleTimeString([], { hour: two || h24() ? '2-digit' : 'numeric', minute: '2-digit', hourCycle: h24() ? 'h23' : 'h12' });
 // The Feed button's last-feed time: "2:40 PM", "Yest. 11:50 PM", then "3 d ago".
 export function feedClock(t, now = Date.now()) {
-  const hm = new Date(t).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
-  if (L.startOfDay(t) === L.startOfDay(now)) return hm;
-  if (L.startOfDay(t) === L.startOfDay(L.startOfDay(now) - 1)) return `Yest. ${hm}`;
+  const s = hm(t);
+  if (L.startOfDay(t) === L.startOfDay(now)) return s;
+  if (L.startOfDay(t) === L.startOfDay(L.startOfDay(now) - 1)) return `Yest. ${s}`;
   return agoLong(t);
 }
-export const clock = t => new Date(t).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+export const clock = t => hm(t, true);
 export function toInput(t) { const d = new Date(t); return new Date(t - d.getTimezoneOffset() * L.MIN).toISOString().slice(0, 16); }
 export function fromInput(v) { return v ? new Date(v).getTime() : null; }
 export function dayLabel(t) {
@@ -89,7 +95,7 @@ export function dayLabel(t) {
   return new Date(t).toLocaleDateString([], { weekday: 'long', day: 'numeric', month: 'short' });
 }
 export const side = k => (k === 'left' ? 'Left' : k === 'both' ? 'Left + Right' : 'Right');
-export const longDate = t => new Date(t).toLocaleString([], { weekday: 'long', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' });
+export const longDate = t => `${new Date(t).toLocaleDateString([], { weekday: 'long', month: 'short', day: 'numeric' })}, ${hm(t)}`;
 export const shortDate = t => new Date(t).toLocaleDateString([], { weekday: 'short', day: 'numeric', month: 'short' });
 // "in 3 d", "in 5 h", "expired 2 h ago", "in 4 months"
 export function untilText(t, now = Date.now()) {
