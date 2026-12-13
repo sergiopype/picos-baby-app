@@ -33,19 +33,22 @@ await A.screenshot({ path: shots + '/shortcut-feed.png' });
 await A.goto(URL0 + '&do=diaper');
 check(await until(() => A.isVisible('#sheet h2:has-text("Diaper")')), 'Diaper shortcut opens the diaper card');
 
-// Sleep: starts the timer and opens the card
+// Sleep: starts the timer, no card (same as the Sleep button)
 await A.goto(URL0 + '&do=sleep');
-check(await until(() => A.isVisible('#sheet h2:has-text("Sleep")')), 'Sleep shortcut opens the sleep card');
 check(await until(async () => { const s = await sleeps(); return s.length === 1 && s[0].end === null; }), 'Sleep shortcut started one sleep timer');
+check(!(await A.isVisible('#sheet')) && await A.isVisible('.act.sleep.running'), 'Sleep shortcut: no card, the Sleep button shows Sleeping');
 await A.screenshot({ path: shots + '/shortcut-sleep.png' });
 
 // A reload doesn't repeat it
 await A.reload(); await A.locator('.now').waitFor(); await sleep(1500);
 check((await sleeps()).length === 1 && !(await A.isVisible('#sheet')), 'Reloading does not run the shortcut again');
 
-// Sleep while asleep = Woke up (stops it, no second timer)
+// Sleep while asleep = opens the card (no second timer); Baby woke up there stops it
 await A.goto(URL0 + '&do=sleep');
-check(await until(async () => { const s = await sleeps(); return s.length === 1 && s[0].end !== null; }), 'Sleep shortcut while asleep stops the running sleep (no second timer)');
+check(await until(() => A.isVisible('#sheet [data-act="stopsleep"]')), 'Sleep shortcut while asleep opens the sleep card');
+check((await sleeps()).length === 1, 'No second timer');
+await A.click('#sheet [data-act="stopsleep"]');
+check(await until(async () => { const s = await sleeps(); return s.length === 1 && s[0].end !== null; }), 'Baby woke up stops the running sleep');
 
 // Switched off: nothing happens
 await A.click('[data-tab="more"]'); await A.click('[data-nav="settings"]'); await A.click('[data-nav="set-features"]'); await A.click('[data-feat="diaper"]');

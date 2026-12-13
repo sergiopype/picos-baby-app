@@ -96,7 +96,7 @@ await A.click('#sheet [data-act="close"]').catch(() => {}); await sleep(300);
 
 // ---------- Sleep: tapping + right after starting removes the accidental timer ----------
 await A.evaluate(() => import('./js/core.js').then(c => { c.S.view = 'home'; c.render(); })); await sleep(300);
-await A.click('.act.sleep'); await sleep(400);
+await A.click('.act.sleep'); await sleep(400); await A.click('.act.sleep'); await sleep(400); // first tap starts the timer, the second opens the card
 check(await A.locator('#sheet .pastfab').isVisible(), 'Sleep card has the + Past record');
 await A.click('#sheet .pastfab'); await sleep(400);
 es = await entries();

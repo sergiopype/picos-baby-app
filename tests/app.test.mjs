@@ -134,12 +134,14 @@ check(!(await A.isVisible('#sheet')) && await has(A, 'Last feed'), 'Card: phone 
 await A.click('[data-act="feed"]'); await A.click('#sheet [data-act="close"]'); await sleep(200);
 check(!(await A.isVisible('#sheet')) && await has(A, 'Last feed'), 'Card: ✕ closes the page and returns home');
 
-// Sleep: one tap starts the timer and opens the card; details save live; stop inside the card
+// Sleep: one tap starts the timer (no card); tap again opens the card; details save live; Baby woke up in the card stops it
 await A.click('[data-act="sleep"]');
-check(await A.isVisible('.sleep-status') && await has(A, 'Sleeping since'), 'Sleep tap starts the timer and opens the card with a quiet "Sleeping since" status');
-check(await A.locator('#sheet [data-act="stopsleep"]').count() === 0 && await A.isVisible('.closebtn'), 'No stop button in the card (Woke up is on Today); a full-width Close at the bottom');
-check(await A.locator('[data-act="startsleep"]').count() === 0, 'No separate Start step in the card');
-check(await has(B, 'Woke up'), 'B: sees baby asleep right after the tap');
+check(await A.locator('.act.sleep.running:has-text("Sleeping")').waitFor({ timeout: 5000 }).then(() => true, () => false) && await A.locator('#sheet').isHidden(), 'Sleep tap starts the timer, no card; the button says Sleeping');
+check(await has(A, 'Asleep from'), 'Pop-up "Asleep from …" after starting');
+check(await has(B, 'Sleeping'), 'B: sees baby asleep right after the tap');
+await A.click('[data-act="sleep"]');
+check(await A.isVisible('#sheet .sleep-timer') && !(await has(A, 'Sleeping since')), 'Second tap opens the card with a timer by the title (no "Sleeping since")');
+check(await A.isVisible('#sheet [data-act="stopsleep"]:has-text("Baby woke up")') && await A.locator('#sheet .closebtn').count() === 0, 'Card has a big Baby woke up button at the bottom instead of Close');
 check(await A.inputValue('#sl-temp') === '23', 'Room temperature starts at 23 °C');
 const h = new Date().getHours(), expected = h >= 7 && h < 19 ? 'day' : 'night';
 check(await A.isVisible(`.dn.on[data-sl="period:${expected}"]`), `Day/Night preselected from the clock (${expected})`);
@@ -149,22 +151,24 @@ await A.click('[data-sl="cover:swaddle"]'); // one choice only: switches from sl
 check(await A.inputValue('#sl-temp') === '22.5', 'Typed temperature survives a tap on another option');
 check(await A.locator('[data-sl^="cover:"].on').count() === 1, 'Cover allows one choice only');
 await A.screenshot({ path: shots + '/2-sleep-card.png' });
-await A.click('[data-act="close"]'); // closing keeps it counting and saves the typed temperature
+await A.click('[data-act="close"]'); // ✕ keeps it counting and saves the typed temperature
 check(await A.isVisible('.act.sleep.running'), 'Closing the card keeps the sleep running');
 check(await hasRow(B, 'Sleeping… · ' + (expected === 'day' ? '☀️' : '🌙') + ' · Crib · Swaddle'), 'B: sleep row shows day/night, place and cover');
 await A.screenshot({ path: shots + '/2-home.png' });
-// Tapping Woke up on home stops and saves at once, without opening the card
+// B opens the running sleep: its details are there; Baby woke up stops and saves
 await B.click('[data-act="sleep"]');
-check(await has(B, 'Woke up · slept') && await B.locator('#sheet').isHidden(), 'B: Woke up stops the sleep and saves it, no card');
-check(await B.isVisible('#toast [data-toast="0"]:has-text("Undo")'), 'B: Undo offered after stopping');
+check(await B.isVisible('.chip.on[data-sl="location:crib"]') && await B.inputValue('#sl-temp') === '22.5', 'B: the card shows the running sleep\'s details');
+await B.click('#sheet [data-act="stopsleep"]');
+check(await has(B, 'Woke up · slept') && await B.locator('#sheet').isHidden(), 'B: Baby woke up stops the sleep, saves it and closes the card');
+check(await B.isVisible('#toast [data-toast="0"]:has-text("Undo")') && await B.isVisible('#toast :has-text("Edit")'), 'B: Undo and Edit offered after stopping');
 await B.click('#toast [data-toast="0"]');
 check(await B.locator('.act.sleep.running').waitFor({ timeout: 8000 }).then(() => true, () => false), 'B: Undo puts the sleep back to running');
-await B.click('[data-act="sleep"]');
-check(await B.locator('.act.sleep:not(.running)').waitFor({ timeout: 8000 }).then(() => true, () => false) && await B.locator('#sheet').isHidden(), 'B: stopped again, still no card');
+await B.click('[data-act="sleep"]'); await B.click('#sheet [data-act="stopsleep"]');
+check(await B.locator('.act.sleep:not(.running)').waitFor({ timeout: 8000 }).then(() => true, () => false) && await B.locator('#sheet').isHidden(), 'B: stopped again');
 check(await hasRow(A, 'Slept '), 'A: sees the finished sleep');
-await A.click('[data-act="sleep"]');
+await A.click('[data-act="sleep"]'); await A.click('[data-act="sleep"]');
 check(await A.inputValue('#sl-temp') === '23' && await A.isVisible('.chip.on[data-sl="location:crib"]'), 'Next sleep: temp back to 23 °C, place remembered');
-await A.click('[data-act="close"]');
+await A.click('#sheet [data-act="stopsleep"]');
 await toAct(A); await A.click('.row:has-text("Slept")'); await A.click('[data-sl="cover:blanket"]'); await A.click('[data-act="saveedit"]');
 check(await onAct(A), 'After editing, you are back on the Activity screen');
 check(await hasRow(B, '· Crib · Blanket'), 'Editing a sleep changes its details (cover → Blanket)');

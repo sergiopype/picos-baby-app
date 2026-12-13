@@ -1,11 +1,12 @@
-// Sleep: one tap starts the timer and opens the card for details (day/night, cover, where, sound,
-// night light, room temperature); "Woke up" on home stops it. Records: type 'sleep'.
+// Sleep: one tap starts the timer (the Sleep button shows it counting, like Feed and Pump). Tapping it again opens
+// the card for details (day/night, cover, where, sound, night light, room temperature); "Baby woke up" at the
+// bottom of the card stops and saves it. Records: type 'sleep'.
 
 import { tempNum, tempIn, tempUnit } from '../units.js';
 import * as db from '../db.js';
 import * as L from '../logic.js';
 import { openPicker } from '../picker.js';
-import { S, $, dur, ago, clock, whoTag, buzz, toast, logEntry, closeSheet, drawSheet, openSheet, openEdit, noteBlock, readNote, readAsk, readMile, hooks, all, pastFab } from '../core.js';
+import { S, $, dur, ago, clock, clockTimer, whoTag, buzz, toast, logEntry, closeSheet, drawSheet, openSheet, openEdit, noteBlock, readNote, readAsk, readMile, hooks, all, pastFab } from '../core.js';
 
 // Sleep options: [stored value, label]. Labels also go to Notion as-is.
 export const SLEEP_OPTS = {
@@ -15,7 +16,7 @@ export const SLEEP_OPTS = {
 };
 export const optLabel = (field, v) => (SLEEP_OPTS[field]?.find(o => o[0] === v) || [])[1] || '';
 
-// Sleep card: Start saves a new sleep with the chosen details; Woke up stops the running one.
+// "Baby woke up" in the Sleep card: stops the running sleep and saves it (pop-up with Undo and Edit).
 function stopSleep() {
   const running = all().find(e => e.id === S.sheet.runningId);
   if (!running) return closeSheet();
@@ -42,19 +43,14 @@ function saveRunningSleepText() {
 function openSleep() {
   const list = all(), running = L.runningSleep(list);
   if (!running) {
-    // One tap starts the timer; the card opens so details can be set while it counts.
-    const d = L.sleepDefaults(list);
-    const id = logEntry({ type: 'sleep', ...d }, { toastText: 'Asleep from now', extra: () => [] });
-    return openSheet('sleep', { runningId: id, sleepStart: Date.now(), d });
+    // One tap starts the timer, no card: the Sleep button shows it counting. Tap it again for the details.
+    const now = Date.now();
+    logEntry({ type: 'sleep', ...L.sleepDefaults(list), start: now }, { toastText: `Asleep from ${clock(now)}`, extra: () => [] });
+    return;
   }
-  // Tap while asleep (home "Woke up"): stop and save at once, no card. Changes are made on the record in Activity.
-  const end = Date.now();
-  db.saveEntry(running.id, { end });
-  buzz();
-  toast(`Woke up · slept ${dur(end - running.start)}`, [
-    { label: 'Undo', fn: () => db.saveEntry(running.id, { end: null }) },
-    { label: 'Edit', fn: () => openEdit(running.id) },
-  ]);
+  // Tap while asleep: open the card with the running sleep's details. "Baby woke up" in the card ends it.
+  const d = {}; for (const k of L.SLEEP_FIELDS) d[k] = running[k] ?? null;
+  openSheet('sleep', { runningId: running.id, sleepStart: running.start, d, showNote: !!(running.note || running.askDoc), note: running.note || '', askDoc: !!running.askDoc });
 }
 // Keep typed values when the card redraws after a tap.
 function keepSleepInputs() {
@@ -82,14 +78,13 @@ export function readTemp() {
 
 function sleepBody() {
   const sh = S.sheet, st = sh.sleepStart, back = [[5, '5 min'], [10, '10 min'], [15, '15 min']];
-  return `<div class="sleepcard"><div class="sheet-title"><h2>Sleep</h2><button class="iconbtn" data-act="close" aria-label="Close">✕</button></div>
-      <div class="sleep-status"><span class="emoji">😴</span><div><b>Sleeping since ${clock(st)}</b><small>${dur(Date.now() - st)} so far</small></div></div>
+  return `<div class="sleepcard"><div class="sheet-title"><h2>Sleep <small class="sleep-timer" data-timer="${st}">${clockTimer(Date.now() - st)}</small></h2><button class="iconbtn" data-act="close" aria-label="Close">✕</button></div>
       <div class="section-label">Fell asleep earlier?</div>
       <div class="timeline-chips fit">${back.map(([m, l]) => `<button class="chip" data-sback="${m}">${l}</button>`).join('')}<button class="chip" data-spick="1">Pick a time</button><input type="time" id="sl-pick" hidden value="${new Date(st).toTimeString().slice(0, 5)}"></div>
       ${sleepDetails(sh.d)}
       ${noteBlock()}
-      <p class="fine">Changes are saved as you make them. Close the card any time; it keeps counting. Tap Woke up at the bottom of Today when the baby wakes.</p>
-      <button class="btn wide closebtn" data-act="close">Close</button></div>${pastFab('pastsleep')}`;
+      <button class="save stop-feeding stop-sleep" data-act="stopsleep">🌤️ Baby woke up</button>
+      <p class="fine center">Changes save as you make them. ✕ keeps the sleep running.</p></div>${pastFab('pastsleep')}`;
 }
 
 function describe(e) {
@@ -111,7 +106,7 @@ function sleepTile({ list, now }) {
 function sleepButton({ list, now }) {
   const sl = L.sleepState(list, now);
   return { order: 30, html: sl?.asleep
-    ? `<button class="act sleep running" data-act="sleep"><span class="emoji">🌤️</span>Woke up<span class="hint" data-ago="${sl.since}">${ago(sl.since)}</span></button>`
+    ? `<button class="act sleep running" data-act="sleep"><span class="emoji">😴</span>Sleeping<span class="hint" data-timer="${sl.since}">${clockTimer(now - sl.since)}</span></button>`
     : `<button class="act sleep" data-act="sleep"><span class="emoji">😴</span>Sleep<span class="hint">${sl ? `awake ${ago(sl.since)}` : 'start'}</span></button>` };
 }
 
