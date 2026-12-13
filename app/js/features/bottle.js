@@ -206,7 +206,7 @@ export default {
   openRecord: e => (e.end == null ? (openSheet('feed', { source: 'breast', picks: [], showNote: null }), true) : false),
   actions: {
     feed: () => openSheet('feed', { source: 'breast', picks: [], bottleOpen: false, showNote: null }),
-    bottle: () => { keepFeedInputs(); S.sheet.bottleOpen = !S.sheet.bottleOpen; drawSheet(); },
+    bottle: () => { keepFeedInputs(); S.sheet.bottleOpen = !S.sheet.bottleOpen; if (S.sheet.bottleOpen) S.sheet.coloOpen = false; drawSheet(); },
     startbottle: () => startBottle(),
     stopbottle: () => {
       keepFeedInputs(); const at = Date.now(), id = S.sheet.runningId;

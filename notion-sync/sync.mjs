@@ -103,7 +103,7 @@ const SLEEP = {
 
 const SIDE = { left: 'Left', right: 'Right', both: 'Both' }; // both = Left + Right combined in shared bags
 const PLACE = { room: 'Room temp', fridge: 'Fridge', freezer: 'Freezer', thawed: 'Thawed' };
-const CONTAINER = { bag: 'Bag', bottle: 'Bottle' };
+const CONTAINER = { bag: 'Bag', bottle: 'Bottle', syringe: 'Syringe', collector: 'Collector', other: 'Other' }; // last three: colostrum
 const SOURCE = { breast: 'Breast milk', other: 'Formula', formula: 'Formula' }; // shown as Formula again since Dec 2026 (Other in Nov 2026)
 const WINDOW = { morning: 'Morning', afternoon: 'Afternoon', evening: 'Evening' };
 
@@ -112,6 +112,7 @@ function milkExpiry(p) {
   if (p.place === 'room') return p.pumpedAt + 4 * 3600e3;
   if (p.place === 'thawed') return (p.thawedAt ?? Date.now()) + 24 * 3600e3;
   if (p.place === 'freezer') { const d = new Date(p.pumpedAt); d.setMonth(d.getMonth() + 6); return d.getTime(); }
+  if (p.colostrum) return p.pumpedAt + (p.fridgeHours || 48) * 3600e3; // colostrum: 48 h unless changed in Colostrum settings
   return p.pumpedAt + 4 * 86400e3;
 }
 
@@ -122,6 +123,13 @@ function entryToNotion(e) {
   return r;
 }
 function entryProps(e) {
+  // 🍯 Colostrum goes to the Pump table (Notes say Colostrum; codes start with C).
+  if (e.type === 'colostrum') {
+    const put = [...(e.topUps || []).map(t => `added ${t.ml} ml to ${t.code}`), ...(e.code && !(e.topUps || []).length ? [e.code] : [])].join(', ');
+    return { ds: DS.pump, props: { Code: title(e.code || `${SIDE[e.kind]} · colostrum`), Time: date(e.start), Side: sel(SIDE[e.kind]),
+      'Amount (ml)': num(Math.round((e.ml || 0) * 10) / 10), Bags: txt((e.combined ? `Combined Left + Right ${e.combinedMl} ml: ` : '') + put),
+      'Logged by': who(e.by), Notes: txt(['🍯 Colostrum', e.note].filter(Boolean).join(' · ')) } };
+  }
   if (e.type === 'pump') {
     const bags = e.bags || [];
     // Combined bags hold both sides' milk: each side's row counts its share, so the rows still add up.
@@ -136,11 +144,12 @@ function entryProps(e) {
   if (e.type === 'feed') {
     const breast = e.kind === 'left' || e.kind === 'right';
     const timedBottle = e.kind === 'bottle' && e.preparedMl != null; // bottles with a timer (Nov 2026 on)
-    const type = { left: 'Breast L', right: 'Breast R', bottle: 'Bottle', pump: 'Pump' }[e.kind];
-    const name = breast ? `${e.kind === 'left' ? 'Left' : 'Right'} breast · ${fmtDur(mins(e))}` : `${e.kind === 'bottle' ? 'Bottle' : 'Pumped'} · ${e.ml || 0} ml`;
+    const type = { left: 'Breast L', right: 'Breast R', bottle: 'Bottle', pump: 'Pump', colostrum: 'Colostrum' }[e.kind];
+    const name = breast ? `${e.kind === 'left' ? 'Left' : 'Right'} breast · ${fmtDur(mins(e))}` : `${{ bottle: 'Bottle', colostrum: 'Colostrum' }[e.kind] || 'Pumped'} · ${Math.round((e.ml || 0) * 10) / 10} ml`;
     return { ds: DS.feed, props: { Entry: title(name), Time: date(e.start), Type: sel(type),
-      'Duration (min)': num(breast || timedBottle ? mins(e) : null), 'Amount (ml)': num(breast ? null : e.ml), 'Logged by': who(e.by), Notes: txt(e.note),
+      'Duration (min)': num(breast || timedBottle ? mins(e) : null), 'Amount (ml)': num(breast ? null : e.kind === 'colostrum' ? Math.round((e.ml || 0) * 10) / 10 : e.ml), 'Logged by': who(e.by), Notes: txt(e.note),
       ...(e.kind === 'bottle' && { Source: sel(SOURCE[e.source]), 'Milk used': txt((e.uses || []).map(u => `${u.code} (${u.ml} ml)`).join(', ')) }),
+      ...(e.kind === 'colostrum' && { 'Milk used': txt((e.uses || []).map(u => `${u.code} (${Math.round(u.ml * 10) / 10} ml)`).join(', ') + (e.givenWith ? ` · by ${e.givenWith}` : '')) }),
       ...(timedBottle && { 'Target (ml)': num(e.targetMl), 'Prepared (ml)': num(e.preparedMl), 'Left over (ml)': num(e.leftoverMl ?? 0),
         'Time of day': sel(WINDOW[e.window]), End: date(e.end) }) } };
   }
@@ -213,9 +222,10 @@ function entryProps(e) {
 
 function milkToNotion(p) {
   const status = p.discarded ? 'Discarded' : (p.left ?? 0) <= 0 ? 'Used' : 'In stock';
+  const r1 = n => Math.round(n * 10) / 10;
   return { ds: DS.milk, props: { Code: title(p.code || '?'), Side: sel(SIDE[p.side]), Place: sel(PLACE[p.place]), Container: sel(CONTAINER[p.container]), Status: sel(status),
-    Pumped: date(p.pumpedAt), Expires: date(milkExpiry(p)), 'Amount (ml)': num(p.ml), 'Left (ml)': num(Math.max(0, p.left ?? 0)),
-    'Logged by': who(p.by), Notes: txt(p.note) } };
+    Pumped: date(p.pumpedAt), Expires: date(milkExpiry(p)), 'Amount (ml)': num(p.colostrum ? r1(p.ml) : p.ml), 'Left (ml)': num(Math.max(0, p.colostrum ? r1(p.left ?? 0) : p.left ?? 0)),
+    'Logged by': who(p.by), Notes: txt(p.colostrum ? ['🍯 Colostrum', p.otherName, p.note].filter(Boolean).join(' · ') : p.note) } };
 }
 
 function contactToNotion(c) {
@@ -268,7 +278,8 @@ const state = await fs('GET', '/meta/notion').then(fromDoc).catch(() => ({}));
 const hasTimer = e => e.type === 'sleep' || e.type === 'tummy' || (e.type === 'feed' && (e.kind === 'left' || e.kind === 'right' || e.kind === 'bottle'));
 // Pump sessions are only the timer; the Left/Right pump records made from them are what gets copied.
 // Questions written straight into the Doctor visits question list stay in the app (they're not a record of the baby).
-const entryReady = e => e.type !== 'pumpsession' && e.type !== 'question' && typeof e.start === 'number' && (!hasTimer(e) || e.end != null);
+// "Colostrum is gone" is a switch in the app, not a record of the baby: it stays in the app too.
+const entryReady = e => e.type !== 'pumpsession' && e.type !== 'question' && !(e.type === 'colostrum' && e.kind === 'done') && typeof e.start === 'number' && (!hasTimer(e) || e.end != null);
 await syncCollection('entries', entryToNotion, entryReady, state);
 await syncCollection('contacts', contactToNotion, c => !!c.name, state);
 await syncCollection('milk', milkToNotion, p => typeof p.pumpedAt === 'number' && !!p.code, state);

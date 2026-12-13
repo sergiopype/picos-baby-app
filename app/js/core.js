@@ -153,18 +153,21 @@ export function logEntry(fields, { toastText, undo = true, extra = [], alsoUndo 
   if (undo) actions.push({ label: 'Undo', fn: () => { db.saveEntry(id, { deleted: true }); if (e.mileId) db.saveEntry(e.mileId, { deleted: true }); returnMilk(e); alsoUndo?.(); } });
   actions.push(...extra(id));
   if (tail) toastText += tail() || '';
-  if (e.type !== 'pump' && e.type !== 'pumpsession') actions.push({ label: 'Note', fn: () => openEdit(id, true) });
+  if (e.type !== 'pump' && e.type !== 'pumpsession' && e.type !== 'colostrum') actions.push({ label: 'Note', fn: () => openEdit(id, true) });
   toast(toastText, actions);
   return id;
 }
 
 // Undo/delete: a bottle puts its milk back; a pump removes its bags.
+// Colostrum: its new containers go, and what it added to an open syringe comes off again.
 export function returnMilk(e) {
-  if (e.type === 'pump') for (const id of e.portions || []) db.saveMilk(id, { deleted: true });
+  if (e.type === 'pump' || e.type === 'colostrum') for (const id of e.portions || []) db.saveMilk(id, { deleted: true });
+  for (const t of e.topUps || []) db.topUpMilk(t.id, -t.ml);
   for (const u of e.uses || []) db.adjustMilk(u.id, u.ml);
 }
 export function retakeMilk(e) {
-  if (e.type === 'pump') for (const id of e.portions || []) db.saveMilk(id, { deleted: false });
+  if (e.type === 'pump' || e.type === 'colostrum') for (const id of e.portions || []) db.saveMilk(id, { deleted: false });
+  for (const t of e.topUps || []) db.topUpMilk(t.id, t.ml);
   for (const u of e.uses || []) db.adjustMilk(u.id, -u.ml);
 }
 

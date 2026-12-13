@@ -22,6 +22,7 @@
 import { S, esc, store, toast, render, navRow } from './core.js';
 import { FEATURES, isOn, active, collectItems } from './features.js';
 import { textSizePanel } from './textsize.js';
+import { coloActive } from './features/colostrum.js';
 
 export const MAX_BUTTONS = 4;
 const read = k => { try { const v = JSON.parse(store.get(k) || 'null'); return Array.isArray(v) ? v : null; } catch { return null; } };
@@ -90,7 +91,8 @@ function grouper(view, label) {
 
 // ---------- Big buttons (Today) ----------
 const BTN = { feed: ['🍼', 'Feed'], pumping: ['🫙', 'Pump'], solid: ['🥣', 'Solids'] };
-const btnInfo = id => BTN[id] || [FEATURES.find(f => f.id === id)?.emoji || '', FEATURES.find(f => f.id === id)?.name || id];
+// Pump's place shows Colostrum while colostrum is collected (colostrum.js).
+const btnInfo = id => (id === 'pumping' && coloActive() ? ['🍯', 'Colostrum'] : null) || BTN[id] || [FEATURES.find(f => f.id === id)?.emoji || '', FEATURES.find(f => f.id === id)?.name || id];
 const btnCls = id => ({ pumping: 'pump' }[id] || id);
 
 export function bigButtons(ctx) {

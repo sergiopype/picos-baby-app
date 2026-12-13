@@ -16,6 +16,7 @@
   --diaper: #0e8a72;
   --sleep: #4b83dd;
   --pump: #c33d74;
+  --colo: #c27f0e;
   --warn: #b26b00;
   --danger: #d0342c;
   --ok: #22a55b;
@@ -72,6 +73,7 @@
   --diaper: #5f9a8c;
   --sleep: #627ca8;
   --pump: #a47085;
+  --colo: #a8875a;
   --warn: #b58a4a;
   --danger: #aa6d6a;
   --ok: #6a9a78;
@@ -1283,3 +1285,44 @@ body:has(#sheet:not([hidden])) #app .pastfab { display: none; }
 .dt-table td.hi { color: var(--danger, #c0392b); font-weight: 800; }
 .dt-hint { display: flex; gap: 8px; background: color-mix(in srgb, var(--diaper) 10%, var(--card)); border-radius: var(--r-l, 14px); padding: 10px; margin-top: 10px; font-size: var(--fs-small); line-height: 1.35; }
 .sup-hint { display: block; color: var(--muted); font-size: var(--fs-label); font-weight: 600; }
+
+/* 🍯 Colostrum (colostrum.js): button in Pump's place, the card, Milk stock › Colostrum, the Feed card part */
+.act.colo { --c: var(--colo); }
+.colo-card .pside.on { border-color: color-mix(in srgb, var(--colo) 55%, transparent); }
+.colo-card .storebtn.on, .colo-card .btn.storebtn-all.on { background: color-mix(in srgb, var(--colo) 22%, var(--card-2)); }
+.colo-card .btn.primary { background: var(--colo); color: var(--on-accent); }
+.colo-card .num-in input { width: 70px; }
+.colo-topup .topup-line { display: flex; gap: 8px; font-size: var(--fs-body); line-height: 1.35; }
+.colo-topup .topup-line b { color: var(--colo); }
+.colo-topup .topup-line small { display: block; color: var(--muted); font-size: var(--fs-small); }
+.colo-card .linkbtn { display: block; margin: 8px auto 0; color: var(--muted); text-decoration: underline; font-weight: 700; font-size: var(--fs-body); background: none; }
+.colo-hint { display: flex; gap: 10px; align-items: flex-start; background: color-mix(in srgb, var(--colo) 12%, var(--card)); border-radius: var(--r-l); padding: 10px 12px; margin-bottom: 10px; }
+.colo-hint .e { font-size: var(--fs-big); }
+.colo-hint b { display: block; font-size: var(--fs-text); }
+.colo-hint small { color: var(--muted); font-size: var(--fs-small); }
+.btn.cologone { margin-top: 16px; }
+.label-card.topped { opacity: .85; }
+.stock-tabs { display: grid; grid-template-columns: 1fr 1fr; background: var(--card-2); border-radius: var(--r-pill); padding: 4px; margin: 6px 0 4px; }
+.stock-tabs button { padding: 10px; border-radius: var(--r-pill); font: 800 var(--fs-body) var(--font-body); color: var(--muted); background: none; }
+.stock-tabs button.on { background: var(--card); color: var(--text); box-shadow: var(--shadow-card); }
+.colo-sum { background: var(--card); border-radius: var(--r-card); box-shadow: var(--shadow-card); padding: 14px 12px; margin-top: 12px; }
+.cs-grid { display: grid; grid-template-columns: repeat(3, 1fr); text-align: center; gap: 4px; }
+.cs-grid b { display: block; font: 800 var(--fs-big) var(--font-num); }
+.cs-grid small { color: var(--muted); font-size: var(--fs-small); }
+.cs-kinds { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; margin-top: 10px; }
+.cs-kinds span { background: var(--card-2); border-radius: var(--r-pill); padding: 4px 10px; font-size: var(--fs-sm); font-weight: 700; }
+.day .keep { float: right; text-transform: none; letter-spacing: 0; font-weight: 600; }
+.colorow .code { min-width: 92px; }
+.bottle-btn.colo-btn.on { border-color: var(--colo); background: color-mix(in srgb, var(--colo) 20%, var(--card)); }
+.colo-picks .cpick { text-align: left; }
+.colo-picks .cpick .cb { width: 24px; height: 24px; border-radius: 7px; border: 2px solid var(--line); display: grid; place-items: center; font-size: 14px; color: #fff; flex: none; }
+.colo-picks .cpick.on .cb { background: var(--colo); border-color: var(--colo); }
+.colo-picks .cpick .code { font: 800 var(--fs-body)/1.1 ui-monospace, "Roboto Mono", monospace; min-width: 84px; }
+.colo-picks .cpick.expired small b { color: var(--danger); }
+.save.colofeedsave { width: 100%; margin-top: 12px; height: 56px; border-radius: var(--r-xl); background: var(--colo); color: var(--on-accent); font-weight: 800; font-size: var(--fs-lead); }
+.colo-notice .cn-big { font-size: 44px; text-align: center; }
+.colo-notice p:first-of-type { text-align: center; }
+.cn-swap { display: flex; align-items: center; justify-content: center; gap: 10px; margin: 0 0 12px; font-weight: 800; }
+.cn-swap .cn-c, .cn-swap .cn-p { color: #fff; border-radius: var(--r-l); padding: 8px 12px; font-size: var(--fs-body); }
+.cn-swap .cn-c { background: var(--colo); }
+.cn-swap .cn-p { background: var(--pump); }

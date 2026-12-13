@@ -1,9 +1,10 @@
 // Help text: tools and reports. Shape and rules: see ../help.js. Element names = the app map Legend.
-const checked = 'version 69 · Dec 13';
+const checked = 'version 72 · Dec 13';
 export default {
   stock: { title: 'How Milk stock works', checked,
-    what: 'Every bag of pumped milk at room temperature, in the fridge and in the freezer, oldest first, with its use-by time.',
+    what: 'Every bag of pumped milk at room temperature, in the fridge and in the freezer, oldest first, with its use-by time. With Colostrum on, colostrum has its own tab.',
     parts: [
+      ['🍯 Colostrum and 🍼 Milk tabs', 'Shown when Colostrum is on (or colostrum is still stored). Colostrum: a Summary box (containers by kind, ml so far, oldest) and its Room temp, Fridge and Freezer rows; a container opens with 🧊 Move to freezer and 💧 Defrost · ready at once.'],
       ['Top bar', 'How many ml in how many bags.'],
       ['Bag rows', 'Each bag: its code, ml, where it is, when it was pumped and "use within". Expired bags turn red. Tap one to open it.'],
       ['Bag Card', 'Where it is and its limit, 🌡️ Hot room or outside (over 25 °C), Milk left, + Add note, and the move button (❄️ Move to fridge, 💧 Defrost · move to fridge, Use now).'],

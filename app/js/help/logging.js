@@ -1,5 +1,5 @@
 // Help text: the cards and features you log with. Shape and rules: see ../help.js. Element names = the app map Legend.
-const checked = 'version 69 · Dec 13';
+const checked = 'version 72 · Dec 13';
 export default {
   feed: { title: 'How the Feed card works', checked,
     what: 'Log a breast or bottle feed with a timer. The card remembers which side is next.',
@@ -8,6 +8,7 @@ export default {
       ['Left and Right', 'Each starts a timer for that side. "next side" marks the one to start with. While feeding: tap the running side to pause, the other side to switch.'],
       ['Bottle', 'Opens the bottle panel: Breast milk (pick bags from Milk stock, oldest first) or Formula, the amount with the Stepper, then ▶ Start bottle feeding.'],
       ['Bags in the bottle panel', 'Grouped so the right milk is used first: the bags to use first, Other times of day, Defrosting · not ready yet (tap to use now), and Expired · check before using (never picked for you).'],
+      ['🍯 Colostrum', 'Shows while there\'s colostrum in Milk stock: Pick what to give (oldest first), Given with (syringe, spoon, cup, finger), Baby took (All or Some), then Save feed. The containers leave the stock.'],
       ['+ Add a note', 'A note on this feed, with the 🩺 Ask the doctor and ⭐ Milestone Tick boxes.'],
       ['✕ and ⏹ Stop feeding', '✕ closes the Card and keeps the feed running. ⏹ Stop feeding ends it and saves it.'],
       ['+ Past record', 'The round button at the bottom right: log a feed that already happened, without a timer (see How Past record works).'],
@@ -71,6 +72,27 @@ export default {
       ['Pump and store in the fridge', ['Tap Pump, pump, then tap Pump again.', 'Set the ml for each side.', 'Tap Add storage details, pick Fridge, then Save. Write the codes on the bags.']],
     ],
     know: ['Bags show in Milk stock, oldest first, with their use-by time.', 'The timer runs on both phones.'],
+  },
+  colostrum: { title: 'How Colostrum works', checked,
+    what: 'Colostrum collected by hand, before birth (usually from 36 to 37 weeks) and in the first days after: how much from each breast, and where it is stored.',
+    parts: [
+      ['Colostrum button', 'Sits in Pump\'s place on Today until colostrum is gone. It shows how much was collected today. No timer: one tap opens the Card.'],
+      ['Time chips', 'When it was collected: 5, 10 or 15 min ago, or Pick a time. No Chip = now.'],
+      ['Left and Right', 'The ml from each breast with − and ＋ (0.1 ml steps). 0 ml = none from that side.'],
+      ['Storage', 'Add storage details (each side on its own) or Combine all (Left + Right together), like Pump.'],
+      ['Into today\'s syringe', 'One container a day, as hospitals ask: the colostrum goes into the one already filling today. Start a new syringe instead picks a new one: Room temp, Fridge or Freezer, and Syringe, Collector or Other (What did you use? is remembered on this phone).'],
+      ['+ Add a note', 'A note with the 🩺 Ask the doctor and ⭐ Milestone Tick boxes.'],
+      ['Save and Cancel', 'Save stores it in Milk stock › Colostrum. Write on the containers: the codes to write (CL = Left, CR = Right, CLR = combined; last letter A room, B fridge, C freezer) with the first-drop time.'],
+      ['Milk coming in?', 'From day 5 after birth the Card asks: colostrum usually turns into milk between day 2 and 5.'],
+      ['✅ Colostrum is gone', 'When there\'s only breast milk: one tap and a Yes. The Colostrum button becomes Pump on both phones and each phone shows a notice once. The colostrum left stays in Milk stock.'],
+      ['Colostrum settings', 'Keep in the fridge for (24 h, 48 h, 3 days or 5 days, as your hospital says), Usually collected in, Good to know, and Bring the Colostrum button back.'],
+    ],
+    how: [
+      ['Log this morning\'s colostrum', ['Tap Colostrum.', 'Set Left and Right.', 'Tap Add storage details: it goes into today\'s syringe, or start a new one.', 'Save, then write the code on a new container.']],
+      ['Give colostrum to the baby', ['Open the Feed card and tap 🍯 Colostrum.', 'Tick the containers (oldest first), pick Given with, then Save feed.']],
+      ['Switch to Pump', ['Open the Colostrum Card.', 'Tap ✅ Colostrum is gone, then Yes, switch to Pump.']],
+    ],
+    know: ['Check with your midwife or doctor before you start. Hand expressing only, 5 to 10 minutes, 2 to 5 times a day; stop and rest if you get cramps.', 'Storage: room 4 hours, fridge 48 hours unless changed, freezer 6 months, 24 hours once thawed.', 'Turn it on in Settings → Features → Colostrum.'],
   },
   past: { title: 'How Past record works', checked,
     what: 'Log something after it happened, without timers. Saved records get a ✍️ Manual input tag.',

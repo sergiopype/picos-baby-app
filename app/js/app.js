@@ -76,7 +76,7 @@ function start() {
     db.watchEntries(since, ({ list, pending }) => { S.entries = list; S.pending = pending; render(); runShortcut(); feedReopen(); if (S.sheet?.kind === 'feed' && ((L.runningBottle(all())?.id ?? null) !== (S.sheet.runningId ?? null) || feedSig(all()) !== S.sheet.sig)) { S.sheet.sig = feedSig(all()); keepFeedInputs(); if (!L.runningBottle(all())) { S.sheet.runningId = null; S.sheet.stopping = false; } drawSheet(); } }),
     db.watchContacts(({ list, pending }) => { S.contacts = list; S.contactsPending = pending; if (S.view === 'contacts') render(); }),
     db.watchBaby(b => { S.baby = b; render(); }),
-    db.watchMilk(({ list, pending }) => { S.milk = list; S.milkPending = pending; if (S.sheet?.kind === 'feed' && S.sheet.bottleOpen && !S.sheet.runningId && document.activeElement?.id !== 'note') { keepFeedInputs(); drawSheet(); } render(); }),
+    db.watchMilk(({ list, pending }) => { S.milk = list; S.milkPending = pending; if (S.sheet?.kind === 'feed' && (S.sheet.bottleOpen || S.sheet.coloOpen) && !S.sheet.runningId && document.activeElement?.id !== 'note') { keepFeedInputs(); drawSheet(); } render(); }),
     db.watchMilkCounter(),
     db.watchFeatures(f => { gotFeatures(f); if (!S.sheet) render(); }),
     ...FEATURES.filter(f => f.watch).flatMap(f => [f.watch()].flat()), // features that keep their own data (V2 on)
@@ -437,7 +437,7 @@ const SET_PAGES = [
   ['help', '❓', 'Help & resources', () => 'How each page works, sources, feedback'],
   ['test', '🧪', 'Test baby', () => testLine()],
 ];
-const NEW_GROUPS = [['Essentials', ['breast', 'bottle', 'pumping', 'sleep', 'diaper']], ['Activities', ['tummy', 'play', 'solid']],
+const NEW_GROUPS = [['Essentials', ['breast', 'bottle', 'pumping', 'colostrum', 'sleep', 'diaper']], ['Activities', ['tummy', 'play', 'solid']],
   ['Baby care', ['bath', 'massage', 'nails', 'face', 'earnose', 'cord']],
   ['Health', ['contacts', 'supplement', 'growth', 'visits', 'vaccines', 'illness', 'cabinet', 'allergies']],
   ['Logs', ['milestones']], ['Tools', ['milkstock', 'supplies']], ['Reports', ['stats', 'rhythm', 'nights', 'pedreport']]];

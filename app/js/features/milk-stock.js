@@ -11,6 +11,8 @@ import {
   confirmBox, PLACE, PLACE_EMOJI, PLACE_KEEP, CONTAINER, defrostClass,
 } from '../core.js';
 import { keepFeedInputs } from './bottle.js';
+import { isOn } from '../features.js';
+import { coloActive, coloInStock, coloStockHtml, cml, contName, fridgeHours } from './colostrum.js';
 
 function milkRow(p, attrs, on, extra = '') {
   const f = L.milkFlag(p), dc = defrostClass(p);
@@ -34,14 +36,29 @@ export function askUseNow(id) {
   });
 }
 
+// Two tabs at the top when Colostrum is on (or colostrum is still in stock): 🍯 Colostrum | 🍼 Milk.
+// It opens on Colostrum while colostrum is being collected, on Milk after.
 function renderStock(app) {
-  const stock = L.stockList(S.milk), st = L.stockTotals(S.milk);
+  const tabs = isOn('colostrum') || coloInStock().length > 0;
+  const tab = !tabs ? 'milk' : S.stockTab || (coloActive() ? 'colostrum' : 'milk');
+  const tabBar = tabs ? `<div class="stock-tabs" role="tablist"><button class="${tab === 'colostrum' ? 'on' : ''}" data-stocktab="colostrum" role="tab">🍯 Colostrum</button><button class="${tab === 'milk' ? 'on' : ''}" data-stocktab="milk" role="tab">🍼 Milk</button></div>` : '';
+  if (tab === 'colostrum') {
+    const cs = coloInStock();
+    app.innerHTML = `<div class="screen" style="padding-bottom:40px">
+    <div class="topbar"><button class="iconbtn" data-nav="home" aria-label="Back">←</button><div class="grow"><h1>Milk stock</h1>
+      <div class="sub">${cml(cs.reduce((a, p) => a + p.left, 0))} colostrum in ${cs.length} container${cs.length === 1 ? '' : 's'}</div></div></div>
+    ${tabBar}${coloStockHtml()}</div>`;
+    return;
+  }
+  const milk = S.milk.filter(p => !p.colostrum);
+  const stock = L.stockList(milk), st = L.stockTotals(milk);
   const room = stock.filter(p => p.place === 'room'), fridge = stock.filter(p => L.inFridge(p) && p.place !== 'room'), frozen = stock.filter(p => !L.inFridge(p));
   const section = (name, list, empty) => `<div class="day">${PLACE_EMOJI[{ 'Room temp': 'room', Fridge: 'fridge', Freezer: 'freezer' }[name]]} ${name} · ${vol(list.reduce((a, p) => a + p.left, 0))}</div>
     ${list.length ? list.map(p => milkRow(p, `data-milk="${p.id}"`, false, `${S.milkPending.has(p.id) ? '<span class="waiting-mark" title="Not synced yet">🔄</span>' : ''}<span class="chev">›</span>`)).join('') : `<div class="empty" style="padding:12px">${empty}</div>`}`;
   app.innerHTML = `<div class="screen" style="padding-bottom:40px">
     <div class="topbar"><button class="iconbtn" data-nav="home" aria-label="Back">←</button><div class="grow"><h1>Milk stock</h1>
       <div class="sub">${vol(st.fridge + st.freezer)} in ${stock.length} bag${stock.length === 1 ? '' : 's'}${st.expired ? ` · <span class="flag bad">${st.expired} expired</span>` : ''}${st.soon ? ` · <span class="flag soon">${st.soon} use soon</span>` : ''}</div></div></div>
+    ${tabBar}
     ${room.length ? section('Room temp', room, '') : ''}
     ${section('Fridge', fridge, 'Nothing in the fridge.')}
     ${section('Freezer', frozen, 'Nothing in the freezer.')}
@@ -51,6 +68,7 @@ function renderStock(app) {
 // The bag card: code, place, pumped, side and container, expiry, milk left, note, Defrost, Discard / Save.
 function milkBody() {
   const sh = S.sheet, p = sh.draft, f = L.milkFlag(p), dc = defrostClass(p);
+  if (p.colostrum) return coloBody(sh, p, f);
   const defrostLine = p.place === 'thawed'
     ? `<p class="mk-line defrost-state ${dc}">${dc === 'defrosting'
         ? `⏳ Defrosting since ${clock(p.thawedAt)} · ready in <b>${dur(L.readyAt(p) - Date.now())}</b>`
@@ -76,10 +94,36 @@ function milkBody() {
     <button class="linkbtn mk-delete" data-act="delmilk">${S.sheet.confirmDelete ? 'Tap again to delete this bag for good' : 'Delete · logged by mistake'}</button>
     <p class="fine center mk-why">Discard = the milk was thrown away (it stays in the history). Delete = this bag was never real.</p>`;
 }
+// A colostrum container: same card, one decimal, "first drop", its fridge time, and Move to freezer.
+function coloBody(sh, p, f) {
+  const keep = { room: `use within ${L.MILK_RULES.roomHours} hours`, fridge: `use within ${p.fridgeHours || fridgeHours()} h of the first drop`,
+    freezer: `use within ${L.MILK_RULES.freezerMonths} months`, thawed: `use within ${L.MILK_RULES.thawedHours} h` }[p.place];
+  const note = sh.showNote
+    ? `<label class="field"><span>Note (optional)</span><textarea id="mk-note">${esc(sh.note)}</textarea></label>`
+    : `<button class="notebtn" data-act="mknote">+ Add note</button>`;
+  return `<div class="sheet-title"><h2 class="code-title">${esc(p.code)}</h2><button class="iconbtn" data-act="close" aria-label="Close">✕</button></div>
+    <p class="mk-line mk-place"><span class="emoji">${PLACE_EMOJI[p.place]}</span> <b>${PLACE[p.place]}</b> <span class="muted">(${keep})</span></p>
+    <p class="mk-line mk-pumped">🍯 Colostrum · first drop ${shortDate(p.pumpedAt)}, ${clock(p.pumpedAt)}</p>
+    <p class="mk-line mk-side">🤱 ${side(p.side)} · ${esc(contName(p))}</p>
+    ${p.place === 'thawed' ? `<p class="mk-line defrost-state defrosted">✅ Defrosted ${shortDate(p.thawedAt)}, ${clock(p.thawedAt)} · ready to give</p>` : ''}
+    ${p.place === 'room' ? `<label class="check hotroom"><input type="checkbox" data-hot="${p.id}" ${p.hot ? 'checked' : ''}><span>🌡️ Hot room or outside (over 25 °C)<small>Keeps ${L.MILK_RULES.hotHours} hour instead of ${L.MILK_RULES.roomHours}</small></span></label>` : ''}
+    <div class="expiry ${f}"><span>${f === 'expired' ? 'Expired:' : 'Use by:'}</span><b>${longDate(L.milkExpiry(p))}</b></div>
+    ${f === 'expired' ? '<p class="exp-warn">⚠️ Expired · check before using. You can still pick it in the Feed card.</p>' : ''}
+    <label class="field"><span>Colostrum left (ml, of ${L.r1(p.ml)})</span><input type="number" inputmode="decimal" step="0.1" id="mk-left" value="${sh.leftVal ?? L.r1(p.left)}"></label>
+    ${note}
+    ${p.place === 'fridge' || p.place === 'room' ? `<button class="btn wide defrost-btn" data-tofreezer="${p.id}">🧊 Move to freezer · keeps ${L.MILK_RULES.freezerMonths} months</button>` : ''}
+    ${p.place === 'room' ? `<button class="btn wide defrost-btn" data-tofridge="${p.id}">❄️ Move to fridge · ${p.fridgeHours || fridgeHours()} h from the first drop</button>` : ''}
+    ${p.place === 'freezer' ? '<button class="btn wide defrost-btn" data-act="defrost">💧 Defrost · ready at once</button>' : ''}
+    <div class="btn-row"><button class="btn danger" data-act="discard">${sh.confirmDiscard ? 'Tap again to discard' : 'Discard'}</button>
+      <button class="btn primary" data-act="savemilk">Save</button></div>
+    <button class="linkbtn mk-delete" data-act="delmilk">${sh.confirmDelete ? 'Tap again to delete this container for good' : 'Delete · logged by mistake'}</button>
+    <p class="fine center mk-why">Discard = it was thrown away (it stays in the history). Delete = this container was never real.</p>`;
+}
 function saveMilkEdit() {
   const p = S.sheet.draft, fields = {};
-  // Typed in this phone's units; an untouched box keeps the ml exactly.
-  const box = $('#mk-left').value, left = box === String(volNum(p.left)) ? p.left : Math.max(0, volIn(box) || 0);
+  // Typed in this phone's units; an untouched box keeps the ml exactly. Colostrum: ml with one decimal.
+  const box = $('#mk-left').value, left = p.colostrum ? (box === String(L.r1(p.left)) ? p.left : L.r1(Math.max(0, parseFloat(box.replace(',', '.')) || 0)))
+    : box === String(volNum(p.left)) ? p.left : Math.max(0, volIn(box) || 0);
   if (left !== p.left) fields.left = left;
   const note = ($('#mk-note')?.value ?? p.note ?? '').trim(); if (note !== (p.note || '')) fields.note = note;
   if (Object.keys(fields).length) db.saveMilk(p.id, fields);
@@ -90,6 +134,7 @@ function defrostMilk() {
   const p = S.sheet.draft, now = Date.now();
   db.saveMilk(p.id, { place: 'thawed', thawedAt: now, readyAt: null, usedEarly: false });
   closeSheet();
+  if (p.colostrum) return toast(`${p.code} defrosted · use within ${L.MILK_RULES.thawedHours} h`, [{ label: 'Undo', fn: () => db.saveMilk(p.id, { place: 'freezer', thawedAt: null }) }]);
   toast(`${p.code} defrosting · ready in ${L.MILK_RULES.defrostHours} h, use within ${L.MILK_RULES.thawedHours} h`, [{ label: 'Undo', fn: () => db.saveMilk(p.id, { place: 'freezer', thawedAt: null }) }]);
 }
 // Delete: the bag never existed (logged twice by mistake). It leaves the stock and the history, with Undo.
@@ -135,6 +180,13 @@ export default {
   },
   tap(ds) {
     if (ds.usenow) { askUseNow(ds.usenow); return true; }
+    if (ds.stocktab) { S.stockTab = ds.stocktab; render(); return true; }
+    // Colostrum: fridge or room → freezer (6 months from the first drop).
+    if (ds.tofreezer && S.sheet?.kind === 'milk') {
+      const p = S.sheet.draft; db.saveMilk(p.id, { place: 'freezer', hot: false }); closeSheet();
+      toast(`${p.code} moved to the freezer`, [{ label: 'Undo', fn: () => db.saveMilk(p.id, { place: p.place, hot: !!p.hot }) }]);
+      return true;
+    }
     // Room → fridge keeps counting from pumping (4 days), so only the place changes.
     if (ds.tofridge && S.sheet?.kind === 'milk') {
       const p = S.sheet.draft; db.saveMilk(p.id, { place: 'fridge', hot: false }); closeSheet();
