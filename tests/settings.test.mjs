@@ -1,6 +1,7 @@
 // Settings restructure (PR #51): Settings is an overview of rows that each open their own page. Since Dec 10: only More
 // keeps the ⚙️ gear; a feature's page (or a tab that is one) has ⋮, which opens "<Feature> settings" with a ⚙️ Settings
-// button at the bottom; Today, Health, Last 24 h, Activity and Reports have a clean top corner.
+// button at the bottom; Today, Health, Last 24 h, Activity and Reports have no gear or ⋮ (since Dec 13 Activity,
+// Last 24 h and Reports carry only the small ? for their help: tests/help.test.mjs).
 import { chromium } from 'playwright';
 const URL0 = 'http://localhost:5173/?emu=1';
 const sleep = ms => new Promise(r => setTimeout(r, ms));
@@ -19,7 +20,7 @@ check(await visible('h1:has-text("Milestones settings")') && await visible('.all
 await A.goBack(); await sleep(300);
 check(await visible('.tab.on[data-tab="milestones"]'), 'Back returns to the Milestones tab');
 await A.click('[data-tab="more"]'); await sleep(200); check(await visible('.topbar .gearbtn[data-nav="settings"]'), 'More keeps the ⚙️ gear');
-await A.click('[data-nav="reports"]'); await sleep(200); check(!(await visible('.topbar .gearbtn')), 'Reports: clean top corner');
+await A.click('[data-nav="reports"]'); await sleep(200); check(!(await visible('.topbar .gearbtn:not(.help-q)')), 'Reports: no gear or ⋮ (only the help ?)');
 await A.click('[data-nav="pedreport"]'); await sleep(200); check(await visible('.topbar .gearbtn.dots[data-featset="pedreport"]'), 'A report page belongs to its feature: ⋮');
 await A.goBack(); await sleep(200); await A.goBack(); await sleep(200);
 if (!(await visible('.tab.on[data-tab="more"]'))) await A.click('[data-tab="more"]');

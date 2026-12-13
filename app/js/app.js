@@ -20,6 +20,7 @@ import { installPickers, openPicker } from './picker.js';
 import { testPage, testLine, testActions } from './testbaby.js';
 import { bigButtons, todayBlocks, healthBlocks, moreBlocks, renderArrange, layoutTap, buttonLeftOut, tabOfPage } from './layout.js';
 import { applyTextSize, textSizePanel, textSizeTap, textSizeName } from './textsize.js';
+import { helpList } from './help.js'; // ❓ How this page works: entry points add themselves after each draw
 
 // ---------- Day and night look ----------
 // 'auto' (default): light by day, the dim warm night look from 10 PM to 6 AM (the Nights window).
@@ -429,7 +430,7 @@ const SET_PAGES = [
   ['notifications', '🔔', 'Notifications', () => 'Coming with Reminders'],
   ['account', '💳', 'Account & Subscription', () => `${S.me} · Free plan`],
   ['data', '🔒', 'Data & privacy', () => 'Backup, Notion copy, sync'],
-  ['help', '❓', 'Help & resources', () => 'How-tos, sources, feedback'],
+  ['help', '❓', 'Help & resources', () => 'How each page works, sources, feedback'],
   ['test', '🧪', 'Test baby', () => testLine()],
 ];
 const NEW_GROUPS = [['Essentials', ['breast', 'bottle', 'pumping', 'sleep', 'diaper']], ['Activities', ['tummy', 'play', 'solid']],
@@ -488,7 +489,7 @@ function renderSetPage(app, id) {
         <p>Family ID (for the Notion copy): <span class="mono" style="display:block;margin-top:6px">${esc(S.fid)}</span></p></div>
       <div class="panel"><h3>Sync</h3><p>${syncBadge()}</p><p>Entries are saved on this phone first and sent as soon as there's signal.</p></div>
       <div class="list">${later('Delete my data', 'Coming later')}</div>`,
-    help: () => `<div class="list">${later('How-tos', 'Short guides for each feature')}${later('Sources', 'AAP, WHO, CDC behind the app\'s advice')}${later('Send feedback', 'Tell us what to improve')}</div>
+    help: () => `${helpList()}<div class="section-label">Coming later</div><div class="list">${later('Sources', 'AAP, WHO, CDC behind the app\'s advice')}${later('Send feedback', 'Tell us what to improve')}</div>
       <p class="fine center version">Picos Baby App ${APP_VERSION}</p>`,
     test: () => testPage(),
   }[id];
