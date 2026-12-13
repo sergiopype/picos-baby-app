@@ -4,7 +4,7 @@
 
 import { vol } from '../units.js';
 import * as L from '../logic.js';
-import { S, esc, dur, clock, side, ago, agoLong, clockTimer, feedClock, timeChips, noteBlock, all, whoTag } from '../core.js';
+import { S, esc, dur, clock, side, ago, agoLong, clockTimer, feedClock, timeChips, noteBlock, all, whoTag, pastFab } from '../core.js';
 import { isOn } from '../features.js';
 import { bottleClock, bottlePanel, startBottleButton, runningBottleBody } from './bottle.js';
 
@@ -63,7 +63,7 @@ export function feedBody() {
   const head = `<div class="sheet-title"><h2>Feed</h2><button class="iconbtn" data-act="close" aria-label="Close">✕</button></div>`;
   const status = of ? `<p class="feed-status">Feeding since ${feedClock(of.start, now)} · <span data-timer="${of.start}">${clockTimer(now - of.start)}</span></p>` : '';
   const sidesDone = of && (of.left || of.right) ? `<p class="feed-status">🤱 ${[of.left && `Left ${dur(of.left)}`, of.right && `Right ${dur(of.right)}`].filter(Boolean).join(' + ')}</p>` : '';
-  if (running) return head + status + sidesDone + runningBottleBody(running);
+  if (running) return head + status + sidesDone + runningBottleBody(running) + pastFab('pastfeed');
   const breastOn = isOn('breast'), bottleOn = isOn('bottle') || !breastOn;
   if (!breastOn) sh.bottleOpen = true;
   const next = L.nextSide(list);
@@ -87,7 +87,8 @@ export function feedBody() {
     ${bottleOn && sh.bottleOpen ? bottlePanel() : ''}
     ${noteBlock()}
     ${bottleOn && sh.bottleOpen ? startBottleButton() : ''}
-    ${of ? `<button class="save stop-feeding" data-act="stopfeeding">⏹ Stop feeding</button><p class="fine center">✕ keeps the feed running. Stop it here when you're done.</p>` : ''}`;
+    ${of ? `<button class="save stop-feeding" data-act="stopfeeding">⏹ Stop feeding</button><p class="fine center">✕ keeps the feed running. Stop it here when you're done.</p>` : ''}
+    ${pastFab('pastfeed')}`;
 }
 
 // Changes when the open feed changes (a side starts, pauses or switches), so the Feed card redraws.

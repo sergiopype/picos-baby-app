@@ -137,6 +137,7 @@ export function logEntry(fields, { toastText, undo = true, extra = [], alsoUndo 
   if (e.type === 'vaccine') { e.end = e.start; Object.assign(e, { vacId: fields.vacId ?? null, name: fields.name ?? '', place: fields.place ?? null }); }
   if (e.type === 'growth') { e.end = e.start; Object.assign(e, { weightG: fields.weightG ?? null, lengthCm: fields.lengthCm ?? null, headCm: fields.headCm ?? null, place: fields.place ?? null }); }
   if (fields.askDoc) e.askDoc = true; // 🩺 Ask the doctor (a note is optional)
+  if (fields.manual || S.sheet?.past || S.pastTick) e.manual = true; // ✍️ Manual input: logged afterwards, from a past-record card
   if (fields.more) Object.assign(e, fields.more); // a feature's own fields (Doctor visits, Illness, Milestones…)
   db.saveEntry(id, e);
   if (fields.mile?.on && hooks.linkMile(e, fields.mile)) toastText += ' · ⭐ milestone added'; // ⭐ Milestone tick
@@ -206,6 +207,7 @@ export function alertBox(text, sub) {
 // ---------- Sheets (the cards that open over the screen) ----------
 export function openSheet(kind, data = {}) {
   const fresh = !S.sheet;
+  if (S.pastNext) { data = { ...data, past: true }; S.pastNext = false; } // opened from "Add a past record"
   if (fresh) history.pushState({ sheet: true }, '');
   S.sheet = { kind, start: null, color: null, note: '', showNote: false, askDoc: false, ...data };
   drawSheet();
@@ -215,6 +217,7 @@ export function openSheet(kind, data = {}) {
 export function closeSheet(fromBack = false) {
   if (!S.sheet) return;
   hooks.onSheetClose(S.sheet); // lets the feature save anything still typed
+  if (S.sheet.past) { S.pastTick = true; queueMicrotask(() => { S.pastTick = false; }); } // a card that saves as it closes still marks its record
   S.sheet = null;
   $('#sheet').hidden = true; document.documentElement.classList.remove('sheet-open');
   if (!fromBack) { S.ignorePop = true; history.back(); }
@@ -223,8 +226,10 @@ export function closeSheet(fromBack = false) {
 
 // When it happened: 5 · 10 · 15 min ago · Pick a time (the app's picker; a time later than now = yesterday).
 // No chip picked = the moment you tap Start or Save. Tapping a picked chip again un-picks it. Always one line.
+// On a past-record card the chips go further back: 15 · 30 min · 1 h ago · Pick a time.
+export const PAST_CHIPS = [[15, '15 min'], [30, '30 min'], [60, '1 h ago']];
 export function timeChips() {
-  const opts = [[5, '5 min'], [10, '10 min'], [15, '15 min']];
+  const opts = S.sheet.past ? PAST_CHIPS : [[5, '5 min'], [10, '10 min'], [15, '15 min']];
   const sel = S.sheet.startOffset ?? null, custom = sel === 'custom' && S.sheet.customTime;
   const t = new Date(custom ? S.sheet.customTime : Date.now()).toTimeString().slice(0, 5);
   return `<div class="timeline-chips fit">${opts.map(([v, l]) => `<button class="chip ${sel === v ? 'on' : ''}" data-offset="${v}">${l}</button>`).join('')}<button class="chip ${custom ? 'on' : ''}" data-offset="${custom ? 'unpick' : 'pick'}">${custom ? `${clock(S.sheet.customTime)}${S.sheet.customTime < startOfToday() ? ' yesterday' : ''}` : 'Pick a time'}</button><input type="time" id="tc-pick" hidden value="${t}"></div>`;
@@ -240,6 +245,14 @@ export function sheetStart() {
   if (o === 'custom') return S.sheet.customTime || Date.now();
   return o ? Date.now() - o * L.MIN : Date.now();
 }
+// ---------- Past records ("+ Past record") ----------
+// The round "+" with its "Past record" label, bottom right. On the Feed, Sleep and Pump cards it opens the
+// form for a record logged afterwards (no timers); on Last 24 hours it opens "Add a past record".
+export const pastFab = act => `<button class="pastfab" data-act="${act}" aria-label="Add a past record"><span class="lab">Past record</span><span class="rd">+</span></button>`;
+// The line on top of a past-record card.
+export const pastBanner = (more = '') => `<div class="pastbanner"><span class="e">✍️</span><span>Fill in what you remember. It's saved as <span class="mi">✍️ Manual input</span>${more}</span></div>`;
+export const manualTag = e => (e?.manual ? ' <span class="mi">✍️ Manual input</span>' : '');
+
 export function noteBlock({ mile = true } = {}) {
   return S.sheet.showNote
     ? `<label class="field"><span>Note (optional)</span><textarea id="note" placeholder="e.g. spit up a bit">${esc(S.sheet.note)}</textarea></label>${askDocBox(S.sheet.askDoc, { mile })}`

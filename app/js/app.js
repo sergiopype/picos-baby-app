@@ -5,7 +5,7 @@
 import * as db from './db.js';
 import * as L from './logic.js';
 import {
-  S, store, $, esc, hooks, render, drawSheet, openSheet, closeSheet, toast, hideToast, toastAutoHide, stopToastTimer,
+  S, store, pastFab, pastBanner, manualTag, $, esc, hooks, render, drawSheet, openSheet, closeSheet, toast, hideToast, toastAutoHide, stopToastTimer,
   toastActions, all, syncBadge, dur, clockTimer, ago, clock, toInput, fromInput, dayLabel, shortDate, whoTag, returnMilk, retakeMilk,
   readNote, askDocBox, readMile, mileState, mileTitle, pickedTime, PEOPLE, WINDOW_DAYS, APP_VERSION, navRow,
 } from './core.js';
@@ -241,7 +241,10 @@ document.addEventListener('visibilitychange', () => { if (!document.hidden) rend
 hooks.drawSheet = function drawSheetNow() {
   const sh = S.sheet, el = $('#sheet');
   el.innerHTML = sh.kind === 'edit' ? editBody() : sheetDef(sh.kind)?.body() ?? '';
+  // A feature's own card opened from "Add a past record" (Diaper, Solids, Temperature, Medicine): the ✍️ line under its title.
+  if (sh.past && !PAST_OWN.includes(sh.kind)) el.querySelector('.sheet-title')?.insertAdjacentHTML('afterend', pastBanner(' · pick when it happened.'));
 };
+const PAST_OWN = ['pastfeed', 'pastsleep', 'pastone', 'pastadd', 'pump']; // past cards that draw their own ✍️ line
 hooks.onSheetClose = sh => sheetDef(sh.kind)?.close?.(sh);
 hooks.mileOn = () => isOn('milestones');
 hooks.openEdit = openEdit;
@@ -270,7 +273,7 @@ function recordRows(list) {
     const { ic, what } = describe(e);
     const picked = S.sel?.has(e.id);
     rows += `<button class="row ${S.sel ? 'selecting' : ''} ${picked ? 'picked' : ''}" data-edit="${e.id}">${S.sel ? `<span class="tick" aria-hidden="true">${picked ? '✓' : ''}</span>` : ''}<span class="ic">${ic}</span><span class="main">
-      <div class="what">${esc(what)}${whoTag(e.by)}${noteMark(e)}${S.pending.has(e.id) ? ' <span class="waiting-mark" title="Not synced yet">🔄</span>' : ''}</div>
+      <div class="what">${esc(what)}${manualTag(e)}${whoTag(e.by)}${noteMark(e)}${S.pending.has(e.id) ? ' <span class="waiting-mark" title="Not synced yet">🔄</span>' : ''}</div>
       </span><span class="time">${clock(e.start)}</span></button>`;
   }
   return rows;
@@ -313,7 +316,7 @@ function renderLast24(app) {
       ${sq(dur(t.sleepMs), 'sleep')}
     </div>
     ${extras.length ? `<p class="l24-extra">${extras.join(' · ')}</p>` : ''}
-  </div>`;
+  </div>${pastFab('pastadd')}`;
 }
 // On the Reports tab (tab = true) it has no ← and the tab bar underneath.
 function renderActivity(app, tab = false) {
@@ -519,7 +522,7 @@ function exportCsv() {
       e.end ? Math.round((e.end - e.start) / L.MIN) : '', e.ml ?? '', e.color || '', e.note || '', e.by || '',
       e.period || '', optLabel('cover', e.cover), optLabel('location', e.location), optLabel('sound', e.sound),
       e.type === 'sleep' && e.nightLight != null ? (e.nightLight ? 'yes' : 'no') : '', e.tempC ?? '',
-      e.code || '', isOther(e) ? 'other' : e.source || '', (e.uses || []).map(u => `${u.code} ${u.ml} ml`).join('; '),
+      e.code || '', isOther(e) ? 'formula' : e.source || '', (e.uses || []).map(u => `${u.code} ${u.ml} ml`).join('; '),
       e.targetMl ?? '', e.preparedMl ?? '', e.leftoverMl ?? '', e.window || '', e.weightG ?? '', e.lengthCm ?? '', e.headCm ?? '', e.place && e.type === 'growth' ? e.place : '']);
   }
   const csv = rows.map(r => r.map(v => `"${String(v).replace(/"/g, '""')}"`).join(',')).join('\n');
