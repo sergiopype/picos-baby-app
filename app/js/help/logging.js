@@ -86,7 +86,7 @@ export default {
     ],
     know: ['Past records count like any other: next side, Today, Reports and Notion.', 'A time in the future is refused.'],
   },
-  edit: { title: 'How the edit card works', checked,
+  edit: { title: 'How the edit card works', checked: 'version 70 · Dec 13',
     what: 'Change or delete any record: its type, times, details and note.',
     parts: [
       ['Card title', 'What you are editing (Edit feed, Edit sleep…).'],
@@ -99,7 +99,9 @@ export default {
     how: [
       ['Fix a wrong time', ['Tap Started or Ended and pick the right time.', 'Tap Save.']],
     ],
-    know: ['Changes show on both phones and in the Notion copy.'],
+    know: ['Changes show on both phones and in the Notion copy.',
+      'The Date and time picker: scroll each wheel under the band in the middle; the numbers loop round (after 59 comes 00). Tap a number above or below to roll it in.',
+      '12 or 24 hour clock is in Settings → General, just for this phone. On 24 hour there is no AM/PM wheel.'],
   },
   tummy: { title: 'How Tummy time works', checked,
     what: 'Track tummy time against a daily goal that grows with the baby.',
