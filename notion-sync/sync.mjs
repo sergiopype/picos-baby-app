@@ -198,9 +198,11 @@ function entryProps(e) {
   }
   if (e.type === 'diaper') {
     const kind = { wet: 'Wet', dirty: 'Dirty', both: 'Both' }[e.kind];
-    const flags = (e.flags || []).map(f => ({ accident: 'Accident', leak: 'Leak', rash: 'Rash' }[f] || f));
+    const flags = (e.flags || []).map(f => ({ accident: 'Accident', leak: 'Leak', rash: 'Rash', blowout: 'Blowout', marks: 'Red marks' }[f] || f));
+    // "Diaper used" (brand and size) only when the record has one, so the column is only needed once it's used.
+    const used = e.dbrand ? { 'Diaper used': txt(`${e.dbrand}${e.dline ? ` ${e.dline}` : ''} · Size ${e.dsize}`) } : {};
     return { ds: DS.diaper, props: { Entry: title(`${kind}${e.color ? ` · ${e.color}` : ''}${flags.length ? ` · ${flags.join(', ')}` : ''}`), Time: date(e.start), Kind: sel(kind),
-      Color: sel(e.color), 'Logged by': who(e.by), Notes: txt(e.note) } };
+      Color: sel(e.color), 'Logged by': who(e.by), Notes: txt(e.note), ...used } };
   }
   return { ds: DS.sleep, props: { Entry: title(`Sleep · ${fmtDur(mins(e))}`), Start: date(e.start), End: date(e.end),
     'Logged by': who(e.by), Notes: txt(e.note),

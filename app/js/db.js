@@ -134,6 +134,13 @@ export async function loadEntries(fromMs, toMs) {
   return toList(snap).list;
 }
 
+// Every diaper that has a "Diaper used" type, from any day (the Diaper brands card on Reports).
+export async function loadTyped() {
+  const snap = await getDocs(query(col('entries'), where('dtype', '>', '')));
+  if (snap.metadata.fromCache) throw new Error('offline');
+  return toList(snap).list;
+}
+
 export function watchContacts(cb) {
   return onSnapshot(col('contacts'), { includeMetadataChanges: true }, snap => cb(toList(snap)));
 }

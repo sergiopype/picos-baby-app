@@ -1239,3 +1239,41 @@ body:has(#sheet:not([hidden])) #app .pastfab { display: none; }
 .pastgrid .big-choice .emoji { font-size: var(--fs-big); }
 .formula-safe { margin: 8px 0 0; font-size: var(--fs-label); color: var(--muted); }
 .formula-safe.over { color: var(--warn); font-weight: 700; }
+
+/* Diaper used (dtypes.js): one line on the Diaper card, the Diaper used card, New diaper type, rash nudge, Reports card */
+.dt-line { width: 100%; display: flex; align-items: center; gap: 10px; text-align: left; font: inherit; color: inherit; background: color-mix(in srgb, var(--diaper) 10%, var(--card)); border: 2px solid transparent; border-radius: var(--r-xl, 16px); padding: 10px 12px; margin-bottom: 12px; }
+.dt-line.empty { border: 2px dashed color-mix(in srgb, var(--diaper) 60%, var(--card)); background: color-mix(in srgb, var(--diaper) 5%, var(--card)); }
+.dt-line .e { font-size: 22px; }
+.dt-line .t { flex: 1; line-height: 1.25; min-width: 0; }
+.dt-line .t b { display: block; font-size: var(--fs-text); }
+.dt-line .t small { display: block; color: var(--muted); font-size: var(--fs-label); }
+.dt-line .ch { font-weight: 800; color: color-mix(in srgb, var(--diaper) 75%, var(--text)); font-size: var(--fs-small); white-space: nowrap; }
+.seg.dflags .chip { flex: 0 0 auto; }
+.dt-list { display: flex; flex-direction: column; gap: 8px; margin-bottom: 10px; }
+.dt-row { display: flex; align-items: center; gap: 8px; background: var(--card); border: 2px solid transparent; border-radius: var(--r-xl, 16px); padding: 4px 10px 4px 4px; }
+.dt-row.on { border-color: var(--diaper); }
+.dt-row.old { opacity: .65; }
+.dt-pick { flex: 1; display: block; text-align: left; font: inherit; color: inherit; background: none; border: 0; padding: 10px 8px; min-width: 0; }
+.dt-pick b { display: block; font-size: var(--fs-text); }
+.dt-pick small { display: block; color: var(--muted); font-size: var(--fs-label); }
+.dt-tick { color: var(--diaper); font-weight: 800; font-size: 20px; padding: 0 6px; }
+.dt-small { background: var(--card-2); border: 0; border-radius: var(--r-pill, 999px); padding: 8px 12px; font: 700 var(--fs-label) var(--font-body); color: var(--muted); white-space: nowrap; }
+.dt-add { width: 100%; min-height: 52px; border-radius: var(--r-xl, 16px); border: 2px dashed color-mix(in srgb, var(--diaper) 60%, var(--card)); background: var(--card); color: color-mix(in srgb, var(--diaper) 80%, var(--text)); font: 800 var(--fs-text) var(--font-body); }
+.dt-chips .chip { flex: 0 0 auto; }
+.dt-sizes { display: grid; grid-template-columns: repeat(7, 1fr); gap: 6px; }
+.dt-sizes .chip { padding: 8px 0; min-width: 0; justify-content: center; text-align: center; }
+.btn.primary.dt-save { margin-top: 16px; background: var(--diaper); border-color: var(--diaper); color: #fff; }
+.dt-table td.few { color: var(--muted); }
+.dt-nudge { display: flex; gap: 10px; align-items: center; background: color-mix(in srgb, var(--danger, #c0392b) 10%, var(--card)); border-radius: var(--r-xl, 16px); padding: 10px 12px; margin: 8px 0 4px; font-size: var(--fs-small); }
+.dt-nudge .e { font-size: 20px; }
+.dt-nudge .t { flex: 1; } .dt-nudge .t b { display: block; } .dt-nudge .t small { color: var(--muted); }
+.dt-nudge button { border: 0; border-radius: var(--r-pill, 999px); background: var(--card); color: var(--text); font: 800 var(--fs-label) var(--font-body); padding: 8px 10px; white-space: nowrap; }
+.dt-table { width: 100%; border-collapse: collapse; font-size: var(--fs-small); margin-top: 4px; }
+.dt-table th { font-size: var(--fs-xs); color: var(--muted); font-weight: 700; padding: 4px 2px; text-align: center; }
+.dt-table th:first-child, .dt-table td:first-child { text-align: left; }
+.dt-table td { padding: 9px 2px; text-align: center; border-top: 1px solid var(--line); }
+.dt-table td:first-child { line-height: 1.2; }
+.dt-table td small { display: block; color: var(--muted); font-size: var(--fs-xs); }
+.dt-table td.hi { color: var(--danger, #c0392b); font-weight: 800; }
+.dt-hint { display: flex; gap: 8px; background: color-mix(in srgb, var(--diaper) 10%, var(--card)); border-radius: var(--r-l, 14px); padding: 10px; margin-top: 10px; font-size: var(--fs-small); line-height: 1.35; }
+.sup-hint { display: block; color: var(--muted); font-size: var(--fs-label); font-weight: 600; }
