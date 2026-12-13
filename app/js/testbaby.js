@@ -7,7 +7,7 @@
 //         Records you logged yourself while the test baby was loaded are kept.
 
 import * as db from './db.js';
-import { S, esc, toast, confirmBox, render, store } from './core.js';
+import { S, esc, toast, confirmBox, render, store, hm } from './core.js';
 import { makeTestData, STORY, COLLECTIONS, TEST_ON, BABY_NAME } from './testdata.js';
 
 let info; // meta/testdata once read: { loaded, loadedAt, birth, prev… }; undefined = not read yet
@@ -37,7 +37,7 @@ export function testPage() {
       <button class="btn primary wide" data-act="testload">🧪 Load test data</button></div>`;
   const day0 = new Date(`${info.birth}T00:00`).getTime();
   return `<div class="panel"><h3>${BABY_NAME} is loaded</h3>
-      <p>Born ${esc(dateOf(day0, 0))}, loaded ${esc(new Date(info.loadedAt).toLocaleString([], { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' }))}.
+      <p>Born ${esc(dateOf(day0, 0))}, loaded ${esc(`${new Date(info.loadedAt).toLocaleDateString([], { day: 'numeric', month: 'short' })}, ${hm(info.loadedAt)}`)}.
       Records you add yourself now are real ones: Remove keeps them.</p>
       <button class="btn wide" data-act="testremove">🗑 Remove test data</button></div>
     <div class="panel"><h3>What happened when</h3><p class="fine" style="margin-top:0">Use these dates to check the reports and pages against the test checklist.</p>

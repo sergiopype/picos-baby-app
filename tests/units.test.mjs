@@ -148,7 +148,7 @@ await toHome(); await A.click('.bar [data-act="sleep"]'); await sleep(400);
 if (!(await A.isVisible('#sheet'))) { await A.click('.bar [data-act="sleep"]'); await sleep(400); } // first tap starts, second opens the card
 check(JSON.stringify(await A.locator('#sheet [data-sback]').allTextContents()) === '["5 min","10 min","15 min"]', 'Sleep chips 5 / 10 / 15 min');
 await A.click('#sheet [data-spick]'); await sleep(200);
-await A.click('.pk [data-pkset="m:0"]'); await A.click('.pk [data-pk="done"]'); await sleep(400);
+await A.evaluate(() => { const c = document.querySelector('.pk [data-pkcol="m"]'), cells = [...c.querySelectorAll('.pk-cell')], i = cells.findIndex((b, k) => b.dataset.pkv === '0' && k * 40 > c.scrollTop - 1200); c.scrollTop = i * 40; c.dispatchEvent(new Event('scrollend')); }); await sleep(200); await A.click('.pk [data-pk="done"]'); await sleep(400);
 check(/:00$/.test(await A.inputValue('#sl-pick')), `Pick a time sets the start (${await A.inputValue('#sl-pick')})`);
 await A.click('#sheet [data-act="close"]').catch(() => {}); await sleep(200);
 
