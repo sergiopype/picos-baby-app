@@ -162,9 +162,10 @@ function vacPart(v) {
 
 function nextCard(u, now) {
   const v = u.from, where = [u.location, v.doctor].filter(Boolean).join(' · ');
-  return `<div class="vx k-${v.kind || 'checkup'} hero">
-    ${head(v, { sub: `<small>${esc(whenText(u.at, u.time))}</small>${where ? `<small>${esc(where)}</small>` : ''}<span class="vx-pill">${pill(u.confirmed)}</span>`, right: countdown(u, now) })}
-    ${qPart(u, now)}${vacPart(v)}${v.note ? part('📝', 'Notes', '', `<div class="vx-note">${esc(v.note)}</div>`) : ''}</div>`;
+  return `<div class="vx k-${u.legacy ? 'other' : v.kind || 'checkup'} hero">
+    ${head(u.legacy ? { ...v, title: u.title, kind: 'other' } : v, { sub: `<small>${esc(whenText(u.at, u.time))}</small>${where ? `<small>${esc(where)}</small>` : ''}<span class="vx-pill">${pill(u.confirmed)}</span>`, right: countdown(u, now) })}
+    ${u.legacy ? part('🩺', 'Questions', '', '<small class="muted">Booked on an older visit. Add it with + as its own visit to pick questions.</small>', 'slim')
+      : `${qPart(u, now)}${vacPart(v)}${v.note ? part('📝', 'Notes', '', `<div class="vx-note">${esc(v.note)}</div>`) : ''}`}</div>`;
 }
 function laterCard(u, now) {
   const v = u.from, q = u.legacy ? 0 : asksFor(v.id).length, vac = u.legacy ? 0 : vacsDue(v).length;
@@ -189,7 +190,7 @@ function qBar() {
 }
 
 function renderPage(app) {
-  const now = Date.now(), ss = upcoming(S.entries, L_startOfDay(now)), ids = new Set(ss.map(u => u.from.id));
+  const now = Date.now(), ss = upcoming(S.entries, L_startOfDay(now)), ids = new Set(ss.filter(u => !u.legacy).map(u => u.from.id)); // a past visit that holds an older-style next appointment stays under Past
   const ps = past(S.entries, now).filter(v => !ids.has(v.id));
   const [next, ...later] = ss;
   const months = []; for (const v of ps) { const m = new Date(v.start).toLocaleDateString([], { month: 'long', ...(new Date(v.start).getFullYear() !== new Date(now).getFullYear() ? { year: 'numeric' } : {}) });

@@ -76,6 +76,12 @@ await B.screenshot({ path: shots + '/visits-health.png' });
 // A visit 5 weeks ago (older than the live week) shows, newest first.
 await A.evaluate(async () => { const db = await import('./js/db.js'), t = Date.now() - 35 * 86400e3; db.saveEntry('oldvisit', { type: 'visit', kind: 'checkup', title: 'Newborn check', doctor: 'Dr. Example', note: '', nextDate: '', nextTime: '', start: t, end: t, by: 'Ana Rita', deleted: false }); });
 check(await until(async () => (await A.locator('[data-vopen]').count()) === 1 && (await text(A, '[data-vopen]')).includes('Newborn check')), 'A visit from 5 weeks ago shows under Past visits');
+// An older-style visit that holds a "next appointment" (nextDate) stays under Past; the appointment shows upcoming, with no Pick.
+await A.evaluate(async () => { const db = await import('./js/db.js'), t = Date.now() - 20 * 86400e3, n = new Date(Date.now() + 5 * 86400e3).toLocaleDateString('en-CA');
+  db.saveEntry('legacyvisit', { type: 'visit', kind: 'checkup', title: 'Older check', note: '', nextDate: n, nextTime: '09:00', start: t, end: t, by: 'Sergio', deleted: false }); });
+check(await until(() => visible(A, '[data-vopen="legacyvisit"]')), 'Older visit holding a next appointment: still under Past');
+check(!(await visible(A, '.vx:has-text("Next appointment") [data-askpick]')), 'That appointment offers no Pick questions');
+await A.evaluate(async () => { const db = await import('./js/db.js'); db.saveEntry('legacyvisit', { deleted: true }); }); await sleep(300);
 await A.click('[data-vopen="oldvisit"]');
 check(await until(() => visible(A, '.vx.open [data-booknext="oldvisit"]')), 'Tap a past visit: it opens in place, with Edit and Book next');
 await A.click('[data-vopen="oldvisit"]');
