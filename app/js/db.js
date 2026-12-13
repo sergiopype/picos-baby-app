@@ -79,13 +79,19 @@ export function adjustMilk(id, deltaMl) {
   write('milk', id, { left: increment(deltaMl) });
 }
 
+// Colostrum added to a syringe that's already filling today: its amount and what's left both grow.
+export function topUpMilk(id, deltaMl) {
+  write('milk', id, { ml: increment(deltaMl), left: increment(deltaMl) });
+}
+
 // Next number for a pump code (BPL-001, BPL-002, … per side).
 // Online: a transaction on families/<id>/meta/milk, so two phones logging at once can't get the same number.
 // Offline (or no answer within 4 s): the highest number this phone knows + 1, which can only clash if
 // both phones log the same breast while one of them has no signal.
 export async function nextPumpSeq(side, known = 0) {
   const ref = doc(col('meta'), 'milk');
-  const field = side === 'left' ? 'L' : side === 'both' ? 'LR' : 'R';
+  // Colostrum (cleft, cright, cboth) counts on its own: CL-001, CR-001, CLR-001.
+  const field = { left: 'L', right: 'R', both: 'LR', cleft: 'CL', cright: 'CR', cboth: 'CLR' }[side] || 'R';
   const local = () => Math.max(known, lastCounter[field] || 0) + 1;
   if (!navigator.onLine) return { seq: local(), offline: true };
   const tx = runTransaction(db, async t => {

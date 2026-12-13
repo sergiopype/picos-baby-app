@@ -7,6 +7,7 @@ import * as L from '../logic.js';
 import { S, esc, dur, clock, side, ago, agoLong, clockTimer, feedClock, timeChips, noteBlock, all, whoTag, pastFab } from '../core.js';
 import { isOn } from '../features.js';
 import { bottleClock, bottlePanel, startBottleButton, runningBottleBody } from './bottle.js';
+import { coloFeedButton, coloFeedPanel, coloFeedSave } from './colostrum.js';
 
 export function feedTile({ list, now }) {
   const breastOn = isOn('breast'), bottleOn = isOn('bottle');
@@ -25,7 +26,7 @@ export function feedTile({ list, now }) {
   else if (breastOn && (of = L.openFeed(list, now)) && !of.running) { const k = of.parts.filter(L.isBreast).pop()?.kind ?? 'left';
     html = row('button', 'data-act="feed"', 'running', `Feed paused <b>${side(k)} ${dur(of[k])}</b> <span class="m">· tap to carry on or stop</span>`, of.parts[of.parts.length - 1].by); }
   else if (sess) {
-    const sides = sess.parts.map(p => L.isBreast(p) ? side(p.kind) : p.kind === 'bottle' ? vol(p.ml) : '').filter((x, i, a) => x && x !== a[i - 1]).join(' + '); // a paused side carried on shows once
+    const sides = sess.parts.map(p => L.isBreast(p) ? side(p.kind) : p.kind === 'bottle' ? vol(p.ml) : L.isColoFeed(p) ? 'Colostrum' : '').filter((x, i, a) => x && x !== a[i - 1]).join(' + '); // a paused side carried on shows once
     const mins = sess.parts.filter(L.isBreast).reduce((n, p) => n + ((p.end ?? p.start) - p.start), 0);
     html = row('div', '', '', `Last feed <b>${agoLong(sess.start)}</b> <span class="m">· ${esc(sides)}${mins >= L.MIN ? `, ${Math.round(mins / L.MIN)} min` : ''}${nextTxt ? ` · ${nextTxt}` : ''}</span>`, sess.parts[sess.parts.length - 1].by);
   } else html = row('div', '', '', `Last feed <b>–</b> <span class="m">· ${breastOn ? `next: ${side(next)}` : 'none yet'}</span>`);
@@ -55,7 +56,8 @@ export function feedsToday({ totals: t }) {
 
 // ---------- Feed card ----------
 // Top to bottom: time chips, Left / Right (each starts a breast timer), a full-width Bottle button
-// that opens the bottle panel, + Add a note, then "Start bottle feeding".
+// that opens the bottle panel, 🍯 Colostrum (when there's colostrum in stock: pick containers to give, no timer),
+// + Add a note, then "Start bottle feeding" (or "Save feed" for colostrum).
 // With Breast switched off the card is the bottle panel only; with Bottle off, Left / Right only.
 export function feedBody() {
   const sh = S.sheet, list = all(), now = Date.now();
@@ -65,7 +67,7 @@ export function feedBody() {
   const sidesDone = of && (of.left || of.right) ? `<p class="feed-status">🤱 ${[of.left && `Left ${dur(of.left)}`, of.right && `Right ${dur(of.right)}`].filter(Boolean).join(' + ')}</p>` : '';
   if (running) return head + status + sidesDone + runningBottleBody(running) + pastFab('pastfeed');
   const breastOn = isOn('breast'), bottleOn = isOn('bottle') || !breastOn;
-  if (!breastOn) sh.bottleOpen = true;
+  if (!breastOn && !sh.coloOpen) sh.bottleOpen = true;
   const next = L.nextSide(list);
   sh.target ??= L.lastTarget(list, 60);
   // A side's button: not started, running (pulsing, its timer, tap to pause) or paused (its minutes, tap to carry on).
@@ -85,8 +87,11 @@ export function feedBody() {
     ${breastOn ? `<div class="choices">${sideBtn('left')}${sideBtn('right')}</div>` : ''}
     ${bottleOn && breastOn ? `<button class="bottle-btn ${sh.bottleOpen ? 'on' : ''}" data-act="bottle"><span class="emoji">🍼</span>Bottle<small>${sh.bottleOpen ? 'tap to hide' : of ? 'instead of breast · pick milk' : 'pick milk · starts timer'}</small></button>` : ''}
     ${bottleOn && sh.bottleOpen ? bottlePanel() : ''}
+    ${coloFeedButton()}
+    ${sh.coloOpen ? coloFeedPanel() : ''}
     ${noteBlock()}
     ${bottleOn && sh.bottleOpen ? startBottleButton() : ''}
+    ${sh.coloOpen ? coloFeedSave() : ''}
     ${of ? `<button class="save stop-feeding" data-act="stopfeeding">⏹ Stop feeding</button><p class="fine center">✕ keeps the feed running. Stop it here when you're done.</p>` : ''}
     ${pastFab('pastfeed')}`;
 }

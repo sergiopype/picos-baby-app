@@ -27,10 +27,10 @@ if (!(await A.isVisible('[data-feat]'))) { await A.click('.topbar [data-nav="hom
 await B.goto(link.replace('localhost:5173/', 'localhost:5173/?emu=1')); await B.click('[data-setup="Ana Rita"]');
 await B.locator('.now').waitFor();
 
-// Settings → Features lists every feature, all on but Solid food and Play.
+// Settings → Features lists every feature, all on but Solid food, Play and Colostrum (turned on before birth).
 const rows = await A.locator('[data-feat]').evaluateAll(els => els.map(e => [e.dataset.feat, e.getAttribute('aria-checked')]));
-check(JSON.stringify(rows.map(r => r[0]).sort()) === JSON.stringify(['allergies', 'bath', 'bottle', 'breast', 'cabinet', 'contacts', 'cord', 'diaper', 'earnose', 'face', 'growth', 'illness', 'massage', 'milestones', 'milkstock', 'nails', 'nights', 'pedreport', 'play', 'pumping', 'rhythm', 'sleep', 'solid', 'stats', 'supplement', 'supplies', 'tummy', 'vaccines', 'visits']), `Features panel lists every feature (${rows.map(r => r[0]).join(', ')})`);
-check(rows.every(r => r[1] === (['solid', 'play'].includes(r[0]) ? 'false' : 'true')), 'All features start switched on, except Solid food (from about 6 months) and Play');
+check(JSON.stringify(rows.map(r => r[0]).sort()) === JSON.stringify(['allergies', 'bath', 'bottle', 'breast', 'cabinet', 'colostrum', 'contacts', 'cord', 'diaper', 'earnose', 'face', 'growth', 'illness', 'massage', 'milestones', 'milkstock', 'nails', 'nights', 'pedreport', 'play', 'pumping', 'rhythm', 'sleep', 'solid', 'stats', 'supplement', 'supplies', 'tummy', 'vaccines', 'visits']), `Features panel lists every feature (${rows.map(r => r[0]).join(', ')})`);
+check(rows.every(r => r[1] === (['solid', 'play', 'colostrum'].includes(r[0]) ? 'false' : 'true')), 'All features start switched on, except Solid food (from about 6 months), Play and Colostrum');
 await A.click('.topbar [data-nav="home"]'); await A.waitForTimeout(300);
 check(await A.isVisible('text=Picos Baby App V2'), 'Settings shows the app version V2');
 await A.click('[data-nav="set-features"]'); await A.waitForTimeout(300);

@@ -21,8 +21,11 @@ const MIN = L.MIN, HOUR = L.HOUR;
 
 // What happens on which day (day 0 = birth). Shown on the 🧪 Test baby page with real dates.
 export const STORY = [
+  [-18, '🍯 Colostrum collecting starts (37 weeks): a syringe a day per side, into the freezer the next morning'],
   [0, '👶 Born 04:12 · 3.35 kg · birth vaccines (BCG, Hep B, RSV)'],
+  [1, '🍯 Colostrum from the freezer given by syringe (days 0–2)'],
   [2, '🩺 Discharge check: weight down 6 %, mild jaundice'],
+  [4, '🍯 Colostrum is gone · Pump takes its place (a few syringes stay in stock)'],
   [5, '🩺 Jaundice and weight check · weight going up'],
   [10, '🎉 Cord fell off · pumping starts'],
   [11, '🛁 First proper bath'],
@@ -401,6 +404,40 @@ export function makeTestData(now = Date.now()) {
   for (const [d, h, m] of [[62, 18, 40], [62, 23, 10], [63, 4, 0], [63, 9, 0], [63, 14, 0], [63, 19, 0]])
     rec(d, h, m, { kind: 'med', medName: 'Saline nose drops', dose: '2 drops each side', medId: 'demo-med-saline', everyH: 4, ...nose });
 
+  // ----- 🍯 Colostrum (own random numbers, so the rest of the story stays the same) -----
+  // Days -18 to -1: morning = a new syringe per side in the fridge, evening = added to it; the next morning it goes
+  // to the freezer. Every 4th day both sides go into one collector instead. Days 0–2: given by syringe, oldest
+  // first. Day 4: "Colostrum is gone".
+  {
+    const R3 = seeded(20261214), cr = (a, b) => Math.round((a + R3() * (b - a)) * 10) / 10, cseq = { left: 0, right: 0, both: 0 }, cont = [];
+    const add = (k, t, ml, open, f = {}) => {
+      const e = entry('colostrum', t, { kind: k, end: t, ml, by: AR, portions: [], topUps: [], seq: null, lrSeq: null, combined: false, combinedMl: null, ...f });
+      if (open) { open.ml = L.r1(open.ml + ml); open.left = open.ml; e.code = open.code; e.topUps = [{ id: open.id, code: open.code, ml }]; return; }
+      const key = f.combined ? 'both' : k, n = ++cseq[key], code = L.coloCode(key, n), c = { id: `demo-col${String(n).padStart(3, '0')}${key[0]}`, colostrum: true,
+        code: `${code}-B`, pumpCode: code, side: key, place: 'fridge', container: f.combined ? 'collector' : 'syringe', otherName: '', ml, left: ml, pumpedAt: t,
+        fridgeHours: L.COLO_RULES.fridgeHours, thawedAt: null, by: AR, note: '', discarded: false, createdAt: t };
+      cont.push(c); Object.assign(e, { code: c.code, portions: [c.id], ...(f.combined ? { lrSeq: n } : { seq: n }) });
+      return c;
+    };
+    for (let d = -18; d <= -1; d++) {
+      for (const c of cont) if (c.place === 'fridge') c.place = 'freezer'; // yesterday's go in the freezer
+      if (d % 4 === 0) { const l = cr(0.2, 0.5), r = cr(0.1, 0.4); add('left', at(d, 8, 10), l, null, { combined: true, combinedMl: L.r1(l + r) }); entry('colostrum', at(d, 8, 10), { kind: 'right', end: at(d, 8, 10), ml: r, by: AR, code: cont.at(-1).code, lrSeq: cseq.both, combined: true, combinedMl: L.r1(l + r), portions: [cont.at(-1).id], topUps: [] }); cont.at(-1).ml = cont.at(-1).left = L.r1(l + r); continue; }
+        const l = add('left', at(d, 8, 10), cr(0.1, 0.4)), r = add('right', at(d, 8, 20), cr(0.1, 0.3));
+        if (d % 3 !== 0) { add('left', at(d, 19, 30), cr(0.1, 0.3), l, { note: d === -10 ? 'Left side easier today' : '' }); add('right', at(d, 19, 40), cr(0.1, 0.2), r); }
+    }
+    for (const c of cont) if (c.place === 'fridge') c.place = 'freezer';
+    const give = (d, h, n) => {
+      const pickC = cont.filter(c => c.left > 0).sort((a, b) => a.pumpedAt - b.pumpedAt).slice(0, n);
+      for (const c of pickC) Object.assign(c, { place: 'thawed', thawedAt: at(d, h) - 20 * MIN });
+      const uses = pickC.map(c => ({ id: c.id, code: c.code, ml: c.left }));
+      entry('feed', at(d, h), { kind: 'colostrum', ml: L.r1(uses.reduce((a, u) => a + u.ml, 0)), uses, givenWith: 'syringe', offeredMl: L.r1(uses.reduce((a, u) => a + u.ml, 0)), by: pick([AR, SG]) });
+      for (const c of pickC) c.left = 0;
+    };
+    give(0, 9, 3); give(0, 15, 2); give(1, 10, 3); give(1, 21, 2); give(2, 13, 3);
+    entry('colostrum', at(4, 11), { kind: 'done', by: AR });
+    for (const c of cont) out.milk.push(tag(c));
+  }
+
   // ----- Milk stock at the end: one frozen bag defrosting since 3 hours ago -----
   tidyFridge(now);
   const thaw = bags.filter(b => b.left > 0 && b.place === 'freezer').sort((a, b) => a.pumpedAt - b.pumpedAt)[0];
@@ -436,5 +473,5 @@ export function makeTestData(now = Date.now()) {
 // Collections that hold test records (Remove looks in each for demo: true).
 export const COLLECTIONS = ['entries', 'milk', 'supplements', 'vaccines', 'medicines', 'allergies', 'illnesses', 'contacts', 'supplies', 'awake', 'diapertypes'];
 // Feature switches turned on while the test baby is loaded (everything except Solid food: a 9-week-old has none).
-export const TEST_ON = ['breast', 'bottle', 'pumping', 'milkstock', 'sleep', 'diaper', 'tummy', 'play', 'contacts', 'supplies', 'supplement', 'growth', 'visits',
+export const TEST_ON = ['breast', 'bottle', 'pumping', 'colostrum', 'milkstock', 'sleep', 'diaper', 'tummy', 'play', 'contacts', 'supplies', 'supplement', 'growth', 'visits',
   'vaccines', 'illness', 'cabinet', 'milestones', 'allergies', 'bath', 'massage', 'nails', 'face', 'earnose', 'cord', 'stats', 'rhythm', 'nights', 'pedreport'];

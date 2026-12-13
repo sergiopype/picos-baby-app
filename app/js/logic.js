@@ -173,6 +173,7 @@ export const MILK_RULES = { roomHours: 4, hotHours: 1, fridgeDays: 4, freezerMon
 // Its 24 h use-by still counts from when Defrost was pressed.
 export function readyAt(p) {
   if (p.place !== 'thawed') return null;
+  if (p.colostrum) return p.readyAt ?? p.thawedAt ?? 0; // a colostrum syringe thaws in minutes: ready at once
   return p.readyAt ?? (p.thawedAt ?? 0) + MILK_RULES.defrostHours * HOUR;
 }
 export const isDefrosting = (p, now = Date.now()) => p.place === 'thawed' && now < readyAt(p);
@@ -244,6 +245,7 @@ export function milkExpiry(p) {
     d.setMonth(d.getMonth() + MILK_RULES.freezerMonths);
     return d.getTime();
   }
+  if (p.colostrum) return p.pumpedAt + (p.fridgeHours || COLO_RULES.fridgeHours) * HOUR;
   return p.pumpedAt + MILK_RULES.fridgeDays * DAY;
 }
 
@@ -280,7 +282,7 @@ export function stockTotals(portions, now = Date.now()) {
 // whatever expires first, until the bottle's ml are covered. Frozen milk is never picked
 // automatically (it needs thawing first), but can be picked by hand.
 export function autoPick(portions, ml, now = Date.now()) {
-  const ready = portions.filter(p => inStock(p) && inFridge(p) && milkFlag(p, now) !== 'expired')
+  const ready = portions.filter(p => inStock(p) && !p.colostrum && inFridge(p) && milkFlag(p, now) !== 'expired')
     .sort((a, b) => milkExpiry(a) - milkExpiry(b) || a.pumpedAt - b.pumpedAt);
   const ids = [];
   let need = ml;
@@ -325,7 +327,7 @@ export function timeWindow(t = Date.now()) {
 // Returns [{ p, same, expired, defrosting }].
 export function bottleStock(portions, feedTime = Date.now(), now = Date.now()) {
   const w = timeWindow(feedTime);
-  return portions.filter(p => inStock(p) && inFridge(p))
+  return portions.filter(p => inStock(p) && !p.colostrum && inFridge(p))
     .map(p => {
       const expired = milkFlag(p, now) === 'expired';
       return { p, same: timeWindow(p.pumpedAt) === w, expired, defrosting: !expired && isDefrosting(p, now) };
@@ -351,4 +353,48 @@ export function canStartBottle(source, target, picks) {
 export function bottleResult(preparedMl, leftoverMl) {
   const left = Math.max(0, Math.min(preparedMl, Math.round(leftoverMl || 0)));
   return { leftoverMl: left, ml: preparedMl - left };
+}
+
+// ---------- Colostrum (collected by hand, before and just after birth) ----------
+// Containers live in the same "milk" collection with colostrum: true, so Milk stock, Defrost and Discard work
+// the same way. Amounts are tiny, so they keep one decimal (0.3 ml). Codes: CL-001-B (Left, fridge),
+// CR-… (Right), CLR-… (Left + Right combined); the last letter is the place, as for milk.
+// Storage (NHS and HSE leaflets): room 4 h (1 h if hot), fridge 24 h to 5 days as the hospital says
+// (48 h unless changed in Colostrum settings), freezer 6 months, 24 h once thawed. A syringe thaws in minutes,
+// so a defrosted one is ready at once.
+export const COLO_RULES = { fridgeHours: 48, fridgeChoices: [24, 48, 72, 120], topUpHours: 24 };
+export const r1 = n => Math.round((n || 0) * 10) / 10;
+export const coloCode = (side, seq) => `C${pumpCode(side, seq)}`;
+export const isColoFeed = e => e.type === 'feed' && e.kind === 'colostrum';
+// Highest number used so far per side, from every colostrum record ever.
+export function coloMaxSeq(list) {
+  const m = { left: 0, right: 0, both: 0 };
+  for (const e of list) {
+    if (e.type !== 'colostrum') continue;
+    if (e.seq > (m[e.kind] ?? 0)) m[e.kind] = e.seq;
+    if (e.lrSeq > m.both) m.both = e.lrSeq;
+  }
+  return m;
+}
+// The container this side is filling today (one syringe a day, then the freezer): a colostrum container of
+// that side (left, right or both) at room temp or in the fridge, first drop less than 24 h ago, newest first.
+export function coloOpenFor(stock, sideKey, now = Date.now()) {
+  return stock.filter(p => p.colostrum && inStock(p) && p.side === sideKey && (p.place === 'fridge' || p.place === 'room')
+    && now - p.pumpedAt < COLO_RULES.topUpHours * HOUR && milkFlag(p, now) !== 'expired')
+    .sort((a, b) => b.pumpedAt - a.pumpedAt)[0] || null;
+}
+// The Colostrum tab's summary: containers in stock by kind, ml in stock, ml collected ever, oldest in stock.
+export function coloSummary(stock, records) {
+  const inS = stock.filter(p => p.colostrum && inStock(p));
+  const kinds = {};
+  for (const p of inS) kinds[p.container || 'syringe'] = (kinds[p.container || 'syringe'] || 0) + 1;
+  return { count: inS.length, kinds, stockMl: r1(inS.reduce((a, p) => a + (p.left || 0), 0)),
+    totalMl: r1(records.filter(e => e.type === 'colostrum' && e.kind !== 'done' && !e.deleted).reduce((a, e) => a + (e.ml || 0), 0)),
+    oldest: inS.length ? Math.min(...inS.map(p => p.pumpedAt)) : null };
+}
+// Containers to give the baby, oldest first; expired ones last.
+export function coloStock(stock, now = Date.now()) {
+  return stock.filter(p => p.colostrum && inStock(p))
+    .map(p => ({ p, expired: milkFlag(p, now) === 'expired' }))
+    .sort((a, b) => a.expired - b.expired || a.p.pumpedAt - b.p.pumpedAt || String(a.p.code).localeCompare(String(b.p.code)));
 }

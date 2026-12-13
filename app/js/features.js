@@ -18,7 +18,8 @@
 //   health(ctx)                    its card on the Health tab (the tab only shows when one is on)
 //   soon(ctx)                      its lines under "Coming up" on Today (Vaccines due soon)
 //   report(ctx)                    its card at the top of the Reports tab (Stats & Trends)
-//   button(ctx)                    its big button in the bottom bar (above the tabs)
+//   button(ctx)                    its big button in the bottom bar (above the tabs); Colostrum's takes Pump's
+//                                  place (slot 'pumping') until colostrum is gone
 //   nav                            its row on the More tab: { view, icon, label }
 //   views: { name: render(app) }   its full pages
 //   sheets: { kind: { body, keep, close } }   its cards; keep() saves typed input before a redraw,
@@ -41,6 +42,7 @@ import { S, store } from './core.js';
 import breast from './features/breast.js';
 import bottle from './features/bottle.js';
 import pumping from './features/pumping.js';
+import colostrum from './features/colostrum.js';
 import milkStock from './features/milk-stock.js';
 import sleep from './features/sleep.js';
 import diaper from './features/diaper.js';
@@ -65,7 +67,7 @@ import nights from './features/nights.js';
 import past from './features/past.js';
 
 // Order here = order in Settings. To add a feature: write features/<name>.js and add it to this list.
-export const FEATURES = [breast, bottle, pumping, milkStock, sleep, diaper, tummy, play, solids, contacts, supplies, supplement, growth, visits, vaccines, illness, cabinet, milestones, allergies, bath, massage, nails, face, earnose, cord, stats, rhythm, nights, pedreport, past];
+export const FEATURES = [breast, bottle, pumping, colostrum, milkStock, sleep, diaper, tummy, play, solids, contacts, supplies, supplement, growth, visits, vaccines, illness, cabinet, milestones, allergies, bath, massage, nails, face, earnose, cord, stats, rhythm, nights, pedreport, past];
 
 export const GROUPS = ['Activities', 'Baby care', 'Health', 'Reports', 'Tools'];
 

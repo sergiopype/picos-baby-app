@@ -12,6 +12,7 @@ import {
   noteBlock, readNote, readAsk, all, alertBox, PLACE, CONTAINER, pastFab, pastBanner, timeChips, sheetStart,
 } from '../core.js';
 import { feedEdit } from './bottle.js';
+import { coloActive, doneRecord } from './colostrum.js';
 
 // Tap 1 starts a session timer (no card). Tap 2 stops it and opens the card, where each breast gets
 // its ml, its own minutes and its bags. Closing the card without saving keeps the session as
@@ -281,10 +282,13 @@ function discardSession() {
 
 function pumpButton({ list, now }) {
   const lastP = L.lastPump(list), ps = L.openPumpSession(list);
+  if (coloActive()) return ''; // Colostrum sits in Pump's place until colostrum is gone (colostrum.js)
+  // Just switched over from Colostrum (3 days, until the first pump): say so on the button.
+  const done = doneRecord(), fresh = done && now - done.start < 3 * L.DAY && !(lastP && lastP.start > done.start);
   const html = ps && ps.end == null
     ? `<button class="act pump running" data-act="pump"><span class="emoji">⏹️</span>Stop pump<span class="hint" data-timer="${ps.start}">${clockTimer(now - ps.start)}</span></button>`
     : ps ? `<button class="act pump running" data-act="pump"><span class="emoji">🫙</span>Finish pump<span class="hint">not saved · ${dur(ps.end - ps.start)}</span></button>`
-    : `<button class="act pump" data-act="pump"><span class="emoji">🫙</span>Pump<span class="hint">${lastP ? agoLong(lastP.end ?? lastP.start) : 'starts timer'}</span></button>`;
+    : `<button class="act pump" data-act="pump"><span class="emoji">🫙</span>Pump<span class="hint">${fresh ? 'new · replaces Colostrum' : lastP ? agoLong(lastP.end ?? lastP.start) : 'starts timer'}</span></button>`;
   return { order: 40, html };
 }
 

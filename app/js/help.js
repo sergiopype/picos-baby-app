@@ -120,7 +120,7 @@ if (document.readyState === 'loading') document.addEventListener('DOMContentLoad
 
 // Settings → Help & resources: every help page, in groups.
 export const HELP_GROUPS = [['Tabs and lists', ['today', 'health', 'more', 'activity', 'last24', 'reports']],
-  ['Logging', ['feed', 'diaper', 'sleep', 'pump', 'past', 'edit', 'tummy', 'care', 'play', 'solids']],
+  ['Logging', ['feed', 'diaper', 'sleep', 'pump', 'colostrum', 'past', 'edit', 'tummy', 'care', 'play', 'solids']],
   ['Health', ['supplements', 'growth', 'growthcharts', 'visits', 'vaccines', 'illness', 'cabinet', 'allergies', 'milestones', 'mileguide', 'milereport']],
   ['Tools and reports', ['stock', 'contacts', 'supplies', 'rhythm', 'nights', 'pedreport']]];
 export const helpList = () => HELP_GROUPS.map(([g, ks]) => `<div class="section-label">${g}</div><div class="list">${ks.filter(has).map(k =>

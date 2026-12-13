@@ -6,10 +6,10 @@ import { initializeApp } from 'firebase/app';
 import { getFirestore, connectFirestoreEmulator, doc, setDoc, getDoc, serverTimestamp } from 'firebase/firestore';
 
 const SCHEMA = { // property names and options from Sergio's Notion databases
-  '420f1d38-5f63-8105-9508-000ba7459a77': { Entry: 0, Time: 0, Type: ['Breast L', 'Breast R', 'Bottle', 'Pump'], 'Duration (min)': 0, 'Amount (ml)': 0, 'Logged by': ['Sergio', 'Ana Rita'], Notes: 0,
+  '420f1d38-5f63-8105-9508-000ba7459a77': { Entry: 0, Time: 0, Type: ['Breast L', 'Breast R', 'Bottle', 'Pump', 'Colostrum' /* Notion adds it on first use */], 'Duration (min)': 0, 'Amount (ml)': 0, 'Logged by': ['Sergio', 'Ana Rita'], Notes: 0,
     Source: ['Breast milk', 'Other', 'Formula'], 'Milk used': 0, 'Target (ml)': 0, 'Prepared (ml)': 0, 'Left over (ml)': 0, 'Time of day': ['Morning', 'Afternoon', 'Evening'], End: 0 },
   '422f1d38-5f63-8111-bcef-000b1d389622': { Code: 0, Time: 0, Side: ['Left', 'Right'], 'Duration (min)': 0, 'Amount (ml)': 0, 'Room temp (ml)': 0, 'Fridge (ml)': 0, 'Freezer (ml)': 0, Bags: 0, 'Logged by': ['Sergio', 'Ana Rita'], Notes: 0 },
-  '422f1d38-5f63-81a2-95af-000b2ddeb25b': { Code: 0, Side: ['Left', 'Right', 'Both'], Place: ['Room temp', 'Fridge', 'Freezer', 'Thawed'], Container: ['Bag', 'Bottle'], Status: ['In stock', 'Used', 'Discarded'],
+  '422f1d38-5f63-81a2-95af-000b2ddeb25b': { Code: 0, Side: ['Left', 'Right', 'Both'], Place: ['Room temp', 'Fridge', 'Freezer', 'Thawed'], Container: ['Bag', 'Bottle', 'Syringe', 'Collector', 'Other' /* colostrum: Notion adds them on first use */], Status: ['In stock', 'Used', 'Discarded'],
     Pumped: 0, Expires: 0, 'Amount (ml)': 0, 'Left (ml)': 0, 'Logged by': ['Sergio', 'Ana Rita'], Notes: 0 },
   '420f1d38-5f63-8145-a838-000b54a1d810': { Entry: 0, Time: 0, Kind: ['Wet', 'Dirty', 'Both'], Color: ['Yellow', 'Green', 'Brown', 'Black', 'Red', 'White'], 'Logged by': ['Sergio', 'Ana Rita'], Notes: 0, 'Diaper used': 0 /* text, added Dec 13 */ },
   '420f1d38-5f63-814a-ab7b-000b67b7af62': { Entry: 0, Start: 0, End: 0, 'Logged by': ['Sergio', 'Ana Rita'], Notes: 0,
@@ -188,5 +188,24 @@ await put('entries', 'd3', { type: 'diaper', kind: 'dirty', flags: ['blowout', '
 await run();
 check(Object.values(pages).some(p => p.props.Entry?.title[0].text.content === 'Dirty · Blowout, Red marks' && p.props['Diaper used']?.rich_text[0].text.content === 'Pampers · Size 2'), 'Blowout, Red marks and Diaper used (Pampers · Size 2) go to Notion');
 check(Object.values(pages).filter(p => p.props.Kind && p.props.Entry?.title[0].text.content === 'Wet · Leak').every(p => !('Diaper used' in p.props)), 'No Diaper used column sent when the record has none');
+// 🍯 Colostrum: sessions to Pumps (Notes say Colostrum), containers to Milk stock, feeds to Feeds, "Colostrum is gone" stays in the app.
+const nb = Object.keys(pages).length;
+await put('entries', 'co1', { type: 'colostrum', kind: 'left', start: now, end: now, ml: 0.30000000000000004, code: 'CL-001-B', seq: 1, portions: ['cm1'], topUps: [], by: 'Ana Rita', note: 'Left easier' });
+await put('entries', 'co2', { type: 'colostrum', kind: 'right', start: now, end: now, ml: 0.2, code: 'CR-001-B', seq: null, portions: [], topUps: [{ id: 'cm9', code: 'CR-001-B', ml: 0.2 }], by: 'Ana Rita', note: '' });
+await put('entries', 'co3', { type: 'colostrum', kind: 'done', start: now, end: now, by: 'Ana Rita', note: '' });
+await put('milk', 'cm1', { colostrum: true, code: 'CL-001-B', side: 'left', place: 'fridge', container: 'syringe', ml: 0.3, left: 0.3, pumpedAt: now - 3600e3, fridgeHours: 48, by: 'Ana Rita', deleted: false, discarded: false });
+await put('milk', 'cm2', { colostrum: true, code: 'CLR-002-C', side: 'both', place: 'freezer', container: 'other', otherName: 'Small pot', ml: 0.6, left: 0.6, pumpedAt: now, by: 'Ana Rita', deleted: false, discarded: false });
+await put('entries', 'cf1', { type: 'feed', kind: 'colostrum', start: now, end: now, ml: 0.5, uses: [{ id: 'cm3', code: 'CL-000-C', ml: 0.5 }], givenWith: 'syringe', by: 'Sergio', note: '' });
+await run();
+const P = c => Object.values(pages).find(p => p.props.Code?.title[0].text.content === c && (p.props.Bags || p.props.Place))?.props;
+const co1 = Object.values(pages).find(p => p.props.Code?.title[0].text.content === 'CL-001-B' && p.props.Bags)?.props;
+check(co1?.Side.select.name === 'Left' && co1['Amount (ml)'].number === 0.3 && co1.Notes.rich_text[0].text.content === '🍯 Colostrum · Left easier', 'Colostrum session goes to Pumps: code, side, 0.3 ml (one decimal), Notes say Colostrum');
+check(Object.values(pages).find(p => p.props.Code?.title[0].text.content === 'CR-001-B' && p.props.Bags)?.props.Bags.rich_text[0].text.content === 'added 0.2 ml to CR-001-B', 'Added to today\'s syringe: Bags says so');
+const cm1 = Object.values(pages).find(p => p.props.Code?.title[0].text.content === 'CL-001-B' && p.props.Place)?.props;
+check(cm1?.Container.select.name === 'Syringe' && Math.abs(new Date(cm1.Expires.date.start) - (now - 3600e3) - 48 * 3600e3) < 1000, 'Colostrum syringe goes to Milk stock, fridge use-by = 48 h from the first drop');
+check(P('CLR-002-C')?.Container.select.name === 'Other' && P('CLR-002-C').Notes.rich_text[0].text.content === '🍯 Colostrum · Small pot', 'Other container keeps its name in Notes');
+const cf1 = Object.values(pages).find(p => p.props.Type?.select?.name === 'Colostrum')?.props;
+check(cf1?.['Amount (ml)'].number === 0.5 && cf1['Milk used'].rich_text[0].text.content === 'CL-000-C (0.5 ml) · by syringe' && cf1.Entry.title[0].text.content === 'Colostrum · 0.5 ml', 'Colostrum feed goes to Feeds (Type Colostrum, milk used, by syringe)');
+check(Object.keys(pages).length === nb + 5, `"Colostrum is gone" is not copied (${Object.keys(pages).length - nb} new pages, want 5)`);
 check(problems.length === 0, 'Every property and option matches the real Notion databases' + (problems.length ? ': ' + problems.join('; ') : ''));
 server.close(); console.log(fails ? `\n${fails} FAILED` : '\nALL NOTION TESTS PASSED'); process.exit(fails ? 1 : 0);
