@@ -102,6 +102,7 @@ await A.evaluate(async () => { const db = await import('./js/db.js'); const now 
 await sleep(500);
 let all = await qs();
 check(all.length >= 6 && all.every(([, v]) => v === null), `Questions wait on the list, none on a visit by itself (${all.length})`);
+await A.evaluate(() => { localStorage.setItem('picos.visitsLater', '1'); localStorage.setItem('picos.visitsPast', '1'); }); // Later and Past open (they fold by default)
 await nav('visits'); await sleep(400);
 await A.screenshot({ path: `${shots}/askdoc-visits.png`, fullPage: true });
 check((await A.textContent('.vx-bar')).includes(`${all.length} questions waiting`), 'Doctor visits: "N questions waiting" bar on top');

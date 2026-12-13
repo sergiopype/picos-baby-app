@@ -1190,3 +1190,8 @@ body:has(#sheet:not([hidden])) .fab { display: none; }
 .ill-row.fever .t { color: var(--warn); font-weight: 700; }
 .ill-warn.red { background: var(--danger); }
 .vx .ill-end { width: 100%; }
+/* Doctor visits: Later and Past fold rows */
+.vfold.vx-fold { gap: 8px; padding: 12px 2px 4px; margin: 12px 2px 6px; border-top: 1px solid var(--line); }
+.vfold.vx-fold b { flex: 0 0 auto; }
+.vfold.vx-fold .vx-fsum { flex: 1; text-transform: none; letter-spacing: 0; font-weight: 600; font-size: var(--fs-small); text-align: right; }
+.vfold.vx-fold .chev { flex: 0 0 auto; }

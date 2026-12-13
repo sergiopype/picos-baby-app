@@ -62,6 +62,10 @@ await A.fill('#vi-title', '2-month vaccines'); await A.fill('#vi-loc', 'City Cli
 await A.screenshot({ path: shots + '/visits-add.png' });
 await A.click('[data-act="savevisit"]');
 const later = '.vx:not(.hero):has-text("2-month vaccines")';
+// Later and Past start folded to one row each; opening them is remembered on this phone.
+check(await until(async () => await visible(A, '[data-vxfold="later"][aria-expanded="false"]') && (await text(A, '[data-vxfold="later"]')).includes('1 visit') && !(await visible(A, later))), 'Later is one closed row: "Later · 1 visit · next on …"');
+await A.click('[data-vxfold="later"]'); await sleep(300);
+check(await A.evaluate(() => localStorage.getItem('picos.visitsLater') === '1'), 'Opening Later is saved on this phone');
 check(await until(async () => await visible(A, later) && (await text(A, later)).includes('in 10 days') && (await text(A, later)).includes('10:30')
   && (await text(A, `${later} .vpill`)) === 'Confirmed' && await visible(A, '.vx.k-vaccines')), 'Later Card: title, in 10 days at 10:30, Confirmed pill, vaccines colour');
 
@@ -75,6 +79,8 @@ await B.screenshot({ path: shots + '/visits-health.png' });
 
 // A visit 5 weeks ago (older than the live week) shows, newest first.
 await A.evaluate(async () => { const db = await import('./js/db.js'), t = Date.now() - 35 * 86400e3; db.saveEntry('oldvisit', { type: 'visit', kind: 'checkup', title: 'Newborn check', doctor: 'Dr. Example', note: '', nextDate: '', nextTime: '', start: t, end: t, by: 'Ana Rita', deleted: false }); });
+check(await until(async () => await visible(A, '[data-vxfold="past"][aria-expanded="false"]') && (await A.locator('[data-vopen]').count()) === 0), 'Past visits is one closed row too');
+await A.click('[data-vxfold="past"]'); await sleep(300);
 check(await until(async () => (await A.locator('[data-vopen]').count()) === 1 && (await text(A, '[data-vopen]')).includes('Newborn check')), 'A visit from 5 weeks ago shows under Past visits');
 // An older-style visit that holds a "next appointment" (nextDate) stays under Past; the appointment shows upcoming, with no Pick.
 await A.evaluate(async () => { const db = await import('./js/db.js'), t = Date.now() - 20 * 86400e3, n = new Date(Date.now() + 5 * 86400e3).toLocaleDateString('en-CA');

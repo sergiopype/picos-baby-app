@@ -16,7 +16,7 @@
 
 import * as db from '../db.js';
 import { plan as vacPlan, doses as vacDoses } from './vaccines.js';
-import { S, $, esc, toast, closeSheet, drawSheet, openSheet, render, logEntry, hooks } from '../core.js';
+import { S, $, esc, toast, closeSheet, drawSheet, openSheet, render, logEntry, hooks, store } from '../core.js';
 import { ownerOf } from '../features.js';
 import { symName } from './illness.js';
 import { reactionText, reactionAsk } from './solids.js';
@@ -189,6 +189,13 @@ function qBar() {
     <small>${w ? 'Pick them on a visit, or keep them for later' : 'Tick 🩺 Ask the doctor on any record, or write one here'}</small></span><span class="go">Open ›</span></button>`;
 }
 
+// Later and Past fold to one row each (closed by default); each phone remembers what was left open.
+const FOLD = { later: 'visitsLater', past: 'visitsPast' };
+const isOpen = k => store.get(FOLD[k]) === '1';
+const shortDay = t => new Date(t).toLocaleDateString([], { day: 'numeric', month: 'short' });
+const secFold = (k, label, bits) => `<button class="vfold vx-sec vx-fold" data-vxfold="${k}" aria-expanded="${isOpen(k)}"><b>${label}</b>
+  <span class="vx-fsum">${bits.map(esc).join(' · ')}</span><span class="chev">${isOpen(k) ? '▴' : '▾'}</span></button>`;
+
 function renderPage(app) {
   const now = Date.now(), ss = upcoming(S.entries, L_startOfDay(now)), ids = new Set(ss.filter(u => !u.legacy).map(u => u.from.id)); // a past visit that holds an older-style next appointment stays under Past
   const ps = past(S.entries, now).filter(v => !ids.has(v.id));
@@ -198,8 +205,11 @@ function renderPage(app) {
   app.innerHTML = `<div class="screen vx-page" style="padding-bottom:40px">${pageTop('Doctor visits', `${ss.length} upcoming · ${ps.length} past`, 'addvisit')}
     ${qBar()}
     <div class="vx-sec">Next visit</div>${next ? nextCard(next, now) : '<div class="empty">Nothing booked. Tap + to add a visit.</div>'}
-    ${later.length ? `<div class="vx-sec">Later</div>${later.map(u => laterCard(u, now)).join('')}` : ''}
-    <div class="vx-sec">Past visits</div>${months.map(([m, vs]) => `<div class="vx-month">${esc(m)}</div>${vs.map(pastCard).join('')}`).join('') || '<div class="empty">No visits yet.</div>'}
+    ${later.length ? `${secFold('later', 'Later', [plural(later.length, 'visit'), `next on ${shortDay(later[0].at)}`])}
+      ${isOpen('later') ? later.map(u => laterCard(u, now)).join('') : ''}` : ''}
+    ${ps.length ? `${secFold('past', 'Past visits', [plural(ps.length, 'visit'), `last on ${shortDay(ps[0].start)}`])}
+      ${isOpen('past') ? months.map(([m, vs]) => `<div class="vx-month">${esc(m)}</div>${vs.map(pastCard).join('')}`).join('') : ''}`
+      : '<div class="vx-sec">Past visits</div><div class="empty">No visits yet.</div>'}
     <p class="fine">Add any visit with its date and time: a future one is upcoming (Planned until you tick Confirmed), a past one is filed by month. The next one shows under "Coming up" on Today from ${SOON_DAYS} days before.</p>
   </div>`;
 }
@@ -406,6 +416,7 @@ export default {
     }
     if (ds.askoff) { if (S.sheet?.kind === 'visit') keep(); const e = findAsk(ds.askoff); if (e) putAsk(e, { askVisit: '' }); redraw(); return true; }
     if (ds.vkind) { keep(); S.sheet.draft.kind = ds.vkind; drawSheet(); return true; }
+    if (ds.vxfold) { store.set(FOLD[ds.vxfold], isOpen(ds.vxfold) ? '0' : '1'); render(); return true; }
     if (ds.vopen) { const o = S.visitOpen ||= {}; o[ds.vopen] = !o[ds.vopen]; render(); return true; }
     if (ds.booknext) { const v = visits().find(x => x.id === ds.booknext); if (v) openSheet('visit', { draft: { ...newDraft(), kind: v.kind || 'checkup', doctor: v.doctor || '', location: v.location || '' }, confirmDelete: false }); return true; }
     if (ds.visit) { const v = visits().find(x => x.id === ds.visit); if (v) openVisit(v); return true; }
