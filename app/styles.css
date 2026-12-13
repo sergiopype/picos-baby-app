@@ -830,8 +830,29 @@ body.toast-on #sheet { padding-bottom: calc(96px + env(safe-area-inset-bottom));
 .sq { background: var(--card); border: 1px solid var(--line); border-radius: var(--r-l); padding: 12px; text-align: center; color: var(--muted); font-size: var(--fs-label); }
 .sq b { display: block; color: var(--text); font-size: var(--fs-title); font-variant-numeric: tabular-nums; }
 .sq small { display: block; font-size: var(--fs-sm); margin-top: 2px; }
-.l24-extra { color: var(--muted); font-size: var(--fs-label); text-align: center; margin: 10px 0 0; }
+/* Last 24 hours: counts strip on top, then records in white cards by part of the day, one slim line each */
+.l24-tot { display: grid; grid-template-columns: repeat(var(--n), minmax(0, 1fr)); text-align: center; background: var(--card); border-radius: var(--r-2xl); box-shadow: var(--shadow-card); padding: 10px 6px; margin-top: 6px; }
+.l24-tot b { display: block; font: 700 var(--fs-title-s) var(--font-num); font-variant-numeric: tabular-nums; }
+.l24-tot span { display: block; font-size: var(--fs-sm); color: var(--muted); line-height: 1.2; }
+.l24-extra { color: var(--muted); font-size: var(--fs-label); margin: 8px 4px 0; }
 .l24-extra b { color: var(--text); }
+.l24-only { margin: 6px 0 0; }
+.l24-only .chip { font-size: var(--fs-label); }
+.l24-h { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; font-size: var(--fs-label); font-weight: 700; letter-spacing: .05em; text-transform: uppercase; color: var(--muted); margin: 16px 4px 6px; }
+.l24-h small { font-weight: 600; letter-spacing: 0; text-transform: none; opacity: .85; }
+.l24-g { background: var(--card); border-radius: var(--r-2xl); box-shadow: var(--shadow-card); overflow: hidden; }
+.l24-r { display: grid; grid-template-columns: 20px minmax(0, 1fr) auto auto; gap: 6px; align-items: center; width: 100%; min-height: 38px; margin: 0; padding: 0 12px 0 10px;
+  background: none; border: 0; border-bottom: 1px solid var(--line); border-left: 3px solid var(--c); border-radius: 0; box-shadow: none; text-align: left; color: var(--text); font: inherit; font-size: var(--fs-body); }
+.l24-r:last-child { border-bottom: 0; }
+.l24-r.run { background: color-mix(in srgb, var(--c) 14%, var(--card)); }
+.l24-r .i { font-size: 16px; text-align: center; }
+.l24-r .x { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.l24-r .x b { font-weight: 700; }
+.l24-r .x .d { color: var(--muted); }
+.l24-r .k { display: flex; gap: 4px; align-items: center; font-size: var(--fs-sm); }
+.l24-r .k .notemark { margin: 0; }
+.l24-r .who { margin: 0; font-size: 10px; padding: 0 5px; }
+.l24-r .t { min-width: 54px; text-align: right; font-variant-numeric: tabular-nums; color: var(--muted); font-size: var(--fs-label); }
 .rec-sum { display: flex; gap: 10px; align-items: flex-start; background: var(--card-2); border-radius: var(--r-m); padding: 10px 12px; margin: 0 0 12px; }
 .rec-sum .ic { font-size: var(--fs-title); }
 .rec-sum b { display: block; font-size: var(--fs-body); }
@@ -1080,8 +1101,6 @@ body:has(#sheet:not([hidden])) .fab { display: none; }
 /* Arrange views (layout.js): Health handoff, Tiles and List view, View picker, 👁 next to ⚙️ */
 .eyebtn + .gearbtn { margin-left: 8px; }
 .now.hhand { display: block; background: var(--card); border-radius: var(--r-2xl); padding: 12px 14px; }
-.hhand > .hrow { min-height: 0; display: grid; grid-template-columns: 22px minmax(0, 1fr) auto; gap: 8px; align-items: center; width: 100%; padding: 5px 0; border: 0; border-bottom: 1px solid var(--line); border-radius: 0; background: transparent; font-size: var(--fs-small); text-align: left; }
-.hhand > .hrow:last-child { border-bottom: 0; }
 .hh-empty { color: var(--muted); font-size: var(--fs-small); padding: 4px 2px; }
 .daily.two { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 .dc.htile { cursor: pointer; text-align: left; }

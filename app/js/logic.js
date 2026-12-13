@@ -398,3 +398,27 @@ export function coloStock(stock, now = Date.now()) {
     .map(p => ({ p, expired: milkFlag(p, now) === 'expired' }))
     .sort((a, b) => a.expired - b.expired || a.p.pumpedAt - b.p.pumpedAt || String(a.p.code).localeCompare(String(b.p.code)));
 }
+
+// Last 24 hours: the records (newest first) in groups. Running ones go in "now" on top. More than 12 records:
+// by part of the day, morning 6–12, afternoon 12–18, evening 18–22 ('this morning', 'yesterday evening'…) and
+// night 22–6 as ONE group across midnight ('tonight', 'lastnight', 'nightbefore'). 12 or fewer: 'today' and
+// 'yesterday' only, so a short list doesn't break into tiny cards. Returns [{ key, part, items }].
+export const partOfDay = t => { const h = new Date(t).getHours(); return h >= 22 || h < 6 ? 'night' : h < 12 ? 'morning' : h < 18 ? 'afternoon' : 'evening'; };
+export function l24Groups(list, now = Date.now(), isRunning = () => false) {
+  const today = startOfDay(now), few = list.filter(e => !isRunning(e)).length <= 12, groups = [];
+  for (const e of list) {
+    let key, part = null;
+    if (isRunning(e)) key = 'now';
+    else {
+      const d = startOfDay(e.start), yest = d < today;
+      part = partOfDay(e.start);
+      if (few) { key = yest ? 'yesterday' : 'today'; part = null; }
+      else if (part === 'night') { const morning = new Date(e.start).getHours() < 6 ? d : nextDay(d); key = morning === today ? 'lastnight' : morning > today ? 'tonight' : 'nightbefore'; }
+      else key = `${yest ? 'yesterday' : 'this'} ${part}`;
+    }
+    let g = groups.find(x => x.key === key);
+    if (!g) groups.push(g = { key, part, items: [] });
+    g.items.push(e);
+  }
+  return groups.sort((a, b) => (b.key === 'now') - (a.key === 'now'));
+}
