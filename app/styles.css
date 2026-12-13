@@ -380,6 +380,7 @@ body.toast-on #sheet { padding-bottom: calc(96px + env(safe-area-inset-bottom));
 .sleepcard .dn .emoji { font-size: var(--fs-title-s); }
 .sleepcard .section-label { margin-top: 10px; }
 .closebtn { margin-top: 8px; }
+.sleep-timer { margin-left: 8px; color: var(--muted); font-family: var(--font-body); font-size: var(--fs-text); font-weight: 600; font-variant-numeric: tabular-nums; }
 .lt-row { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 10px; align-items: end; margin-top: 12px; }
 .lt-row .field { margin: 0; }
 .lt-row .check { margin: 0; min-height: 52px; font-size: var(--fs-body); padding: 0 12px; }
