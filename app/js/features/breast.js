@@ -25,7 +25,7 @@ export default {
   about: 'Left and right timers, and which side is next.',
   owns: e => L.isBreast(e),
   filter: ['feed', '🍼 Feed', 10], // one Feed chip for breast and bottle, as in V1
-  describe: e => ({ ic: '🤱', what: `${side(e.kind)} breast · ${e.end == null ? 'feeding…' : dur(e.end - e.start)}` }),
+  describe: e => ({ ic: '🤱', what: `${side(e.kind)} breast · ${e.end == null ? 'feeding…' : e.manual && e.end === e.start ? 'time not noted' : dur(e.end - e.start)}` }),
   edit: feedEdit,
   tile: ctx => feedTile(ctx),
   button: ctx => feedButton(ctx),

@@ -104,7 +104,7 @@ const SLEEP = {
 const SIDE = { left: 'Left', right: 'Right', both: 'Both' }; // both = Left + Right combined in shared bags
 const PLACE = { room: 'Room temp', fridge: 'Fridge', freezer: 'Freezer', thawed: 'Thawed' };
 const CONTAINER = { bag: 'Bag', bottle: 'Bottle' };
-const SOURCE = { breast: 'Breast milk', other: 'Other', formula: 'Other' }; // "Formula" was renamed "Other" in Nov 2026
+const SOURCE = { breast: 'Breast milk', other: 'Formula', formula: 'Formula' }; // shown as Formula again since Dec 2026 (Other in Nov 2026)
 const WINDOW = { morning: 'Morning', afternoon: 'Afternoon', evening: 'Evening' };
 
 // Same rules as the app (app/js/logic.js): room 4 h, fridge 4 days, freezer 6 months, thawed 24 h.
@@ -115,7 +115,13 @@ function milkExpiry(p) {
   return p.pumpedAt + 4 * 86400e3;
 }
 
+// Records logged afterwards (✍️ Manual input, the app's "+ Past record") say so at the start of their Notes.
 function entryToNotion(e) {
+  const r = entryProps(e);
+  if (e.manual && r?.props && 'Notes' in r.props) r.props.Notes = txt(['✍️ Manual input', e.note].filter(Boolean).join(' · '));
+  return r;
+}
+function entryProps(e) {
   if (e.type === 'pump') {
     const bags = e.bags || [];
     // Combined bags hold both sides' milk: each side's row counts its share, so the rows still add up.

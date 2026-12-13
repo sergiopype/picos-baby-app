@@ -172,7 +172,7 @@ check(g1?.Entry.title[0].text.content === '4.12 kg · 55.5 cm' && g1['Weight (kg
 const v1 = Object.values(pages).find(p => p.ds === '42af1d38-5f63-817d-b194-000b27cc41c7')?.props;
 check(v1?.Entry.title[0].text.content === 'Vitamin D · 1 drop' && v1.Supplement.rich_text[0].text.content === 'Vitamin D' && v1.Dose.rich_text[0].text.content === '1 drop'
   && v1['Logged by'].select.name === 'Ana Rita' && v1.Time.date, 'Supplement dose goes to the Supplements table (name, dose, time, who)');
-check(Object.values(pages).find(p => p.props['Prepared (ml)']?.number === 70)?.props.Source.select.name === 'Other', 'Other bottle shows Source = Other');
+check(Object.values(pages).find(p => p.props['Prepared (ml)']?.number === 70)?.props.Source.select.name === 'Formula', 'Formula bottle shows Source = Formula');
 check(mk('BPL-001').props.Status.select.name === 'Used' && mk('BPL-001-F').props.Place.select.name === 'Thawed', 'Used-up and thawed portions update in Notion');
 check(Object.values(pages).find(p => p.props.Type?.select?.name === 'Bottle' && !p.props['Prepared (ml)'])?.props['Amount (ml)'].number === 120, 'Edit updates the same Notion page (90 → 120 ml)');
 check(Object.values(pages).find(p => p.props.Kind)?.trash === true, 'Deleted diaper moves to Notion trash');
