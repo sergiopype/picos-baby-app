@@ -37,7 +37,7 @@ check(order.findIndex(t => /Baby care/.test(t)) < order.findIndex(t => /Daily ch
 await A.click('.bar [data-act="diaper"]'); await sleep(300);
 const chips = (await A.locator('#sheet [data-offset]').allTextContents()).map(s => s.trim());
 check(JSON.stringify(chips) === '["5 min","10 min","15 min","Pick a time"]', `Diaper chips (${chips})`);
-check(await A.locator('#sheet [data-dflag]').count() === 3 && !(await visible('#sheet [data-dflag].on')), 'Accident, Leak, Rash showing, none picked');
+check(await A.locator('#sheet [data-dflag]').count() === 5 && !(await visible('#sheet [data-dflag].on')), 'Leak, Blowout, Rash, Red marks, Accident showing, none picked');
 await A.click('#sheet [data-offset="pick"]'); await sleep(200);
 check(await visible('.pk .pk-card'), 'Pick a time opens the app picker');
 // Pick a time one hour ago, typed straight into the hidden box (the picker writes the same).

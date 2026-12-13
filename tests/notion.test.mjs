@@ -11,7 +11,7 @@ const SCHEMA = { // property names and options from Sergio's Notion databases
   '422f1d38-5f63-8111-bcef-000b1d389622': { Code: 0, Time: 0, Side: ['Left', 'Right'], 'Duration (min)': 0, 'Amount (ml)': 0, 'Room temp (ml)': 0, 'Fridge (ml)': 0, 'Freezer (ml)': 0, Bags: 0, 'Logged by': ['Sergio', 'Ana Rita'], Notes: 0 },
   '422f1d38-5f63-81a2-95af-000b2ddeb25b': { Code: 0, Side: ['Left', 'Right', 'Both'], Place: ['Room temp', 'Fridge', 'Freezer', 'Thawed'], Container: ['Bag', 'Bottle'], Status: ['In stock', 'Used', 'Discarded'],
     Pumped: 0, Expires: 0, 'Amount (ml)': 0, 'Left (ml)': 0, 'Logged by': ['Sergio', 'Ana Rita'], Notes: 0 },
-  '420f1d38-5f63-8145-a838-000b54a1d810': { Entry: 0, Time: 0, Kind: ['Wet', 'Dirty', 'Both'], Color: ['Yellow', 'Green', 'Brown', 'Black', 'Red', 'White'], 'Logged by': ['Sergio', 'Ana Rita'], Notes: 0 },
+  '420f1d38-5f63-8145-a838-000b54a1d810': { Entry: 0, Time: 0, Kind: ['Wet', 'Dirty', 'Both'], Color: ['Yellow', 'Green', 'Brown', 'Black', 'Red', 'White'], 'Logged by': ['Sergio', 'Ana Rita'], Notes: 0, 'Diaper used': 0 /* text, added Dec 13 */ },
   '420f1d38-5f63-814a-ab7b-000b67b7af62': { Entry: 0, Start: 0, End: 0, 'Logged by': ['Sergio', 'Ana Rita'], Notes: 0,
     'Day/Night': ['Day', 'Night'], Cover: ['Swaddle', 'Sleeping bag', 'Blanket'], Location: ['Bedside bassinet', 'Crib', 'Cot', 'Other'],
     Sound: ['Silence', 'White noise', 'Music'], 'Night light': 0, 'Room temp (°C)': 0 },
@@ -184,5 +184,9 @@ await put('entries', 'real-after-demo', { type: 'diaper', kind: 'dirty', color: 
 const out3 = await run();
 console.log(out3.trim().replace(/^/gm, '     '));
 check(Object.keys(pages).length === before + 1 && out3.includes('600 test records skipped'), `Test records are skipped and the real record after 600 of them is copied in the same run (${Object.keys(pages).length - before} new)`);
+await put('entries', 'd3', { type: 'diaper', kind: 'dirty', flags: ['blowout', 'marks'], dtype: 't1', dbrand: 'Pampers', dline: '', dsize: '2', start: now, end: now, by: 'Sergio', note: '' }); // with Diaper used
+await run();
+check(Object.values(pages).some(p => p.props.Entry?.title[0].text.content === 'Dirty · Blowout, Red marks' && p.props['Diaper used']?.rich_text[0].text.content === 'Pampers · Size 2'), 'Blowout, Red marks and Diaper used (Pampers · Size 2) go to Notion');
+check(Object.values(pages).filter(p => p.props.Kind && p.props.Entry?.title[0].text.content === 'Wet · Leak').every(p => !('Diaper used' in p.props)), 'No Diaper used column sent when the record has none');
 check(problems.length === 0, 'Every property and option matches the real Notion databases' + (problems.length ? ': ' + problems.join('; ') : ''));
 server.close(); console.log(fails ? `\n${fails} FAILED` : '\nALL NOTION TESTS PASSED'); process.exit(fails ? 1 : 0);
