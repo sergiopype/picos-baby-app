@@ -202,6 +202,10 @@ in Firebase, and in GitHub's encrypted secrets.
   its own colour. Questions ticked 🩺 Ask the doctor (or written into the question list, type `question`, not copied to
   Notion) wait on the list until picked for a visit (`askVisit`); on the visit day each gets **✓ Asked** and the doctor's
   answer (`askDone`, `askAnswer`), or "Keep for next time". Today's Coming up card lists them on the visit day.
+  Later and Past fold to one row each (closed by default, remembered per phone: `visitsLater`, `visitsPast`). Tapping a
+  visit opens it **locked**: a summary of the details (✏️ unlocks the form, with Delete), then questions, vaccines and notes,
+  saved as you go. Vaccines are picked per visit like questions (`vacIds`, `vacSet` once the parents pick; until then a
+  check-up or vaccines visit shows the ones due now); from the visit day each gets **✓ Given**, which saves the dose.
 - **Medicine cabinet** (🧴, Settings → Features → Health): what you keep at home for the baby (name, strength, form,
   month of expiry, note). Its page is sorted by expiry: expired ones amber, the ones expiring in the next 2 months in
   amber text. The Health row says "4 items · 1 expires in March" (or "1 expired" with a badge). Stored in `medicines`.
