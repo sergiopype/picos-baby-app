@@ -8,6 +8,7 @@ import {
   S, store, pastFab, pastBanner, manualTag, $, esc, hooks, render, drawSheet, openSheet, closeSheet, toast, hideToast, toastAutoHide, stopToastTimer,
   toastActions, all, syncBadge, dur, clockTimer, ago, clock, toInput, fromInput, dayLabel, shortDate, whoTag, returnMilk, retakeMilk,
   readNote, askDocBox, readMile, mileState, mileTitle, pickedTime, PEOPLE, WINDOW_DAYS, APP_VERSION, navRow,
+  h24, clockPick,
 } from './core.js';
 import {
   FEATURES, GROUPS, isOn, active, setOn, gotFeatures, ownerOf, shownRecords, sheetDef, viewDef, actionFn, collect,
@@ -429,7 +430,7 @@ const SET_PAGES = [
   ['features', '🧩', 'Features', () => `${FEATURES.filter(f => f.toggle !== false && isOn(f.id)).length} of ${FEATURES.filter(f => f.toggle !== false).length} on · what shows in the app`],
   ['layout', '🗂', 'Layout', () => `Milestones ${(store.get('mileTab') || 'tab') === 'tab' ? 'as a tab' : 'inside Health'}`],
   ['appearance', '🎨', 'Appearance', () => ({ auto: 'Auto (night look 10 PM–6 AM)', phone: 'Match phone', light: 'Light', night: 'Night' }[lookPick()]) + ' · ' + textSizeName() + ' text'],
-  ['general', '⚙️', 'General', () => imperial() ? 'Imperial units' : 'Metric units'],
+  ['general', '⚙️', 'General', () => `${imperial() ? 'Imperial units' : 'Metric units'} · ${h24() ? '24' : '12'} hour clock`],
   ['notifications', '🔔', 'Notifications', () => 'Coming with Reminders'],
   ['account', '💳', 'Account & Subscription', () => `${S.me} · Free plan`],
   ['data', '🔒', 'Data & privacy', () => 'Backup, Notion copy, sync'],
@@ -480,7 +481,10 @@ function renderSetPage(app, id) {
       <p class="fine" style="margin:6px 0 0">Just for this phone.</p></div>${textSizePanel()}`,
     general: () => `<div class="panel"><h3>Units</h3>${seg('units', [['metric', 'Metric'], ['imperial', 'Imperial']], units())}
       <p style="margin:8px 0 0">${imperial() ? 'oz for milk, lb and oz for weight, inches for length, °F for temperature.' : 'ml for milk, kg for weight, cm for length, °C for temperature.'}</p></div>
-      <div class="list">${later('12 or 24 hour clock', 'Coming later')}${later('Language', 'Coming later')}</div>`,
+      <div class="panel"><h3>Clock</h3>${seg('clock', [['12', '12 hour'], ['24', '24 hour']], clockPick())}
+      <p style="margin:8px 0 0">${h24() ? '14:30. The time picker has no AM/PM wheel.' : '2:30 PM. The time picker has an AM/PM wheel.'}</p>
+      <p class="fine" style="margin:6px 0 0">Just for this phone.</p></div>
+      <div class="list">${later('Language', 'Coming later')}</div>`,
     notifications: () => `<div class="list">${later('Reminders on or off', 'Feeds, supplements, vaccines')}${later('Quiet hours', 'No alerts at night unless urgent')}</div>
       <p class="fine center">These come with Reminders. The reminders themselves will live on More.</p>`,
     account: () => `<div class="panel acct"><div class="acct-top"><span class="acct-av">${S.me === 'Sergio' ? 'S' : 'AR'}</span><span><b>${esc(S.me)}</b><small>Family of 2 phones</small></span></div>
@@ -669,6 +673,7 @@ document.addEventListener('click', ev => {
   }
   if (ds.miletab) { store.set('mileTab', ds.miletab); return render(); }
   if (ds.units) { store.set('units', ds.units); return render(); }
+  if (ds.clock) { store.set('clock', ds.clock); return render(); }
   if (textSizeTap(ds)) return render();
   if (ds.look) { store.set('look', ds.look); applyTheme(); return render(); }
   if (ds.me) { S.me = ds.me; store.set('me', ds.me); return render(); }
