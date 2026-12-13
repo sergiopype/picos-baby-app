@@ -1190,3 +1190,19 @@ body:has(#sheet:not([hidden])) .fab { display: none; }
 .ill-row.fever .t { color: var(--warn); font-weight: 700; }
 .ill-warn.red { background: var(--danger); }
 .vx .ill-end { width: 100%; }
+/* Doctor visits: Later and Past fold rows */
+.vfold.vx-fold { gap: 8px; padding: 12px 2px 4px; margin: 12px 2px 6px; border-top: 1px solid var(--line); }
+.vfold.vx-fold b { flex: 0 0 auto; }
+.vfold.vx-fold .vx-fsum { flex: 1; text-transform: none; letter-spacing: 0; font-weight: 600; font-size: var(--fs-small); text-align: right; }
+.vfold.vx-fold .chev { flex: 0 0 auto; }
+/* Doctor visits: locked visit card (summary box, vaccine status tags, notes box) */
+.vx.vx-sum { margin: 0 0 12px; }
+.vx.vx-sum .vx-h { cursor: default; }
+.vx-sum .vx-pill { display: flex; gap: 8px; align-items: center; margin-top: 6px; }
+.vx-kind { color: var(--muted); font-size: var(--fs-sm); }
+.vx-st { display: inline-block; font-size: var(--fs-xs); font-weight: 800; border-radius: var(--r-pill); padding: 2px 8px; margin-top: 2px; }
+.vx-st.od { background: color-mix(in srgb, var(--danger, #c62828) 14%, var(--card)); color: var(--danger, #c62828); }
+.vx-st.du { background: color-mix(in srgb, var(--warn) 18%, var(--card)); color: color-mix(in srgb, var(--warn) 70%, var(--text)); }
+.vx-st.lt { background: var(--card-2); color: var(--muted); }
+.vx-notebox { width: 100%; box-sizing: border-box; min-height: 64px; font: inherit; font-size: var(--fs-small); border: 1px solid var(--line); border-radius: var(--r-m); padding: 8px 10px; background: var(--bg); color: var(--text); }
+#sheet .sheet-title .iconbtn + .iconbtn { margin-left: 6px; }

@@ -75,17 +75,28 @@ await A.click('[data-act="addvisit"]'); await sleep(300);
 const inTwoDays = new Date(Date.now() + 2 * 24 * H); const ymd = d => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 await A.evaluate(v => { const i = document.querySelector('#vi-date'); i.value = v; i.dispatchEvent(new Event('change', { bubbles: true })); }, ymd(inTwoDays)); await sleep(200);
 await A.click('#sheet [data-vkind="vaccines"]'); await sleep(200);
-check(await A.locator('#sheet .vacpick [data-vacpick]').count() === 2, 'Type Vaccines lists the vaccines still to give');
-await A.check('#sheet [data-vacpick="rv1"]'); await A.fill('#vi-loc', 'Clinic A'); await A.click('#sheet [data-act="savevisit"]'); await sleep(600);
+await A.fill('#vi-loc', 'Clinic A'); await A.click('#sheet [data-act="savevisit"]'); await sleep(600);
+// Open it (locked card), ＋ Pick: the list from the Vaccines page; keep only Rotavirus.
+await A.click('.vx.hero .vx-h'); await sleep(300);
+await A.click('#sheet [data-vacpk]'); await sleep(300);
+check(await A.locator('#sheet [data-vacpick2]').count() === 2, 'Vaccines ＋ Pick lists the vaccines still to give');
+for (const id of ['hb2', 'rv1']) { const on = await visible(`#sheet [data-vacpick2="${id}"].vx-added`); if (on !== (id === 'rv1')) { await A.click(`#sheet [data-vacpick2="${id}"]`); await sleep(400); } }
+check(await visible('#sheet [data-vacpick2="rv1"].vx-added') && await visible('#sheet [data-vacpick2="hb2"].vx-add'), '＋ Add / ✓ Added per vaccine');
+await A.click('#sheet [data-act="pickdone"]'); await sleep(300);
+check(await visible('#sheet [data-vacoff="rv1"]') && !(await visible('#sheet [data-vacoff="hb2"]')), 'Back on the visit card: Rotavirus with ✕');
+await A.click('#sheet [data-act="close"]'); await sleep(300);
 await toHome(); await health(); await A.click('[data-nav="vaccines"]'); await sleep(300);
 check(await until(() => visible(':text("Planned at the visit on")')), 'Vaccines page: "Planned at the visit on …"');
-// Past vaccines visit, Hepatitis B ticked: saved as given with the visit's date.
+// A vaccines visit an hour ago: ✓ Given saves the dose with the visit's date, no Save.
 await toHome(); await health(); await A.click('[data-nav="visits"]'); await sleep(300);
-await A.click('[data-act="addvisit"]'); await sleep(300);
-await A.click('#sheet [data-vkind="vaccines"]'); await sleep(200);
-await A.check('#sheet [data-vacpick="hb2"]'); await A.click('#sheet [data-act="savevisit"]'); await sleep(800);
+await A.evaluate(async () => { const db = await import('./js/db.js'), t = Date.now() - 3600e3; await db.saveEntry('pastvac', { type: 'visit', kind: 'vaccines', title: 'Vaccines', location: 'Clinic A', vacIds: ['hb2'], vacSet: true, start: t, end: t, by: 'Sergio', note: '', deleted: false }); });
+await sleep(600);
+await A.click('.vx.hero .vx-h'); await sleep(300);
+await A.click('#sheet [data-vacgiven="hb2"]'); await sleep(800);
 check(await until(() => A.evaluate(async () => { const { S } = await import('./js/core.js'); const V = await import('./js/features/vaccines.js');
-  return V.doses(S.entries).some(e => e.vacId === 'hb2' && e.visitId); })), 'Past visit: ticked vaccine saved as given, linked to the visit');
+  return V.doses(S.entries).some(e => e.vacId === 'hb2' && e.visitId === 'pastvac'); })), 'Past visit: ✓ Given saves the dose, linked to the visit');
+check(await until(() => visible('#sheet [data-vacgiven="hb2"].vx-asked')), 'The chip shows ✓ Given');
+await A.click('#sheet [data-act="close"]'); await sleep(300);
 
 // ---------- 5. Notes with 🩺 Ask the doctor ----------
 await toHome();

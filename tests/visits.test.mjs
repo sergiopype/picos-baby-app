@@ -62,6 +62,10 @@ await A.fill('#vi-title', '2-month vaccines'); await A.fill('#vi-loc', 'City Cli
 await A.screenshot({ path: shots + '/visits-add.png' });
 await A.click('[data-act="savevisit"]');
 const later = '.vx:not(.hero):has-text("2-month vaccines")';
+// Later and Past start folded to one row each; opening them is remembered on this phone.
+check(await until(async () => await visible(A, '[data-vxfold="later"][aria-expanded="false"]') && (await text(A, '[data-vxfold="later"]')).includes('1 visit') && !(await visible(A, later))), 'Later is one closed row: "Later · 1 visit · next on …"');
+await A.click('[data-vxfold="later"]'); await sleep(300);
+check(await A.evaluate(() => localStorage.getItem('picos.visitsLater') === '1'), 'Opening Later is saved on this phone');
 check(await until(async () => await visible(A, later) && (await text(A, later)).includes('in 10 days') && (await text(A, later)).includes('10:30')
   && (await text(A, `${later} .vpill`)) === 'Confirmed' && await visible(A, '.vx.k-vaccines')), 'Later Card: title, in 10 days at 10:30, Confirmed pill, vaccines colour');
 
@@ -75,15 +79,30 @@ await B.screenshot({ path: shots + '/visits-health.png' });
 
 // A visit 5 weeks ago (older than the live week) shows, newest first.
 await A.evaluate(async () => { const db = await import('./js/db.js'), t = Date.now() - 35 * 86400e3; db.saveEntry('oldvisit', { type: 'visit', kind: 'checkup', title: 'Newborn check', doctor: 'Dr. Example', note: '', nextDate: '', nextTime: '', start: t, end: t, by: 'Ana Rita', deleted: false }); });
+check(await until(async () => await visible(A, '[data-vxfold="past"][aria-expanded="false"]') && (await A.locator('[data-vopen]').count()) === 0), 'Past visits is one closed row too');
+await A.click('[data-vxfold="past"]'); await sleep(300);
 check(await until(async () => (await A.locator('[data-vopen]').count()) === 1 && (await text(A, '[data-vopen]')).includes('Newborn check')), 'A visit from 5 weeks ago shows under Past visits');
+// An older-style visit that holds a "next appointment" (nextDate) stays under Past; the appointment shows upcoming, with no Pick.
+await A.evaluate(async () => { const db = await import('./js/db.js'), t = Date.now() - 20 * 86400e3, n = new Date(Date.now() + 5 * 86400e3).toLocaleDateString('en-CA');
+  db.saveEntry('legacyvisit', { type: 'visit', kind: 'checkup', title: 'Older check', note: '', nextDate: n, nextTime: '09:00', start: t, end: t, by: 'Sergio', deleted: false }); });
+check(await until(() => visible(A, '[data-vopen="legacyvisit"]')), 'Older visit holding a next appointment: still under Past');
+check(!(await visible(A, '.vx:has-text("Next appointment") [data-askpick]')), 'That appointment offers no Pick questions');
+await A.evaluate(async () => { const db = await import('./js/db.js'); db.saveEntry('legacyvisit', { deleted: true }); }); await sleep(300);
 await A.click('[data-vopen="oldvisit"]');
 check(await until(() => visible(A, '.vx.open [data-booknext="oldvisit"]')), 'Tap a past visit: it opens in place, with Edit and Book next');
 await A.click('[data-vopen="oldvisit"]');
 
 // Edit: change to a sick visit.
 await A.click('.vx-h:has-text("1-month check-up")');
-check(await A.isVisible('#sheet h2:has-text("Edit visit")') && (await A.inputValue('#vi-note')) === 'Gaining well. Vitamin D daily.', 'Tap a visit: Edit visit with what was typed');
+check(await A.isVisible('#sheet .vx-sum:has-text("1-month check-up")') && !(await visible(A, '#vi-title')) && (await A.inputValue('#vi-note')) === 'Gaining well. Vitamin D daily.', 'Tap a visit: locked card (summary, no detail fields) with the notes');
+await A.fill('#vi-note', 'Gaining well. Vitamin D daily. Next at 2 months.'); await A.click('#sheet .vx-sum');
+check(await until(async () => (await A.evaluate(async () => (await import('./js/core.js')).S.visits.find(v => v.title === '1-month check-up')?.note)) === 'Gaining well. Vitamin D daily. Next at 2 months.'), 'Notes save as you go (no Save button)');
+check(!(await visible(A, '#sheet [data-act="savevisit"]')) && !(await visible(A, '#sheet [data-act="delvisit"]')), 'Locked card: no Save, no Delete');
+await A.click('#sheet [data-vedit]');
+check(await visible(A, '#vi-title') && (await A.inputValue('#vi-title')) === '1-month check-up' && await visible(A, '#sheet [data-act="delvisit"]'), '✏️ unlocks the details, with Delete');
 await A.click('[data-vkind="sick"]'); await A.click('[data-act="savevisit"]');
+check(await until(() => visible(A, '#sheet .vx-sum.k-sick')), 'Save goes back to the locked card');
+await A.click('#sheet [data-act="close"]');
 check(await until(() => visible(A, '.vx.k-sick:has-text("1-month check-up")')), 'Edited: Sick visit (its own colour)');
 
 // Reports.
@@ -93,10 +112,10 @@ await A.click('[data-act="filters"]');
 check(await visible(A, '[data-ftype="visit"]'), 'Reports filter has a 🩺 Doctor visits chip');
 await A.click('[data-act="filters"]');
 await A.click('.row:has-text("1-month check-up")');
-check(await A.isVisible('#sheet h2:has-text("Edit visit")'), 'Tapping it in Reports opens the visit card');
+check(await A.isVisible('#sheet .vx-sum'), 'Tapping it in Reports opens the visit card');
 
-// Delete, Undo.
-await A.click('[data-act="delvisit"]'); await A.click('[data-act="delvisit"]');
+// Delete (behind ✏️), Undo.
+await A.click('#sheet [data-vedit]'); await A.click('[data-act="delvisit"]'); await A.click('[data-act="delvisit"]');
 check(await until(async () => !(await visible(A, '.row:has-text("1-month check-up")'))), 'Deleted');
 await A.click('#toast [data-toast="0"]');
 check(await until(async () => visible(A, '.row:has-text("1-month check-up")')), 'Undo brings it back');
