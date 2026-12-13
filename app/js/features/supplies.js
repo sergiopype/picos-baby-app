@@ -6,6 +6,7 @@
 
 import * as db from '../db.js';
 import { S, $, esc, toast, render } from '../core.js';
+import { buyHint, lineOn } from './dtypes.js';
 
 const SUGGEST = ['Diapers', 'Wipes', 'Cloths', 'Bottles', 'Nappy cream', 'Milk bags', 'Formula'];
 const key = s => s.trim().toLowerCase();
@@ -21,6 +22,9 @@ function add(name) {
   S.supDraft = '';
 }
 
+// Under "Diapers": the brand and size used lately (Diaper used line), so whoever shops buys the right one.
+const diaperHint = name => { if (!/^diapers?$|^nappies$/i.test(name.trim()) || !lineOn()) return ''; const h = buyHint(); return h ? `<small class="sup-hint">🧷 ${esc(h)}</small>` : ''; };
+
 function page(app) {
   const all = live(), want = all.filter(x => !x.bought).sort((a, b) => a.addedAt - b.addedAt),
     got = all.filter(x => x.bought).sort((a, b) => b.boughtAt - a.boughtAt);
@@ -34,7 +38,7 @@ function page(app) {
     ${sugg.length ? `<div class="chips sup-sugg">${sugg.map(s => `<button class="chip" data-supsugg="${esc(s)}">+ ${esc(s)}</button>`).join('')}</div>` : ''}
     <div class="section-label">To buy</div>
     ${want.length ? `<div class="list sup-list">${want.map(x => `<div class="li sup-row"><button class="sup-tick" data-supbuy="${x.id}" aria-label="Got ${esc(x.name)}"></button>
-        <span class="m"><b>${esc(x.name)}</b></span><button class="sup-x" data-suprm="${x.id}" aria-label="Remove ${esc(x.name)}">✕</button></div>`).join('')}</div>`
+        <span class="m"><b>${esc(x.name)}</b>${diaperHint(x.name)}</span><button class="sup-x" data-suprm="${x.id}" aria-label="Remove ${esc(x.name)}">✕</button></div>`).join('')}</div>`
       : `<div class="empty">All stocked up. Add anything that's running low.</div>`}
     ${got.length ? `<div class="section-label">Got it <span class="sl-hint">tap to add again</span></div>
       <div class="list sup-list got">${got.map(x => `<button class="li sup-row done" data-supback="${x.id}"><span class="sup-tick on">✓</span><span class="m"><b>${esc(x.name)}</b></span></button>`).join('')}</div>

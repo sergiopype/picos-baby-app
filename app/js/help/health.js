@@ -1,5 +1,5 @@
 // Help text: the Health features. Shape and rules: see ../help.js. Element names = the app map Legend.
-const checked = 'version 68 · Dec 13';
+const checked = 'version 69 · Dec 13';
 const ask = '🩺 Ask the doctor';
 export default {
   supplements: { title: 'How Supplements works', checked,

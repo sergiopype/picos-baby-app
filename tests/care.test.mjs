@@ -80,7 +80,7 @@ check(await A.isVisible('[data-gap="bath:4"].on'), 'Picked every 4 days');
 await A.screenshot({ path: shots + '/care-settings.png' });
 await A.goBack(); await sleep(300);
 check(await A.isVisible('.panel.features'), 'Back from the feature page returns to Settings');
-await A.click('[data-featpage="diaper"]');
+await A.click('[data-featpage="sleep"]');
 check(await A.isVisible('text=Nothing else to set here yet'), 'Other features have a page too (nothing else to set yet)');
 await A.goBack(); await sleep(300);
 await toHome(A);

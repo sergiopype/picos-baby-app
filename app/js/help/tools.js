@@ -1,5 +1,5 @@
 // Help text: tools and reports. Shape and rules: see ../help.js. Element names = the app map Legend.
-const checked = 'version 68 · Dec 13';
+const checked = 'version 69 · Dec 13';
 export default {
   stock: { title: 'How Milk stock works', checked,
     what: 'Every bag of pumped milk at room temperature, in the fridge and in the freezer, oldest first, with its use-by time.',
@@ -32,6 +32,7 @@ export default {
     what: 'A shared shopping list for baby things, so whoever is at the shop knows what to buy.',
     parts: [
       ['Add', 'Type a thing and tap Add, or tap a quick Chip (+ Diapers, + Cloths…).'],
+      ['Diapers', 'Shows the brand and size used lately, so the right pack gets bought.'],
       ['To buy', 'What still needs buying. Tap one when you have it; ✕ removes it.'],
       ['Got it', 'What was bought. Tap one to add it again. Clear the Got it list empties it.'],
     ],

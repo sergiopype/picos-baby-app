@@ -31,10 +31,11 @@ export const STORY = [
   [22, '🍼 Formula top-ups in the evenings (days 22–25)'],
   [24, '🔴 Rash, fussy, green poop with mucus (cow\'s milk reaction)'],
   [27, '🩺 Sick visit: cow\'s milk protein allergy · formula stops'],
+  [30, '🧷 Tries Huggies 1 for 4 days (more blowouts), back to Pampers 1'],
   [31, '📉 Pumping dip (days 31–36), then power pumping'],
   [38, '⭐ First smile'],
   [40, '📈 Second growth spurt (days 40–44) · evening crying peaks around 6 weeks'],
-  [42, '🩺 6-week check'],
+  [42, '🩺 6-week check · more leaks in Pampers 1 the week before → Pampers 2 from today'],
   [46, '⭐ Holds head up in tummy time'],
   [52, '⭐ Coos · fewer dirty diapers is normal now'],
   [58, '🧊 A fridge bag gets forgotten (expired by today)'],
@@ -67,7 +68,7 @@ export function makeTestData(now = Date.now()) {
   const birth = ymd(day0);
   const ageAt = t => { const d = dayOf(t); return d < 0 ? 'before birth' : d < 14 ? (d === 1 ? '1 day' : `${d} days`) : `${Math.floor(d / 7)} weeks`; };
 
-  const out = { entries: [], milk: [], supplements: [], vaccines: [], medicines: [], allergies: [], illnesses: [], contacts: [], supplies: [], awake: [] };
+  const out = { entries: [], milk: [], supplements: [], vaccines: [], medicines: [], allergies: [], illnesses: [], contacts: [], supplies: [], awake: [], diapertypes: [] };
   const n = {};
   const id = p => `demo-${p}${String((n[p] = (n[p] || 0) + 1)).padStart(4, '0')}`;
   const tag = o => ({ ...o, demo: true, deleted: false });
@@ -77,6 +78,14 @@ export function makeTestData(now = Date.now()) {
     if (e.start <= now && (e.end == null || e.end <= now)) out.entries.push(e);
     return e;
   };
+
+  // ----- Diaper used: brand and size by day (own random numbers, so the rest of the story stays the same) -----
+  const R2 = seeded(20261213), chance2 = p => R2() < p;
+  const DT = { nb: ['Pampers', 'NB', 0], p1: ['Pampers', '1', 14], h1: ['Huggies', '1', 30], p2: ['Pampers', '2', 42] };
+  out.diapertypes = Object.entries(DT).map(([k, [brand, size, d]]) => tag({ id: `demo-dt-${k}`, brand, line: '', size, hidden: k === 'nb',
+    pickedAt: k === 'p1' ? at(34, 8) : at(d, 8), createdAt: at(d, 8), by: k === 'h1' ? SG : AR }));
+  const dtOn = d => (d < 14 ? 'nb' : d >= 30 && d <= 33 ? 'h1' : d < 42 ? 'p1' : 'p2');
+  const dtFields = d => { const k = dtOn(d), [brand, size] = DT[k]; return { dtype: `demo-dt-${k}`, dbrand: brand, dline: '', dsize: size }; };
 
   // ----- Things set up once -----
   const supId = 'demo-sup-vitd';
@@ -308,11 +317,14 @@ export function makeTestData(now = Date.now()) {
       if (cmpa(d) && chance(0.6)) flags.push('rash');
       if (dirty && chance(0.04)) flags.push('leak');
       if (chance(0.015)) flags.push('accident');
+      if (!flags.includes('leak') && chance2(d >= 35 && d < 42 ? 0.16 : 0.02)) flags.push('leak'); // Pampers 1 getting small
+      if (dirty && chance2(dtOn(d) === 'h1' ? 0.3 : 0.03)) flags.push('blowout');
+      if (chance2(d >= 38 && d < 42 ? 0.06 : 0.005)) flags.push('marks');
       let note = '', ask = {};
       if (d === 3 && wet && !out.entries.some(e => e.note?.startsWith('Orange'))) { note = 'Orange spots in the wet diaper'; ask = asked('d5', true); }
       if (d === 25 && dirty && !out.entries.some(e => e.note?.startsWith('Green poop'))) { note = 'Green poop with mucus and a small streak of blood'; ask = asked('d27', true); }
       if (d === 57 && dirty && !out.entries.some(e => e.note?.startsWith('Grunts'))) { note = 'Grunts and strains a lot before pooping'; ask = { askDoc: true, askVisit: 'demo-visit-d70' }; }
-      entry('diaper', ds, { kind, color, by: night ? (chance(0.7) ? SG : AR) : pick([AR, SG]), note, ...ask, ...(flags.length ? { flags } : {}) });
+      entry('diaper', ds, { kind, color, by: night ? (chance(0.7) ? SG : AR) : pick([AR, SG]), note, ...ask, ...(flags.length ? { flags } : {}), ...dtFields(d) });
       feedEnd = ds;
     }
 
@@ -422,7 +434,7 @@ export function makeTestData(now = Date.now()) {
 }
 
 // Collections that hold test records (Remove looks in each for demo: true).
-export const COLLECTIONS = ['entries', 'milk', 'supplements', 'vaccines', 'medicines', 'allergies', 'illnesses', 'contacts', 'supplies', 'awake'];
+export const COLLECTIONS = ['entries', 'milk', 'supplements', 'vaccines', 'medicines', 'allergies', 'illnesses', 'contacts', 'supplies', 'awake', 'diapertypes'];
 // Feature switches turned on while the test baby is loaded (everything except Solid food: a 9-week-old has none).
 export const TEST_ON = ['breast', 'bottle', 'pumping', 'milkstock', 'sleep', 'diaper', 'tummy', 'play', 'contacts', 'supplies', 'supplement', 'growth', 'visits',
   'vaccines', 'illness', 'cabinet', 'milestones', 'allergies', 'bath', 'massage', 'nails', 'face', 'earnose', 'cord', 'stats', 'rhythm', 'nights', 'pedreport'];

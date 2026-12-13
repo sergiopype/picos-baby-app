@@ -1,5 +1,5 @@
 // Help text: the cards and features you log with. Shape and rules: see ../help.js. Element names = the app map Legend.
-const checked = 'version 68 · Dec 13';
+const checked = 'version 69 · Dec 13';
 export default {
   feed: { title: 'How the Feed card works', checked,
     what: 'Log a breast or bottle feed with a timer. The card remembers which side is next.',
@@ -22,17 +22,19 @@ export default {
   diaper: { title: 'How the Diaper card works', checked,
     what: 'Log a diaper change in one tap: wet, dirty or both.',
     parts: [
+      ['🧷 Diaper used', 'The brand and size you use now, saved with every change. Tap Change › to open the Diaper used Card: pick a saved type, + Add a new type, or mark a size Outgrown (it keeps its history). Hide this line in Diaper settings.'],
       ['Time chips', 'Changed earlier? Tap 5, 10 or 15 min, or Pick a time, before the big buttons.'],
       ['Colour (optional, pick before tapping)', 'The colour of a dirty diaper. Red, Black or White are worth showing the doctor.'],
-      ['Anything else? (optional)', 'Chips for Accident, Leak or Rash.'],
+      ['Anything else? (optional)', 'Chips for Leak, Blowout, Rash, Red marks (too tight) or Accident. They count towards Diaper brands on Reports.'],
       ['+ Add a note', 'A note, with 🩺 Ask the doctor and ⭐ Milestone.'],
       ['Wet, Dirty, Both', 'The Main buttons: one tap saves the change and closes the Card. The Pop-up has Undo.'],
     ],
     how: [
       ['Log a dirty diaper with its colour', ['Tap the colour Chip first.', 'Then tap Dirty (or Both).']],
+      ['Switch to a new pack or size', ['Tap the 🧷 Diaper used line.', 'Pick the type, or + Add a new type (brand once, then size), Save.']],
       ['Fix a wrong one', ['Tap Undo on the Pop-up, or open it from Activity and change it.']],
     ],
-    know: ['Wet and dirty counts show on Today\'s totals and in Reports.'],
+    know: ['Wet and dirty counts show on Today\'s totals and in Reports.', 'A 3rd rash in 7 days shows a one-tap 🩺 Ask the doctor nudge.'],
   },
   sleep: { title: 'How the Sleep card works', checked,
     what: 'Start a sleep in one tap, then add details if you like. Tap Woke up on Today when the baby wakes.',

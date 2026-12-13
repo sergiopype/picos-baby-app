@@ -1,5 +1,5 @@
 // Help text: the tabs and the record lists. Shape and rules: see ../help.js. Element names = the app map Legend.
-const checked = 'version 68 · Dec 13';
+const checked = 'version 69 · Dec 13';
 export default {
   today: { title: 'How Today works', checked,
     what: 'Your home screen for the shift: what happened last, what\'s due, and one tap to log a feed, diaper, sleep or pump.',
@@ -91,6 +91,7 @@ export default {
       ['Growth graphs', 'Weight, length and head size by age.'],
       ['Milestone report', 'Every milestone with the baby\'s age, to share or print.'],
       ['Night shifts', 'How often the night was interrupted, as a team.'],
+      ['Diaper brands', 'For each brand and size: leaks, blowouts, rashes and red marks per 10 changes (– until it has 10), with a hint when it may be time to size up.'],
     ],
     how: [
       ['See one day in detail', ['Tap its bar on the Last 7 days card.', 'Activity opens with only that day.']],
