@@ -1166,3 +1166,27 @@ body:has(#sheet:not([hidden])) .fab { display: none; }
 .btn.vx-open { background: var(--card-2); border-radius: var(--r-xl); padding: 11px; font-weight: 800; }
 .vx-btns .btn { background: var(--card-2); }
 .vx-q .chip:not(.vx-added):not(.vx-asked) { border: 1.5px solid var(--line); background: var(--card); }
+
+/* ---------- Illness (Dec 13): same Card style as Doctor visits ---------- */
+.vx.k-ill { --k: var(--warn); }
+.vx-big small + b { margin-top: 2px; }
+.ill-call { background: color-mix(in srgb, var(--danger) 12%, var(--card)); display: flex; flex-direction: column; gap: 8px; }
+.ill-call b { color: var(--danger); font-size: var(--fs-body); } .ill-call small { color: var(--muted); font-size: var(--fs-small); }
+.btn.vx-call { background: var(--danger); color: #fff; text-align: center; text-decoration: none; border-radius: var(--r-xl); padding: 11px; font-weight: 800; }
+.ill-now { display: flex; align-items: baseline; gap: 10px; } .ill-now b { font: 800 var(--fs-big) var(--font-num); }
+.ill-now span { color: var(--muted); font-size: var(--fs-small); } .ill-now.fever b { color: var(--warn); }
+.ill-spark { display: block; width: 100%; height: 54px; margin-top: 6px; }
+.ill-spark polyline { fill: none; stroke: var(--k); stroke-width: 2.5; } .ill-spark circle { fill: var(--card); stroke: var(--k); stroke-width: 2; }
+.ill-spark circle.f { fill: var(--warn); } .ill-spark .fl { stroke: var(--danger); stroke-dasharray: 4 4; stroke-width: 1; opacity: .6; }
+.vx-tline { padding: 0 12px 10px; }
+.ill-medrow { display: flex; align-items: center; gap: 8px; padding: 5px 0; font-size: var(--fs-body); }
+.ill-medrow .t { flex: 1; min-width: 0; } .ill-medrow small { display: block; color: var(--muted); font-size: var(--fs-sm); }
+.ill-medrow .nx { font-size: var(--fs-small); font-weight: 700; color: var(--muted); white-space: nowrap; } .ill-medrow.due .nx { color: var(--warn); }
+.ill-drink { display: flex; gap: 16px; font-size: var(--fs-body); } .ill-drink b { font: 800 var(--fs-title-s) var(--font-num); }
+.ill-drink small { display: block; color: var(--muted); font-size: var(--fs-sm); } .ill-drink.low b { color: var(--warn); }
+.ill-row { display: flex; align-items: center; gap: 10px; width: 100%; padding: 9px 0; border: 0; border-bottom: 1px solid var(--line); background: none; text-align: left; font: inherit; color: inherit; }
+.ill-row:last-child { border-bottom: 0; } .ill-row .ic { font-size: 18px; } .ill-row .t { flex: 1; min-width: 0; font-size: var(--fs-body); }
+.ill-row .t small { display: block; color: var(--muted); font-size: var(--fs-sm); } .ill-row .tm { color: var(--muted); font-size: var(--fs-small); }
+.ill-row.fever .t { color: var(--warn); font-weight: 700; }
+.ill-warn.red { background: var(--danger); }
+.vx .ill-end { width: 100%; }

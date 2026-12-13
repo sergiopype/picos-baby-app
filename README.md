@@ -211,6 +211,11 @@ in Firebase, and in GitHub's encrypted secrets.
   was last given, and for a baby under 3 months a reading of 38 °C or more says to call the pediatrician. **Better now**
   ends it; past illnesses show days, highest temperature and medicines. Records show in Reports and go to the Notion
   **🤒 Illness** table.
+  Its page (Dec 13) uses the Doctor visits card style: the active illness as one big card ("Day 2", symptoms, 🌡️ last and
+  highest temperature with a small line, 💊 next dose and doses today, 🍼 feeds and wet diapers in the last 24 h against a
+  normal day before it started, notes); records grouped by day; past illnesses by month, folded. **When to call**: under
+  3 months 38 °C or more, 3 to 6 months 39 °C or more (NHS) shows a red part with 📞 Call (the pediatrician from Contacts),
+  on the Today card and in the pop-up after saving the temperature. General guidance, not a diagnosis.
 - **Milestones** (⭐, Settings → Features → Health): the baby's firsts with the date and the age (worked out from the birth
   date). Its page suggests what usually comes next for the baby's age (CDC milestones; tap one to add it) and takes your
   own too. **Reports → Milestone report** lists them oldest first with the age, to share as text or print / save as PDF.

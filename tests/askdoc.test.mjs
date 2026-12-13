@@ -52,10 +52,11 @@ await A.evaluate(async d => { const db = await import('./js/db.js'); const t = n
   await db.saveEntry('tt1', { id: 'tt1', type: 'illness', kind: 'temp', tempC: 38.4, site: 'ear', start: t, end: t, illnessId: '', by: 'Sergio', note: '', deleted: false });
   await db.saveEntry('tt2', { id: 'tt2', type: 'illness', kind: 'temp', tempC: 37.6, site: 'ear', start: t - 3 * 864e5, end: t - 3 * 864e5, illnessId: '', by: 'Sergio', note: '', deleted: false }); }, ymd(-6));
 await nav('illness'); await sleep(500);
-const past = await A.textContent('.rec-row[data-illedit]');
-check(/highest 38.4/.test(past), 'Past illness: its temperature joined by date');
-check(await visible('.ill-rec:has-text("37.6")'), 'A temperature outside its days stays under "Not part of an illness"');
-await A.click('.rec-row[data-illedit]'); await sleep(300);
+await A.click('[data-illopen]'); await sleep(300);
+const past = await A.textContent('.vx.k-ill.open');
+check(/highest 38.4/.test(past), 'Past illness (opened): its temperature joined by date');
+check(await visible('.ill-row:has-text("37.6")'), 'A temperature outside its days stays under Quick checks');
+await A.click('.vx.k-ill.open .vx-btns [data-illedit]'); await sleep(300);
 check(await visible('#sheet .ill-rec:has-text("38.4")') && await visible('#sheet [data-act="illaddmed"]'), 'Opening a past illness: its temperatures and + Medicine');
 await A.fill('#il-note', 'Fever and lack of appetite\nworse at night'); await A.click('[data-act="illaddmed"]'); await sleep(300);
 await A.fill('#ir-med', 'Paracetamol'); await A.fill('#ir-dose', '2.5 ml'); await A.click('[data-act="saveillrec"]'); await sleep(500);
@@ -64,7 +65,7 @@ check(ill.name === 'Fever and lack of appetite' && ill.askDoc, `Saved first, tit
 check(await A.evaluate(async () => { const I = await import('./js/features/illness.js'); const { S } = await import('./js/core.js'); return I.recordsOf(S.illnesses[0].id).some(e => e.medName === 'Paracetamol'); }), 'Medicine added from inside the past illness belongs to it');
 // an old illness (name + note): both land in the box
 await A.evaluate(async () => { const db = await import('./js/db.js'); await db.saveItem('illnesses', 'old1', { name: 'Cold', note: 'from day care', symptoms: ['cough'], startDay: '2026-11-01', endDay: '2026-11-03', deleted: false, createdAt: 1 }); });
-await nav('illness'); await sleep(400); await A.click('[data-illedit="old1"]'); await sleep(300);
+await nav('illness'); await sleep(400); await A.click('[data-illopen="old1"]'); await sleep(300); await A.click('.vx-btns [data-illedit="old1"]'); await sleep(300);
 check((await A.inputValue('#il-note')) === 'Cold\nfrom day care', 'Older illness: its name on the first line, its note below');
 await A.click('[data-act="close"]');
 
@@ -178,7 +179,7 @@ await A.click('.illcard [data-act="addmedgiven"]'); await sleep(300); await A.fi
 const ev = await A.evaluate(async () => { const { S } = await import('./js/core.js'); return S.entries.filter(e => e.medName === 'Ibuprofen').sort((a, b) => b.start - a.start)[0]?.everyH; });
 check(ev === 6, 'A new dose remembers "Give every 6 h" for that medicine');
 await nav('illness'); await sleep(400);
-check(await visible('.section-label:has-text("Quick checks")') || !(await visible('.section-label:has-text("Not part of an illness")')), '"Not part of an illness" is now "Quick checks"');
+check(await visible('.vx-sec:has-text("Quick checks")') || !(await visible('.section-label:has-text("Not part of an illness")')), '"Not part of an illness" is now "Quick checks"');
 
 await browser.close();
 console.log(fails ? `${fails} FAILED` : 'ALL PASS');

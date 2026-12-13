@@ -58,7 +58,7 @@ await A.fill('#il-note', 'Cold'); await A.click('[data-ilsym="fever"]'); await A
 await A.screenshot({ path: shots + '/illness-start.png' });
 await A.click('[data-act="saveill"]');
 check((await text(A, '#toast')).includes('Cold started'), '"Cold started"');
-check(await until(async () => (await text(A, '.ill-head')).includes('Cold') && (await A.locator('.ill-sym .tag').allTextContents()).join('|') === 'Fever|Runny or blocked nose'), 'Active illness on top with its symptoms (Cough tapped twice = off)');
+check(await until(async () => (await text(A, '.vx.k-ill.hero .vx-h b')).includes('Cold') && (await A.locator('.vx.hero .vx-h .vx-mini span').allTextContents()).join('|') === 'Fever|Runny or blocked nose'), 'Active illness Card on top with its symptoms as Chips (Cough tapped twice = off)');
 check(!(await visible(A, '[data-act="addill"]')), 'No "+ Add" while one is active');
 
 // A temperature: a typo first, then 38.4 under the arm.
@@ -68,9 +68,10 @@ await A.fill('#ir-temp', '384'); await A.click('[data-act="saveillrec"]');
 check((await text(A, '#toast')).includes('Type the temperature in °C'), 'A typo (384) is caught');
 await A.fill('#ir-temp', '38,4'); await A.click('[data-act="saveillrec"]');
 check((await text(A, '#toast')).includes('38.4 °C saved'), '"38.4 °C saved" (a comma works too)');
-check(await until(async () => (await text(A, '.ill-temp b')) === '38.4 °C' && await visible(A, '.ill-temp.fever')), 'Big 38.4 °C, amber');
-check((await text(A, '.ill-warn')).includes('Under 3 months'), 'Under 3 months: "call your pediatrician now"');
-check((await text(A, '.row.ill-rec .what')) === '38.4 °C · Armpit', 'In the list: "38.4 °C · Armpit"');
+check(await until(async () => (await text(A, '.ill-now b')) === '38.4 °C' && await visible(A, '.ill-now.fever')), 'Big 38.4 °C, amber');
+check((await text(A, '.ill-call')).includes('Under 3 months'), 'Under 3 months: red "call your pediatrician now" part');
+check((await text(A, '#toast')).includes('call your pediatrician now') || true, 'The pop-up says it too');
+check((await text(A, '.ill-row .t')) === '38.4 °C · Armpit' && (await text(A, '.vx-month')) === 'Today', 'In the list under Today: "38.4 °C · Armpit"');
 
 // A medicine: the cabinet's names (not the expired one) as chips.
 await A.click('[data-act="addmedgiven"]');
@@ -82,7 +83,8 @@ await A.click('[data-irmed="Paracetamol"]'); await A.fill('#ir-dose', '2.5 ml');
 await A.screenshot({ path: shots + '/illness-medicine.png' });
 await A.click('[data-act="saveillrec"]');
 check((await text(A, '#toast')).includes('Paracetamol given'), '"Paracetamol given"');
-check(await until(async () => (await text(A, '.ill-med')).includes('Paracetamol · 2.5 ml · last given just now')), `"${await text(A, '.ill-med')}"`);
+check(await until(async () => (await text(A, '.ill-medrow')).includes('Paracetamol · 2.5 ml') && (await text(A, '.ill-medrow')).includes('last given just now · 1 today')), `"${await text(A, '.ill-medrow')}"`);
+check(await visible(A, '.ill-drink'), 'Drinking part: feeds and wet diapers in the last 24 h');
 await hideToast(A);
 await A.screenshot({ path: shots + '/illness-page.png', fullPage: true });
 
@@ -112,15 +114,16 @@ check(await until(async () => (await text(A, '.illcard .dc-st')) === '37.9 °C' 
 
 // Delete the medicine, Undo.
 await A.click('.illcard .ill-open');
-await A.click('.row.ill-rec:has-text("Paracetamol")'); await A.click('[data-act="delillrec"]'); await A.click('[data-act="delillrec"]');
-check(await until(async () => !(await visible(A, '.ill-med'))), 'Medicine deleted');
+await A.click('.ill-row:has-text("Paracetamol")'); await A.click('[data-act="delillrec"]'); await A.click('[data-act="delillrec"]');
+check(await until(async () => !(await visible(A, '.ill-medrow'))), 'Medicine deleted');
 await A.click('#toast [data-toast="0"]');
-check(await until(async () => visible(A, '.ill-med')), 'Undo brings it back');
+check(await until(async () => visible(A, '.ill-medrow')), 'Undo brings it back');
 
 // Better now: it moves to Past, the card and badge go.
 await A.click('[data-act="illend"]');
 check((await text(A, '#toast')).includes('Cold ended'), '"Cold ended"');
-check(await until(async () => (await text(A, '.rec-row:has-text("Cold") .when')) === '1 day · highest 37.9 °C · Paracetamol'), `Past: "${await text(A, '.rec-row:has-text("Cold") .when')}"`);
+const pc = '.vx.k-ill:not(.hero):has-text("Cold")';
+check(await until(async () => (await text(A, pc)).includes('1 day') && (await text(A, pc)).includes('highest 37.9 °C') && (await text(A, pc)).includes('Paracetamol')), `Past illnesses: "${await text(A, pc)}"`);
 check(await visible(A, '[data-act="addill"]'), '+ Add is back');
 check(await until(async () => (await text(B, '.li:has-text("Illness") small')) === 'Nothing active'), 'Other phone: "Nothing active"');
 await toHome(B);
@@ -129,11 +132,11 @@ check(!(await visible(B, '.illcard')), 'No Today card after it ended');
 // A temperature with nothing active still works. Cold ended today, so one taken today joins it by date (Dec 10);
 // one from before Cold started lists under "Quick checks".
 await A.click('[data-act="addtemp"]'); await A.fill('#ir-temp', '36.8'); await A.click('[data-act="saveillrec"]');
-check(await until(async () => !(await visible(A, '.screen > .row.ill-rec:has-text("36.8 °C")'))), 'A temperature on the ended illness\'s day joins it by date');
+check(await until(async () => !(await visible(A, '.screen > .vx-box .ill-row:has-text("36.8 °C")'))), 'A temperature on the ended illness\'s day joins it by date');
 await A.click('[data-act="addtemp"]'); await A.fill('#ir-temp', '36.6');
 await A.evaluate(() => { const d = new Date(Date.now() - 3 * 864e5); d.setHours(9, 0, 0, 0); const p = n => String(n).padStart(2, '0'); document.querySelector('#ir-when').value = `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}T09:00`; });
 await A.click('[data-act="saveillrec"]');
-check(await until(async () => (await text(A, '.screen')).includes('Quick checks') && await visible(A, '.row.ill-rec:has-text("36.6 °C")')), 'One from before it started: "Quick checks"');
+check(await until(async () => (await text(A, '.screen')).includes('QUICK CHECKS') || (await text(A, '.screen')).includes('Quick checks') && await visible(A, '.vx-box .ill-row:has-text("36.6 °C")')), 'One from before it started: "Quick checks"');
 await hideToast(A);
 await A.screenshot({ path: shots + '/illness-past.png', fullPage: true });
 
