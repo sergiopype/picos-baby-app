@@ -938,8 +938,30 @@ body:has(#sheet:not([hidden])) .fab { display: none; }
 .sup-tick { flex: none; width: 26px; height: 26px; border-radius: 50%; border: 2px solid var(--line); background: none; padding: 0; margin: 0; display: grid; place-items: center; font-size: var(--fs-small); box-shadow: none; }
 .sup-tick.on { background: var(--diaper); border-color: var(--diaper); color: #fff; }
 .sup-x { flex: none; background: none; border: 0; box-shadow: none; color: var(--muted); font-size: var(--fs-text); padding: 6px 8px; margin: 0; }
-.sup-list.got .m b { font-weight: 500; color: var(--muted); text-decoration: line-through; }
-.sup-clear { margin-top: 10px; }
+.sup-cat { font-size: var(--fs-xs); font-weight: 700; color: var(--muted); }
+/* Your items: folding categories, ＋ puts an item back on To buy, tap the row to edit it */
+.sup-fold { display: flex; align-items: center; gap: 10px; width: 100%; background: var(--card); border: 0; border-radius: var(--r-xl, 16px); padding: 12px; margin: 0 0 6px; font: inherit; color: inherit; text-align: left; box-shadow: none; }
+.sup-fold .ic { font-size: var(--fs-lead); }
+.sup-fold b { flex: 1; font-size: var(--fs-text); }
+.sup-fold small { color: var(--muted); font-size: var(--fs-label); margin-right: 4px; }
+.sup-fold .ar { color: var(--muted); font-size: var(--fs-small); }
+.sup-fold.open, .sup-foldbody { background: color-mix(in srgb, var(--diaper) 8%, var(--card)); }
+.sup-fold.open { border-radius: var(--r-xl, 16px) var(--r-xl, 16px) 0 0; margin-bottom: 0; }
+.sup-foldbody { border-radius: 0 0 var(--r-xl, 16px) var(--r-xl, 16px); padding: 4px 8px 8px; margin-bottom: 6px; }
+.sup-foldbody .fine { margin: 4px 4px 0; }
+.li.sup-item { background: var(--card); border: 0; border-radius: var(--r-xl, 16px); margin-bottom: 4px; padding: 6px 8px 6px 12px; }
+.li.sup-item.old { opacity: .7; }
+.sup-item > .m { background: none; border: 0; box-shadow: none; padding: 4px 0; margin: 0; font: inherit; color: inherit; text-align: left; min-height: 0; }
+.sup-item > .m small { color: var(--muted); font-size: var(--fs-label); }
+.sup-plus { flex: none; width: 38px; height: 38px; min-height: 0; padding: 0; margin: 0; border: 0; border-radius: 50%; background: var(--diaper); color: #fff; font-size: var(--fs-lead); font-weight: 700; line-height: 1; box-shadow: none; }
+.sup-plus.on { background: var(--card-2); color: var(--diaper); font-size: var(--fs-text); }
+.sup-pill { font-size: var(--fs-xs); font-weight: 800; border-radius: 99px; padding: 2px 8px; margin-left: 6px; background: color-mix(in srgb, var(--diaper) 14%, var(--card)); color: color-mix(in srgb, var(--diaper) 80%, var(--text)); }
+.sup-pill.old { background: var(--card-2); color: var(--muted); }
+.sup-warn { color: var(--warn); font-weight: 700; }
+.sup-go { background: none; border: 0; box-shadow: none; padding: 0; margin: 0; min-height: 0; font: inherit; color: var(--text); text-decoration: underline; text-underline-offset: 3px; }
+.seg.sup-cats .chip { flex: 0 0 auto; }
+.sup-newcat { margin-top: 10px; }
+.btn.primary.sup-save { margin-top: 16px; }
 
 /* Milk bag card: Delete is small text under Discard / Save */
 .linkbtn { display: block; margin: 14px auto 2px; background: none; border: 0; box-shadow: none; padding: 6px 10px; font: inherit; font-size: var(--fs-small); color: var(--danger); text-decoration: underline; text-underline-offset: 3px; }
@@ -1271,6 +1293,16 @@ body:has(#sheet:not([hidden])) #app .pastfab { display: none; }
 .dt-sizes { display: grid; grid-template-columns: repeat(7, 1fr); gap: 6px; }
 .dt-sizes .chip { padding: 8px 0; min-width: 0; justify-content: center; text-align: center; }
 .btn.primary.dt-save { margin-top: 16px; background: var(--diaper); border-color: var(--diaper); color: #fff; }
+.dt-manage { margin-top: 22px; }
+.dt-managebtn { display: flex; align-items: center; width: 100%; gap: 10px; background: var(--card); border: 1px solid var(--line); border-radius: var(--r-xl, 16px); padding: 14px; margin: 0; font: inherit; color: inherit; text-align: left; box-shadow: none; }
+.dt-managebtn b { flex: 1; }
+.dt-managebtn .go { color: var(--muted); }
+.dt-manage .fine { margin: 6px 4px 0; }
+.dt-swrow { display: flex; align-items: center; gap: 10px; background: var(--card); border-radius: var(--r-xl, 16px); padding: 12px; margin-top: 14px; }
+.dt-swrow .m { flex: 1; }
+.dt-swrow small { display: block; color: var(--muted); font-size: var(--fs-label); }
+.dt-del { display: block; width: 100%; min-height: 44px; margin: 6px 0 0; background: none; border: 0; box-shadow: none; color: var(--danger); font: 800 var(--fs-text) var(--font-body); }
+.li.dt-soon { opacity: .8; }
 .dt-table td.few { color: var(--muted); }
 .dt-nudge { display: flex; gap: 10px; align-items: center; background: color-mix(in srgb, var(--danger, #c0392b) 10%, var(--card)); border-radius: var(--r-xl, 16px); padding: 10px 12px; margin: 8px 0 4px; font-size: var(--fs-small); }
 .dt-nudge .e { font-size: 20px; }

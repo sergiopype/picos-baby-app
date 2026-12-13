@@ -73,6 +73,7 @@ export default {
   sheets: { diaper: { body: diaperBody }, ...DT.sheets },
   actions: { diaper: () => openSheet('diaper'), ...DT.actions },
   report: () => ({ order: 300, html: DT.brandsCard() }),
+  reportrow: () => ({ order: 50, html: DT.brandsRow() }),
   settings: DT.settingsHtml,
   watch: DT.watch,
   tap(ds, list, { readEditInputs }) {

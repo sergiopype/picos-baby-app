@@ -1,5 +1,5 @@
 // Help text: tools and reports. Shape and rules: see ../help.js. Element names = the app map Legend.
-const checked = 'version 72 · Dec 13';
+const checked = 'version 73 · Dec 13';
 export default {
   stock: { title: 'How Milk stock works', checked,
     what: 'Every bag of pumped milk at room temperature, in the fridge and in the freezer, oldest first, with its use-by time. With Colostrum on, colostrum has its own tab.',
@@ -30,17 +30,23 @@ export default {
     know: ['Both phones share the same list.', 'Doctors here can be picked on Doctor visits.'],
   },
   supplies: { title: 'How Supplies list works', checked,
-    what: 'A shared shopping list for baby things, so whoever is at the shop knows what to buy.',
+    what: 'A shared shopping list for baby things, so whoever is at the shop knows what to buy. What you bought stays in Your items, so it goes back on the list with one tap.',
     parts: [
-      ['Add', 'Type a thing and tap Add, or tap a quick Chip (+ Diapers, + Cloths…).'],
-      ['Diapers', 'Shows the brand and size used lately, so the right pack gets bought.'],
-      ['To buy', 'What still needs buying. Tap one when you have it; ✕ removes it.'],
-      ['Got it', 'What was bought. Tap one to add it again. Clear the Got it list empties it.'],
+      ['Add', 'Type a thing and tap Add. While you type, Category Chips show: the last one you used is picked; ＋ New makes your own.'],
+      ['Category', 'Diapers, Feeding, Bath and care, Clothes, Toys, Home, or your own. An empty category disappears by itself.'],
+      ['To buy', 'What still needs buying, with its category. Tap the circle when you have it; ✕ takes it off the list. Both keep it in Your items. Diapers shows the brand and size used lately.'],
+      ['Your items', 'Everything you added before, in Folds by category (each phone remembers which are open). ＋ puts an item back on To buy, ✓ = it is on the list. Tap an item to edit it.'],
+      ['🧷 Diapers', 'Also the diaper types from the Diaper card. ＋ adds "Diapers · brand size" to To buy. Tap a type for Edit diaper type.'],
+      ['💊 Supplements and 🧴 Medicine cabinet', 'Read from those pages when they are on; a medicine shows its expiry (amber when soon). ＋ adds it to To buy; tap one to open its own Card. New ones are added on their pages.'],
+      ['Edit item', 'Name and Category, Save (with Undo), or Delete this item.'],
+      ['Edit diaper type', 'Brand, Line, Size and the Outgrown switch. Save fixes the type everywhere: the changes already logged, Reports and Notion. Delete this type asks first; its changes stay but lose the brand. Undo puts it all back.'],
     ],
     how: [
-      ['Add wipes to the list', ['Type Wipes and tap Add.']],
+      ['Add wipes to the list', ['Type Wipes, check the Category Chip, tap Add.']],
+      ['Buy the same thing again', ['Open its Fold under Your items.', 'Tap ＋.']],
+      ['Fix a diaper size typed wrong', ['Open 🧷 Diapers, tap the type.', 'Pick the right size, Save.']],
     ],
-    know: ['Changes show on the other phone straight away.'],
+    know: ['Changes show on the other phone straight away.', 'Ticking a supplement or medicine as bought changes nothing on its page.'],
   },
   rhythm: { title: 'How Daily rhythm works', checked,
     what: 'When the baby sleeps and feeds across each day, so you can see the routine forming and adjust it.',

@@ -14,7 +14,7 @@
 
 import * as db from '../db.js';
 import * as L from '../logic.js';
-import { S, $, esc, toast, render, drawSheet, openSheet, all, readNote, readAsk } from '../core.js';
+import { S, $, esc, toast, render, drawSheet, openSheet, closeSheet, confirmBox, all, readNote, readAsk } from '../core.js';
 import { goalOf, setGoal } from '../features.js';
 
 export const SIZES = ['NB', '1', '2', '3', '4', '5', '6'];
@@ -63,7 +63,7 @@ export function openPicker() {
 }
 const isEdit = sh => sh?.back?.kind === 'edit';
 const goBack = back => openSheet(back.kind, back);
-const usedThisWeek = id => (S.entries || []).filter(e => e.type === 'diaper' && !e.deleted && e.dtype === id).length;
+export const usedThisWeek = id => (S.entries || []).filter(e => e.type === 'diaper' && !e.deleted && e.dtype === id).length;
 
 function pickerBody() {
   const sh = S.sheet, edit = isEdit(sh), on = edit ? sh.back.draft.dtype : current()?.id;
@@ -73,14 +73,23 @@ function pickerBody() {
       <small>${here ? (edit ? 'on this change' : 'using now') : n ? `${n} change${n === 1 ? '' : 's'} this week` : 'not used this week'}</small></button>
       ${here ? '<span class="dt-tick">✓</span>' : `<button class="dt-small" data-dthide="${t.id}">Outgrown</button>`}</div>`;
   };
-  const old = outgrown();
   return `<div class="sheet-title"><h2>Diaper used</h2><button class="iconbtn" data-act="dtback" aria-label="Back">✕</button></div>
     <div class="dt-list">${shownTypes().map(row).join('') || '<p class="fine" style="margin:0 0 10px">Nothing saved yet. Add the diaper you use: brand and size, once.</p>'}</div>
     <button class="dt-add" data-act="dtnew">+ Add a new type</button>
-    ${old.length ? `<div class="section-label" style="margin-top:18px">Outgrown (hidden from this list)</div>
-      <div class="dt-list">${old.map(t => `<div class="dt-row old"><span class="dt-pick"><b>${esc(typeLabel(t))}</b><small>kept on Reports</small></span>
-        <button class="dt-small" data-dtshow="${t.id}">Show</button></div>`).join('')}</div>` : ''}
-    <p class="fine">${edit ? 'Changes this one record only.' : 'Tap one: it\'s saved on every change from now on, on both phones, until you pick another.'}</p>`;
+    <p class="fine">${edit ? 'Changes this one record only.' : 'Tap one: it\'s saved on every change from now on, on both phones, until you pick another.'}</p>
+    ${edit || !types().length ? '' : `<div class="dt-manage"><button class="dt-managebtn" data-act="dtmanage"><b>Edit or delete diaper types</b><span class="go">›</span></button>
+      <p class="fine">Diaper types are edited in the Supplies list. Back brings you here.</p></div>`}`;
+}
+
+// "Edit or delete diaper types": the Supplies list, Diapers open. Its Back comes back to this card (supplies.js).
+function manage() {
+  const sh = S.sheet;
+  S.supReturn = { ...sh };
+  S.sheet = null; $('#sheet').hidden = true; document.documentElement.classList.remove('sheet-open');
+  S.stack = S.view === S.tab ? [] : [...(S.stack || []), S.view];
+  history.replaceState({ view: 'supplies' }, ''); // the card's history step becomes the page's
+  S.supOpenNext = 'Diapers';
+  S.view = 'supplies'; window.scrollTo(0, 0); render();
 }
 
 function pick(id) {
@@ -133,6 +142,75 @@ function saveNew() {
     db.saveItem('diapertypes', t.id, { deleted: true });
     if (S.sheet?.kind === 'edit' && S.sheet.draft.dtype === t.id) { for (const k of ['dtype', 'dbrand', 'dline', 'dsize']) S.sheet.draft[k] = null; drawSheet(); }
   } }]);
+}
+
+// ---------- Edit diaper type (opened from the Supplies list) ----------
+// Save fixes the type everywhere: the type itself, every change already logged with it (Reports, Notion) and its
+// Supplies list item. Delete keeps the changes but takes the brand off them, so they stop counting on Reports.
+export function openForm(id) {
+  const t = types().find(x => x.id === id);
+  if (t) openSheet('dtform', { id, draft: { brand: t.brand, line: t.line || '', size: t.size, hidden: !!t.hidden } });
+}
+function formBody() {
+  const d = S.sheet.draft;
+  return `<div class="sheet-title"><h2>Edit diaper type</h2><button class="iconbtn" data-act="dtformback" aria-label="Back">←</button></div>
+    <label class="field"><span>Brand</span><input id="dt-brand" value="${esc(d.brand)}" autocomplete="off"></label>
+    <label class="field" style="margin-top:12px"><span>Line (optional)</span><input id="dt-lineinp" value="${esc(d.line)}" placeholder="e.g. Premium Care" autocomplete="off"></label>
+    <div class="section-label">Size</div><div class="dt-sizes">${SIZES.map(s => `<button class="chip ${d.size === s ? 'on' : ''}" data-dtsize="${s}">${s}</button>`).join('')}</div>
+    <div class="dt-swrow"><span class="m"><b>Outgrown</b><small>Hidden from the Diaper used card, kept on Reports</small></span>
+      <button class="switch ${d.hidden ? 'on' : ''}" role="switch" aria-checked="${d.hidden}" aria-label="Outgrown" data-dtout="1"><span></span></button></div>
+    <button class="btn primary wide dt-save" data-act="dtformsave">Save</button>
+    <button class="dt-del" data-act="dtformdel">Delete this type</button>
+    <p class="fine">Save fixes it everywhere: the changes already logged with it, Reports and Notion.</p>`;
+}
+// Every diaper record of one type: the live week plus older ones from the cloud (the live week only when offline).
+async function recordsOf(id) {
+  const byId = new Map();
+  try { for (const e of await db.loadTyped()) byId.set(e.id, e); } catch { /* offline: the live week only */ }
+  for (const e of all()) if (e.type === 'diaper') byId.set(e.id, e);
+  hist.at = 0; // Reports reads again
+  return [...byId.values()].filter(e => !e.deleted && e.dtype === id);
+}
+const usedFields = t => ({ dbrand: t.brand, dline: t.line || '', dsize: t.size });
+async function saveForm() {
+  keepNew();
+  const sh = S.sheet, d = sh.draft, t = types().find(x => x.id === sh.id);
+  if (!t) return closeSheet();
+  const brand = tidy(d.brand), line = tidy(d.line);
+  if (!brand) return toast('Type the brand first', []);
+  const twin = types().find(x => x.id !== t.id && norm(x.brand) === norm(brand) && norm(x.line) === norm(line) && x.size === d.size);
+  if (twin) return toast(`${shortLabel(twin)} is already saved`, []);
+  const renamed = norm(brand) !== norm(t.brand) || norm(line) !== norm(t.line) || d.size !== t.size || brand !== t.brand || line !== (t.line || '');
+  const now = { brand, line, size: d.size, hidden: !!d.hidden };
+  Object.assign(t, now); // shows at once
+  db.saveItem('diapertypes', t.id, now);
+  closeSheet();
+  if (!renamed) return toast(`${shortLabel(t)} saved`, []);
+  const recs = await recordsOf(t.id);
+  for (const e of recs) db.saveEntry(e.id, usedFields(t));
+  for (const x of (S.supplies || []).filter(x => x.link === `dt:${t.id}`)) db.saveItem('supplies', x.id, { name: `Diapers · ${shortLabel(t)}` });
+  toast(`${shortLabel(t)} saved${recs.length ? ` · ${recs.length} change${recs.length === 1 ? '' : 's'} updated` : ''}`, []);
+}
+async function deleteForm() {
+  keepNew();
+  const sh = S.sheet, t = types().find(x => x.id === sh.id);
+  if (!t) return closeSheet();
+  const recs = await recordsOf(t.id), n = recs.length;
+  confirmBox(`Delete ${typeLabel(t)}? ${n ? `The ${n === 1 ? 'change' : `${n} changes`} logged with it ${n === 1 ? 'is' : 'are'} kept but will show no brand, so ${n === 1 ? 'it doesn\'t' : 'they don\'t'} count on Reports.` : 'No changes were logged with it.'}`, 'Delete', () => {
+    const before = recs.map(e => ({ id: e.id, dtype: e.dtype, dbrand: e.dbrand, dline: e.dline || '', dsize: e.dsize }));
+    const items = (S.supplies || []).filter(x => x.link === `dt:${t.id}` && !x.deleted);
+    t.deleted = true; db.saveItem('diapertypes', t.id, { deleted: true });
+    for (const e of recs) db.saveEntry(e.id, { dtype: '', dbrand: '', dline: '', dsize: '' });
+    for (const x of items) db.saveItem('supplies', x.id, { deleted: true });
+    hist.at = 0;
+    if (S.sheet?.kind === 'dtform') closeSheet();
+    toast(`${shortLabel(t)} deleted`, [{ label: 'Undo', fn: () => {
+      t.deleted = false; db.saveItem('diapertypes', t.id, { deleted: false });
+      for (const { id, ...f } of before) db.saveEntry(id, f);
+      for (const x of items) db.saveItem('supplies', x.id, { deleted: false });
+      hist.at = 0;
+    } }]);
+  });
 }
 
 // ---------- Rash nudge ----------
@@ -201,6 +279,7 @@ export function sizeUpHint(list, now = Date.now()) {
 export function brandsCard() {
   loadHistory();
   const list = typedAll(), rows = brandStats(list);
+  brandsCard.shown = rows.length >= 2;
   if (rows.length < 2) return '';
   // A rate from only a few changes says little: under 10 changes it shows a dash.
   const cell = (v, r) => (r.n < MIN_N ? '<td class="few">–</td>' : `<td class="${v >= 1 ? 'hi' : ''}">${v}</td>`);
@@ -211,6 +290,14 @@ export function brandsCard() {
     ${rows.map(r => `<tr><td><b>${esc(r.label)}</b><small>last used ${day(r.last)}</small></td><td>${r.n}</td>${cell(r.leak, r)}${cell(r.blowout, r)}${cell(r.rash, r)}</tr>`).join('')}</table>
     ${rows.some(r => r.n < MIN_N) ? `<p class="fine" style="margin:6px 0 0">– = fewer than ${MIN_N} changes so far.</p>` : ''}
     ${hint ? `<div class="dt-hint"><span>💡</span><span><b>${hint.rising ? 'Leaks are going up' : 'Lots of leaks'} in ${esc(hint.label)}.</b> Leaks often mean it's time to size up. Check the tab at the waist and the leg cuffs.</span></div>` : ''}</div>`;
+}
+
+// Before a 2nd type: one slim, untappable row on Reports, so the card isn't a surprise later.
+export function brandsRow() {
+  if (!lineOn() || brandsCard.shown) return '';
+  const cur = current(), n = types().length;
+  if (!n) return '';
+  return `<div class="li dt-soon"><span class="ic">🧷</span><span class="m"><b>Diaper brands</b><small>Starts once you've used 2 types${cur ? ` · using ${esc(shortLabel(cur))}` : ''}</small></span></div>`;
 }
 
 // ---------- Supplies list: what to buy ----------
@@ -231,7 +318,7 @@ export const settingsHtml = () => `<div class="panel"><h3>Diaper used line</h3>
   <p class="fine" style="margin:6px 0 0">Shared by both phones. Hiding it keeps the types you saved.</p></div>`;
 
 // ---------- Wiring (used by diaper.js) ----------
-export const sheets = { dtypes: { body: pickerBody }, dtnew: { body: newBody, keep: keepNew } };
+export const sheets = { dtypes: { body: pickerBody }, dtnew: { body: newBody, keep: keepNew }, dtform: { body: formBody, keep: keepNew } };
 export const actions = {
   dtopen: () => openPicker(),
   dtback: () => goBack(S.sheet.back),
@@ -239,15 +326,22 @@ export const actions = {
   dtnewback: () => { keepNew(); goBack(S.sheet.back); },
   dtsave: () => saveNew(),
   dtrashask: () => rashAsk(),
+  dtmanage: () => manage(),
+  dtformback: () => closeSheet(),
+  dtformsave: () => saveForm(),
+  dtformdel: () => deleteForm(),
 };
 export function tap(ds) {
   if (ds.dtpick) { pick(ds.dtpick); return true; }
-  if (ds.dthide || ds.dtshow) {
-    const id = ds.dthide || ds.dtshow, t = types().find(x => x.id === id), hide = !!ds.dthide;
-    if (t) { t.hidden = hide; db.saveItem('diapertypes', id, { hidden: hide }); drawSheet();
-      toast(`${shortLabel(t)} ${hide ? 'put away as outgrown' : 'back on the list'}`, [{ label: 'Undo', fn: () => { t.hidden = !hide; db.saveItem('diapertypes', id, { hidden: !hide }); if (S.sheet?.kind === 'dtypes') drawSheet(); } }]); }
+  if (ds.dthide) {
+    const t = types().find(x => x.id === ds.dthide);
+    if (t) confirmBox(`Put ${typeLabel(t)} away as outgrown? It leaves this list. Its changes stay on Reports, and you can bring it back from the Supplies list.`, 'Outgrown', () => {
+      t.hidden = true; db.saveItem('diapertypes', t.id, { hidden: true }); if (S.sheet?.kind === 'dtypes') drawSheet();
+      toast(`${shortLabel(t)} put away as outgrown`, [{ label: 'Undo', fn: () => { t.hidden = false; db.saveItem('diapertypes', t.id, { hidden: false }); if (S.sheet?.kind === 'dtypes') drawSheet(); } }]);
+    });
     return true;
   }
+  if (ds.dtout) { keepNew(); S.sheet.draft.hidden = !S.sheet.draft.hidden; drawSheet(); return true; }
   if (ds.dtbrand) { keepNew(); S.sheet.draft.brand = ds.dtbrand; drawSheet(); return true; }
   if (ds.dtsize) { keepNew(); S.sheet.draft.size = ds.dtsize; drawSheet(); return true; }
   if (ds.dtline) { setGoal('dtLine', +ds.dtline); render(); return true; }

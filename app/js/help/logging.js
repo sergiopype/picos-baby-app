@@ -1,5 +1,5 @@
 // Help text: the cards and features you log with. Shape and rules: see ../help.js. Element names = the app map Legend.
-const checked = 'version 72 · Dec 13';
+const checked = 'version 73 · Dec 13';
 export default {
   feed: { title: 'How the Feed card works', checked,
     what: 'Log a breast or bottle feed with a timer. The card remembers which side is next.',
@@ -23,7 +23,8 @@ export default {
   diaper: { title: 'How the Diaper card works', checked,
     what: 'Log a diaper change in one tap: wet, dirty or both.',
     parts: [
-      ['🧷 Diaper used', 'The brand and size you use now, saved with every change. Tap Change › to open the Diaper used Card: pick a saved type, + Add a new type, or mark a size Outgrown (it keeps its history). Hide this line in Diaper settings.'],
+      ['🧷 Diaper used', 'The brand and size you use now, saved with every change. Tap Change › to open the Diaper used Card: pick a saved type, + Add a new type, or mark a size Outgrown (it asks first and keeps its history). Hide this line in Diaper settings.'],
+      ['Edit or delete diaper types', 'At the bottom of the Diaper used Card: opens the Supplies list with Diapers open, where a tap on a type edits or deletes it. Back brings you to the Card again.'],
       ['Time chips', 'Changed earlier? Tap 5, 10 or 15 min, or Pick a time, before the big buttons.'],
       ['Colour (optional, pick before tapping)', 'The colour of a dirty diaper. Red, Black or White are worth showing the doctor.'],
       ['Anything else? (optional)', 'Chips for Leak, Blowout, Rash, Red marks (too tight) or Accident. They count towards Diaper brands on Reports.'],
@@ -34,6 +35,7 @@ export default {
       ['Log a dirty diaper with its colour', ['Tap the colour Chip first.', 'Then tap Dirty (or Both).']],
       ['Switch to a new pack or size', ['Tap the 🧷 Diaper used line.', 'Pick the type, or + Add a new type (brand once, then size), Save.']],
       ['Fix a wrong one', ['Tap Undo on the Pop-up, or open it from Activity and change it.']],
+      ['Fix a mistyped brand or size', ['Tap the 🧷 Diaper used line, then Edit or delete diaper types.', 'Tap the type, fix it, Save: the changes already logged with it are fixed too.']],
     ],
     know: ['Wet and dirty counts show on Today\'s totals and in Reports.', 'A 3rd rash in 7 days shows a one-tap 🩺 Ask the doctor nudge.'],
   },

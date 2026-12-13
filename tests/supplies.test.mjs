@@ -1,5 +1,5 @@
-// Supplies list: a shared shopping list on More. Add, suggestions, tick off → Got it, tap to bring back,
-// remove with Undo, duplicates, the Settings switch hides it and keeps the items, and the other phone sees it.
+// Supplies list: a shared shopping list on More. Add with categories, tick off → stays in Your items, ＋ brings it back,
+// edit item (rename, move, delete, Undo), duplicates, the Settings switch hides it and keeps the items, and the other phone sees it.
 import { chromium } from 'playwright';
 const URL0 = 'http://localhost:5173/?emu=1';
 const SHOTS = process.env.SHOTS;
@@ -21,28 +21,64 @@ check(await visible('.li[data-nav="supplies"]:has-text("Supplies list")'), 'More
 await shot('1-more');
 await A.click('[data-nav="supplies"]'); await sleep(300);
 check(await visible('.supplies-screen h1:has-text("Supplies list")') && await visible('.empty:has-text("All stocked up")'), 'Empty list says All stocked up');
-await A.fill('#sup-new', 'Wipes'); await A.click('[data-act="supadd"]'); await sleep(300);
-await A.fill('#sup-new', 'Burp cloths'); await A.press('#sup-new', 'Enter'); await sleep(300);
-await A.click('[data-supsugg="Diapers"]'); await sleep(300);
-check(JSON.stringify(await rows('.sup-list:not(.got) .m')) === '["Wipes","Burp cloths","Diapers"]', `Added by button, Enter and suggestion (${await rows('.sup-list:not(.got) .m')})`);
-check(!(await visible('[data-supsugg="Diapers"]')) && !(await visible('[data-supsugg="Wipes"]')), 'Suggestions already on the list are hidden');
+check(!(await visible('[data-supsugg]')) && !(await visible('.sup-cats')), 'No preset suggestions; no category chips before typing');
+await A.type('#sup-new', 'Wipes'); await sleep(200);
+check(await visible('.sup-cats .chip.on:has-text("Diapers")'), 'Typing shows category chips, Diapers picked first');
+check((await A.evaluate(() => document.activeElement?.id)) === 'sup-new', 'The box keeps focus when the chips appear');
+await A.click('[data-act="supadd"]'); await sleep(300);
+await A.type('#sup-new', 'Burp cloths'); await A.click('[data-supcat="Feeding"]'); await A.press('#sup-new', 'Enter'); await sleep(300);
+await A.type('#sup-new', 'Bottle brush'); await sleep(200);
+check(await visible('.sup-cats .chip.on:has-text("Feeding")'), 'The last category used is picked next time');
+await A.click('[data-act="supadd"]'); await sleep(300);
+check(JSON.stringify(await rows('.sup-list .m b')) === '["Wipes","Burp cloths","Bottle brush"]', `Added by button and Enter (${await rows('.sup-list .m b')})`);
+check(await visible('.sup-row:has-text("Burp cloths") .sup-cat:has-text("Feeding")'), 'To buy shows each item\'s category');
 check((await A.inputValue('#sup-new')) === '', 'The box empties after adding');
 await A.fill('#sup-new', ' wipes '); await A.click('[data-act="supadd"]'); await sleep(300);
-check((await rows('.sup-list:not(.got) .m')).length === 3 && await visible('#toast:has-text("already on the list")'), 'Same name twice: not added again');
+check((await rows('.sup-list .m b')).length === 3 && await visible('#toast:has-text("already on the list")'), 'Same name twice: not added again');
+check(await visible('.sup-fold:has-text("Diapers")') && await visible('.sup-fold:has-text("Feeding"):has-text("2 · 2 on the list")'), 'Your items: one fold per category with counts');
+// Tick = bought: off To buy, still in its fold with ＋.
 await A.click('.sup-row:has-text("Wipes") [data-supbuy]'); await sleep(400);
-check(JSON.stringify(await rows('.sup-list.got .m')) === '["Wipes"]' && await visible('#toast:has-text("Wipes ✓ got it")'), 'Tick moves it to Got it, with Undo');
-await A.click('.sup-row:has-text("Diapers") [data-supbuy]'); await sleep(300);
-await A.evaluate(() => document.querySelector('#toast').hidden = true);
-await A.fill('#sup-new', 'Nappy cream'); await A.click('[data-act="supadd"]'); await sleep(300);
-await shot('2-list');
-await A.click('[data-supback]:has-text("Wipes")'); await sleep(300);
-check((await rows('.sup-list:not(.got) .m')).includes('Wipes') && !(await rows('.sup-list.got .m')).includes('Wipes'), 'Tap in Got it brings it back');
-await A.fill('#sup-new', 'diapers'); await A.click('[data-act="supadd"]'); await sleep(300);
-check((await rows('.sup-list:not(.got) .m')).includes('Diapers') && !(await visible('.sup-list.got')), 'Typing a Got it item brings that one back (no duplicate)');
-await A.click('.sup-row:has-text("Burp cloths") [data-suprm]'); await sleep(300);
-check(!(await rows('.sup-list:not(.got) .m')).includes('Burp cloths'), 'Remove takes it off');
+check(!(await rows('.sup-list .m b')).includes('Wipes') && await visible('#toast:has-text("Wipes ✓ got it")'), 'Tick takes it off To buy, with Undo');
+await A.click('[data-supfold="Diapers"]'); await sleep(300);
+check(await visible('.sup-foldbody .sup-item:has-text("Wipes") [data-supback]'), 'Open fold: the item is there with ＋');
+await A.click('[data-supback]'); await sleep(300);
+check((await rows('.sup-list .m b')).includes('Wipes') && await visible('.sup-item:has-text("Wipes") [data-supoff]'), '＋ puts it back on To buy, ✓ while it\'s there');
+const openState = await A.evaluate(() => localStorage.getItem('picos.supOpen'));
+check(openState?.includes('Diapers'), 'Open folds are kept on this phone');
+// New category.
+await A.type('#sup-new', 'Car seat cover'); await A.click('[data-supcat="+new"]'); await sleep(200);
+await A.fill('#sup-cat', 'Travel'); await A.click('[data-act="supadd"]'); await sleep(300);
+check(await visible('.sup-fold:has-text("Travel")'), '＋ New makes its own category fold');
+// Edit item: rename + move, Undo.
+await A.click('[data-supfold="Travel"]'); await sleep(200);
+await A.click('.sup-item:has-text("Car seat cover") [data-supitem]'); await sleep(300);
+check(await visible('#sheet h2:has-text("Edit item")'), 'Tap an item: Edit item');
+await A.fill('#sup-name', 'Car seat liner'); await A.click('#sheet [data-supicat="Home"]'); await A.click('[data-act="supitemsave"]'); await sleep(400);
+check(!(await visible('.sup-fold:has-text("Travel")')) && await visible('.sup-row:has-text("Car seat liner") .sup-cat:has-text("Home")'), 'Saved: renamed, moved, empty category gone');
 await A.click('#toast [data-toast="0"]'); await sleep(400);
-check((await rows('.sup-list:not(.got) .m')).includes('Burp cloths'), 'Undo puts it back');
+check(await visible('.sup-row:has-text("Car seat cover") .sup-cat:has-text("Travel")'), 'Undo puts the name and category back');
+await A.click('.sup-item:has-text("Car seat cover") [data-supitem]'); await sleep(300);
+await A.click('[data-act="supitemdel"]'); await sleep(400);
+check(!(await visible('.sup-fold:has-text("Travel")')) && await visible('#toast:has-text("deleted")'), 'Delete this item, with Undo');
+await A.click('.sup-row:has-text("Burp cloths") [data-suprm]'); await sleep(300);
+check(!(await rows('.sup-list .m b')).includes('Burp cloths') && await visible('.sup-fold:has-text("Feeding"):has-text("2 · 1 on the list")'), '✕ takes it off To buy, it stays in Your items');
+
+// Supplements and Medicine cabinet folds come from their own features.
+await A.evaluate(async () => {
+  const db = await import('./js/db.js'), d = new Date(); d.setMonth(d.getMonth() + 1);
+  db.saveSupplement('sup-vitd', { name: 'Vitamin D drops', dose: '1 drop', perDay: 1, times: [''], paused: false, deleted: false, createdAt: Date.now() });
+  db.saveItem('medicines', 'med-para', { name: 'Paracetamol syrup', strength: '', form: 'syrup', expiry: `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`, note: '', deleted: false });
+}); await sleep(600);
+check(await visible('.sup-fold:has-text("Supplements")') && await visible('.sup-fold:has-text("Medicine cabinet"):has-text("1 expires soon")'), 'Supplements and Medicine cabinet folds (expiring soon counted)');
+await A.click('[data-supfold="Supplements"]'); await A.click('[data-supfold="Medicine cabinet"]'); await sleep(300);
+await A.click('.sup-item:has-text("Vitamin D drops") [data-suplink]'); await sleep(300);
+check(await visible('.sup-row:has-text("Vitamin D drops") .sup-cat:has-text("Supplements")') && await visible('.sup-item:has-text("Vitamin D drops") [data-supoff]'), '＋ on a supplement puts it on To buy');
+check(await visible('.sup-item:has-text("Paracetamol syrup") .sup-warn'), 'A medicine expiring soon shows amber');
+await A.click('.sup-item:has-text("Paracetamol syrup") [data-med]'); await sleep(300);
+check(await visible('#sheet h2:has-text("Edit medicine")') && (await A.inputValue('#md-name')) === 'Paracetamol syrup', 'Tap a medicine: its own card opens');
+await A.goBack(); await sleep(300);
+await A.click('.sup-row:has-text("Vitamin D drops") [data-supbuy]'); await sleep(300);
+await shot('3-health-folds');
 
 // The other phone sees the same list.
 const famLink = await A.evaluate(async () => { const { S } = await import('./js/core.js'); return S.fid; });
@@ -50,13 +86,10 @@ const B = await (await browser.newContext({ viewport: { width: 360, height: 780 
 await B.goto(`${URL0}#join=${famLink}`); await sleep(800);
 if (await B.locator('[data-setup="Ana Rita"]').count()) await B.click('[data-setup="Ana Rita"]');
 await B.locator('.now').waitFor(); await B.click('[data-tab="more"]'); await B.click('[data-nav="supplies"]'); await sleep(500);
-check(await until(async () => (await B.locator('.sup-list:not(.got) .m').count()) === 4), 'Other phone sees the same 4 items');
+check(await until(async () => (await B.locator('.sup-list .m b').count()) === 2), 'Other phone sees the same 2 to buy');
 await A.click('.sup-row:has-text("Wipes") [data-supbuy]'); await sleep(200);
-check(await until(async () => (await B.locator('.sup-list.got .m:has-text("Wipes")').count()) === 1), 'Ticked on one phone shows Got it on the other');
-
-// Clear Got it.
-await A.click('[data-act="supclear"]'); await sleep(300);
-check(!(await visible('.sup-list.got')), 'Clear the Got it list');
+check(await until(async () => (await B.locator('.sup-list .m b:has-text("Wipes")').count()) === 0), 'Ticked on one phone leaves To buy on the other');
+await shot('2-list');
 
 // Settings switch hides it, items stay.
 await A.click('[data-nav="home"]'); await sleep(300);
@@ -69,7 +102,7 @@ for (let i = 0; i < 4 && !(await A.isVisible('.tabbar')); i++) { await A.goBack(
 check(!(await visible('[data-nav="supplies"]')), 'Switched off: no row on More');
 await A.click('[data-nav="settings"]'); await A.click('[data-nav="set-features"]'); await sleep(300); await A.click(sw); await sleep(400);
 for (let i = 0; i < 4 && !(await A.isVisible('.tabbar')); i++) { await A.goBack(); await sleep(300); } await A.click('[data-nav="supplies"]'); await sleep(400);
-check((await rows('.sup-list:not(.got) .m')).length === 3, 'Switched back on: items are still there');
+check((await rows('.sup-list .m b')).length === 1 && await visible('.sup-fold'), 'Switched back on: items are still there');
 
 await browser.close();
 console.log(fails ? `${fails} FAILED` : 'ALL PASS');

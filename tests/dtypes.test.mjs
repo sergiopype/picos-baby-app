@@ -49,6 +49,11 @@ await A.click('[data-dflag="leak"]'); await A.click('[data-diaper="wet"]'); awai
 let d = (await diapers())[0];
 check(d.dbrand === 'Pampers' && d.dsize === '2' && d.dtype && (d.flags || []).includes('leak'), `Wet diaper saved with Pampers 2 and Leak (${d.dbrand} ${d.dsize})`);
 
+// Reports before a 2nd type: one slim row instead of the card.
+await A.click('[data-tab="more"]'); await sleep(200); await A.click('[data-nav="reports"]'); await sleep(600);
+check(await visible('.li.dt-soon:has-text("Starts once you\'ve used 2 types · using Pampers 2")') && !(await visible('.dt-report')), 'Reports: "Diaper brands · Starts once you\'ve used 2 types" row');
+await toHome();
+
 // 4. A second type, picking, outgrown.
 await hideToast();
 await A.click('[data-act="diaper"]'); await A.click('.dt-line'); await A.click('[data-act="dtnew"]'); await sleep(200);
@@ -62,9 +67,14 @@ await A.click('.dt-row:has-text("Pampers") [data-dtpick]'); await sleep(300);
 check((await text('.dt-line')).includes('Pampers · Size 2'), 'Tap Pampers → back with Pampers in use');
 await A.click('.dt-line'); await sleep(200);
 await A.click('.dt-row:has-text("Huggies") [data-dthide]'); await sleep(300);
-check(await visible('.section-label:has-text("Outgrown")') && await visible('.dt-row.old:has-text("Huggies")') && (await A.locator('.dt-row:not(.old)').count()) === 1, 'Outgrown moves Huggies to the Outgrown section');
-await A.click('[data-dtshow]'); await sleep(300);
-check((await A.locator('.dt-row:not(.old)').count()) === 2, 'Show brings it back');
+check(await visible('.confirm-box:has-text("away as outgrown")'), 'Outgrown asks first');
+await A.click('.confirm [data-cf="no"]'); await sleep(200);
+check((await A.locator('.dt-row').count()) === 2, 'Cancel keeps it');
+await A.click('.dt-row:has-text("Huggies") [data-dthide]'); await sleep(200); await A.click('.confirm [data-cf="yes"]'); await sleep(300);
+check((await A.locator('.dt-row').count()) === 1 && !(await visible('.section-label:has-text("Outgrown")')), 'Outgrown takes Huggies off the card');
+await A.click('#toast [data-toast="0"]'); await sleep(300);
+check((await A.locator('.dt-row').count()) === 2, 'Undo brings it back');
+check(await visible('.dt-manage [data-act="dtmanage"]:has-text("Edit or delete diaper types")'), 'Card ends with "Edit or delete diaper types"');
 // Same type again → no duplicate.
 await A.click('[data-act="dtnew"]'); await A.fill('#dt-brand', 'PAMPERS'); await A.click('[data-dtsize="2"]'); await A.click('[data-act="dtsave"]'); await sleep(300);
 check(await visible('#toast:has-text("already saved")'), 'Same brand and size again: "already saved", no duplicate');
@@ -103,15 +113,47 @@ await A.click('[data-act="close"]'); await sleep(200);
 
 // 7. Reports: Diaper brands card (2 types used).
 await A.click('[data-tab="more"]'); await sleep(200); await A.click('[data-nav="reports"]'); await sleep(800);
-check(await until(() => visible('.dt-report')), 'Reports shows the Diaper brands card');
+check(await until(() => visible('.dt-report')) && !(await visible('.dt-soon')), 'Reports shows the Diaper brands card (no placeholder row)');
 check((await A.locator('.dt-table tr').count()) === 3 && (await text('.dt-table')).includes('Pampers 2') && (await text('.dt-table')).includes('Huggies Little snugglers 1'), 'Two rows: Pampers 2 and Huggies 1');
 await shot('6-reports');
 
-// 8. Supplies hint.
+// 8. Supplies: hint, the Diapers fold with the types, ＋ to buy, Edit diaper type (rename everywhere, delete + Undo).
 await A.goto(URL0); await A.locator('.now').waitFor();
 await A.click('[data-tab="more"]'); await A.click('[data-nav="supplies"]'); await sleep(300);
-await A.click('[data-supsugg="Diapers"]'); await sleep(300);
+await A.fill('#sup-new', 'Diapers'); await A.click('[data-act="supadd"]'); await sleep(300);
 check(await visible('.sup-row:has-text("Diapers") .sup-hint:has-text("Mostly Pampers 2 lately")'), `Supplies: Diapers shows "Mostly Pampers 2 lately"`);
+await A.click('[data-supfold="Diapers"]'); await sleep(300);
+check(await visible('.sup-item:has-text("Pampers · Size 2") .sup-pill:has-text("using now")') && await visible('.sup-item:has-text("Huggies Little snugglers · Size 1")'), 'Diapers fold lists both types, Pampers using now');
+await A.click('.sup-item:has-text("Pampers · Size 2") [data-supdt]'); await sleep(300);
+check(await visible('.sup-row:has-text("Diapers · Pampers 2")') && await visible('.sup-item:has-text("Pampers · Size 2") [data-supoff]'), '＋ on a type: "Diapers · Pampers 2" on To buy, ✓ on the type');
+await shot('7-supplies');
+const hug = await A.evaluate(async () => { const { S } = await import('./js/core.js'); return S.dtypes.find(t => t.brand === 'Huggies').id; });
+const hugRecs = async () => (await diapers()).filter(e => e.dtype === hug);
+const nHug = (await hugRecs()).length;
+await A.click('.sup-item:has-text("Huggies") [data-dtform]'); await sleep(300);
+check(await visible('#sheet h2:has-text("Edit diaper type")') && (await A.inputValue('#dt-brand')) === 'Huggies', 'Tap a type: Edit diaper type');
+await A.click('#sheet [data-dtsize="2"]'); await A.click('[data-act="dtformsave"]'); await sleep(800);
+const fixed = await hugRecs();
+check(nHug > 0 && fixed.every(e => e.dsize === '2'), `Save fixes the size on its ${nHug} logged change(s)`);
+check(await visible('.sup-item:has-text("Huggies Little snugglers · Size 2")'), 'Supplies shows the new size');
+await A.click('.sup-item:has-text("Huggies") [data-dtform]'); await sleep(300);
+await A.click('[data-dtout]'); await A.click('[data-act="dtformsave"]'); await sleep(400);
+check(await visible('.sup-item.old:has-text("Huggies") .sup-pill.old'), 'Outgrown switch: marked outgrown in Supplies');
+await A.click('.sup-item:has-text("Huggies") [data-dtform]'); await sleep(300);
+await A.click('[data-act="dtformdel"]'); await sleep(600);
+check(await visible('.confirm-box:has-text("Delete Huggies")'), 'Delete asks first');
+await A.click('.confirm [data-cf="yes"]'); await sleep(600);
+check(!(await visible('.sup-item:has-text("Huggies")')) && (await hugRecs()).length === 0, 'Deleted: gone, its changes lose the brand');
+await A.click('#toast [data-toast="0"]'); await sleep(600);
+check(await visible('.sup-item:has-text("Huggies")') && (await hugRecs()).length === nHug, 'Undo brings the type and its changes back');
+await A.click('.sup-item:has-text("Huggies") [data-dtform]'); await sleep(300); await A.click('[data-dtout]'); await A.click('[data-act="dtformsave"]'); await sleep(300);
+// From the Diaper used card: Edit or delete diaper types → Supplies → Back → the card again.
+await toHome(); await A.click('[data-act="diaper"]'); await A.click('.dt-line'); await sleep(300);
+await A.click('[data-act="dtmanage"]'); await sleep(400);
+check(await visible('.supplies-screen') && await visible('.sup-fold.open:has-text("Diapers")'), 'Edit or delete diaper types opens Supplies, Diapers open');
+await A.goBack(); await sleep(500);
+check(await visible('#sheet h2:has-text("Diaper used")'), 'Back returns to the Diaper used card');
+await A.click('[data-act="dtback"]'); await sleep(200); await A.click('[data-act="close"]').catch(() => {}); await sleep(200);
 
 // 9. Diaper settings: hide the line → no line, no stamp. Show again.
 await A.evaluate(async () => { const { S, render } = await import('./js/core.js'); S.featPage = 'diaper'; S.view = 'featpage'; render(); }); await sleep(300);

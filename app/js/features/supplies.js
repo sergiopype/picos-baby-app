@@ -1,85 +1,265 @@
-// Supplies list: a shared, free-form shopping list of baby things to restock (diapers, wipes, cloths…).
-// Either phone adds items and ticks them off when bought. A ticked item moves to "Got it", where one tap
-// brings it back when it runs out again (no retyping). On purpose it doesn't show who added or bought what.
-// Data: the "supplies" collection ({ name, bought, boughtAt, addedAt, deleted }), not entries, so it never
+// Supplies list: a shared shopping list of baby things to restock (diapers, wipes, cloths…), kept as a catalogue.
+// On top, "To buy": what someone should pick up. Ticking one (bought) or ✕ takes it off the list, but the item stays
+// under "Your items", in folding categories, where ＋ puts it back on To buy (no retyping). Tap an item to rename it,
+// move it to another category or delete it. On purpose it doesn't show who added or bought what.
+//
+// Your items also shows what the app already knows, read from their own features (edited there, never added here):
+// - 🧷 Diapers: the diaper types (Diaper used). Tap one = Edit diaper type (rename everywhere, Outgrown, Delete).
+// - 💊 Supplements and 🧴 Medicine cabinet (when those features are on). Tap one = its own card.
+// Their ＋ adds an item linked to them (link 'dt:<id>', 'sup:<id>', 'med:<id>'), shown only on To buy.
+//
+// Categories: Diapers, Feeding, Bath and care, Clothes, Toys, Home, plus any the parents make (＋ New). A category is
+// just the name on its items, so an empty one disappears by itself. Which folds are open is kept per phone.
+// Data: the "supplies" collection ({ name, cat, link, bought, boughtAt, addedAt, deleted }), not entries, so it never
 // shows in Activity, reports or Notion. Its page is a row on More; the switch in Settings hides it, items stay.
 
 import * as db from '../db.js';
-import { S, $, esc, toast, render } from '../core.js';
-import { buyHint, lineOn } from './dtypes.js';
+import { S, $, esc, toast, render, store, openSheet, closeSheet, drawSheet } from '../core.js';
+import { isOn } from '../features.js';
+import * as DT from './dtypes.js';
+import { status as medStatus, expiryText } from './cabinet.js';
 
-const SUGGEST = ['Diapers', 'Wipes', 'Cloths', 'Bottles', 'Nappy cream', 'Milk bags', 'Formula'];
-const key = s => s.trim().toLowerCase();
+export const CATS = [['Diapers', '🧷'], ['Feeding', '🍼'], ['Bath and care', '🛁'], ['Clothes', '👕'], ['Toys', '🧸'], ['Home', '🏠']];
+const SUP = 'Supplements', MED = 'Medicine cabinet', OTHER = 'Other';
+const ICON = { ...Object.fromEntries(CATS), [SUP]: '💊', [MED]: '🧴', [OTHER]: '📦' };
+const icon = c => ICON[c] || '🏷️';
+const key = s => (s || '').trim().toLowerCase();
+const tidy = s => (s || '').trim().replace(/\s+/g, ' ');
 const live = () => (S.supplies || []).filter(x => !x.deleted);
 
+// Items saved before categories existed get a sensible one.
+export function catOf(x) {
+  if (x.cat) return x.cat;
+  const n = key(x.name);
+  if (/diaper|nappy|nappies|wipe/.test(n)) return 'Diapers';
+  if (/bottle|milk|formula|bib|burp|teat|nipple|pump|pacifier|dummy/.test(n)) return 'Feeding';
+  if (/wash|soap|shampoo|cream|lotion|oil|cotton|towel|bath/.test(n)) return 'Bath and care';
+  return OTHER;
+}
+const sups = () => (isOn('supplement') ? (S.supplements || []).filter(s => !s.deleted).sort((a, b) => (a.createdAt || 0) - (b.createdAt || 0)) : []);
+const meds = () => (isOn('cabinet') ? (S.medicines || []).filter(m => !m.deleted).sort((a, b) => (a.expiry || '9999').localeCompare(b.expiry || '9999') || a.name.localeCompare(b.name)) : []);
+// A linked item reads its name from what it's linked to, so a rename there shows here too.
+function nameOf(x) {
+  const [k, id] = (x.link || '').split(':');
+  if (k === 'dt') { const t = DT.types().find(y => y.id === id); return t ? `Diapers · ${DT.shortLabel(t)}` : x.name; }
+  if (k === 'sup') return (S.supplements || []).find(y => y.id === id)?.name || x.name;
+  if (k === 'med') return (S.medicines || []).find(y => y.id === id)?.name || x.name;
+  return x.name;
+}
+const onList = link => live().find(x => x.link === link && !x.bought);
+// Categories to choose from: the suggested ones, then the parents' own (from their items).
+export function catChoices() {
+  const own = [...new Set(live().filter(x => !x.link && x.cat && !ICON[x.cat]).map(x => x.cat))].sort();
+  return [...CATS.map(c => c[0]), ...own];
+}
+const lastCat = () => store.get('supCat') || 'Diapers';
+const opened = () => { try { return JSON.parse(store.get('supOpen') || '[]'); } catch { return []; } };
+const setOpened = l => store.set('supOpen', JSON.stringify(l));
+
 function add(name) {
-  name = name.trim().replace(/\s+/g, ' ');
+  name = tidy(name);
   if (!name) return;
-  const same = live().find(x => key(x.name) === key(name));
+  let cat = S.supNewCat ? tidy($('#sup-cat')?.value || S.supCatDraft || '') : (S.supCatPick || lastCat());
+  if (S.supNewCat && !cat) return toast('Type the new category first', []);
+  const known = catChoices().find(c => key(c) === key(cat)); if (known) cat = known;
+  store.set('supCat', cat);
+  const same = live().find(x => !x.link && key(x.name) === key(name));
+  S.supDraft = ''; S.supNewCat = false; S.supCatPick = null; S.supCatDraft = '';
   if (same && !same.bought) return toast(`${same.name} is already on the list`, []);
-  if (same) db.saveItem('supplies', same.id, { bought: false, boughtAt: null, addedAt: Date.now() }); // back from Got it
-  else db.saveItem('supplies', db.newItemId('supplies'), { name, bought: false, boughtAt: null, addedAt: Date.now(), deleted: false });
-  S.supDraft = '';
+  if (same) db.saveItem('supplies', same.id, { bought: false, boughtAt: null, addedAt: Date.now() }); // back on To buy
+  else db.saveItem('supplies', db.newItemId('supplies'), { name, cat, bought: false, boughtAt: null, addedAt: Date.now(), deleted: false });
+}
+// ＋ on a diaper type, supplement or medicine: one linked item, put back on the list each time.
+function addLinked(link, name, cat) {
+  const old = live().find(x => x.link === link);
+  if (old) db.saveItem('supplies', old.id, { bought: false, boughtAt: null, addedAt: Date.now(), name });
+  else db.saveItem('supplies', db.newItemId('supplies'), { name, cat, link, bought: false, boughtAt: null, addedAt: Date.now(), deleted: false });
+}
+function offList(x, label) {
+  db.saveItem('supplies', x.id, { bought: true, boughtAt: Date.now() });
+  toast(label, [{ label: 'Undo', fn: () => db.saveItem('supplies', x.id, { bought: false, boughtAt: null }) }]);
 }
 
 // Under "Diapers": the brand and size used lately (Diaper used line), so whoever shops buys the right one.
-const diaperHint = name => { if (!/^diapers?$|^nappies$/i.test(name.trim()) || !lineOn()) return ''; const h = buyHint(); return h ? `<small class="sup-hint">🧷 ${esc(h)}</small>` : ''; };
+const diaperHint = name => { if (!/^diapers?$|^nappies$/i.test(name.trim()) || !DT.lineOn()) return ''; const h = DT.buyHint(); return h ? `<small class="sup-hint">🧷 ${esc(h)}</small>` : ''; };
+
+const plus = (on, attr, name) => on ? `<button class="sup-plus on" data-supoff="${on.id}" aria-label="${esc(name)} is on the list">✓</button>`
+  : `<button class="sup-plus" ${attr} aria-label="Add ${esc(name)} to To buy">＋</button>`;
+const row = (tapAttr, name, sub, plusHtml, extra = '', hint = '') => `<div class="li sup-item${extra}"><button class="m" ${tapAttr}><b>${name}</b>${hint}${sub ? `<small>${sub}</small>` : ''}</button>${plusHtml}</div>`;
+const sub = (...parts) => parts.filter(Boolean).join(' · ');
+
+// Every fold: { cat, rows: [html], n, listed, note, extra }.
+function folds() {
+  const items = live().filter(x => !x.link), by = new Map();
+  for (const x of items) { const c = catOf(x); if (!by.has(c)) by.set(c, []); by.get(c).push(x); }
+  const order = [...CATS.map(c => c[0]), ...[...by.keys()].filter(c => !ICON[c]).sort(), OTHER];
+  const out = [];
+  for (const cat of order) {
+    const mine = (by.get(cat) || []).sort((a, b) => a.name.localeCompare(b.name)), rows = [];
+    let listed = mine.filter(x => !x.bought).length, note = '';
+    if (cat === 'Diapers') {
+      const cur = DT.current()?.id, ts = [...DT.shownTypes(), ...DT.outgrown()];
+      for (const t of ts) {
+        const on = onList(`dt:${t.id}`), n = DT.usedThisWeek(t.id);
+        if (on) listed++;
+        rows.push(row(`data-dtform="${t.id}"`, `${esc(DT.typeLabel(t))}${t.id === cur ? '<span class="sup-pill">using now</span>' : t.hidden ? '<span class="sup-pill old">outgrown</span>' : ''}`,
+          sub(n ? `${n} change${n === 1 ? '' : 's'} this week` : '', on && 'on the list'), plus(on, `data-supdt="${t.id}"`, DT.typeLabel(t)), t.hidden ? ' old' : ''));
+      }
+      if (ts.length) note = 'Diaper types come from the Diaper card. Tap one to edit or delete it.';
+    }
+    for (const x of mine) rows.push(row(`data-supitem="${x.id}"`, esc(x.name), sub(!x.bought && 'on the list'), plus(x.bought ? null : x, `data-supback="${x.id}"`, x.name), '', diaperHint(x.name)));
+    if (rows.length) out.push({ cat, rows, n: rows.length, listed, note });
+  }
+  const ss = sups();
+  if (ss.length) {
+    let listed = 0;
+    const rows = ss.map(s => { const on = onList(`sup:${s.id}`); if (on) listed++;
+      return row(`data-sup="${s.id}"`, esc(s.name), sub(s.paused ? 'paused' : `${Math.min(3, Math.max(1, Number(s.perDay) || 1))}× a day`, on && 'on the list'), plus(on, `data-suplink="sup:${s.id}"`, s.name)); });
+    out.push({ cat: SUP, rows, n: rows.length, listed, note: 'From the Supplements page. Tap one to edit it. New supplements:', go: ['supplements', 'Supplements page'] });
+  }
+  const ms = meds();
+  if (ms.length) {
+    let listed = 0;
+    const soon = ms.filter(m => ['expired', 'soon'].includes(medStatus(m))).length;
+    const rows = ms.map(m => { const on = onList(`med:${m.id}`), st = medStatus(m); if (on) listed++;
+      return row(`data-med="${m.id}"`, esc(m.name), sub(`<span class="${st === 'expired' || st === 'soon' ? 'sup-warn' : ''}">${esc(expiryText(m))}</span>`, on && 'on the list'), plus(on, `data-suplink="med:${m.id}"`, m.name)); });
+    out.push({ cat: MED, rows, n: rows.length, listed, soon, note: 'From the Medicine cabinet. Tap one to edit it. New medicines:', go: ['cabinet', 'Medicine cabinet'] });
+  }
+  return out;
+}
+
+function catChips(pick, attr) {
+  return `<div class="seg sup-cats">${catChoices().map(c => `<button class="chip ${!S.supNewCat && key(c) === key(pick) ? 'on' : ''}" ${attr}="${esc(c)}">${icon(c)} ${esc(c)}</button>`).join('')}
+    <button class="chip ${S.supNewCat ? 'on' : ''}" ${attr}="+new">＋ New</button></div>
+    ${S.supNewCat ? `<label class="field sup-newcat"><span>New category</span><input id="sup-cat" value="${esc(S.supCatDraft || '')}" placeholder="e.g. Travel" autocomplete="off"></label>` : ''}`;
+}
 
 function page(app) {
-  const all = live(), want = all.filter(x => !x.bought).sort((a, b) => a.addedAt - b.addedAt),
-    got = all.filter(x => x.bought).sort((a, b) => b.boughtAt - a.boughtAt);
-  const onList = new Set(want.map(x => key(x.name)));
-  const sugg = SUGGEST.filter(s => !onList.has(key(s)));
+  if (S.supOpenNext) { const o = opened(); if (!o.includes(S.supOpenNext)) setOpened([...o, S.supOpenNext]); S.supOpenNext = null; }
+  const all = live(), want = all.filter(x => !x.bought).sort((a, b) => a.addedAt - b.addedAt), open = opened(), fs = folds();
+  const typing = !!tidy(S.supDraft);
   app.innerHTML = `<div class="screen supplies-screen" style="padding-bottom:40px">
     <div class="topbar"><button class="iconbtn" data-nav="home" aria-label="Back">←</button><div class="grow"><h1>Supplies list</h1>
       <div class="sub">${want.length ? `${want.length} to buy` : 'Nothing to buy'}</div></div></div>
     <div class="sup-add"><input id="sup-new" placeholder="Add something to buy…" autocomplete="off" enterkeyhint="done" value="${esc(S.supDraft || '')}">
       <button class="btn primary" data-act="supadd">Add</button></div>
-    ${sugg.length ? `<div class="chips sup-sugg">${sugg.map(s => `<button class="chip" data-supsugg="${esc(s)}">+ ${esc(s)}</button>`).join('')}</div>` : ''}
+    ${typing ? `<div class="section-label">Category</div>${catChips(S.supCatPick || lastCat(), 'data-supcat')}` : ''}
     <div class="section-label">To buy</div>
-    ${want.length ? `<div class="list sup-list">${want.map(x => `<div class="li sup-row"><button class="sup-tick" data-supbuy="${x.id}" aria-label="Got ${esc(x.name)}"></button>
-        <span class="m"><b>${esc(x.name)}</b>${diaperHint(x.name)}</span><button class="sup-x" data-suprm="${x.id}" aria-label="Remove ${esc(x.name)}">✕</button></div>`).join('')}</div>`
-      : `<div class="empty">All stocked up. Add anything that's running low.</div>`}
-    ${got.length ? `<div class="section-label">Got it <span class="sl-hint">tap to add again</span></div>
-      <div class="list sup-list got">${got.map(x => `<button class="li sup-row done" data-supback="${x.id}"><span class="sup-tick on">✓</span><span class="m"><b>${esc(x.name)}</b></span></button>`).join('')}</div>
-      <button class="btn wide sup-clear" data-act="supclear">Clear the Got it list</button>` : ''}
+    ${want.length ? `<div class="list sup-list">${want.map(x => { const c = catOf(x), n = nameOf(x);
+      return `<div class="li sup-row"><button class="sup-tick" data-supbuy="${x.id}" aria-label="Got ${esc(n)}"></button>
+        <span class="m"><b>${esc(n)}</b>${diaperHint(n)}<span class="sup-cat">${icon(c)} ${esc(c)}</span></span><button class="sup-x" data-suprm="${x.id}" aria-label="Take ${esc(n)} off the list">✕</button></div>`; }).join('')}</div>`
+      : `<div class="empty">All stocked up. ＋ anything below that's running low.</div>`}
+    ${fs.length ? `<div class="section-label">Your items</div>
+      ${fs.map(f => { const o = open.includes(f.cat), info = sub(String(f.n), f.listed && `${f.listed} on the list`, f.soon && `${f.soon} expire${f.soon === 1 ? 's' : ''} soon`);
+        return `<button class="sup-fold ${o ? 'open' : ''}" data-supfold="${esc(f.cat)}" aria-expanded="${o}"><span class="ic">${icon(f.cat)}</span><b>${esc(f.cat)}</b><small>${info}</small><span class="ar">${o ? '▾' : '▸'}</span></button>
+        ${o ? `<div class="sup-foldbody">${f.rows.join('')}${f.note ? `<p class="fine">${esc(f.note)}${f.go ? ` <button class="sup-go" data-nav="${f.go[0]}">${esc(f.go[1])} ›</button>` : ''}</p>` : ''}</div>` : ''}`; }).join('')}
+      <p class="fine">＋ puts an item back on To buy. Tap an item to edit it.</p>`
+      : ''}
   </div>`;
+}
+
+// ---------- Edit item ----------
+function itemBody() {
+  const d = S.sheet.draft;
+  return `<div class="sheet-title"><h2>Edit item</h2><button class="iconbtn" data-act="supitemback" aria-label="Back">✕</button></div>
+    <label class="field"><span>Name</span><input id="sup-name" value="${esc(d.name)}" autocomplete="off"></label>
+    <div class="section-label">Category</div>${catChips(d.cat, 'data-supicat')}
+    <button class="btn primary wide sup-save" data-act="supitemsave">Save</button>
+    <button class="dt-del" data-act="supitemdel">Delete this item</button>`;
+}
+function keepItem() {
+  const d = S.sheet?.draft;
+  if (!d) return;
+  if ($('#sup-name')) d.name = $('#sup-name').value;
+  if ($('#sup-cat')) S.supCatDraft = $('#sup-cat').value;
+}
+function saveItem() {
+  keepItem();
+  const d = S.sheet.draft, name = tidy(d.name);
+  let cat = S.supNewCat ? tidy(S.supCatDraft) : d.cat;
+  if (!name) return toast('Type a name first', []);
+  if (!cat) return toast('Type the new category first', []);
+  const known = catChoices().find(c => key(c) === key(cat)); if (known) cat = known;
+  const x = live().find(y => y.id === d.id);
+  S.supNewCat = false; S.supCatDraft = '';
+  closeSheet();
+  if (!x) return;
+  const before = { name: x.name, cat: x.cat || '' };
+  db.saveItem('supplies', x.id, { name, cat });
+  if (cat !== catOf(x)) { const o = opened(); if (!o.includes(cat)) setOpened([...o, cat]); }
+  toast(`${name} saved`, [{ label: 'Undo', fn: () => db.saveItem('supplies', x.id, before) }]);
 }
 
 document.addEventListener('keydown', ev => {
   if (ev.key === 'Enter' && ev.target.id === 'sup-new') { ev.preventDefault(); add(ev.target.value); render(); setTimeout(() => $('#sup-new')?.focus()); }
 });
-document.addEventListener('input', ev => { if (ev.target.id === 'sup-new') S.supDraft = ev.target.value; });
+// The category chips show while something is typed: draw them when typing starts or the box is emptied.
+document.addEventListener('input', ev => {
+  if (ev.target.id === 'sup-cat' && !S.sheet) S.supCatDraft = ev.target.value;
+  if (ev.target.id !== 'sup-new') return;
+  const was = !!tidy(S.supDraft); S.supDraft = ev.target.value;
+  if (was !== !!tidy(S.supDraft)) { const at = ev.target.selectionStart; render(); const el = $('#sup-new'); if (el) { el.focus(); el.setSelectionRange(at, at); } }
+});
+// "Edit or delete diaper types" on the Diaper used card brings this page; its Back returns to that card.
+window.addEventListener('popstate', () => {
+  const ret = S.supReturn;
+  if (!ret || S.view !== 'supplies' || S.sheet) return;
+  S.supReturn = null;
+  setTimeout(() => { if (!S.sheet) openSheet(ret.kind, ret); });
+});
+document.addEventListener('click', ev => { const t = ev.target.closest('[data-nav], [data-tab]'); if (t && !(t.dataset.nav === 'home' && S.view === 'supplies')) S.supReturn = null; }, true);
 
 export default {
   id: 'supplies', name: 'Supplies list', emoji: '🛒', group: 'Tools', defaultOn: true,
   about: 'A shared list of things to restock: diapers, wipes, cloths, bottles. Tick them off when bought.',
   nav: { view: 'supplies', icon: '🛒', label: 'Supplies list' },
-  watch: () => db.watchCol('supplies', ({ list }) => { S.supplies = list; if (S.view === 'supplies') render(); }),
+  watch: () => db.watchCol('supplies', ({ list }) => { S.supplies = list; if (S.view === 'supplies' && !S.sheet) render(); }),
   views: { supplies: page },
+  sheets: { supitem: { body: itemBody, keep: keepItem } },
   actions: {
-    supadd: () => { add($('#sup-new')?.value || ''); render(); },
-    supclear: () => {
-      const got = live().filter(x => x.bought);
-      for (const x of got) db.saveItem('supplies', x.id, { deleted: true });
-      toast(`${got.length} cleared`, [{ label: 'Undo', fn: () => { for (const x of got) db.saveItem('supplies', x.id, { deleted: false }); } }]);
+    supadd: () => { if ($('#sup-cat')) S.supCatDraft = $('#sup-cat').value; add($('#sup-new')?.value || ''); render(); },
+    supitemback: () => { S.supNewCat = false; closeSheet(); },
+    supitemsave: () => saveItem(),
+    supitemdel: () => {
+      const x = live().find(y => y.id === S.sheet.draft.id);
+      S.supNewCat = false; closeSheet();
+      if (!x) return;
+      db.saveItem('supplies', x.id, { deleted: true });
+      toast(`${x.name} deleted`, [{ label: 'Undo', fn: () => db.saveItem('supplies', x.id, { deleted: false }) }]);
     },
   },
   tap(ds) {
-    if (ds.supsugg) { add(ds.supsugg); render(); return true; }
-    const id = ds.supbuy || ds.suprm || ds.supback;
+    if (ds.supfold) { const o = opened(); setOpened(o.includes(ds.supfold) ? o.filter(c => c !== ds.supfold) : [...o, ds.supfold]); render(); return true; }
+    if (ds.supcat) {
+      if ($('#sup-cat')) S.supCatDraft = $('#sup-cat').value;
+      if (ds.supcat === '+new') S.supNewCat = true; else { S.supNewCat = false; S.supCatPick = ds.supcat; }
+      render(); if (S.supNewCat) setTimeout(() => $('#sup-cat')?.focus()); return true;
+    }
+    if (ds.supicat) {
+      keepItem();
+      if (ds.supicat === '+new') S.supNewCat = true; else { S.supNewCat = false; S.sheet.draft.cat = ds.supicat; }
+      drawSheet(); if (S.supNewCat) setTimeout(() => $('#sup-cat')?.focus()); return true;
+    }
+    if (ds.dtform) { DT.openForm(ds.dtform); return true; }
+    if (ds.supdt) { const t = DT.types().find(y => y.id === ds.supdt); if (t) addLinked(`dt:${t.id}`, `Diapers · ${DT.shortLabel(t)}`, 'Diapers'); return true; }
+    if (ds.suplink) {
+      const [k, id] = ds.suplink.split(':'), src = k === 'sup' ? (S.supplements || []).find(y => y.id === id) : (S.medicines || []).find(y => y.id === id);
+      if (src) addLinked(ds.suplink, src.name, k === 'sup' ? SUP : MED);
+      return true;
+    }
+    if (ds.supitem) {
+      const x = live().find(y => y.id === ds.supitem);
+      if (x) { S.supNewCat = false; S.supCatDraft = ''; openSheet('supitem', { draft: { id: x.id, name: x.name, cat: catOf(x) } }); }
+      return true;
+    }
+    const id = ds.supbuy || ds.suprm || ds.supback || ds.supoff;
     if (!id) return false;
     const x = live().find(y => y.id === id);
     if (!x) return true;
-    if (ds.supbuy) {
-      db.saveItem('supplies', id, { bought: true, boughtAt: Date.now() });
-      toast(`${x.name} ✓ got it`, [{ label: 'Undo', fn: () => db.saveItem('supplies', id, { bought: false, boughtAt: null }) }]);
-    }
+    const n = nameOf(x);
+    if (ds.supbuy) offList(x, `${n} ✓ got it`);
+    if (ds.suprm || ds.supoff) offList(x, `${n} off the list`);
     if (ds.supback) db.saveItem('supplies', id, { bought: false, boughtAt: null, addedAt: Date.now() });
-    if (ds.suprm) {
-      db.saveItem('supplies', id, { deleted: true });
-      toast(`${x.name} removed`, [{ label: 'Undo', fn: () => db.saveItem('supplies', id, { deleted: false }) }]);
-    }
     return true;
   },
 };
