@@ -1190,3 +1190,36 @@ body:has(#sheet:not([hidden])) .fab { display: none; }
 .ill-row.fever .t { color: var(--warn); font-weight: 700; }
 .ill-warn.red { background: var(--danger); }
 .vx .ill-end { width: 100%; }
+
+/* ---------- Past records ("+ Past record", ✍️ Manual input) ---------- */
+/* The round "+" with its label, bottom right: on the Feed, Sleep and Pump cards and on Last 24 hours. */
+.pastfab { position: fixed; z-index: 15; right: max(16px, calc((100vw - 560px) / 2 + 16px)); bottom: calc(20px + env(safe-area-inset-bottom));
+  display: flex; align-items: center; gap: 8px; background: none; border: 0; padding: 0; cursor: pointer; transition: bottom .2s ease; }
+.pastfab .lab { background: var(--card); color: var(--text); box-shadow: var(--shadow-card); border-radius: var(--r-pill); padding: 6px 12px; font-weight: 800; font-size: var(--fs-label); }
+.pastfab .rd { width: 60px; height: 60px; border-radius: 50%; background: var(--text); color: var(--bg); font-size: var(--fs-number); line-height: 1;
+  display: grid; place-items: center; box-shadow: 0 6px 16px rgba(0,0,0,.22); }
+.pastfab:active .rd { transform: scale(.94); }
+body.toast-on .pastfab { bottom: calc(84px + env(safe-area-inset-bottom)); }
+body:has(#sheet:not([hidden])) #app .pastfab { display: none; }
+#sheet:has(.pastfab), .screen:has(+ .pastfab) { padding-bottom: calc(110px + env(safe-area-inset-bottom)) !important; }
+.pastbanner { display: flex; gap: 10px; align-items: center; background: color-mix(in srgb, var(--feed) 10%, var(--card)); border-radius: var(--r-xl); padding: 10px 12px; margin-bottom: 10px; font-size: var(--fs-small); }
+.pastbanner .e { font-size: var(--fs-title-s); }
+.mi { display: inline-flex; align-items: center; gap: 3px; background: color-mix(in srgb, var(--feed) 14%, var(--card)); color: color-mix(in srgb, var(--feed) 75%, var(--text));
+  font: 800 var(--fs-xs) var(--font-body); padding: 2px 7px; border-radius: var(--r-pill); white-space: nowrap; vertical-align: 1px; }
+.sidecard { background: var(--card); border-radius: var(--r-3xl); padding: 12px; margin-top: 10px; border: 3px solid transparent; }
+.sidecard.on { border-color: var(--feed); background: color-mix(in srgb, var(--feed) 10%, var(--card)); }
+.sidecard .sc-head { display: flex; align-items: center; gap: 10px; width: 100%; background: none; border: 0; padding: 0; font: 700 var(--fs-title-s) var(--font-head); color: inherit; text-align: left; }
+.sidecard .sc-head .emoji { font-size: var(--fs-big); }
+.sidecard .sc-head .tick { margin-left: auto; width: 30px; height: 30px; border-radius: 50%; border: 2px solid var(--line); display: grid; place-items: center; font-size: 16px; background: var(--card); }
+.sidecard.on .sc-head .tick { background: var(--feed); border-color: var(--feed); color: #fff; }
+.sidecard .sc-lbl { font-size: var(--fs-label); color: var(--muted); margin: 10px 0 6px; }
+.sidecard .timeline-chips { margin-bottom: 0; }
+.sidecard .chip { padding: 8px 12px; min-height: 40px; }
+.save.wide.pastsave { width: 100%; height: 60px; border-radius: var(--r-2xl); background: var(--feed); color: var(--on-accent); font-weight: 800; font-size: var(--fs-lead); margin-top: 14px; }
+.save.wide.pastsave.sleep { background: var(--sleep); }
+.sleepcard .sum, #sheet .sum { background: var(--card); border-radius: var(--r-xl); padding: 10px 12px; margin: 12px 0 4px; font-size: var(--fs-small); }
+#sheet .sum.bad { color: var(--danger); font-weight: 700; }
+.pastgrid .big-choice { min-height: 84px; }
+.pastgrid .big-choice .emoji { font-size: var(--fs-big); }
+.formula-safe { margin: 8px 0 0; font-size: var(--fs-label); color: var(--muted); }
+.formula-safe.over { color: var(--warn); font-weight: 700; }

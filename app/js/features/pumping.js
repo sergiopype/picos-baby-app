@@ -9,7 +9,7 @@ import * as db from '../db.js';
 import * as L from '../logic.js';
 import {
   S, $, store, esc, dur, agoLong, clockTimer, side, buzz, toast, logEntry, closeSheet, drawSheet, openSheet,
-  noteBlock, readNote, readAsk, all, alertBox, PLACE, CONTAINER,
+  noteBlock, readNote, readAsk, all, alertBox, PLACE, CONTAINER, pastFab, pastBanner, timeChips, sheetStart,
 } from '../core.js';
 import { feedEdit } from './bottle.js';
 
@@ -38,6 +38,24 @@ function openPumpCard(ps) {
   const sideState = () => ({ ml: 0, min: mins, bags: [newBag(0)], open: false });
   openSheet('pump', { sessionId: ps.id, pStart: ps.start, pEnd: ps.end, sides: { left: sideState(), right: sideState() },
     combo: { open: false, bags: [newBag(0)] }, note: ps.note || '', showNote: !!ps.note, confirmDiscard: false });
+}
+// Past pump ("+ Past record"): the same Pump page with a Started time on top and no timer. From the Pump page of a
+// session that just stopped, it keeps that session (most likely started by mistake) and only changes its times.
+// Saved records get manual: true (✍️ Manual input). No time picked = it just finished.
+export function openPastPump() {
+  const sh = S.sheet;
+  if (sh?.kind === 'pump' && !sh.saved) { sh.past = true; sh.startOffset = null; keepPumpNote(); drawSheet(); $('#sheet').scrollTop = 0; return; }
+  const sideState = () => ({ ml: 0, min: 15, bags: [newBag(0)], open: false });
+  const now = Date.now();
+  openSheet('pump', { past: true, sessionId: null, pStart: now - 15 * L.MIN, pEnd: now, sides: { left: sideState(), right: sideState() },
+    combo: { open: false, bags: [newBag(0)] }, confirmDiscard: false, startOffset: null });
+}
+function keepPumpNote() { if (S.sheet.showNote) S.sheet.note = readNote(); }
+// A past pump's times: the picked start (or "just finished"), and as long as its longest side.
+function pastTimes(sh) {
+  const mins = Math.max(0, ...['left', 'right'].filter(k => sh.sides[k].ml > 0).map(k => sh.sides[k].min || 0));
+  const start = sh.startOffset != null ? sheetStart() : Date.now() - mins * L.MIN;
+  return { pStart: start, pEnd: start + mins * L.MIN };
 }
 const pumpTotal = sh => sh.sides.left.ml + sh.sides.right.ml;
 const pumpMode = sh => (sh.combo.open ? 'combined' : sh.sides.left.open || sh.sides.right.open ? 'separate' : null);
@@ -110,7 +128,8 @@ function pumpBody() {
   sh.comboShown = bothSides(sh);
   fixCombo(sh);
   const problem = pumpProblem(sh), total = pumpTotal(sh);
-  return `<div class="sheet-title"><h2>Pump · ${dur(sh.pEnd - sh.pStart)}</h2><button class="iconbtn" data-act="close" aria-label="Close">✕</button></div>
+  return `<div class="sheet-title"><h2>${sh.past ? 'Past pump' : `Pump · ${dur(sh.pEnd - sh.pStart)}`}</h2><button class="iconbtn" data-act="close" aria-label="Close">✕</button></div>
+    ${sh.past ? `${pastBanner('. No timer.')}<div class="section-label">Started</div>${timeChips()}${sh.startOffset == null ? '<p class="fine" style="margin:-6px 0 8px">No time picked = it just finished.</p>' : ''}` : ''}
     ${pumpSideBlock('left')}${pumpSideBlock('right')}
     ${comboBlock()}
     ${noteBlock({ mile: false })}
@@ -118,7 +137,8 @@ function pumpBody() {
     <div class="btn-row">${sh.saved
       ? '<button class="btn" data-act="close">Cancel</button>' // after Back: keeps what was already saved
       : `<button class="btn danger ${sh.confirmDiscard ? 'sure' : ''}" data-act="discardsession">${sh.confirmDiscard ? 'Tap again to discard' : 'Cancel'}</button>`}
-      <button class="btn primary pumpsave" data-act="savepump" ${sh.saving || problem || !total ? 'disabled' : ''}>${sh.saving ? 'Saving…' : `Save · ${vol(total)}`}</button></div>`;
+      <button class="btn primary pumpsave" data-act="savepump" ${sh.saving || problem || !total ? 'disabled' : ''}>${sh.saving ? 'Saving…' : `Save · ${vol(total)}`}</button></div>
+    ${sh.past ? '' : pastFab('pastpump')}`;
 }
 // Number fields in the pump card update the state as you type (no redraw, so the keyboard stays up).
 function pumpInput(el) {
@@ -166,6 +186,10 @@ async function savePump() {
   if (sh.saving) return;
   sh.note = readNote(); sh.askDoc = readAsk();
   if (needStorage(sh)) return;
+  if (sh.past) {
+    Object.assign(sh, pastTimes(sh));
+    if (sh.pEnd > Date.now() + L.MIN) return toast('That would end in the future. Pick an earlier start.', []);
+  }
   sh.saving = true; drawSheet();
   const prev = sh.saved || { entry: {}, milk: [], seq: {} };
   const pool = [...prev.milk];
@@ -195,7 +219,7 @@ async function savePump() {
   const saveSide = (k, fields) => {
     const sd = sh.sides[k], id = prev.entry[k] || db.newId();
     db.saveEntry(id, { id, type: 'pump', kind: k, start: sh.pStart, end: sideEnd(k), ml: sd.ml, sessionId: sh.sessionId,
-      note: sh.note, ...(sh.askDoc ? { askDoc: true } : {}), by: S.me, createdAt: Date.now(), deleted: false, color: null, ...fields });
+      note: sh.note, ...(sh.askDoc ? { askDoc: true } : {}), ...(sh.past ? { manual: true } : {}), by: S.me, createdAt: Date.now(), deleted: false, color: null, ...fields });
     saved.entry[k] = id;
     made.push({ id, portions: fields.portions });
   };
@@ -218,11 +242,11 @@ async function savePump() {
   // Bags and records from the earlier save that aren't needed any more.
   for (const id of pool) db.saveMilk(id, { deleted: true });
   for (const k of ['left', 'right']) if (prev.entry[k] && !saved.entry[k]) db.saveEntry(prev.entry[k], { deleted: true });
-  db.saveEntry(sh.sessionId, { deleted: true });
+  if (sh.sessionId) db.saveEntry(sh.sessionId, { deleted: true });
   buzz();
   toast(`Pump saved · ${labels.map(l => l.code).join(', ')}`, [{ label: 'Undo', fn: () => {
     for (const m of made) { db.saveEntry(m.id, { deleted: true }); for (const pid of m.portions) db.saveMilk(pid, { deleted: true }); }
-    db.saveEntry(sh.sessionId, { deleted: false });
+    if (sh.sessionId) db.saveEntry(sh.sessionId, { deleted: false });
   } }]);
   if (!S.sheet) return; // closed while saving
   const form = { ...sh, saving: false, saved };
@@ -249,6 +273,7 @@ function pumpBack() {
 }
 function discardSession() {
   const id = S.sheet.sessionId;
+  if (!id) return closeSheet(); // a past pump has no timer session: Cancel just closes
   db.saveEntry(id, { deleted: true });
   closeSheet();
   toast('Pump session discarded', [{ label: 'Undo', fn: () => db.saveEntry(id, { deleted: false }) }]);
@@ -297,6 +322,7 @@ export default {
   openRecord: e => (e.type === 'pumpsession' ? (e.end != null && openPumpCard(e), true) : false),
   actions: {
     pump: () => pumpTap(),
+    pastpump: () => openPastPump(),
     savepump: () => savePump(),
     pumpback: () => pumpBack(),
     combine: () => {
