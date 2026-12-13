@@ -21,7 +21,7 @@ export default {
     ],
     know: ['Everything you log shows on both phones.', 'Arrange is per phone: each parent can set up Today their own way.', 'The night look (dim and warm) turns on by itself from 10 PM to 6 AM; change it in Settings → Appearance.'],
   },
-  health: { title: 'How Health works', checked: 'version 73 · Dec 13',
+  health: { title: 'How Health works', checked: 'version 74 · Dec 13',
     what: 'Everything for the pediatrician in one tab: what happened in the last 24 hours, what\'s due, and every health record.',
     parts: [
       ['Top bar', '👁 opens Arrange Health, where you choose the order, Tiles or List, and what to hide.'],
@@ -67,7 +67,7 @@ export default {
     ],
     know: ['Deleting here deletes it on both phones and in the Notion copy.', 'Records of a switched-off feature are hidden, not deleted.', 'Pull down at the top to go back.'],
   },
-  last24: { title: 'How Last 24 hours works', checked: 'version 73 · Dec 13',
+  last24: { title: 'How Last 24 hours works', checked: 'version 74 · Dec 13',
     what: 'What happened since this time yesterday, so a parent starting a shift can catch up in a few seconds.',
     parts: [
       ['Top bar', '← goes back to where you came from (Today or Health). Under the title: how many records, since when, and the Sync line.'],
