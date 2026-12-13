@@ -126,49 +126,124 @@ function todayCard({ list, now }) {
   return { order: 5, html: `<div class="dc illcard ${ts.some(x => x.due) ? 'due' : ''}"><button class="ill-open" data-nav="illness">
       <span class="dc-e">🤒</span><span class="ill-mid"><span class="dc-t">${esc(ill.name)}</span><span class="dc-s">Day ${dayNum(ill, now)}${t ? ` · at ${clock(t.start)}` : ''}</span></span>
       <span class="dc-st ${fever ? 'fever' : 'ok'}">${t ? tempText(t.tempC) : 'No temp yet'}</span></button>
-    ${timingHtml(ts)}
+    ${timingHtml(ts)}${t && now - t.start < L.DAY && callAdvice(t.tempC, now) ? `<div class="ill-warn red">${esc(callAdvice(t.tempC, now))}</div>` : ''}
     <div class="ill-acts"><button class="btn" data-act="addtemp">🌡️ Temp</button><button class="btn" data-act="addmedgiven">💊 Medicine</button></div></div>` };
 }
 
-// ---------- Page ----------
+// ---------- Page (Dec 13: same style as Doctor visits) ----------
+// The active illness is one big Card (amber stripe, "Day 2") with its parts: 🌡️ Temperatures (last, highest, a small
+// line), 💊 Medicines (last given, next OK at, doses today), 🍼 Drinking (feeds and wet diapers in the last 24 h against a
+// normal day before it started), 📝 Notes. Quick checks (outside an illness) are grouped by day; past illnesses by month,
+// folded until tapped.
+
+// "When to call the doctor" by age (NHS): under 3 months 38 °C or more = call now; 3 to 6 months 39 °C or more = call.
+// General guidance, not a diagnosis. No birth date: treated as under 3 months, to be safe.
+function under6Months(now = Date.now(), birth = S.baby?.birth) {
+  if (!birth) return true;
+  const d = new Date(`${birth}T00:00`); d.setMonth(d.getMonth() + 6);
+  return now < d.getTime();
+}
+export function callAdvice(c, now = Date.now()) {
+  if (c == null) return '';
+  if (c >= FEVER_C && under3Months(now)) return `Under 3 months with ${feverText()} or more: call your pediatrician now.`;
+  if (c >= 39 && under6Months(now)) return `3 to 6 months with ${tempNum(39)} ${tempUnit()} or more: call your pediatrician.`;
+  return '';
+}
+const pediatrician = () => (S.contacts || []).find(c => !c.deleted && c.role === 'Pediatrician' && c.phone) || null;
+const callBtn = () => { const p = pediatrician(); return p ? `<a class="btn vx-call" href="tel:${esc(p.phone.replace(/[^\d+]/g, ''))}">📞 Call ${esc(p.name)}</a>` : ''; };
+function callBanner(t, now) {
+  const adv = t && now - t.start < L.DAY ? callAdvice(t.tempC, now) : '';
+  return adv ? `<div class="vx-part ill-call"><b>${esc(adv)}</b>${callBtn() || '<small>Add your pediatrician in Contacts for a Call button.</small>'}</div>` : '';
+}
+
+// Feeds and wet diapers in the last 24 h, against the average day before the illness started (days kept on the phone).
+export function drinking(ill, list = S.entries, now = Date.now()) {
+  const last = L.dayTotals(list, now - L.DAY, now, now), start = new Date(`${ill.startDay}T00:00`).getTime();
+  const days = []; for (let from = L.startOfDay(start - 2 * L.HOUR); from >= L.startOfDay(now) - 8 * L.DAY && days.length < 7; from = L.startOfDay(from - 2 * L.HOUR)) {
+    const t = L.dayTotals(list, from, L.nextDay(from), now); if (t.feeds) days.push(t); }
+  const base = days.length >= 2 ? { feeds: Math.round(days.reduce((a, t) => a + t.feeds, 0) / days.length), wet: Math.round(days.reduce((a, t) => a + t.wet, 0) / days.length) } : null;
+  const low = !!base && ((base.feeds && last.feeds < base.feeds * 0.75) || (base.wet && last.wet < base.wet * 0.75));
+  return { feeds: last.feeds, wet: last.wet, base, low };
+}
+
+// A small line of the temperatures (oldest left), the fever line dashed.
+function spark(temps) {
+  if (temps.length < 2) return '';
+  const w = 300, h = 54, lo = Math.min(36, ...temps.map(e => e.tempC)), hi = Math.max(39.5, ...temps.map(e => e.tempC));
+  const x = i => 4 + i * (w - 8) / (temps.length - 1), y = c => h - 4 - (c - lo) / (hi - lo) * (h - 8);
+  return `<svg class="ill-spark" viewBox="0 0 ${w} ${h}" preserveAspectRatio="none" aria-hidden="true"><line x1="0" x2="${w}" y1="${y(FEVER_C)}" y2="${y(FEVER_C)}" class="fl"/>
+    <polyline points="${temps.map((e, i) => `${x(i)},${y(e.tempC)}`).join(' ')}"/>${temps.map((e, i) => `<circle cx="${x(i)}" cy="${y(e.tempC)}" r="3.5" class="${isFever(e.tempC) ? 'f' : ''}"/>`).join('')}</svg>`;
+}
+const vpart = (icon, title, right, inner, cls = '') => `<div class="vx-part ${cls}"><div class="vx-ph">${icon} ${title}${right ? `<span class="r">${right}</span>` : ''}</div>${inner}</div>`;
+// Records grouped by day: "Today", "Yesterday", "Dec 8".
+function byDay(recs) {
+  const groups = []; for (const e of recs) { const d = dayOf(e.start); (groups.at(-1)?.[0] === d ? groups.at(-1)[1] : (groups.push([d, []]), groups.at(-1)[1])).push(e); }
+  const label = d => { const n = -daysFromNow(new Date(`${d}T12:00`).getTime(), Date.now()); return n === 0 ? 'Today' : n === 1 ? 'Yesterday' : dateText(new Date(`${d}T12:00`).getTime(), false); };
+  return groups.map(([d, es]) => `<div class="vx-month">${esc(label(d))}</div><div class="vx-box">${es.map(e => `<button class="ill-row ${e.kind === 'temp' && isFever(e.tempC) ? 'fever' : ''}" data-illrec="${e.id}"><span class="ic">${recIcon(e)}</span>
+    <span class="t">${esc(recWhat(e))}${e.note ? `<small>${esc(e.note)}</small>` : ''}</span><span class="tm">${esc(clock(e.start))}</span></button>`).join('')}</div>`).join('');
+}
+function activeCard(ill, now) {
+  const recs = recordsOf(ill.id), temps = recs.filter(e => e.kind === 'temp' && e.tempC != null), t = temps[0] || null, ts = timings(ill, S.entries, now);
+  const peak = temps.length ? Math.max(...temps.map(e => e.tempC)) : null, n = dayNum(ill, now);
+  const meds = [...new Map(recs.filter(e => e.kind === 'med').map(e => [e.medName, e])).values()]; // last dose of each medicine
+  const today0 = L.startOfDay(now), dr = drinking(ill, S.entries, now), check = ts.find(x => !x.med);
+  return `<div class="vx k-ill hero">
+    <button class="vx-h" data-illedit="${ill.id}"><span class="vx-ic">🤒</span><span class="m"><b>${esc(ill.name)}</b>
+      <small>since ${esc(dateText(new Date(`${ill.startDay}T12:00`).getTime(), false))}</small>
+      ${ill.symptoms?.length ? `<span class="vx-mini">${ill.symptoms.map(s => `<span>${esc(symName(s))}</span>`).join('')}</span>` : ''}</span>
+      <span class="vx-big"><small>Day</small><b>${n}</b></span></button>
+    ${callBanner(t, now)}
+    ${vpart('🌡️', 'Temperature', peak != null && temps.length > 1 ? `highest ${esc(tempText(peak))}` : '',
+      t ? `<div class="ill-now ${isFever(t.tempC) ? 'fever' : ''}"><b>${esc(tempText(t.tempC))}</b><span>${esc(clock(t.start))}${t.site ? ` · ${esc(siteName(t.site))}` : ''}${dayOf(t.start) !== dayOf(now) ? ` · ${esc(dateText(t.start, false))}` : ''}</span></div>${spark(temps.slice(0, 12).reverse())}` : '<small class="muted">No temperature yet.</small>',
+      '') }
+    ${check ? `<div class="ill-time vx-tline ${check.due ? 'due' : ''}">${esc(check.text)}</div>` : ''}
+    ${meds.length ? vpart('💊', 'Medicines', '', meds.map(m => { const tm = ts.find(x => x.med === m.medName), today = recs.filter(e => e.kind === 'med' && e.medName === m.medName && e.start >= today0).length;
+      return `<div class="ill-medrow ${tm?.due ? 'due' : ''}"><span class="t">${esc(m.medName)}${m.dose ? ` · ${esc(m.dose)}` : ''}<small>last given ${esc(sinceText(m.start))} · ${today} today</small></span>${tm ? `<span class="nx">${esc(tm.short)}</span>` : ''}</div>`; }).join('')) : ''}
+    ${vpart('🍼', 'Drinking', 'last 24 h', `<div class="ill-drink ${dr.low ? 'low' : ''}"><span><b>${dr.feeds}</b> feeds${dr.base ? ` <small>usual ${dr.base.feeds}</small>` : ''}</span><span><b>${dr.wet}</b> wet diapers${dr.base ? ` <small>usual ${dr.base.wet}</small>` : ''}</span></div>
+      ${dr.low ? '<div class="ill-time due">Fewer than usual. Offer feeds more often, and call your pediatrician if wet diapers keep dropping.</div>' : ''}`)}
+    ${ill.note ? vpart('📝', 'Notes', '', `<div class="vx-note">${esc(ill.note)}</div>`) : ''}
+    <div class="vx-part vx-btns"><button class="btn" data-act="addtemp">🌡️ Temperature</button><button class="btn" data-act="addmedgiven">💊 Medicine</button></div>
+    <div class="vx-part"><button class="btn wide ill-end" data-act="illend">Better now: end this illness</button></div>
+  </div>`;
+}
+function pastCard(i) {
+  const open = !!(S.illOpen ||= {})[i.id], r = recordsOf(i.id), temps = r.filter(e => e.kind === 'temp' && e.tempC != null);
+  const peak = temps.length ? Math.max(...temps.map(e => e.tempC)) : null, meds = [...new Set(r.filter(e => e.kind === 'med').map(e => e.medName))];
+  const days = Math.round((new Date(`${i.endDay}T12:00`) - new Date(`${i.startDay}T12:00`)) / L.DAY) + 1;
+  const from = new Date(`${i.startDay}T12:00`).getTime();
+  return `<div class="vx k-ill ${open ? 'open' : ''}"><button class="vx-h" data-illopen="${i.id}" aria-expanded="${open}"><span class="vx-ic">🤒</span><span class="m"><b>${esc(i.name)}</b>
+      <small>${esc(dateText(from, false))} · ${days} day${days === 1 ? '' : 's'}</small>
+      ${open ? '' : `<span class="vx-mini">${[peak != null && `🌡️ highest ${esc(tempText(peak))}`, meds.length && `💊 ${meds.map(esc).join(', ')}`, i.askDoc && '🩺'].filter(Boolean).map(x => `<span>${x}</span>`).join('')}</span>`}</span>
+      <span class="chev">${open ? '▴' : '▾'}</span></button>
+    ${open ? `${i.symptoms?.length ? `<div class="vx-part"><span class="vx-mini">${i.symptoms.map(s => `<span>${esc(symName(s))}</span>`).join('')}</span></div>` : ''}
+      ${temps.length ? vpart('🌡️', 'Temperatures', peak != null ? `highest ${esc(tempText(peak))}` : '', spark(temps.slice(0, 12).reverse()) + `<span class="vx-mini">${temps.slice(0, 8).map(e => `<span>${esc(tempText(e.tempC))} · ${esc(dateText(e.start, false))}</span>`).join('')}</span>`) : ''}
+      ${meds.length ? vpart('💊', 'Medicines', '', `<span class="vx-mini">${meds.map(m => `<span>${esc(m)} · ${r.filter(e => e.medName === m).length}×</span>`).join('')}</span>`) : ''}
+      ${i.note ? vpart('📝', 'Notes', '', `<div class="vx-note">${esc(i.note)}</div>`) : ''}
+      <div class="vx-part vx-btns"><button class="btn" data-illedit="${i.id}">✏️ Edit</button></div>` : ''}</div>`;
+}
+function renderPage(app) {
+  const ill = active(), now = Date.now(), past = illnesses().filter(i => i.endDay);
+  const taken = new Set(illnesses().flatMap(i => recordsOf(i.id).map(e => e.id))), loose = records().filter(e => !taken.has(e.id)).slice(0, 12); // outside every illness
+  const months = []; for (const i of past) { const t = new Date(`${i.startDay}T12:00`), m = t.toLocaleDateString([], { month: 'long', ...(t.getFullYear() !== new Date(now).getFullYear() ? { year: 'numeric' } : {}) });
+    (months.at(-1)?.[0] === m ? months.at(-1)[1] : (months.push([m, []]), months.at(-1)[1])).push(i); }
+  const lt = lastTemp(loose);
+  app.innerHTML = `<div class="screen vx-page" style="padding-bottom:40px">${pageTop('Illness', ill ? `${ill.name} · day ${dayNum(ill, now)}` : 'Nothing active', ill ? '' : 'addill')}
+    ${ill ? `${activeCard(ill, now)}<div class="vx-sec">Temperatures and medicines</div>${byDay(recordsOf(ill.id)) || '<div class="empty">Nothing yet. Add a temperature or a medicine.</div>'}`
+    : `<div class="vx-sec">Quick check</div>
+      <div class="vx k-ill"><div class="vx-part vx-btns" style="border-top:0"><button class="btn" data-act="addtemp">🌡️ Temperature</button><button class="btn" data-act="addmedgiven">💊 Medicine</button></div>${callBanner(lt, now)}</div>
+      ${loose.length ? `<div class="vx-sec">Quick checks</div>${byDay(loose)}` : ''}`}
+    ${past.length ? `<div class="vx-sec">Past illnesses</div>${months.map(([m, is]) => `<div class="vx-month">${esc(m)}</div>${is.map(pastCard).join('')}`).join('')}` : ''}
+    <p class="fine">${ill ? '' : 'When the baby is unwell, tap + to start an illness: the temperatures and medicines then group under it. '}A temperature of ${feverText()} or more shows amber. Call your pediatrician: under 3 months with ${feverText()} or more, 3 to 6 months with ${tempNum(39)} ${tempUnit()} or more. This is general guidance, not a diagnosis; always follow their advice on medicines and doses.</p>
+  </div>`;
+}
+
+// ---------- Illness card (start / edit) ----------
+// Its temperatures and medicines, one row each (inside the card).
 function recRows(recs) {
   return recs.map(e => `<button class="row ill-rec ${e.kind === 'temp' && isFever(e.tempC) ? 'fever' : ''}" data-illrec="${e.id}"><span class="ic">${recIcon(e)}</span>
     <span class="main"><div class="what">${esc(recWhat(e))}</div>${e.note ? `<div class="note">${esc(e.note)}</div>` : ''}</span>
     <span class="time">${esc(clock(e.start))}<br><small>${esc(dateText(e.start, false))}</small></span></button>`).join('');
 }
-function renderPage(app) {
-  const ill = active(), now = Date.now(), past = illnesses().filter(i => i.endDay);
-  const recs = ill ? recordsOf(ill.id) : [], t = lastTemp(recs), ts = timings(ill, S.entries, now);
-  const meds = [...new Map(recs.filter(e => e.kind === 'med').map(e => [e.medName, e])).values()]; // last dose of each medicine
-  const taken = new Set(illnesses().flatMap(i => recordsOf(i.id).map(e => e.id))), loose = records().filter(e => !taken.has(e.id)).slice(0, 10); // outside every illness
-  app.innerHTML = `<div class="screen" style="padding-bottom:40px">${pageTop('Illness', ill ? `Day ${dayNum(ill, now)}` : 'Nothing active', ill ? '' : 'addill')}
-    ${ill ? `<div class="panel ill-active">
-        <button class="ill-head" data-illedit="${ill.id}"><b>${esc(ill.name)}</b><span>since ${esc(dateText(new Date(`${ill.startDay}T12:00`).getTime(), false))} · day ${dayNum(ill, now)}</span></button>
-        ${ill.symptoms?.length ? `<div class="ill-sym">${ill.symptoms.map(s => `<span class="tag">${esc(symName(s))}</span>`).join('')}</div>` : ''}
-        ${t ? `<div class="ill-temp ${isFever(t.tempC) ? 'fever' : ''}"><b>${tempText(t.tempC)}</b><span>${esc(agoText(t.start, now) === 'today' ? `at ${clock(t.start)}` : dateText(t.start, false))}</span></div>` : ''}
-        ${meds.map(m => { const tm = ts.find(x => x.med === m.medName);
-          return `<div class="ill-med ${tm?.due ? 'due' : ''}">💊 ${esc(m.medName)}${m.dose ? ` · ${esc(m.dose)}` : ''} · last given <b>${esc(sinceText(m.start))}</b>${tm ? `<small>${esc(tm.short)}</small>` : ''}</div>`; }).join('')}
-        ${timingHtml(ts.filter(x => !x.med))}
-        ${t && isFever(t.tempC) && under3Months(now) ? `<div class="ill-warn">Under 3 months with ${feverText()} or more: call your pediatrician now.</div>` : ''}
-        <div class="btn-row ill-btns"><button class="btn" data-act="addtemp">🌡️ Temperature</button><button class="btn" data-act="addmedgiven">💊 Medicine</button></div>
-        <button class="btn wide ill-end" data-act="illend">Better now: end this illness</button>
-      </div>
-      <div class="section-label">Temperatures and medicines</div>
-      ${recRows(recs) || '<div class="empty">Nothing yet. Add a temperature or a medicine.</div>'}`
-    : `<div class="btn-row ill-btns"><button class="btn" data-act="addtemp">🌡️ Temperature</button><button class="btn" data-act="addmedgiven">💊 Medicine</button></div>
-      ${loose.length ? `<div class="section-label">Quick checks</div>${recRows(loose)}` : ''}`}
-    ${past.length ? `<div class="section-label">Past</div>${past.map(i => {
-      const r = recordsOf(i.id), peak = Math.max(...r.filter(e => e.kind === 'temp').map(e => e.tempC));
-      const days = Math.round((new Date(`${i.endDay}T12:00`) - new Date(`${i.startDay}T12:00`)) / L.DAY) + 1;
-      return `<button class="contact rec-row" data-illedit="${i.id}"><div class="head"><span class="name">${esc(i.name)}</span><span class="role">${esc(dateText(new Date(`${i.startDay}T12:00`).getTime()))}</span></div>
-        <div class="when">${days} day${days === 1 ? '' : 's'}${Number.isFinite(peak) ? ` · highest ${tempText(peak)}` : ''}${r.some(e => e.kind === 'med') ? ` · ${[...new Set(r.filter(e => e.kind === 'med').map(e => e.medName))].map(esc).join(', ')}` : ''}</div>
-        ${i.symptoms?.length ? `<div class="note">${esc(i.symptoms.map(symName).join(', '))}</div>` : ''}</button>`;
-    }).join('')}` : ''}
-    <p class="fine">${ill ? '' : 'When the baby is unwell, tap + Add to start an illness: the temperatures and medicines then group under it. '}A temperature of ${feverText()} or more shows amber. Under 3 months old, ${feverText()} or more means call your pediatrician straight away. Always follow their advice on medicines and doses.</p>
-  </div>`;
-}
-
-// ---------- Illness card (start / edit) ----------
 function illBody() {
   const d = S.sheet.draft, recs = d.isNew ? [] : recordsOf(d.id);
   const custom = d.symptoms.filter(k => !SYMPTOMS.some(x => x[0] === k));
@@ -254,8 +329,11 @@ function recSave() {
   }
   const ill = d.illnessId ? illnesses().find(i => i.id === d.illnessId) : active();
   Object.assign(more, { illnessId: ill?.id || '', illnessName: ill?.name || '' });
+  // A temperature over the line for the baby's age: the pop-up says so, with 📞 Call when the pediatrician has a number.
+  const adv = more.kind === 'temp' && Date.now() - start < L.DAY ? callAdvice(more.tempC) : '', ped = adv && pediatrician();
   logEntry({ type: 'illness', start, end: start, note: d.note.trim(), askDoc, mile, more },
-    { toastText: more.kind === 'temp' ? `${tempText(more.tempC)} saved` : `${more.medName} given`, extra: () => [] });
+    { toastText: more.kind === 'temp' ? `${tempText(more.tempC)} saved${adv ? `. ${adv}` : ''}` : `${more.medName} given`,
+      extra: () => (ped ? [{ label: '📞 Call', fn: () => { location.href = `tel:${ped.phone.replace(/[^\d+]/g, '')}`; } }] : []) });
 }
 function addSym() {
   illKeep();
@@ -323,6 +401,7 @@ export default {
     return true;
   },
   tap(ds) {
+    if (ds.illopen) { const o = S.illOpen ||= {}; o[ds.illopen] = !o[ds.illopen]; render(); return true; }
     if (ds.iltemp != null) { illKeep(); S.sheet.draft.tempEveryH = +ds.iltemp; drawSheet(); return true; }
     if (ds.ilevery != null) { recKeep(); S.sheet.draft.everyH = S.sheet.draft.everyH === +ds.ilevery ? null : +ds.ilevery; drawSheet(); return true; }
     if (ds.ilsym === 'other') { illKeep(); S.sheet.otherOpen = !S.sheet.otherOpen; drawSheet(); $('#il-other')?.focus(); return true; }
