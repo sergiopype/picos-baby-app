@@ -355,7 +355,7 @@ function renderActivity(app, tab = false) {
   if (!list.length) body = `<div class="empty">${everything.length ? 'Nothing matches these filters.' : 'Nothing logged yet.'}</div>`;
   app.innerHTML = `<div class="screen activity-screen ${tab ? 'tab-screen' : ''}" ${tab ? '' : 'style="padding-bottom:40px"'}>
     ${S.sel ? `<div class="topbar selbar"><button class="iconbtn" data-act="selcancel" aria-label="Cancel selection">✕</button><div class="grow"><h1>${S.sel.size} selected</h1><div class="sub">Tap records to add or remove</div></div>
-      <button class="btn danger" data-act="seldel" ${S.sel.size ? '' : 'disabled'}>${S.sel.confirm ? `Tap again to delete ${S.sel.size}` : 'Delete'}</button></div>` : `
+      <button class="dellink ${S.sel.confirm ? 'sure' : ''}" data-act="seldel" ${S.sel.size ? '' : 'disabled'}>${S.sel.confirm ? `Tap again to delete ${S.sel.size}` : 'Delete'}</button></div>` : `
     <div class="topbar">${tab ? '' : '<button class="iconbtn" data-nav="home" aria-label="Back">←</button>'}<div class="grow"><h1>${tab ? 'Reports' : 'Activity'}</h1>
       <div class="sub">${list.length} record${list.length === 1 ? '' : 's'} ${syncBadge()}</div></div>
       ${on ? '<button class="fclear" data-act="fclear">Clear</button>' : ''}
@@ -398,7 +398,7 @@ function editBody() {
     ${c.after || ''}
     <label class="field"><span>Note</span><textarea id="note">${esc(d.note)}</textarea></label>
     ${askDocBox(d.askDoc, { mile: !['pump', 'pumpsession'].includes(d.type) })}
-    <div class="btn-row"><button class="btn danger" data-act="delete">${S.sheet.confirmDelete ? 'Tap again to delete' : 'Delete'}</button>
+    <div class="btn-row"><button class="dellink ${S.sheet.confirmDelete ? 'sure' : ''}" data-act="delete">${S.sheet.confirmDelete ? 'Tap again to delete' : 'Delete'}</button>
       <button class="btn primary" data-act="saveedit">Save</button></div>`;
 }
 
@@ -452,7 +452,7 @@ const SET_PAGES = [
   ['notifications', '🔔', 'Notifications', () => 'Coming with Reminders'],
   ['account', '💳', 'Account & Subscription', () => `${S.me} · Free plan`],
   ['data', '🔒', 'Data & privacy', () => 'Backup, Notion copy, sync'],
-  ['help', '❓', 'Help & resources', () => 'How each page works, sources, feedback'],
+  ['help', 'ⓘ', 'Help & resources', () => 'How each page works, sources, feedback'],
   ['test', '🧪', 'Test baby', () => testLine()],
 ];
 const NEW_GROUPS = [['Essentials', ['breast', 'bottle', 'pumping', 'colostrum', 'sleep', 'diaper']], ['Activities', ['tummy', 'play', 'solid']],

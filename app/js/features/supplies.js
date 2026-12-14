@@ -165,7 +165,7 @@ function itemBody() {
     <label class="field"><span>Name</span><input id="sup-name" value="${esc(d.name)}" autocomplete="off"></label>
     <div class="section-label">Category</div>${catChips(d.cat, 'data-supicat')}
     <button class="btn primary wide sup-save" data-act="supitemsave">Save</button>
-    <button class="dt-del" data-act="supitemdel">Delete this item</button>`;
+    <button class="dt-del dellink" data-act="supitemdel">Delete this item</button>`;
 }
 function keepItem() {
   const d = S.sheet?.draft;

@@ -34,7 +34,7 @@ export function feedTile({ list, now }) {
 }
 
 // The Feed button. While a feed is open it shows what's on ("Left 08:12", "Paused · Left 12 min", the bottle
-// timer) and opens the Feed card, the only place a feed is stopped. Otherwise: the last feed's time.
+// timer) and opens the Feed card, the only place a feed is stopped. Otherwise: how long ago the last feed started ("4 min ago"), like Diaper and Pump.
 export function feedButton({ list, now }) {
   const breastOn = isOn('breast'), bottleOn = isOn('bottle');
   const of = L.openFeed(list, now), bottleRun = bottleOn ? L.runningBottle(list) : null;
@@ -44,7 +44,7 @@ export function feedButton({ list, now }) {
   if (bottleRun) html = btn('running', '🍼', bottleRun.stoppedAt ? 'Finish bottle' : 'Bottle', bottleClock(bottleRun));
   else if (of?.running) { const k = of.running.kind; html = `<button class="act feed running" data-act="feed"><span class="emoji">🤱</span>Feeding<span class="hint" data-timer="${now - of[k]}">${side(k)} ${clockTimer(of[k])}</span></button>`; }
   else if (of && breastOn) { const k = of.parts.filter(L.isBreast).pop()?.kind ?? 'left'; html = btn('running paused', '⏸️', 'Paused', `${side(k)} ${dur(of[k])}`); }
-  else html = btn('', '🍼', 'Feed', sess ? feedClock(sess.start, now) : 'none yet');
+  else html = `<button class="act feed" data-act="feed"><span class="emoji">🍼</span>Feed<span class="hint" ${sess ? `data-ago="${sess.start}"` : ''}>${sess ? agoLong(sess.start) : 'none yet'}</span></button>`;
   return { slot: 'feed', order: 10, html };
 }
 

@@ -1,5 +1,5 @@
 // Help text: the tabs and the record lists. Shape and rules: see ../help.js. Element names = the app map Legend.
-const checked = 'version 75 · Dec 13';
+const checked = 'version 76 · Dec 14';
 export default {
   today: { title: 'How Today works', checked,
     what: 'Your home screen for the shift: what happened last, what\'s due, and one tap to log a feed, diaper, sleep or pump.',
@@ -9,9 +9,9 @@ export default {
       ['Today\'s totals', 'Feeds, bottle and pumped ml, wet and dirty diapers and total sleep since midnight.'],
       ['Illness card', 'Only while the baby is ill: the last temperature, with Temp and Medicine buttons. It sits right under the Handoff card.'],
       ['Baby care tiles', 'Bath, Massage, Nails and the others you switched on. One tap logs it now; each says when it was last done, and turns amber when it\'s due.'],
-      ['Daily checks', 'Cards for Supplements, Tummy time, Play and Solid food, with what\'s left for today. Give and Log play take one tap.'],
-      ['Coming up card', 'Vaccines and doctor visits due soon or overdue. Tap one to open it.'],
-      ['Big buttons row', 'Feed, Diaper, Sleep, Pump (up to 4): each opens its Card. The small line shows the last time.'],
+      ['Daily checks', 'Cards for Supplements, Tummy time, Play and Solid food, with what\'s left for today. Give and Log play take one tap. All the cards are the same size.'],
+      ['Coming up card', 'Vaccines and doctor visits due soon or overdue. Tap one to open it. Today\'s visit stays here all day, until you mark it done or midnight comes.'],
+      ['Big buttons row', 'Feed, Diaper, Sleep, Pump (up to 4): each opens its Card. The small line shows how long ago the last one was.'],
       ['Tab bar', 'Moves between Today, Health, Milestones, Milk stock and More.'],
     ],
     how: [

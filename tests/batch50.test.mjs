@@ -12,16 +12,16 @@ const visible = sel => A.locator(sel).count().then(n => n > 0);
 await A.goto(URL0); await A.fill('#su-name', 'Test baby'); await A.click('[data-setup="Sergio"]'); await A.locator('.now').waitFor();
 
 // Tummy time ✏️
-check(!(await visible('.tummycard')) || !(await visible('.dc-edit')), 'No ✏️ before any tummy time today');
+check(!(await visible('.tummycard')) || !(await visible('.tt-mins')), 'No minutes link before any tummy time today');
 await A.click('.tummycard'); await sleep(400);
-check(await visible('.tummycard.running') && !(await visible('.dc-edit')), 'Running: still no ✏️');
+check(await visible('.tummycard.running') && !(await visible('.tt-mins')), 'Running: still no minutes link');
 await A.click('.tummycard'); await sleep(500);
 check(await visible('#toast button:has-text("Edit")'), 'Stop pop-up has Edit');
 await A.click('#toast button:has-text("Edit")'); await sleep(400);
 check(await visible('#sheet h2:has-text("Edit tummy time")'), 'Edit on the pop-up opens the edit card');
 await A.click('#sheet [data-act="close"]'); await sleep(400);
-check(await visible('.dc-wrap .dc-edit'), '✏️ shows on the card once a session is done');
-await A.click('.dc-edit'); await sleep(400);
+check(await visible('.dc-wrap .tt-mins'), 'The minutes open the last session once one is done');
+await A.click('.tt-mins'); await sleep(400);
 check(await visible('#sheet h2:has-text("Edit tummy time")'), '✏️ opens the edit card');
 check(!(await A.evaluate(async () => { const { S } = await import('./js/core.js'); return S.entries.some(e => e.type === 'tummy' && e.end == null); })), 'Tapping ✏️ did not start a new session');
 await A.click('#sheet [data-act="close"]'); await sleep(300);

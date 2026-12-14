@@ -73,4 +73,5 @@ const FAB_LABELS = { addvisit: 'Add visit', addallergy: 'Add allergy or reaction
 export const fab = act => `<button class="fab" data-act="${act}" aria-label="${FAB_LABELS[act] || 'Add'}">+</button>`;
 
 // Delete button that asks twice.
-export const delBtn = (act, confirm, label = 'Delete') => `<button class="btn danger" data-act="${act}">${confirm ? `Tap again to ${label.toLowerCase()}` : label}</button>`;
+// Delete, the same everywhere: plain red text (no button around it); the first tap turns it into "Tap again to delete".
+export const delBtn = (act, confirm, label = 'Delete') => `<button class="dellink ${confirm ? 'sure' : ''}" data-act="${act}">${confirm ? `Tap again to ${label.toLowerCase()}` : label}</button>`;

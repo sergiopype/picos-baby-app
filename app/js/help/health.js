@@ -1,5 +1,5 @@
 // Help text: the Health features. Shape and rules: see ../help.js. Element names = the app map Legend.
-const checked = 'version 69 · Dec 13';
+const checked = 'version 76 · Dec 14';
 const ask = '🩺 Ask the doctor';
 export default {
   supplements: { title: 'How Supplements works', checked,
@@ -43,19 +43,23 @@ export default {
     what: 'Upcoming appointments and past visits in one place, with the questions to ask and the vaccines due.',
     parts: [
       ['Questions bar', `"🩺 N questions waiting": notes ticked ${ask} that aren't on a visit yet. Tap Open to see them.`],
-      ['Next visit', 'The next appointment as a big Card with a day countdown: date, time, place, doctor, and Planned or Confirmed.'],
-      ['Questions to ask', 'Inside the visit Card. ＋ Pick adds waiting questions; ✕ takes one off. After the visit, tick ✓ Asked and write the doctor\'s answer.'],
-      ['Vaccines', 'The vaccines due around that visit.'],
+      ['Next visit', 'The next appointment as a big Card with a day countdown: date, time, place, doctor, and Planned or Confirmed. Inside, top to bottom: 💉 Vaccines, 🩺 Questions, 📝 Notes.'],
+      ['Questions to ask', 'Inside the visit Card. ＋ Add brings waiting questions or a new one you write; ✕ takes one off. A question that came from a record shows its emoji (😴 Sleep, 🧷 Diaper…); one you wrote says Written.'],
+      ['Asked? and the doctor\'s answer', 'On the visit day, tap Asked? on each question that was asked. The box for the doctor\'s answer only appears once it\'s ticked. ↩ Keep for next time sends one back to the waiting list.'],
+      ['Vaccines', 'The vaccines due around that visit. On the visit day, open the visit and tap Given? on each one given.'],
+      ['Open and ✓ Visit done', 'On the visit day, at the bottom of the Next visit Card: Open (to tick questions asked and vaccines given) and ✓ Visit done, which moves the visit to Past. Not marked? It moves to Past at midnight.'],
+      ['Open visit', 'Tap a visit to open it. Tap the card at the top to change its details (date, time, kind, title, doctor, location) or delete it.'],
       ['Later', 'Appointments after the next one.'],
-      ['Past visits', 'Earlier visits, filed by month, with their notes.'],
-      ['Add visit Card', 'Date, Time, kind Chips (Check-up, Sick visit, Vaccines, Other), Title, Doctor, Location, the vaccines due as Tick boxes, and Visit notes.'],
+      ['Past visits', 'Earlier visits, filed by month, with their notes. Tap one to fold it open, then Open.'],
+      ['Add visit Card', 'Date, Time, kind Chips (Check-up, Sick visit, Vaccines, Other), Title, Doctor, Location and Visit notes. For a visit today: Already happened (on when there\'s no time or the time has passed).'],
     ],
     how: [
       ['Book a check-up', ['Tap ＋.', 'Pick the date and time, Check-up, a Title, then Save. Tick Confirmed once the clinic confirms.']],
-      ['Prepare questions', ['Tick 🩺 Ask the doctor on any note in the app.', 'On the visit Card, tap ＋ Pick and choose them.']],
-      ['Record vaccines given at a visit', ['Open the visit, tick the vaccines given, Save.']],
+      ['Prepare questions', ['Tick 🩺 Ask the doctor on any note in the app.', 'On the visit Card, tap ＋ Add and choose them, or write a new one.']],
+      ['On the visit day', ['Tap Open on the Next visit Card.', 'Tick Asked? on each question (and write the answer), and Given? on each vaccine.', 'Tap ✓ Visit done.']],
+      ['Log a visit that already happened', ['Tap ＋, leave the date as today (or pick the day).', 'Save: with no time it goes straight to Past.']],
     ],
-    know: ['The next visit shows under Coming up on Today from 14 days before.', 'Saving ticked vaccines marks them given with the visit\'s date and place.'],
+    know: ['The next visit shows under Coming up on Today from 14 days before. On the day it stays there until you tap ✓ Visit done, or until midnight.', 'Questions not ticked Asked go back to the waiting list when the visit is done.', 'Vaccines ticked Given are recorded with the visit\'s date and place.', 'Delete is the red text: tap it, then Tap again to delete. The Pop-up has Undo.'],
   },
   vaccines: { title: 'How Vaccines works', checked,
     what: 'Your own list of vaccines with their due dates, so nothing is missed.',
