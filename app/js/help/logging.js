@@ -1,5 +1,5 @@
 // Help text: the cards and features you log with. Shape and rules: see ../help.js. Element names = the app map Legend.
-const checked = 'version 75 · Dec 13';
+const checked = 'version 76 · Dec 14';
 export default {
   feed: { title: 'How the Feed card works', checked,
     what: 'Log a breast or bottle feed with a timer. The card remembers which side is next.',
@@ -121,7 +121,7 @@ export default {
       ['Started and Ended', 'The Date and time picker for when it began and finished.'],
       ['Details', 'The same Chips and Fields as when it was logged: milk, colour, cover, where… A doctor visit shows its Title, Doctor, Location and Notes.'],
       ['Note', 'The Note box, with 🩺 Ask the doctor and ⭐ Milestone.'],
-      ['Save and Delete', 'Save keeps your changes. Delete asks once more, then the Pop-up has Undo.'],
+      ['Save and Delete', 'Save keeps your changes. Delete is the red text: the first tap turns it into "Tap again to delete", the second deletes, and the Pop-up has Undo.'],
     ],
     how: [
       ['Fix a wrong time', ['Tap Started or Ended and pick the right time.', 'Tap Save.']],
@@ -134,7 +134,7 @@ export default {
     what: 'Track tummy time against a daily goal that grows with the baby.',
     parts: [
       ['Tummy time card', 'On Today, in Daily checks: minutes done of today\'s goal and how many are left. Tap it to start the timer, tap again to stop.'],
-      ['✏️', 'Opens today\'s last session in the edit Card, to fix its minutes or delete it.'],
+      ['Minutes line', 'Once a session is done today, tap the minutes ("4 of 10 min") to open the last session in the edit Card, to fix its minutes or delete it.'],
       ['Daily goal', 'In Tummy time settings: by age (10 min the first month, then 20, then 30) or your own.'],
     ],
     how: [

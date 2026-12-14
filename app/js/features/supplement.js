@@ -147,7 +147,7 @@ function setupBody() {
     <div class="section-label">Due time (optional)</div>
     <div class="sp-times">${Array.from({ length: n }, (_, i) => `<label class="field"><span>${n === 1 ? 'Due at' : `Dose ${i + 1}`}</span><input type="time" id="sp-t${i}" value="${esc(d.times?.[i] || '')}"></label>`).join('')}</div>
     ${d.isNew ? '' : `<label class="check"><input type="checkbox" id="sp-paused" ${d.paused ? 'checked' : ''}> Paused (hide from home, keep history)</label>`}
-    <div class="btn-row">${d.isNew ? '' : `<button class="btn danger" data-act="delsup">${S.sheet.confirmDelete ? 'Tap again to delete' : 'Delete'}</button>`}
+    <div class="btn-row">${d.isNew ? '' : `<button class="dellink ${S.sheet.confirmDelete ? 'sure' : ''}" data-act="delsup">${S.sheet.confirmDelete ? 'Tap again to delete' : 'Delete'}</button>`}
       <button class="btn primary" data-act="savesup">Save</button></div>`;
 }
 

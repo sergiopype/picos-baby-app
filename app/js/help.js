@@ -1,10 +1,10 @@
 // Help: a "How this page works" page for every page, tab and card (Sergio, 2026-12-13).
 //
 // Where it opens (always the top right corner):
-// - A feature's page: ⋮ → the "X settings" page → first row "❓ How this page works".
+// - A feature's page: ⋮ → the "X settings" page → first row "ⓘ How this page works".
 // - A tab (Today, Health, More): 👁 → its Arrange page → the same first row.
-// - A card (Feed, Diaper, Sleep, Pump, any edit card): a small ? beside ✕.
-// - Activity, Last 24 hours, Reports (no menu there): a small ? in the top bar.
+// - A card (Feed, Diaper, Sleep, Pump, any edit card): a small ⓘ beside ✕.
+// - Activity, Last 24 hours, Reports (no menu there): a small ⓘ in the top bar.
 // - Settings → Help & resources lists every help page.
 //
 // The help opens on top of whatever is open (a running feed card stays as it is); ← or the phone's Back closes it.
@@ -32,7 +32,7 @@ export const SHEET_HELP = { growthadd: 'growth', visit: 'visits', vacadd: 'vacci
   dtypes: 'diaper', dtform: 'supplies', supitem: 'supplies', supsetup: 'supplements', mile: 'milestones', milk: 'stock', contact: 'contacts', solid: 'solids' };
 export const FEATURE_HELP = { breast: 'feed', bottle: 'feed', pumping: 'pump', milkstock: 'stock', supplement: 'supplements', solid: 'solids',
   bath: 'care', massage: 'care', nails: 'care', face: 'care', earnose: 'care', cord: 'care', stats: 'reports' };
-// Pages without a ⋮ or 👁 in their corner get a small ? instead.
+// Pages without a ⋮ or 👁 in their corner get a small ⓘ instead.
 const CORNER = ['activity', 'last24', 'reports'];
 
 const has = k => (k && HELP[k] ? k : '');
@@ -58,7 +58,7 @@ export function helpHtml(k) {
   const h = HELP[k];
   if (!h) return '';
   return `<div class="screen help-page" data-helppage="${k}">
-    <div class="topbar"><button class="iconbtn" data-helpclose aria-label="Back">←</button><div class="grow"><h1>${esc(h.title)}</h1><div class="sub">❓ Help</div></div></div>
+    <div class="topbar"><button class="iconbtn" data-helpclose aria-label="Back">←</button><div class="grow"><h1>${esc(h.title)}</h1><div class="sub">ⓘ Help</div></div></div>
     <div class="h-what"><b>What it's for</b><p>${esc(h.what)}</p></div>
     <div class="section-label">On this page</div>
     <div class="h-list">${h.parts.map(([t, d], i) => `<div class="h-part"><span class="h-n">${i + 1}</span><div><b>${esc(t)}</b><p>${esc(d)}</p></div></div>`).join('')}</div>
@@ -95,9 +95,11 @@ document.addEventListener('click', ev => {
 }, true);
 
 // ---------- Entry points, added after each draw ----------
-const row = k => `<div class="list help-row"><button class="li" data-help="${k}"><span class="ic">❓</span>
+const row = k => `<div class="list help-row"><button class="li" data-help="${k}"><span class="ic">${INFO_SVG}</span>
   <span class="m"><b>How this page works</b><small>What each part means and how to use it</small></span><span class="chev">›</span></button></div>`;
-const qBtn = (k, cls) => `<button class="${cls} help-q" data-help="${k}" aria-label="How this page works">?</button>`;
+// ⓘ (Dec 14): an "i" in a circle, drawn so it looks the same on every phone.
+export const INFO_SVG = '<svg class="info-ic" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9.5" fill="none" stroke="currentColor" stroke-width="2"/><line x1="12" y1="11" x2="12" y2="16.5" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/><circle cx="12" cy="7.6" r="1.35" fill="currentColor"/></svg>';
+const qBtn = (k, cls) => `<button class="${cls} help-q" data-help="${k}" aria-label="How this page works">${INFO_SVG}</button>`;
 
 export function decorate() {
   const app = document.querySelector('#app'), top = app?.querySelector('.topbar');
@@ -132,7 +134,9 @@ document.head.insertAdjacentHTML('beforeend', `<style id="help-css">
 html.help-open, html.help-open body { overflow: hidden; }
 .help-page { padding-bottom: 40px; }
 .help-row { margin-bottom: 12px; }
-.help-q { font-weight: 800; font-family: var(--font-body); }
+.help-q { font-weight: 800; font-family: var(--font-body); display: inline-grid; place-items: center; }
+.info-ic { width: 22px; height: 22px; display: block; }
+.help-row .ic .info-ic { width: 24px; height: 24px; margin: auto; color: var(--sleep); }
 .sheet-title .help-q { margin-left: auto; font-size: var(--fs-lead); }
 .topbar .help-q { margin-left: auto; } .topbar .help-q + .filterbtn { margin-left: 8px; }
 .h-what { background: color-mix(in srgb, var(--sleep) 10%, var(--card)); border-radius: var(--r-2xl); padding: 12px 14px; margin-bottom: 6px; }

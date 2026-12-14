@@ -1377,3 +1377,27 @@ body:has(#sheet:not([hidden])) #app .pastfab { display: none; }
 .cn-swap .cn-c, .cn-swap .cn-p { color: #fff; border-radius: var(--r-l); padding: 8px 12px; font-size: var(--fs-body); }
 .cn-swap .cn-c { background: var(--colo); }
 .cn-swap .cn-p { background: var(--pump); }
+/* ---------- Dec 14 polish ---------- */
+/* Delete, one style everywhere: plain red text, no button around it; the first tap turns it into "Tap again to delete". */
+.dellink { display: block; width: auto; margin: 10px auto 2px; min-height: 44px; padding: 8px 16px; background: none; border: 0; box-shadow: none;
+  font: inherit; font-size: var(--fs-body); font-weight: 700; color: var(--danger); text-decoration: none; }
+.dellink.sure { text-decoration: underline; text-underline-offset: 3px; }
+.btn-row .dellink { flex: 1; margin: 0; }
+.selbar .dellink { margin: 0; flex: 1; }
+/* The locked visit: the summary is the button that opens Edit details. */
+button.vx.vx-sum { display: block; width: 100%; padding: 0; text-align: left; font: inherit; color: inherit; border: 0; border-left: 5px solid var(--k); cursor: pointer; min-height: 0; }
+.vx.vx-sum .vx-h { cursor: pointer; }
+/* Visit day: Open + ✓ Visit done at the bottom of the Next visit card, and ✓ Visit done on the open visit. */
+.vx-daybtns .btn { min-height: 48px; border-radius: var(--r-xl); font-weight: 800; margin: 0; }
+.btn.vx-done-btn { background: color-mix(in srgb, var(--ok) 16%, var(--card)); color: color-mix(in srgb, var(--ok) 75%, var(--text)); font-weight: 800; }
+.btn.wide.vx-done-btn { margin: 4px 0 6px; min-height: 52px; border-radius: var(--r-xl); }
+/* Daily checks: every card the same size, sized for the biggest one (Supplements with its button). */
+.daily.two:not(:has(> .htile)) { align-items: stretch; grid-auto-rows: 1fr; }
+.dc-wrap > .dc { grid-area: 1 / 1; }
+/* Tummy time: the minutes line opens the last session (no ✏️). It sits on a see-through copy of the card's layout. */
+.dc.tt-ovl { background: none; pointer-events: none; }
+.dc.tt-ovl .dc-e, .dc.tt-ovl .dc-t, .tummycard .dc-s.tt-hide { visibility: hidden; }
+.dc.tt-ovl .tt-mins { pointer-events: auto; background: none; border: 0; box-shadow: none; width: auto; min-height: 0; margin: -8px -6px; padding: 8px 6px; font: inherit;
+  font-size: var(--fs-sm); color: var(--muted); text-decoration: underline dotted; text-underline-offset: 3px; text-align: left; }
+/* The biggest a card usually gets: Supplements with names, dose and its button (~136 px at Standard text). */
+.daily.two:not(:has(> .htile)) > .dc, .daily.two:not(:has(> .htile)) > .dc-wrap { min-height: calc(136px * var(--text-scale, .92) / .92); }

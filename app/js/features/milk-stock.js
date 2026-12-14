@@ -91,7 +91,7 @@ function milkBody() {
     ${dc === 'defrosting' ? `<button class="btn wide defrost-btn" data-usenow="${p.id}">Use now</button>` : ''}
     <div class="btn-row"><button class="btn danger" data-act="discard">${S.sheet.confirmDiscard ? 'Tap again to discard' : 'Discard'}</button>
       <button class="btn primary" data-act="savemilk">Save</button></div>
-    <button class="linkbtn mk-delete" data-act="delmilk">${S.sheet.confirmDelete ? 'Tap again to delete this bag for good' : 'Delete · logged by mistake'}</button>
+    <button class="dellink mk-delete ${S.sheet.confirmDelete ? 'sure' : ''}" data-act="delmilk">${S.sheet.confirmDelete ? 'Tap again to delete this bag for good' : 'Delete · logged by mistake'}</button>
     <p class="fine center mk-why">Discard = the milk was thrown away (it stays in the history). Delete = this bag was never real.</p>`;
 }
 // A colostrum container: same card, one decimal, "first drop", its fridge time, and Move to freezer.
@@ -116,7 +116,7 @@ function coloBody(sh, p, f) {
     ${p.place === 'freezer' ? '<button class="btn wide defrost-btn" data-act="defrost">💧 Defrost · ready at once</button>' : ''}
     <div class="btn-row"><button class="btn danger" data-act="discard">${sh.confirmDiscard ? 'Tap again to discard' : 'Discard'}</button>
       <button class="btn primary" data-act="savemilk">Save</button></div>
-    <button class="linkbtn mk-delete" data-act="delmilk">${sh.confirmDelete ? 'Tap again to delete this container for good' : 'Delete · logged by mistake'}</button>
+    <button class="dellink mk-delete ${sh.confirmDelete ? 'sure' : ''}" data-act="delmilk">${sh.confirmDelete ? 'Tap again to delete this container for good' : 'Delete · logged by mistake'}</button>
     <p class="fine center mk-why">Discard = it was thrown away (it stays in the history). Delete = this container was never real.</p>`;
 }
 function saveMilkEdit() {

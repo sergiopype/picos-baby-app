@@ -71,7 +71,7 @@ function contactBody() {
     <label class="field"><span>Email</span><input id="c-email" type="email" value="${esc(c.email || '')}"></label>
     <label class="field"><span>📍 Location</span><input id="c-loc" value="${esc(c.location || '')}" placeholder="Address, or paste a Google Maps link" autocomplete="off"></label>
     ${S.sheet.showNote ? `<label class="field"><span>Note (optional)</span><textarea id="c-note">${esc(c.note || '')}</textarea></label>` : '<button class="notebtn" data-act="cshownote">+ Add a note</button>'}
-    <div class="btn-row">${c.isNew ? '' : `<button class="btn danger" data-act="delcontact">${S.sheet.confirmDelete ? 'Tap again to delete' : 'Delete'}</button>`}
+    <div class="btn-row">${c.isNew ? '' : `<button class="dellink ${S.sheet.confirmDelete ? 'sure' : ''}" data-act="delcontact">${S.sheet.confirmDelete ? 'Tap again to delete' : 'Delete'}</button>`}
       <button class="btn primary" data-act="savecontact">Save</button></div>`;
 }
 

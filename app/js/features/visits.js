@@ -32,7 +32,7 @@ const titleOf = v => v.title || kindName(v.kind);
 // Upcoming = visits dated in the future (new style), plus a legacy "next appointment" typed on an old visit.
 const atOf = v => v.start;
 export function upcoming(list = S.entries, now = Date.now()) {
-  const vs = visits(list), out = vs.filter(v => atOf(v) > now).map(v => ({ at: atOf(v), from: v, title: titleOf(v), location: v.location || '', confirmed: !!v.confirmed, time: v.time || '' }));
+  const vs = visits(list), out = vs.filter(v => atOf(v) > now && !v.done).map(v => ({ at: atOf(v), from: v, title: titleOf(v), location: v.location || '', confirmed: !!v.confirmed, time: v.time || '' }));
   for (const v of vs.filter(v => v.nextDate)) {
     const at = new Date(`${v.nextDate}T${v.nextTime || '12:00'}`).getTime();
     if (at > now - L_DAY && !vs.some(x => x.start > v.start && daysFromNow(x.start, at) >= 0)) out.push({ at, from: v, title: 'Next appointment', location: '', confirmed: false, time: v.nextTime || '', legacy: true });
@@ -45,7 +45,9 @@ export function nextAppointment(list = S.entries, now = Date.now()) {
 }
 const L_DAY = 864e5;
 const L_startOfDay = t => { const d = new Date(t); d.setHours(0, 0, 0, 0); return d.getTime(); };
-const past = (list = S.entries, now = Date.now()) => visits(list).filter(v => atOf(v) <= now);
+// Past = marked done (✓ Visit done, or "Already happened" when it was added), or dated before today. A visit dated today
+// and not done is today's visit (Next visit, Coming up) until midnight, whatever its time.
+const past = (list = S.entries, now = Date.now()) => visits(list).filter(v => v.done || atOf(v) < L_startOfDay(now));
 const whenText = (at, time, year = true) => `${dateText(at, year)}${time ? ` at ${time}` : ''}`;
 const pill = c => `<span class="vpill ${c ? 'ok' : ''}">${c ? 'Confirmed' : 'Planned'}</span>`;
 
@@ -64,13 +66,13 @@ function card({ list, now }) {
 // Before the day: "in 5 days · Dec 30 at 10:00 · City Clinic · 2 questions · 💉 2 vaccines due" (a check-up with none picked
 // yet, 3 days or less before: "· pick questions"). On the day itself: the questions picked for it, one per line.
 function soon({ list, now }) {
-  // Today's visit stays here after its time only while it still has questions to tick (a visit logged afterwards doesn't).
-  const u = upcoming(list, L_startOfDay(now)).find(x => x.at > now || (!x.legacy && asksFor(x.from.id).length));
+  // Today's visit stays here all day, until it's marked done (✓ Visit done) or midnight comes.
+  const u = upcoming(list, L_startOfDay(now)).find(x => x.at > now || !x.legacy);
   const next = u && { ...u, days: daysFromNow(u.at, now), doctor: u.from.doctor || '' };
   if (!next || next.days > SOON_DAYS) return '';
   const qs = next.legacy ? [] : asksFor(next.from.id), vac = vacsDue(next.from, list).length, w = waiting().length;
   const nudge = !qs.length && w && next.days <= 3 && next.days >= 0 && (next.from.kind || 'checkup') === 'checkup';
-  const sub = `${relDays(next.days)} · ${whenText(next.at, next.time, false)}${next.location ? ` · ${next.location}` : ''}${qs.length ? ` · ${plural(qs.length, 'question')}` : nudge ? ' · pick questions' : ''}${vac ? ` · 💉 ${plural(vac, 'vaccine')} due` : ''}`;
+  const sub = `${relDays(next.days)} · ${whenText(next.at, next.time, false)}${next.location ? ` · ${next.location}` : ''}${qs.length ? ` · ${plural(qs.length, 'question')}` : nudge ? ' · pick questions' : ''}${vac ? ` · 💉 ${plural(vac, 'vaccine')} due` : ''}${next.at <= now ? ' · tap to mark done' : ''}`;
   if (next.days !== 0 || !qs.length) return { order: next.at, html: remindCard('visits', kindIc(next.from.kind), next.title, sub) };
   return { order: next.at, html: `<button class="remind vx-today" data-nav="visits"><span class="ic">${kindIc(next.from.kind)}</span><span class="m"><b>${esc(next.title)}</b>
     <small>${esc(sub)}</small><span class="vx-toask"><em>To ask</em>${qs.map((e, i) => `<span>${i + 1}. ${esc(askText(e))}</span>`).join('')}</span></span><span class="chev">›</span></button>` };
@@ -83,9 +85,10 @@ function soon({ list, now }) {
 //   over) = waiting on the question list. Nothing lands on a visit by itself: the parents pick, per visit.
 //   Asked: askDone + askVisit = the visit it was asked at, and askAnswer = what the doctor said (optional).
 // A picked question not asked by the end of the visit day goes back to waiting ("Keep for next time" does it at once).
-const SRC = { feed: 'Feed', diaper: 'Diaper', sleep: 'Sleep', pump: 'Pumping', illness: 'Illness', allergy: 'Allergy', solid: 'Solids',
-  vaccine: 'Vaccines', vaccineplan: 'Vaccines', growth: 'Growth', tummy: 'Tummy time', care: 'Baby care', question: 'Written' };
-const srcOf = e => (e.type === 'feed' ? (e.kind === 'bottle' ? 'Bottle' : 'Breast feed') : SRC[e.type] || 'Note');
+// A question that came from a record carries that record's emoji ("😴 Sleep"); one written straight in has none ("Written").
+const SRC = { diaper: '🧷 Diaper', sleep: '😴 Sleep', pump: '🫙 Pumping', illness: '🤒 Illness', allergy: '⚠️ Allergy', solid: '🥣 Solids',
+  vaccine: '💉 Vaccines', vaccineplan: '💉 Vaccines', growth: '📏 Growth', tummy: '🧸 Tummy time', care: '🛁 Baby care', question: 'Written' };
+const srcOf = e => (e.type === 'feed' ? (e.kind === 'bottle' ? '🍼 Bottle' : '🤱 Breast feed') : SRC[e.type] || `${ownerOf(e)?.emoji || '📝'} ${ownerOf(e)?.name || 'Note'}`);
 // Allergies, illnesses and the vaccine list are kept apart from records (their own lists), so their ticks join here too.
 const itemAsks = () => [
   ...(S.allergies || []).map(a => ({ ...a, type: 'allergy', coll: 'allergies', start: a.createdAt || 0 })),
@@ -141,25 +144,26 @@ const head = (v, { sub, right = '', tap = `data-visit="${v.id}"` }) => `<button 
 const part = (icon, title, right, inner, cls = '') => `<div class="vx-part ${cls}"><div class="vx-ph">${icon} ${title}${right ? `<span class="r">${right}</span>` : ''}</div>${inner}</div>`;
 const mini = items => items.filter(Boolean).length ? `<span class="vx-mini">${items.filter(Boolean).map(t => `<span>${t}</span>`).join('')}</span>` : '';
 
-// The questions part of an upcoming visit: the picked ones (✕ puts one back), or a "Pick questions" button.
+// The Next visit card is a read-only summary (Dec 14): no ＋ links on it. Adding questions or vaccines, ticking Asked
+// and Given all happen inside the visit (Open, or tap the card's top). Empty parts just say "none yet".
 function qPart(u, now) {
-  const v = u.from, qs = asksFor(v.id), w = waiting().length;
-  if (isDay(u, now)) {
-    if (!qs.length && !askedAt(v.id).length) return part('🩺', 'Questions', `<button class="vx-link" data-askpick="${v.id}">＋ Pick</button>`, '');
-    return part('🩺', 'Questions', `${askedAt(v.id).length} of ${qs.length + askedAt(v.id).length} asked`,
-      qs.map((e, i) => `<div class="vx-q">${i + 1}. ${qLine(e)}</div>`).join('') + `<button class="btn vx-open" data-visit="${v.id}">Open visit · tick what was asked</button>`);
-  }
-  if (!qs.length) {
-    if (v.kind === 'vaccines' || v.kind === 'other') return part('🩺', 'Questions', `none · <button class="vx-link" data-askpick="${v.id}">＋ Pick</button>`, '', 'slim');
-    return part('🩺', 'Questions', 'none picked', `<button class="vx-pick" data-askpick="${v.id}">＋ Pick questions${w ? ` · ${w} waiting` : ''}</button>`);
-  }
-  return part('🩺', 'Questions to ask', `<button class="vx-link" data-askpick="${v.id}">＋ Pick</button>`,
-    qs.map((e, i) => `<div class="vx-q">${i + 1}. ${qLine(e)}</div>`).join('')); // removing one happens inside the visit card (tap the visit)
+  const v = u.from, qs = asksFor(v.id), asked = askedAt(v.id).length, w = waiting().length;
+  const list = qs.map((e, i) => `<div class="vx-q">${i + 1}. ${qLine(e)}</div>`).join('');
+  if (isDay(u, now) && (qs.length || asked)) return part('🩺', 'Questions', `${asked} of ${qs.length + asked} asked`, list);
+  if (qs.length) return part('🩺', 'Questions to ask', String(qs.length), list);
+  return part('🩺', 'Questions', `none yet${w ? ` · ${w} waiting` : ''}`, '', 'slim');
 }
-function vacPart(v) {
-  const due = vacsDue(v), pk = `<button class="vx-link" data-vacpk="${v.id}">＋ Pick</button>`;
-  if (due.length) return part('💉', 'Vaccines', pk, mini(due.map(r => esc(r.name))));
-  return ['checkup', 'vaccines'].includes(v.kind || 'checkup') ? part('💉', 'Vaccines', `none · ${pk}`, '', 'slim') : '';
+// The bottom of the Next visit card: Open (add questions and vaccines; on the day, tick Asked and Given), and on the
+// visit day ✓ Visit done beside it (moves the visit to Past now; otherwise it goes at midnight).
+function bottomBtns(u, now) {
+  const v = u.from;
+  return `<div class="vx-part vx-btns vx-daybtns"><button class="btn vx-open" data-visit="${v.id}">Open</button>${isDay(u, now) ? `<button class="btn vx-done-btn" data-vdone="${v.id}">✓ Visit done</button>` : ''}</div>`;
+}
+function vacPart(v, day = false) {
+  const due = vacsDue(v), given = day ? vacsGiven(v.id) : [];
+  if (given.length) return part('💉', 'Vaccines', `${given.length} of ${given.length + due.length} given`, mini([...given.map(e => `✓ ${esc(e.name)}`), ...due.map(r => esc(r.name))]));
+  if (due.length) return part('💉', 'Vaccines', day ? `0 of ${due.length} given` : String(due.length), mini(due.map(r => esc(r.name))));
+  return ['checkup', 'vaccines'].includes(v.kind || 'checkup') ? part('💉', 'Vaccines', 'none yet', '', 'slim') : '';
 }
 
 function nextCard(u, now) {
@@ -167,7 +171,7 @@ function nextCard(u, now) {
   return `<div class="vx k-${u.legacy ? 'other' : v.kind || 'checkup'} hero">
     ${head(u.legacy ? { ...v, title: u.title, kind: 'other' } : v, { sub: `<small>${esc(whenText(u.at, u.time))}</small>${where ? `<small>${esc(where)}</small>` : ''}<span class="vx-pill">${pill(u.confirmed)}</span>`, right: countdown(u, now) })}
     ${u.legacy ? part('🩺', 'Questions', '', '<small class="muted">Booked on an older visit. Add it with + as its own visit to pick questions.</small>', 'slim')
-      : `${qPart(u, now)}${vacPart(v)}${v.note ? part('📝', 'Notes', '', `<div class="vx-note">${esc(v.note)}</div>`) : ''}`}</div>`;
+      : `${vacPart(v, isDay(u, now))}${qPart(u, now)}${v.note ? part('📝', 'Notes', '', `<div class="vx-note">${esc(v.note)}</div>`) : ''}${bottomBtns(u, now)}`}</div>`;
 }
 function laterCard(u, now) {
   const v = u.from, q = u.legacy ? 0 : asksFor(v.id).length, vac = u.legacy ? 0 : vacsDue(v).length;
@@ -183,7 +187,7 @@ function pastCard(v) {
     ${open ? `${asked.length ? part('🩺', 'Asked', asked.length, asked.map(e => `<div class="vx-q">✓ ${qLine(e)}</div>${e.askAnswer ? `<div class="vx-ans">${esc(e.askAnswer)}</div>` : ''}`).join('')) : ''}
       ${given.length ? part('💉', 'Vaccines', `${given.length} given`, mini(given.map(e => `✓ ${esc(e.name)}`))) : ''}
       ${v.note ? part('📝', 'Notes', '', `<div class="vx-note">${esc(v.note)}</div>`) : ''}
-      <div class="vx-part vx-btns"><button class="btn" data-visit="${v.id}">✏️ Edit</button><button class="btn" data-booknext="${v.id}">📅 Book next</button></div>` : ''}</div>`;
+      <div class="vx-part vx-btns"><button class="btn" data-visit="${v.id}">Open</button><button class="btn" data-booknext="${v.id}">📅 Book next</button></div>` : ''}</div>`;
 }
 function qBar() {
   const w = waiting().length;
@@ -260,18 +264,18 @@ function forBody() {
 function visitQs(d) {
   if (!d.id) return '';
   const u = slots().find(x => x.from.id === d.id), picked = u ? asksFor(d.id) : [], asked = askedAt(d.id), w = waiting().length;
-  const pick = `<button class="vx-link" data-askpick="${d.id}">＋ ${u && !isDay(u) ? 'Pick' : 'Add'}${w ? ` (${w} waiting)` : ''}</button>`;
+  const pick = `<button class="vx-link" data-askpick="${d.id}">＋ Add${w ? ` (${w} waiting)` : ''}</button>`;
   if (u && !isDay(u)) return `<div class="vx-box vx-in">${part('🩺', `Questions to ask · ${picked.length}`, pick,
-    picked.map((e, i) => `<div class="vx-q">${i + 1}. ${qLine(e)}<button class="vx-x" data-askoff="${e.id}" aria-label="Back to the waiting list">✕</button></div>`).join('') || '<small class="muted">None picked yet.</small>')}</div>`;
+    picked.map((e, i) => `<div class="vx-q">${i + 1}. ${qLine(e)}<button class="vx-x" data-askoff="${e.id}" aria-label="Back to the waiting list">✕</button></div>`).join('') || '<small class="muted">None added yet.</small>')}</div>`;
   const all = [...asked, ...picked];
   const qa = e => `<div class="vx-qa"><div class="vx-q">${qLine(e)}<button class="chip ${e.askDone ? 'vx-asked' : ''}" data-asked="${e.id}">${e.askDone ? '✓ Asked' : 'Asked?'}</button></div>
-    <textarea class="vx-answer" data-answer="${e.id}" placeholder="Doctor's answer (optional)">${esc(e.askAnswer || '')}</textarea>
-    ${e.askDone ? '' : `<button class="vx-link" data-askkeep="${e.id}">↩ Keep for next time</button>`}</div>`;
+    ${e.askDone ? `<textarea class="vx-answer" data-answer="${e.id}" placeholder="Doctor's answer (optional)">${esc(e.askAnswer || '')}</textarea>`
+      : `<button class="vx-link" data-askkeep="${e.id}">↩ Keep for next time</button>`}</div>`; // the answer box only once it was asked
   return `<div class="vx-box vx-in">${part('🩺', 'Questions', `${asked.length} of ${all.length} asked · ${pick}`, all.map(qa).join('') || '<small class="muted">No questions on this visit.</small>')}</div>`;
 }
 // ---------- Locked visit card ----------
-// Tapping a visit opens it locked: a summary of the details (✏️ unlocks them), then what can change any time:
-// questions, vaccines and notes, each saved as you go.
+// Tapping a visit opens it locked: a summary of the details (tap it to change them), then what can change any time:
+// vaccines, questions and notes, each saved as you go. On the visit day: ✓ Visit done at the bottom.
 const vacTag = r => (r.status === 'overdue' ? '<span class="vx-st od">Overdue</span>' : r.status === 'soon' ? '<span class="vx-st du">Due now</span>'
   : r.due ? `<span class="vx-st lt">Due ${esc(dateText(r.due, false))}</span>` : '');
 const liveVisit = () => visits().find(x => x.id === S.sheet?.id);
@@ -292,14 +296,15 @@ function viewBody() {
   const now = Date.now(), u = upcoming(S.entries, L_startOfDay(now)).find(x => !x.legacy && x.from.id === v.id), fut = v.start > now;
   const right = u ? countdown(u, now) : '';
   const line = (ic, t) => (t ? `<small>${ic} ${esc(t)}</small>` : '');
-  return `<div class="sheet-title"><h2>${esc(titleOf(v))}<small>Tap ✏️ to change the details</small></h2>
-      <button class="iconbtn" data-vedit="${v.id}" aria-label="Edit details">✏️</button><button class="iconbtn" data-act="close" aria-label="Close">✕</button></div>
-    <div class="vx k-${v.kind || 'checkup'} vx-sum"><div class="vx-h"><span class="vx-ic">${kindIc(v.kind)}</span>
+  return `<div class="sheet-title"><h2>${esc(titleOf(v))}<small>Tap the card to change the details</small></h2>
+      <button class="iconbtn" data-act="close" aria-label="Close">✕</button></div>
+    <button class="vx k-${v.kind || 'checkup'} vx-sum" data-vedit="${v.id}" aria-label="Change the details"><div class="vx-h"><span class="vx-ic">${kindIc(v.kind)}</span>
       <span class="m"><b>${esc(titleOf(v))}</b>${line('📅', whenText(v.start, v.time))}${line('📍', v.location)}${line('👩‍⚕️', v.doctor)}
-      <span class="vx-pill">${fut ? pill(v.confirmed) : ''}<span class="vx-kind">${esc(kindName(v.kind))}</span></span></span>${right}</div></div>
-    ${visitQs({ id: v.id })}
+      <span class="vx-pill">${fut ? pill(v.confirmed) : ''}<span class="vx-kind">${esc(kindName(v.kind))}</span></span></span>${right}</div></button>
     ${visitVacs(v)}
+    ${visitQs({ id: v.id })}
     <div class="vx-box vx-in">${part('📝', fut ? 'Notes' : 'Visit notes', '', `<textarea id="vi-note" class="vx-notebox" data-vnote="${v.id}" placeholder="${fut ? 'Things to bring, anything else to discuss' : 'Weight, length, advice, anything to watch'}">${esc(v.note || '')}</textarea>`)}</div>
+    ${u && isDay(u, now) ? `<button class="btn wide vx-done-btn" data-vdone="${v.id}">✓ Visit done</button>` : ''}
     <p class="fine">Everything here saves as you go. ✕ sends a question back to the waiting list, or takes a vaccine off this visit (it stays on your Vaccines list).</p>`;
 }
 // The card behind the vaccines "＋ Pick": the parents' own list, still to give.
@@ -329,13 +334,15 @@ const doctors = () => [...new Set([...S.contacts.filter(c => !c.deleted && ['Ped
 
 function body() {
   if (S.sheet.id && !S.sheet.edit) return viewBody();
-  const d = S.sheet.draft, future = d.date && new Date(`${d.date}T${d.time || '12:00'}`).getTime() > Date.now();
+  const d = S.sheet.draft, isToday = d.date === today(), happened = isToday && happenedOf(d);
+  const future = !happened && d.date && new Date(`${d.date}T${d.time || '12:00'}`).getTime() > Date.now();
   // On the visit day and after, what happened comes first (questions, vaccines, notes); before it, the details do.
   // Editing a saved visit: only the details (questions, vaccines and notes live on the locked card). A new visit: details + notes.
   const day = false, visit = d.id ? '' : `<label class="field"><span>${future ? 'Notes' : 'Visit notes'}</span><textarea id="vi-note" placeholder="${future ? 'Things to bring, anything to remember' : 'Weight, length, advice, anything to watch'}">${esc(d.note)}</textarea></label>`;
   return `<div class="sheet-title"><h2>${d.id ? 'Edit details' : 'Add visit'}</h2><button class="iconbtn" data-act="${d.id ? 'vcancel' : 'close'}" aria-label="Close">✕</button></div>
     <div class="two"><label class="field"><span>Date</span><input type="date" id="vi-date" value="${esc(d.date)}"></label>
       <label class="field"><span>Time</span><input type="time" id="vi-time" value="${esc(d.time)}"></label></div>
+    ${isToday ? `<label class="check"><input type="checkbox" id="vi-done" ${happened ? 'checked' : ''}><span>Already happened <small class="muted">(otherwise it's today's visit until you mark it done)</small></span></label>` : ''}
     ${future ? `<label class="check"><input type="checkbox" id="vi-conf" ${d.confirmed ? 'checked' : ''}><span>Confirmed <small class="muted">(otherwise Planned)</small></span></label>` : ''}
     ${day ? visit : ''}
     <div class="flabel">Type</div>${chips(KINDS, d.kind, 'vkind')}
@@ -365,14 +372,23 @@ function keep() {
   if (!d || !$('#vi-date')) return;
   d.date = $('#vi-date').value; d.time = $('#vi-time').value; d.title = $('#vi-title').value; d.doctor = $('#vi-doctor').value;
   d.location = $('#vi-loc').value; if ($('#vi-note') && !d.id) d.note = $('#vi-note').value; d.confirmed = !!$('#vi-conf')?.checked;
+  if ($('#vi-done')) d.happened = $('#vi-done').checked;
+}
+// A visit dated today: "Already happened" (it's filed under Past) or still to come (today's visit until ✓ Visit done).
+// Unless someone changed the tick, it's on when there's no time or the time has passed: logging a visit afterwards
+// takes no extra tap, and one with no time is no longer read as "12:00, still to come" in the morning.
+function happenedOf(d) {
+  if (d.happened != null) return d.happened;
+  return !d.time || new Date(`${d.date}T${d.time}`).getTime() <= Date.now();
 }
 
 function save() {
   keep();
   const d = S.sheet.draft;
   const start = d.time ? new Date(`${d.date}T${d.time}`).getTime() : (d.id && d.date === dayOf(d.start) ? d.start : startFor(d.date));
-  const fields = { kind: d.kind, title: d.title.trim() || kindName(d.kind), doctor: d.doctor.trim(), location: d.location.trim(), time: d.time || '',
-    confirmed: start > Date.now() ? !!d.confirmed : true, note: d.note.trim(), vacIds: ['vaccines', 'checkup'].includes(d.kind) ? [...(d.vacIds || [])] : [] };
+  const done = d.date === today() ? happenedOf(d) : !!d.done && start <= Date.now();
+  const fields = { done, kind: d.kind, title: d.title.trim() || kindName(d.kind), doctor: d.doctor.trim(), location: d.location.trim(), time: d.time || '',
+    confirmed: start > Date.now() && !done ? !!d.confirmed : true, note: d.note.trim(), vacIds: ['vaccines', 'checkup'].includes(d.kind) ? [...(d.vacIds || [])] : [] };
   if (d.id) { // details only; back to the locked card
     const { note, vacIds, ...details } = fields;
     db.saveEntry(d.id, { ...details, start, end: start });
@@ -381,13 +397,13 @@ function save() {
   closeSheet();
   // A past (or today's) visit: each ticked vaccine not given yet becomes a given dose.
   const visitId = d.id || db.newId();
-  if (fields.vacIds.length && start <= Date.now()) {
+  if (fields.vacIds.length && (start <= Date.now() || done)) {
     const given = new Set(vacDoses(S.entries).map(e => e.vacId));
     for (const v of S.vaccines.filter(x => fields.vacIds.includes(x.id) && !given.has(x.id))) {
       db.saveEntry(db.newId(), { type: 'vaccine', vacId: v.id, name: v.name, place: 'clinic', start, end: start, visitId, note: fields.location, by: S.me, deleted: false });
     }
   }
-  const w = start > Date.now() ? waiting().length : 0;
+  const w = start > Date.now() && !done ? waiting().length : 0;
   logEntry({ id: visitId, type: 'visit', start, end: start, note: fields.note, more: fields }, { toastText: `${fields.title} saved`,
     extra: () => (w ? [{ label: 'Pick questions', fn: () => openSheet('askpick', { visitId }) }] : []) });
 }
@@ -403,7 +419,7 @@ function addQuestion() {
 }
 
 const newDraft = () => ({ date: today(), time: '', kind: 'checkup', title: '', doctor: doctors()[0] || '', location: '', note: '', confirmed: false });
-const draftOf = v => ({ ...v, date: dayOf(v.start), time: v.time || '', title: v.title || '', doctor: v.doctor || '', location: v.location || '', note: v.note || '', confirmed: !!v.confirmed, vacIds: [...(v.vacIds || [])] });
+const draftOf = v => ({ ...v, date: dayOf(v.start), time: v.time || '', title: v.title || '', doctor: v.doctor || '', location: v.location || '', note: v.note || '', confirmed: !!v.confirmed, vacIds: [...(v.vacIds || [])], happened: dayOf(v.start) === today() ? !!v.done : null });
 const openVisit = v => openSheet('visit', { id: v.id, edit: false });
 const editVisit = v => { S.sheet = { kind: 'visit', id: v.id, edit: true, draft: draftOf(v), confirmDelete: false }; drawSheet(); };
 // Back to the card this one was opened from (the visit), or close.
@@ -449,7 +465,7 @@ export default {
     if (ds.vnote) { const v = visits().find(x => x.id === ds.vnote), t = ev.target.value.trim(); if (v && t !== (v.note || '')) db.saveEntry(v.id, { note: t }); return true; }
     if (S.sheet?.kind !== 'visit') return false;
     if (ds.vacpick) { const d = S.sheet.draft, id = ds.vacpick, set = new Set(d.vacIds || []); ev.target.checked ? set.add(id) : set.delete(id); d.vacIds = [...set]; return true; }
-    if (['vi-date', 'vi-time'].includes(ev.target.id)) { keep(); drawSheet(); return true; }
+    if (['vi-date', 'vi-time', 'vi-done'].includes(ev.target.id)) { keep(); drawSheet(); return true; }
     return false;
   },
   tap(ds) {
@@ -482,6 +498,13 @@ export default {
       return true;
     }
     if (ds.askoff) { if (S.sheet?.kind === 'visit') keep(); const e = findAsk(ds.askoff); if (e) putAsk(e, { askVisit: '' }); redraw(); return true; }
+    if (ds.vdone) { // ✓ Visit done: to Past now; questions not ticked Asked go back to waiting by themselves (Undo brings them back)
+      const v = visits().find(x => x.id === ds.vdone); if (!v) return true;
+      const back = asksFor(v.id).length;
+      db.saveEntry(v.id, { done: true }); if (S.sheet) closeSheet(); redraw();
+      toast(`Visit done${back ? ` · ${plural(back, 'question')} back to waiting` : ''}`, [{ label: 'Undo', fn: () => db.saveEntry(v.id, { done: false }) }]);
+      return true;
+    }
     if (ds.vedit) { const v = visits().find(x => x.id === ds.vedit); if (v) editVisit(v); return true; }
     if (ds.vacpk) { openSheet('vacpick', { visitId: ds.vacpk, back: fromView() }); return true; }
     if (ds.vacpick2) {

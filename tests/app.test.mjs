@@ -86,7 +86,7 @@ check(await B.isVisible('#toast'), 'Toast: a short drag does not dismiss it');
 await drag(B, '#toast', 160, 0); await sleep(400);
 check(!(await B.isVisible('#toast')), 'Toast: swiping it sideways dismisses it');
 check(await has(A, 'next: Left'), 'A: next side now Left (Right was last)');
-check(/\d:\d\d/.test(await A.textContent('.bar .act.feed .hint')), 'A: Feed button shows the last feed time');
+check(/ago|just now/.test(await A.textContent('.bar .act.feed .hint')), 'A: Feed button shows how long ago the last feed was');
 
 // Diaper with colour on B
 await B.click('[data-act="diaper"]'); await B.click('[data-color="Yellow"]'); await B.click('[data-diaper="dirty"]');

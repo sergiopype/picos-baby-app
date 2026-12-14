@@ -37,12 +37,13 @@ function card({ list, now }) {
   const run = running(list), mins = minutesToday(list, now), goal = goalNow(now), left = Math.max(0, goal - mins);
   const pill = run ? `<span class="dc-st tt-run">Stop</span>`
     : left ? `<span class="dc-st tt-left">${left} min left</span>` : '<span class="dc-st tt-done">✓ Done</span>';
-  const sub = run ? `<span class="dc-s">On tummy <b data-timer="${run.start}">${clockTimer(now - run.start)}</b></span>` : `<span class="dc-s">${mins} of ${goal} min</span>`;
-  // ✏️ opens today's last finished session in the edit card (minutes, start, delete). Hidden until there is one.
-  const last = list.filter(e => e.type === 'tummy' && e.end != null && e.end >= L.startOfDay(now)).sort((a, b) => b.end - a.end)[0];
+  // Tapping the minutes ("4 of 10 min") opens today's last finished session in the edit card (minutes, start, delete);
+  // the rest of the card starts or stops tummy time. No ✏️ (Dec 14): the minutes sit on a see-through layer on top of the card.
+  const last = !run && list.filter(e => e.type === 'tummy' && e.end != null && e.end >= L.startOfDay(now)).sort((a, b) => b.end - a.end)[0];
+  const sub = run ? `<span class="dc-s">On tummy <b data-timer="${run.start}">${clockTimer(now - run.start)}</b></span>` : `<span class="dc-s ${last ? 'tt-hide' : ''}">${mins} of ${goal} min</span>`;
   return { order: 27, html: `<div class="dc-wrap"><button class="dc tummycard ${run ? 'running' : ''} ${!run && !left ? 'done' : ''}" data-act="tummy" aria-label="${run ? 'Stop tummy time' : 'Start tummy time'}">
     <span class="dc-e">🧸</span><span class="dc-t">Tummy time</span>${sub}${pill}</button>
-    ${last ? `<button class="dc-edit" data-edit="${last.id}" aria-label="Edit the last tummy time">✏️</button>` : ''}</div>` };
+    ${last ? `<div class="dc tummycard tt-ovl"><span class="dc-e">🧸</span><span class="dc-t">Tummy time</span><button class="dc-s tt-mins" data-edit="${last.id}" aria-label="Edit the last tummy time">${mins} of ${goal} min</button></div>` : ''}</div>` };
 }
 
 function toggle(list) {

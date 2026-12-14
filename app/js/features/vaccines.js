@@ -218,7 +218,7 @@ function editBody() {
     <label class="field"><span>Name</span><input id="vc-name" value="${esc(d.name)}" autocomplete="off"></label>
     <div class="flabel">When</div>${whenChips(d, 'vewhen')}
     <label class="field"><span>Note</span><textarea id="vc-note" placeholder="e.g. which clinic, brand">${esc(d.note || '')}</textarea></label>${askDocBox(d.askDoc, { noteId: 'vc-note', mile: false })}
-    <div class="btn-row"><button class="btn danger" data-act="delvac">${S.sheet.confirmDelete ? 'Tap again to remove' : 'Remove'}</button>
+    <div class="btn-row"><button class="dellink ${S.sheet.confirmDelete ? 'sure' : ''}" data-act="delvac">${S.sheet.confirmDelete ? 'Tap again to remove' : 'Remove'}</button>
       <button class="btn primary" data-act="saveeditvac">Save</button></div>`;
 }
 

@@ -106,9 +106,9 @@ await A.evaluate(() => { localStorage.setItem('picos.visitsLater', '1'); localSt
 await nav('visits'); await sleep(400);
 await A.screenshot({ path: `${shots}/askdoc-visits.png`, fullPage: true });
 check((await A.textContent('.vx-bar')).includes(`${all.length} questions waiting`), 'Doctor visits: "N questions waiting" bar on top');
-check(await visible('.vx.hero [data-askpick="v1"].vx-pick'), 'Next visit (check-up): a "Pick questions" button');
+check(!(await visible('.vx.hero [data-askpick]')) && await visible('.vx.hero .vx-open'), 'Next visit Card is read-only: no ＋ Add on it, only Open at the bottom');
 check(await visible('.vx.k-vaccines:not(.hero)'), 'The vaccines visit is under Later');
-await A.click('.vx.hero [data-askpick="v1"]'); await sleep(300);
+await A.click('.vx.hero .vx-open'); await sleep(300); await A.click('#sheet [data-askpick="v1"]'); await sleep(300);
 check((await A.locator('#sheet [data-pickq].vx-add').count()) === all.length, 'Pick card: every waiting question with ＋ Add');
 const [q1, q2] = [all[0][2], all[1][2]];
 await A.click(`#sheet [data-pickq="${q1}"]`); await sleep(400); await A.click(`#sheet [data-pickq="${q2}"]`); await sleep(400);
@@ -116,6 +116,7 @@ check(await visible(`#sheet [data-pickq="${q1}"].vx-added`) && await visible('#s
 await A.fill('#vq-new', 'Can we travel by plane?'); await A.click('#sheet [data-newq]'); await sleep(600);
 check(await has('Can we travel by plane?', '6-month check-up'), 'A question written in the pick card goes on this visit');
 await A.click('#sheet .vx-done'); await sleep(400);
+check(await visible('#sheet .vx-sum'), 'Done goes back to the open visit'); await A.click('#sheet [data-act="close"]'); await sleep(300);
 check((await A.locator('.vx.hero .vx-q').count()) === 3, 'The Next visit Card lists its 3 questions');
 check(!(await visible(`.vx.hero [data-askoff]`)), 'The Next visit Card has no ✕ (removing happens inside the visit)');
 await A.click('.vx.hero .vx-h'); await sleep(300);
@@ -136,7 +137,7 @@ await A.click('[data-act="close"]'); await sleep(300);
 // The visit day: ✓ Asked + answer; the other one back with "Keep for next time"
 await A.evaluate(async () => { const db = await import('./js/db.js'); const t = Date.now() - 3600e3; await db.saveEntry('v1', { start: t, end: t }); });
 await nav('visits'); await sleep(500);
-check(await visible('.vx.hero .vx-cnt:has-text("Today")') && await visible('.vx.hero .vx-open'), 'Visit day: "Today" Badge and "Open visit · tick what was asked"');
+check(await visible('.vx.hero .vx-cnt:has-text("Today")') && await visible('.vx.hero .vx-open'), 'Visit day: "Today" Badge and Open (with ✓ Visit done)');
 await nav('home'); await sleep(400);
 check(await visible('.vx-today .vx-toask'), 'Today: Coming up lists the questions to ask on the visit day');
 await nav('visits'); await sleep(300);

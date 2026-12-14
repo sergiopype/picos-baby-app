@@ -160,7 +160,7 @@ function formBody() {
     <div class="dt-swrow"><span class="m"><b>Outgrown</b><small>Hidden from the Diaper used card, kept on Reports</small></span>
       <button class="switch ${d.hidden ? 'on' : ''}" role="switch" aria-checked="${d.hidden}" aria-label="Outgrown" data-dtout="1"><span></span></button></div>
     <button class="btn primary wide dt-save" data-act="dtformsave">Save</button>
-    <button class="dt-del" data-act="dtformdel">Delete this type</button>
+    <button class="dt-del dellink" data-act="dtformdel">Delete this type</button>
     <p class="fine">Save fixes it everywhere: the changes already logged with it, Reports and Notion.</p>`;
 }
 // Every diaper record of one type: the live week plus older ones from the cloud (the live week only when offline).
