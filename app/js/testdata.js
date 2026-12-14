@@ -92,7 +92,7 @@ export function makeTestData(now = Date.now()) {
 
   // ----- Things set up once -----
   const supId = 'demo-sup-vitd';
-  out.supplements.push(tag({ id: supId, name: 'Vitamin D', dose: '400 IU (1 drop)', perDay: 1, times: ['09:00'], paused: false, createdAt: at(3, 9), by: AR }));
+  out.supplements.push(tag({ id: supId, name: 'Vitamin D', medId: 'demo-med-vitd', dose: '400 IU (1 drop)', perDay: 1, until: '', times: ['09:00'], paused: false, createdAt: at(3, 9), by: AR }));
 
   const VAC = [
     ['bcg', 'BCG (tuberculosis)', 0, ''], ['hepb1', 'Hepatitis B, dose 1', 0, 'Within 24 hours of birth'], ['rsv', 'RSV antibody', 0, 'For babies born September to March'],
@@ -102,14 +102,16 @@ export function makeTestData(now = Date.now()) {
   const vacId = k => `demo-vac-${k}`;
   VAC.forEach(([k, name, ageM, note], i) => out.vaccines.push(tag({ id: vacId(k), key: k, name, ageM, date: '', note, createdAt: at(0, 12) + i, by: SG })));
 
+  // [key, name, strength, form, expiry, note, usedFor, contains]
   const MED = [
-    ['para', 'Paracetamol infant syrup', '120 mg/5 ml', 'syrup', '2027-08', 'Only as the pediatrician says. Under 3 months: call first.'],
-    ['saline', 'Saline nose drops', '0.9 %', 'drops', '2027-03', ''],
-    ['sime', 'Simethicone gas drops', '40 mg/ml', 'drops', '2027-01', 'For wind, before feeds'],
-    ['zinc', 'Zinc diaper cream', '', 'cream', '2027-06', ''],
-    ['oldpara', 'Paracetamol syrup (old bottle)', '120 mg/5 ml', 'syrup', ymd(at(-40, 12)).slice(0, 7), 'From the hospital bag. Expired: take it to a pharmacy'],
+    ['para', 'Paracetamol infant syrup', '120 mg/5 ml', 'syrup', '2027-08', 'Only as the pediatrician says. Under 3 months: call first.', 'fever', 'Paracetamol'],
+    ['saline', 'Saline nose drops', '0.9 %', 'drops', '2027-03', '', 'cold', 'Sodium chloride'],
+    ['sime', 'Simethicone gas drops', '40 mg/ml', 'drops', '2027-01', 'For wind, before feeds', 'tummy', 'Simethicone'],
+    ['zinc', 'Zinc diaper cream', '', 'cream', '2027-06', '', 'skin', 'Zinc oxide'],
+    ['vitd', 'Vitamin D', '400 IU per drop', 'drops', '2027-09', '', 'vitamins', 'Cholecalciferol'],
+    ['oldpara', 'Paracetamol syrup (old bottle)', '120 mg/5 ml', 'syrup', ymd(at(-40, 12)).slice(0, 7), 'From the hospital bag. Expired: take it to a pharmacy', 'fever', 'Paracetamol'],
   ];
-  MED.forEach(([k, name, strength, form, expiry, note]) => out.medicines.push(tag({ id: `demo-med-${k}`, name, strength, form, expiry, note, createdAt: at(-20, 12), by: SG })));
+  MED.forEach(([k, name, strength, form, expiry, note, usedFor, contains]) => out.medicines.push(tag({ id: `demo-med-${k}`, name, strength, form, expiry, note, usedFor, contains, createdAt: at(-20, 12), by: SG })));
 
   out.contacts.push(
     tag({ id: 'demo-con-ped', name: 'Dr. Test Pediatrician', role: 'Pediatrician', phone: '+971 50 000 0001', email: '', location: 'Test Clinic, Building 1', note: 'Test contact (made-up)', when: '' }),

@@ -4,7 +4,7 @@
 // serious (true/false), since ("YYYY-MM-DD" or ''), note, deleted.
 //
 // Health tab: "Allergies · None known", or "2 known · Penicillin" with a red "serious" badge when one is.
-// Also shown: on top of the Medicine cabinet (medicine allergies and serious ones), as a warning when a medicine
+// Also shown: on top of the Medicine cabinet (medicine allergies only, Dec 14), as a warning when a medicine
 // given in Illness matches one, and in the Pediatrician report.
 
 import * as db from '../db.js';
@@ -18,8 +18,8 @@ const kindName = k => KINDS.find(x => x[0] === k)?.[1] || '';
 // Serious first, then by name.
 export const allergies = () => (isOn('allergies') ? S.allergies : []).filter(a => !a.deleted)
   .sort((a, b) => (b.serious ? 1 : 0) - (a.serious ? 1 : 0) || a.name.localeCompare(b.name));
-// The ones to show next to medicines: medicine allergies and every serious one.
-export const forMedicines = () => allergies().filter(a => a.kind === 'medicine' || a.serious);
+// The ones to show next to medicines: medicine allergies only (a serious food allergy is noise there; Sergio, Dec 14).
+export const forMedicines = () => allergies().filter(a => a.kind === 'medicine');
 // An allergy whose name matches a medicine name ("Amoxicillin" and "amoxicillin syrup"), or null.
 export function matchMedicine(name) {
   const n = (name || '').trim().toLowerCase();
@@ -29,7 +29,7 @@ export function matchMedicine(name) {
 const line = a => `${a.name}${a.reaction ? `: ${a.reaction}` : ''}`;
 // The red banner used on the cabinet and in the report.
 export const banner = (list = forMedicines()) => list.length
-  ? `<div class="allergy-banner"><b>⚠️ Allergies / Reactions</b>${list.map(a => `<span>${esc(line(a))}${a.serious ? ' <em>serious</em>' : ''}</span>`).join('')}</div>` : '';
+  ? `<div class="allergy-banner"><b>⚠️ Medicine allergies</b>${list.map(a => `<span>${esc(line(a))}${a.serious ? ' <em>serious</em>' : ''}</span>`).join('')}</div>` : '';
 
 // ---------- Health tab ----------
 function card() {
@@ -47,7 +47,7 @@ function renderPage(app) {
         ${a.reaction ? `<div class="when">${esc(a.reaction)}</div>` : ''}
         ${a.since || a.note ? `<div class="note">${esc([a.since ? `Since ${dateText(new Date(`${a.since}T12:00`).getTime())}` : '', a.note].filter(Boolean).join(' · '))}</div>` : ''}</button>`).join('')
       || '<div class="empty">None known. If the baby reacts to a food or a medicine, add it here so both of you, and the pediatrician, can see it. A Solids meal with a reaction picked adds its food here by itself.</div>'}
-    <p class="fine">Serious ones are red. Medicine allergies and serious ones also show on the Medicine cabinet, warn you when you add that medicine in Illness, and are in the Pediatrician report.</p>
+    <p class="fine">Serious ones are red. Medicine allergies also show on the Medicine cabinet, warn you when you add that medicine in Illness, and are in the Pediatrician report.</p>
   </div>`;
 }
 

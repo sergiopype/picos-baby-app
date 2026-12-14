@@ -167,7 +167,8 @@ function entryProps(e) {
     const kind = { checkup: 'Check-up', sick: 'Sick visit', vaccines: 'Vaccines', other: 'Other' }[e.kind];
     return { ds: DS.visit, props: { Entry: title(e.title || kind || 'Visit'), Date: date(e.start), Type: sel(kind), Doctor: txt(e.doctor),
       'Next appointment': day(e.nextDate), 'Logged by': who(e.by),
-      Notes: txt([e.location && `At ${e.location}`, e.start > Date.now() && (e.confirmed ? 'Confirmed' : 'Planned'), e.note].filter(Boolean).join(' · ')) } };
+      Notes: txt([e.location && `At ${e.location}`, e.start > Date.now() && (e.confirmed ? 'Confirmed' : 'Planned'), e.note,
+        (e.rx || []).filter(r => r && r.name).length && `Prescribed: ${e.rx.filter(r => r && r.name).map(r => r.name).join(', ')}`].filter(Boolean).join(' · ')) } };
   }
   if (e.type === 'illness') {
     const temp = e.kind === 'temp', SITE = { armpit: 'Armpit', ear: 'Ear', forehead: 'Forehead', rectal: 'Rectal' };

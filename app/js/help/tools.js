@@ -1,5 +1,5 @@
 // Help text: tools and reports. Shape and rules: see ../help.js. Element names = the app map Legend.
-const checked = 'version 76 · Dec 14';
+const checked = 'version 77 · Dec 14';
 export default {
   stock: { title: 'How Milk stock works', checked,
     what: 'Every bag of pumped milk at room temperature, in the fridge and in the freezer, oldest first, with its use-by time. With Colostrum on, colostrum has its own tab.',
@@ -37,7 +37,8 @@ export default {
       ['To buy', 'What still needs buying, with its category. Tap the circle when you have it; ✕ takes it off the list. Both keep it in Your items. Diapers shows the brand and size used lately.'],
       ['Your items', 'Everything you added before, in Folds by category (each phone remembers which are open). ＋ puts an item back on To buy, ✓ = it is on the list. Tap an item to edit it.'],
       ['🧷 Diapers', 'Also the diaper types from the Diaper card. ＋ adds "Diapers · brand size" to To buy. Tap a type for Edit diaper type.'],
-      ['💊 Supplements and 🧴 Medicine cabinet', 'Read from those pages when they are on; a medicine shows its expiry (amber when soon). ＋ adds it to To buy; tap one to open its own Card. New ones are added on their pages.'],
+      ['🧴 Medicine cabinet', 'Every medicine at home, read from the Medicine cabinet when it is on, with its expiry (amber when soon). The ones given as supplements carry "💊 1× a day", so nothing shows twice. ＋ adds it to To buy; tap one to open its own Card. A medicine you type here with this category (a prescription, say) sits in this Fold too.'],
+      ['Got it on a medicine', 'Ticking a medicine bought offers one more button on the Pop-up: Add to cabinet (a typed one: Add medicine with its name filled in) or New expiry (one from the cabinet: its Card, for the new box\'s date).'],
       ['Edit item', 'Name and Category, Save (with Undo), or Delete this item.'],
       ['Edit diaper type', 'Brand, Line, Size and the Outgrown switch. Save fixes the type everywhere: the changes already logged, Reports and Notion. Delete this type asks first; its changes stay but lose the brand. Undo puts it all back.'],
     ],
@@ -46,7 +47,7 @@ export default {
       ['Buy the same thing again', ['Open its Fold under Your items.', 'Tap ＋.']],
       ['Fix a diaper size typed wrong', ['Open 🧷 Diapers, tap the type.', 'Pick the right size, Save.']],
     ],
-    know: ['Changes show on the other phone straight away.', 'Ticking a supplement or medicine as bought changes nothing on its page.'],
+    know: ['Changes show on the other phone straight away.', 'A prescription typed on a Doctor visit lands here by itself, under 🧴 Medicine cabinet.'],
   },
   rhythm: { title: 'How Daily rhythm works', checked,
     what: 'When the baby sleeps and feeds across each day, so you can see the routine forming and adjust it.',

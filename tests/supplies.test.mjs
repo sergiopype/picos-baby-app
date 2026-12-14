@@ -63,21 +63,37 @@ check(!(await visible('.sup-fold:has-text("Travel")')) && await visible('#toast:
 await A.click('.sup-row:has-text("Burp cloths") [data-suprm]'); await sleep(300);
 check(!(await rows('.sup-list .m b')).includes('Burp cloths') && await visible('.sup-fold:has-text("Feeding"):has-text("2 · 1 on the list")'), '✕ takes it off To buy, it stays in Your items');
 
-// Supplements and Medicine cabinet folds come from their own features.
+// One 🧴 Medicine cabinet fold (Dec 14): medicines from the cabinet, supplements tagged inside it (an older supplement
+// without a cabinet item gets one by itself), no separate Supplements fold.
 await A.evaluate(async () => {
   const db = await import('./js/db.js'), d = new Date(); d.setMonth(d.getMonth() + 1);
   db.saveSupplement('sup-vitd', { name: 'Vitamin D drops', dose: '1 drop', perDay: 1, times: [''], paused: false, deleted: false, createdAt: Date.now() });
   db.saveItem('medicines', 'med-para', { name: 'Paracetamol syrup', strength: '', form: 'syrup', expiry: `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`, note: '', deleted: false });
-}); await sleep(600);
-check(await visible('.sup-fold:has-text("Supplements")') && await visible('.sup-fold:has-text("Medicine cabinet"):has-text("1 expires soon")'), 'Supplements and Medicine cabinet folds (expiring soon counted)');
-await A.click('[data-supfold="Supplements"]'); await A.click('[data-supfold="Medicine cabinet"]'); await sleep(300);
+}); await sleep(1200);
+check(!(await visible('.sup-fold:has-text("Supplements")')) && await visible('.sup-fold:has-text("Medicine cabinet"):has-text("1 expires soon")'), 'One Medicine cabinet fold (expiring soon counted), no Supplements fold');
+await A.click('[data-supfold="Medicine cabinet"]'); await sleep(300);
+check(await until(() => visible('.sup-item:has-text("Vitamin D drops") .med-sup')), 'The older supplement got its cabinet item: Vitamin D drops with its 💊 tag');
+const linked = await A.evaluate(async () => { const { S } = await import('./js/core.js'); return S.supplements.find(s => s.id === 'sup-vitd')?.medId; });
+check(linked === 'sup-sup-vitd', `Supplement linked to its new cabinet item (${linked})`);
 await A.click('.sup-item:has-text("Vitamin D drops") [data-suplink]'); await sleep(300);
-check(await visible('.sup-row:has-text("Vitamin D drops") .sup-cat:has-text("Supplements")') && await visible('.sup-item:has-text("Vitamin D drops") [data-supoff]'), '＋ on a supplement puts it on To buy');
+check(await visible('.sup-row:has-text("Vitamin D drops") .sup-cat:has-text("Medicine cabinet")') && await visible('.sup-item:has-text("Vitamin D drops") [data-supoff]'), '＋ on it puts it on To buy, under Medicine cabinet');
 check(await visible('.sup-item:has-text("Paracetamol syrup") .sup-warn'), 'A medicine expiring soon shows amber');
 await A.click('.sup-item:has-text("Paracetamol syrup") [data-med]'); await sleep(300);
 check(await visible('#sheet h2:has-text("Edit medicine")') && (await A.inputValue('#md-name')) === 'Paracetamol syrup', 'Tap a medicine: its own card opens');
 await A.goBack(); await sleep(300);
 await A.click('.sup-row:has-text("Vitamin D drops") [data-supbuy]'); await sleep(300);
+check(await visible('#toast button:has-text("New expiry")'), 'Bought a cabinet medicine: the pop-up offers New expiry');
+// A typed medicine (a prescription): Medicine cabinet category, bought → Add to cabinet with the name filled in.
+await A.fill('#sup-new', 'Amoxicillin'); await sleep(200);
+await A.click('[data-supcat="Medicine cabinet"]'); await A.click('[data-act="supadd"]'); await sleep(400);
+check(await visible('.sup-row:has-text("Amoxicillin") .sup-cat:has-text("Medicine cabinet")'), 'Typed medicine: on To buy under Medicine cabinet');
+await A.click('.sup-row:has-text("Amoxicillin") [data-supbuy]'); await sleep(300);
+check(await visible('#toast button:has-text("Add to cabinet")'), 'Bought: the pop-up offers Add to cabinet');
+await A.click('#toast button:has-text("Add to cabinet")'); await sleep(300);
+check(await visible('#sheet h2:has-text("Add medicine")') && (await A.inputValue('#md-name')) === 'Amoxicillin', 'Add medicine opens with the name filled in');
+await A.fill('#md-exp', '2027-05'); await A.click('[data-act="savemed"]'); await sleep(800);
+check(await until(() => visible('.sup-item:has-text("Amoxicillin") [data-med]')), 'Now it is a cabinet medicine in the fold (shown once)');
+check((await A.locator('.sup-foldbody .sup-item:has-text("Amoxicillin")').count()) === 1, 'Amoxicillin shows once');
 await shot('3-health-folds');
 
 // The other phone sees the same list.

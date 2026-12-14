@@ -8,10 +8,12 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
 let fails = 0; const check = (ok, m) => { console.log((ok ? 'PASS ' : 'FAIL ') + m); if (!ok) fails++; };
 const phone = { ...devices['Galaxy S9+'], viewport: { width: 384, height: 832 }, deviceScaleFactor: 2, colorScheme: 'light' };
 const browser = await chromium.launch();
+{ const nc = browser.newContext.bind(browser); browser.newContext = async o => { const c = await nc(o); await c.addInitScript(() => localStorage.setItem('picos.healthView', 'list')); return c; }; }
 const A = await (await browser.newContext(phone)).newPage(), B = await (await browser.newContext(phone)).newPage();
 for (const [n, p] of [['A', A], ['B', B]]) p.on('pageerror', e => { console.log(n, 'pageerror', e.message); fails++; });
 const until = async (fn, ms = 8000) => { const t = Date.now(); while (Date.now() - t < ms) { if (await fn()) return true; await sleep(200); } return false; };
 const visible = (p, sel) => p.locator(sel).count().then(n => n > 0);
+const text = async (p, sel) => ((await p.locator(sel).first().textContent()) || '').replace(/\s+/g, ' ').trim();
 const toHome = async p => { for (let i = 0; i < 4 && !(await p.isVisible('.tabbar')) && await p.isVisible('.topbar [data-nav="home"]'); i++) { await p.click('.topbar [data-nav="home"]'); await new Promise(r => setTimeout(r, 250)); } await p.locator('.tabbar').waitFor(); if (!(await p.isVisible('.now'))) await p.click('[data-tab="home"]'); await p.locator('.now').waitFor(); };
 
 await A.goto(URL0); await A.fill('#su-name', 'Test baby'); await A.click('[data-setup="Sergio"]');
@@ -29,10 +31,17 @@ check(await visible(A, '.supline'), 'No supplements yet: home shows "Add a suppl
 await A.screenshot({ path: shots + '/sup-home-empty.png' });
 
 // Add Vitamin D, twice a day, due 09:00 and 21:00.
+// Since Dec 14 ＋ picks from the Medicine cabinet first; ＋ New medicine adds it there and comes back.
 await A.click('.supline');
-await A.fill('#sp-name', 'Vitamin D'); await A.fill('#sp-dose', '1 drop');
+check(await visible(A, '#sheet h2:has-text("Pick from the cabinet")') && (await text(A, '#sheet')).includes('The cabinet is empty'), 'Add: "Pick from the cabinet" (empty cabinet)');
+await A.click('[data-act="supnewmed"]');
+check(await visible(A, '#sheet h2:has-text("Add medicine")'), '＋ New medicine opens Add medicine');
+await A.fill('#md-name', 'Vitamin D'); await A.fill('#md-contains', 'Cholecalciferol'); await A.click('[data-act="savemed"]');
+check(await until(() => visible(A, '#sheet h2:has-text("New supplement")')) && (await text(A, '.sup-medbox')).includes('Vitamin D'), 'Saved to the cabinet, back on New supplement with Vitamin D on top');
+check(!(await visible(A, '#sp-name')), 'No Name field: the name comes from the cabinet');
+await A.fill('#sp-dose', '1 drop');
 await A.click('[data-sp-per="2"]');
-check(await A.inputValue('#sp-name') === 'Vitamin D', 'Typed name survives picking "2 times a day"');
+check(await A.inputValue('#sp-dose') === '1 drop' && (await text(A, '.sup-medbox')).includes('Vitamin D'), 'Dose and medicine survive picking "2 times a day"');
 await A.fill('#sp-t0', '09:00'); await A.fill('#sp-t1', '21:00');
 await A.click('[data-act="savesup"]');
 await A.locator('.suprow').waitFor();
@@ -74,6 +83,24 @@ await A.check('#sp-paused'); await A.click('[data-act="savesup"]');
 check(await until(async () => (await A.textContent('.screen')).includes('Paused')), 'Manage page shows it as Paused');
 await toHome(A);
 check(!(await visible(A, '.suprow')) && await visible(A, '.supline'), 'Paused: gone from home');
+
+// Until: a course that ended yesterday counts like paused, by itself.
+await A.click('.supline'); // nothing active: ＋ again opens the pick card, Vitamin D is taken
+check(await visible(A, '.sup-pick.off:has-text("Already a supplement")'), 'Pick card: Vitamin D shows "Already a supplement"');
+await A.click('#sheet [data-act="close"]');
+await A.click('[data-tab="health"]'); await A.click('.li:has-text("Supplements")');
+await A.locator('[data-sup]').click(); await A.uncheck('#sp-paused');
+const yday = await A.evaluate(() => { const d = new Date(Date.now() - 864e5); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; });
+await A.fill('#sp-until', yday); await A.click('[data-act="savesup"]');
+check(await until(async () => (await text(A, '.screen')).includes('Ended')), 'Until yesterday: "Ended …" on the page');
+check((await text(A, '.screen')).includes('Drops') || (await text(A, '.sup-stock')).includes('🧴'), 'Its stock line from the cabinet shows');
+await toHome(A);
+check(!(await visible(A, '.suprow')), 'Ended: gone from home, by itself');
+// The cabinet shows it once, tagged as a supplement.
+await A.click('[data-tab="health"]'); await A.click('.li:has-text("Medicine cabinet")');
+check(await until(async () => (await text(A, '.med-row')).includes('Vitamin D') && await visible(A, '.med-row .med-sup')), 'Cabinet: Vitamin D with its 💊 tag');
+check((await text(A, '.med-row')).includes('Cholecalciferol'), 'Cabinet row shows Contains');
+await toHome(A);
 await A.click('[data-tab="more"]'); await A.click('[data-nav="activity"]'); await A.locator('.activity-screen').waitFor();
 check((await A.locator('.row .ic').allTextContents()).includes('💊'), 'Paused: doses stay in Activity');
 await toHome(A);

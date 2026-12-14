@@ -1401,3 +1401,27 @@ button.vx.vx-sum { display: block; width: 100%; padding: 0; text-align: left; fo
   font-size: var(--fs-sm); color: var(--muted); text-decoration: underline dotted; text-underline-offset: 3px; text-align: left; }
 /* The biggest a card usually gets: Supplements with names, dose and its button (~136 px at Standard text). */
 .daily.two:not(:has(> .htile)) > .dc, .daily.two:not(:has(> .htile)) > .dc-wrap { min-height: calc(136px * var(--text-scale, .92) / .92); }
+
+/* Medicine cabinet = the medicine stock (Dec 14): Used for groups, Contains, 💊 supplement tag, stock lines */
+.med-group { margin-top: 16px; }
+.med-contains { font-weight: 600; color: var(--muted); font-size: var(--fs-small); }
+.med-sup { display: inline-block; vertical-align: middle; font-size: var(--fs-xs); font-weight: 800; border-radius: var(--r-pill); padding: 2px 8px; margin-left: 6px;
+  background: color-mix(in srgb, var(--feed) 14%, var(--card)); color: color-mix(in srgb, var(--feed) 75%, var(--text)); white-space: nowrap; }
+.med-supbox, .sup-medbox { display: flex; align-items: center; gap: 10px; width: 100%; text-align: left; background: var(--card); border: 0; border-radius: var(--r-xl);
+  padding: 12px 14px; margin: 0 0 12px; font: inherit; color: inherit; }
+.med-supbox { background: color-mix(in srgb, var(--feed) 10%, var(--card)); }
+.med-supbox .ic, .sup-medbox .ic { font-size: 22px; }
+.med-supbox .m, .sup-medbox .m { flex: 1; min-width: 0; }
+.med-supbox b, .sup-medbox b { display: block; }
+.med-supbox small, .sup-medbox small { display: block; color: var(--muted); font-size: var(--fs-small); }
+.med-supbox .go { font-weight: 800; font-size: var(--fs-small); white-space: nowrap; }
+.sup-change { background: none; border: 0; font: 800 var(--fs-small) var(--font-body); color: var(--text); text-decoration: underline; min-height: 44px; padding: 0 4px; }
+.sup-stock { font-size: var(--fs-small); color: var(--muted); margin: -4px 0 10px; }
+.sup-stock.warn { color: var(--warn); font-weight: 700; }
+.sup-buy, .ir-addcab { background: none; border: 0; padding: 4px 2px; min-height: 32px; font: 800 var(--fs-small) var(--font-body); color: var(--text); text-decoration: underline; }
+.sup-pick.off { opacity: .5; }
+.sup-newmed { justify-content: center; border: 1.5px dashed var(--muted); background: transparent; }
+.ir-notcab { font-size: var(--fs-small); color: var(--muted); margin: -6px 2px 8px; }
+.ir-notcab:empty { display: none; }
+.vx-st.ok { background: color-mix(in srgb, var(--ok) 18%, var(--card)); color: color-mix(in srgb, var(--ok) 60%, var(--text)); }
+.vx-new input { flex: 1; min-height: 44px; font: inherit; }

@@ -19,7 +19,7 @@ import * as db from '../db.js';
 import * as L from '../logic.js';
 import { S, $, esc, toast, closeSheet, drawSheet, openSheet, render, logEntry, clock, toInput, fromInput, askDocBox, readMile, mileState, hooks } from '../core.js';
 import { today, dayOf, dateText, daysFromNow, agoText, allOf, chips, healthRow, pageTop, delBtn, hrow, qbtn, listRow, inDay } from './kit.js';
-import { items as cabinetItems, status as medStatus } from './cabinet.js';
+import { items as cabinetItems, status as medStatus, addMedicine } from './cabinet.js';
 import { isOn } from '../features.js';
 import { matchMedicine } from './allergies.js';
 
@@ -280,6 +280,10 @@ function illSave(stay = false) {
   toast(d.isNew ? `${fields.name} started` : 'Saved', []);
 }
 
+// A medicine typed that isn't in the cabinet: one quiet link to add it (never added by itself: a dose given at the
+// clinic or from grandma's bottle isn't home stock).
+const inCabinet = name => { const n = (name || '').trim().toLowerCase(); return !n || S.medicines.some(m => !m.deleted && m.name.trim().toLowerCase() === n); };
+const notCab = name => (isOn('cabinet') && !inCabinet(name) ? `Not in the cabinet · <button class="ir-addcab" data-act="iraddcab">Add it ›</button>` : '');
 // ---------- Temperature / medicine card ----------
 const allergyWarn = name => { const a = matchMedicine(name); return a ? `<div class="allergy-banner"><b>⚠️ Allergy: ${esc(a.name)}</b>${a.reaction ? `<span>${esc(a.reaction)}</span>` : ''}${a.serious ? '<span><em>serious</em></span>' : ''}</div>` : ''; };
 function recBody() {
@@ -292,6 +296,7 @@ function recBody() {
     : `<label class="field"><span>Medicine</span><input id="ir-med" value="${esc(d.medName)}" list="ir-meds" placeholder="${names.length ? 'Pick or type a name' : 'e.g. Paracetamol'}" autocomplete="off">
         <datalist id="ir-meds">${names.map(n => `<option value="${esc(n)}">`).join('')}</datalist></label>
       ${names.length ? chips(names.slice(0, 6).map(n => [n, n]), d.medName, 'irmed') : ''}
+      <div id="ir-notcab" class="ir-notcab">${notCab(d.medName)}</div>
       <div id="ir-allergy">${allergyWarn(d.medName)}</div>
       <label class="field"><span>Dose given</span><input id="ir-dose" value="${esc(d.dose)}" placeholder="e.g. 2.5 ml" autocomplete="off"></label>
       <div class="flabel">Give every <small class="muted">(as your pediatrician said)</small></div>${chips(EVERY, d.everyH ?? lastEvery(d.medName), 'ilevery')}`}
@@ -394,10 +399,13 @@ export default {
       db.saveEntry(id, { deleted: true }); closeSheet();
       toast('Deleted', [{ label: 'Undo', fn: () => db.saveEntry(id, { deleted: false }) }]);
     },
+    // "Not in the cabinet · Add it": Add medicine with the name filled in, then back to this card.
+    iraddcab: () => { recKeep(); const here = S.sheet; addMedicine({ name: here.draft.medName.trim() }, { ...here, onMed: (id, name) => { here.draft.medName = name; } }); },
   },
   input(ev) {
     if (ev.target.id !== 'ir-med' || !$('#ir-allergy')) return false;
     $('#ir-allergy').innerHTML = allergyWarn(ev.target.value);
+    if ($('#ir-notcab')) $('#ir-notcab').innerHTML = notCab(ev.target.value);
     return true;
   },
   tap(ds) {

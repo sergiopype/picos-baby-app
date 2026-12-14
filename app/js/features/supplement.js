@@ -1,9 +1,12 @@
 // Supplement: vitamins and drops given every day (Vitamin D, iron…).
 //
 // Two kinds of data:
-// - The set-up, one per supplement, in the "supplements" collection: name, dose, how many times a day
-//   (perDay), the time each dose is due (times, "HH:MM" or ""), paused. The due times are stored for
-//   reminders later; nothing reads them for notifications yet.
+// - The set-up, one per supplement, in the "supplements" collection: medId (the Medicine cabinet item it gives, Dec 14),
+//   name (copied from it), dose, how many times a day (perDay), the time each dose is due (times, "HH:MM" or ""),
+//   until ("YYYY-MM-DD" or '': a course; after that day it counts as ended, like paused, with nobody to stop it),
+//   paused. The due times are stored for reminders later; nothing reads them for notifications yet.
+// - The cabinet is the stock (name, form, strength, expiry); this is the only place with dose and schedule. With the
+//   cabinet switched on, ＋ picks a medicine from it first. Older supplements get a cabinet item once (linkOld).
 // - Each dose given is a record (type 'supplement') with supId, name and dose copied in, so the history
 //   still reads right if the set-up is renamed, paused or deleted.
 //
@@ -12,15 +15,23 @@
 
 import * as L from '../logic.js';
 import * as db from '../db.js';
-import { fab, hrow, qbtn, listRow, inDay } from './kit.js';
+import { fab, hrow, qbtn, listRow, inDay, today, dateText } from './kit.js';
 import { S, $, esc, store, clock, toast, logEntry, closeSheet, drawSheet, openSheet, render } from '../core.js';
+import { isOn } from '../features.js';
+import { items as cabItems, medById, status as medStatus, stockLine, useOf, addMedicine, supFor } from './cabinet.js';
+import { matchMedicine } from './allergies.js';
 
 const TIMES = [1, 2, 3];
 const short = by => (by === 'Ana Rita' ? 'AR' : by || '');
 
 // Set-up rows that are live (not deleted), in the order they were added.
 export const setups = () => S.supplements.filter(s => !s.deleted).sort((a, b) => (a.createdAt || 0) - (b.createdAt || 0));
-const active = () => setups().filter(s => !s.paused);
+// A course with an Until day is over the day after it (it then counts like paused).
+export const ended = (s, day = today()) => !!s.until && day > s.until;
+const active = () => setups().filter(s => !s.paused && !ended(s));
+// Its name: the cabinet item's (a rename there shows here too), else the one saved on it.
+export const nameOf = s => medById(s.medId)?.name || s.name || 'Supplement';
+const cabOn = () => isOn('cabinet');
 const perDay = s => Math.min(3, Math.max(1, Number(s.perDay) || 1));
 
 // Today's doses of one supplement, newest first.
@@ -45,7 +56,7 @@ const onToday = () => store.get('supToday') !== 'off';
 const card = ctx => (onToday() || !active().length ? { order: 25, html: cardHtml(ctx) } : null);
 function healthRow({ list, now }) {
   const sups = active(), s = sups[0];
-  const sub = !s ? 'Add one, e.g. Vitamin D' : sups.length > 1 ? sups.map(x => x.name).join(', ') : `${s.name} · ${statusText(s, dosesToday(list, s.id, now))}`;
+  const sub = !s ? 'Add one, e.g. Vitamin D' : sups.length > 1 ? sups.map(nameOf).join(', ') : `${nameOf(s)} · ${statusText(s, dosesToday(list, s.id, now))}`;
   return { order: 5, html: `<button class="li" data-nav="supplements"><span class="ic">💊</span><span class="m"><b>Supplements</b><small>${esc(sub)}</small></span><span class="chev">›</span></button>` };
 }
 // Arrange views: the Health handoff row, the quick Give button, and the List-view row on Today.
@@ -53,8 +64,8 @@ function hand({ list, now }) {
   const sups = active(); if (!sups.length) return '';
   const given = sups.map(s => ({ s, d: dosesToday(list, s.id, now) })).filter(x => x.d.length), due = sups.filter(s => dosesToday(list, s.id, now).length < perDay(s));
   const last = given.map(x => x.d[0]).sort((a, b) => b.start - a.start)[0];
-  const g = given.map(x => `${esc(x.s.name)} <b>${clock(x.d[0].start)}</b>`).join(', ');
-  const d = due.length ? esc(due.map(s => s.name).join(', ')) : '';
+  const g = given.map(x => `${esc(nameOf(x.s))} <b>${clock(x.d[0].start)}</b>`).join(', ');
+  const d = due.length ? esc(due.map(nameOf).join(', ')) : '';
   const text = g ? `${g}${d ? ` <span class="m">· ${d} still due</span>` : ''}` : `${d} <b>still due</b>`;
   return { order: 10, html: hrow(due.length ? 'var(--warn)' : 'var(--ok)', `💊 ${text}`, last?.by) };
 }
@@ -67,7 +78,7 @@ function quick({ list, now }) {
 }
 function cardRow(ctx) {
   const sups = active();
-  return { order: 25, html: listRow('supplements', '💊', sups.length > 1 ? 'Supplements' : 'Supplement', sups.length ? sups.map(s => s.name).join(' · ') : 'Add one, e.g. Vitamin D', quick(ctx)) };
+  return { order: 25, html: listRow('supplements', '💊', sups.length > 1 ? 'Supplements' : 'Supplement', sups.length ? sups.map(nameOf).join(' · ') : 'Add one, e.g. Vitamin D', quick(ctx)) };
 }
 function gearBody() {
   return `<div class="sheet-title"><h2>⚙️ Supplement settings</h2><button class="iconbtn" data-act="close" aria-label="Close">✕</button></div>
@@ -87,7 +98,7 @@ function cardHtml({ list, now }) {
   if (sups.length > 1) {
     const done = sups.filter(s => dosesToday(list, s.id, now).length >= perDay(s)).length, all = done === sups.length;
     return `<div class="dc supcard multi"><button class="sup-manage" data-nav="supplements" aria-label="Manage supplements"><span class="dc-e">💊</span>
-      <span class="dc-t">Supplements</span></button><span class="dc-s">${esc(sups.map(s => s.name).join(' · '))}</span>
+      <span class="dc-t">Supplements</span></button><span class="dc-s">${esc(sups.map(nameOf).join(' · '))}</span>
       <button class="sup-btn ${all ? 'done' : ''}" data-act="supgive">${all ? '✓ Given' : done ? `${done} of ${sups.length}` : 'Give'}</button></div>`;
   }
   const rows = sups.map(s => {
@@ -95,7 +106,7 @@ function cardHtml({ list, now }) {
     const btn = done
       ? `<button class="sup-btn done" data-edit="${doses[0].id}" aria-label="Given · tap to edit">✓ Given</button>`
       : `<button class="sup-btn" data-give="${s.id}">Give</button>`;
-    return `<div class="suprow ${done ? 'done' : ''}" data-sup-row="${s.id}"><span class="sup-text"><b>${esc(s.name)}</b>${s.dose ? ` <span class="sup-dose">· ${esc(s.dose)}</span>` : ''}
+    return `<div class="suprow ${done ? 'done' : ''}" data-sup-row="${s.id}"><span class="sup-text"><b>${esc(nameOf(s))}</b>${s.dose ? ` <span class="sup-dose">· ${esc(s.dose)}</span>` : ''}
       <small>${esc(statusText(s, doses))}</small></span>${btn}</div>`;
   }).join('');
   return `<div class="dc supcard"><button class="sup-manage" data-nav="supplements" aria-label="Manage supplements"><span class="dc-e">💊</span>
@@ -108,7 +119,7 @@ function giveBody() {
   const rows = active().map(s => {
     const doses = dosesToday(list, s.id, now), done = doses.length >= perDay(s);
     return `<label class="check givepick ${done ? 'done' : ''}"><input type="checkbox" data-givepick="${s.id}" ${done || on.has(s.id) ? 'checked' : ''} ${done ? 'disabled' : ''}>
-      <span><b>${esc(s.name)}</b>${s.dose ? ` · ${esc(s.dose)}` : ''}<small>${esc(statusText(s, doses))}</small></span></label>`;
+      <span><b>${esc(nameOf(s))}</b>${s.dose ? ` · ${esc(s.dose)}` : ''}<small>${esc(statusText(s, doses))}</small></span></label>`;
   }).join('');
   const n = on.size;
   return `<div class="sheet-title"><h2>💊 Which were given?</h2><button class="iconbtn" data-act="close" aria-label="Close">✕</button></div>
@@ -119,60 +130,138 @@ function giveBody() {
 function give(id) {
   const s = S.supplements.find(x => x.id === id);
   if (!s) return;
-  logEntry({ type: 'supplement', supId: s.id, name: s.name, dose: s.dose || '' }, { toastText: `${s.name} given`, extra: () => [] });
+  logEntry({ type: 'supplement', supId: s.id, name: nameOf(s), dose: s.dose || '' }, { toastText: `${nameOf(s)} given`, extra: () => [] });
 }
 
 // ---------- Manage page ----------
+// Each one: its schedule, then its stock line from the cabinet ("🧴 Drops · 400 IU · expires Mar 2027"); an expired
+// bottle turns that line amber with "＋ To buy" (only here: Today's Give card doesn't change).
+function stockHtml(s) {
+  if (!cabOn()) return '';
+  const m = medById(s.medId);
+  if (!m) return s.medId ? '<div class="sup-stock">🧴 Not in the cabinet any more</div>' : '';
+  const st = medStatus(m);
+  if (st !== 'expired') return `<div class="sup-stock">🧴 ${esc(stockLine(m) || 'In the cabinet')}</div>`;
+  const listed = (S.supplies || []).some(x => !x.deleted && !x.bought && x.link === `med:${m.id}`);
+  return `<div class="sup-stock warn">🧴 ${esc(stockLine(m))} · ${isOn('supplies') ? (listed ? 'on the To buy list' : `<button class="sup-buy" data-suplink="med:${m.id}">＋ To buy</button>`) : 'replace it'}</div>`;
+}
+function roleOf(s) {
+  if (s.paused) return 'Paused';
+  if (ended(s)) return `Ended ${dateText(new Date(`${s.until}T12:00`).getTime(), false)}`;
+  return `${perDay(s)}× a day${s.until ? ` · until ${dateText(new Date(`${s.until}T12:00`).getTime(), false)}` : ''}`;
+}
 function renderPage(app) {
   const list = setups();
   const times = s => (s.times || []).filter(Boolean);
   app.innerHTML = `<div class="screen" style="padding-bottom:40px">
     <div class="topbar"><button class="iconbtn" data-nav="home" aria-label="Back">←</button><div class="grow"><h1>Supplements</h1></div>
       <button class="iconbtn" data-act="supgear" aria-label="Supplement settings">⚙️</button></div>${fab('addsup')}
-    ${list.map(s => `<div class="contact ${s.paused ? 'paused' : ''}"><div class="head"><span class="name">${esc(s.name)}</span><span class="role">${s.paused ? 'Paused' : `${perDay(s)}× a day`}</span></div>
-      <div class="when">${s.dose ? `${esc(s.dose)}` : 'No dose set'}${times(s).length ? ` · due ${times(s).join(', ')}` : ''}</div>
+    ${list.map(s => `<div class="contact ${s.paused || ended(s) ? 'paused' : ''}"><div class="head"><span class="name">${esc(nameOf(s))}</span><span class="role">${esc(roleOf(s))}</span></div>
+      <div class="when">${s.dose ? `${esc(s.dose)}` : 'No dose set'}${times(s).length ? ` · due ${times(s).join(', ')}` : ''}</div>${stockHtml(s)}
       <div class="actions"><button data-sup="${s.id}">Edit</button></div></div>`).join('')
       || `<div class="empty">No supplements yet. Add the ones your pediatrician recommends, for example Vitamin D.</div>`}
-    <p class="fine">Each one shows on the home screen with a Give button. A paused supplement leaves the home screen but keeps its history. Due times are kept for reminders later.</p>
+    <p class="fine">${cabOn() ? 'Pick a medicine from the Medicine cabinet, then set how much and how often. ' : ''}Each one shows on the home screen with a Give button. A paused or ended supplement leaves the home screen but keeps its history. Due times are kept for reminders later.</p>
   </div>`;
 }
 
+// ---------- Pick from the cabinet ----------
+// The cabinet's items, vitamins first; one that's already a supplement can't be picked twice. ＋ New medicine adds it
+// to the cabinet and comes back here with it picked.
+function pickBody() {
+  const taken = new Set(setups().map(s => s.medId).filter(Boolean)), cur = S.sheet.cur;
+  const list = cabItems().sort((a, b) => (useOf(a) === 'vitamins' ? 0 : 1) - (useOf(b) === 'vitamins' ? 0 : 1));
+  return `<div class="sheet-title"><h2>Pick from the cabinet</h2><button class="iconbtn" data-act="${S.sheet.back ? 'suppickback' : 'close'}" aria-label="Close">✕</button></div>
+    <div class="list sup-picks">${list.map(m => { const off = taken.has(m.id) && m.id !== cur, warn = matchMedicine(m.name);
+      return `<button class="li sup-pick ${off ? 'off' : ''}" ${off ? 'disabled' : `data-suppick="${m.id}"`}><span class="m"><b>${warn ? '⚠️ ' : ''}${esc(m.name)}</b>
+        <small class="${medStatus(m) === 'expired' ? 'sup-warn' : ''}">${esc(off ? 'Already a supplement' : stockLine(m) || 'In the cabinet')}</small></span>${off ? '' : '<span class="chev">›</span>'}</button>`; }).join('')
+      || '<div class="empty">The cabinet is empty. Add the medicine first.</div>'}
+      <button class="li sup-pick sup-newmed" data-act="supnewmed"><span class="m"><b>＋ New medicine</b></span></button></div>
+    <p class="fine">＋ New medicine adds it to the Medicine cabinet, then comes back here.</p>`;
+}
+
+// ---------- Set-up card ----------
 function setupBody() {
-  const d = S.sheet.draft, n = perDay(d);
-  return `<div class="sheet-title"><h2>${d.isNew ? 'New supplement' : 'Edit supplement'}</h2><button class="iconbtn" data-act="close" aria-label="Close">✕</button></div>
-    <label class="field"><span>Name</span><input id="sp-name" value="${esc(d.name)}" placeholder="e.g. Vitamin D" autocomplete="off"></label>
+  const d = S.sheet.draft, n = perDay(d), m = medById(d.medId), linked = cabOn() && (d.medId || d.isNew), fresh = !m && d.medId && !S.medicines.some(x => x.id === d.medId); // just added: not synced back yet
+  const allergy = matchMedicine(m?.name || d.name);
+  const top = linked
+    ? `<div class="sup-medbox"><span class="ic">🧴</span><span class="m"><b>${esc(m?.name || d.name || 'Pick a medicine')}</b><small>${esc(m ? stockLine(m) || 'In the Medicine cabinet' : fresh ? 'In the Medicine cabinet' : 'Not in the cabinet')}</small></span>
+        <button class="sup-change" data-act="supchange">Change</button></div>`
+    : `<label class="field"><span>Name</span><input id="sp-name" value="${esc(d.name)}" placeholder="e.g. Vitamin D" autocomplete="off"></label>`;
+  return `<div class="sheet-title"><h2>${d.isNew ? 'New supplement' : 'Edit supplement'}</h2><button class="iconbtn" data-act="${S.sheet.back ? 'supsetupback' : 'close'}" aria-label="Close">✕</button></div>
+    ${top}
+    ${allergy ? `<div class="allergy-banner"><b>⚠️ Allergy: ${esc(allergy.name)}</b>${allergy.reaction ? `<span>${esc(allergy.reaction)}</span>` : ''}</div>` : ''}
     <label class="field"><span>Dose</span><input id="sp-dose" value="${esc(d.dose)}" placeholder="e.g. 1 drop, 400 IU" autocomplete="off"></label>
     <div class="section-label">How often</div>
     <div class="timeline-chips">${TIMES.map(k => `<button class="chip ${n === k ? 'on' : ''}" data-sp-per="${k}">${k === 1 ? 'Once a day' : `${k} times a day`}</button>`).join('')}</div>
     <div class="section-label">Due time (optional)</div>
     <div class="sp-times">${Array.from({ length: n }, (_, i) => `<label class="field"><span>${n === 1 ? 'Due at' : `Dose ${i + 1}`}</span><input type="time" id="sp-t${i}" value="${esc(d.times?.[i] || '')}"></label>`).join('')}</div>
+    <label class="field"><span>Until (optional)</span><input type="date" id="sp-until" value="${esc(d.until || '')}"><small class="muted">For a course: it stops by itself after this day.</small></label>
     ${d.isNew ? '' : `<label class="check"><input type="checkbox" id="sp-paused" ${d.paused ? 'checked' : ''}> Paused (hide from home, keep history)</label>`}
-    <div class="btn-row">${d.isNew ? '' : `<button class="dellink ${S.sheet.confirmDelete ? 'sure' : ''}" data-act="delsup">${S.sheet.confirmDelete ? 'Tap again to delete' : 'Delete'}</button>`}
-      <button class="btn primary" data-act="savesup">Save</button></div>`;
+    <button class="btn primary wide" data-act="savesup">Save</button>
+    ${d.isNew ? '' : `<button class="dellink ${S.sheet.confirmDelete ? 'sure' : ''}" data-act="delsup">${S.sheet.confirmDelete ? 'Tap again to delete' : 'Delete'}</button>`}`;
 }
 
 // Keeps what's typed when the card redraws (e.g. after picking "2 times a day").
 function keepSetup() {
   const d = S.sheet?.draft;
-  if (!d || !$('#sp-name')) return;
-  d.name = $('#sp-name').value; d.dose = $('#sp-dose').value;
+  if (!d || !$('#sp-dose')) return;
+  if ($('#sp-name')) d.name = $('#sp-name').value;
+  d.dose = $('#sp-dose').value;
   d.times = Array.from({ length: perDay(d) }, (_, i) => $(`#sp-t${i}`)?.value ?? d.times?.[i] ?? '');
+  d.until = $('#sp-until')?.value || '';
   if ($('#sp-paused')) d.paused = $('#sp-paused').checked;
 }
 
 function saveSetup() {
   keepSetup();
-  const d = S.sheet.draft, n = perDay(d);
-  const fields = { name: d.name.trim(), dose: (d.dose || '').trim(), perDay: n,
+  const d = S.sheet.draft, n = perDay(d), m = medById(d.medId);
+  if (cabOn() && d.isNew && !d.medId) return toast('Pick a medicine first', []);
+  const fields = { name: (m?.name || d.name || '').trim(), medId: d.medId || '', dose: (d.dose || '').trim(), perDay: n, until: d.until || '',
     times: Array.from({ length: n }, (_, i) => d.times?.[i] || '').map(t => t.trim()), paused: !!d.paused, deleted: false };
   if (!fields.name) return toast('Add a name first', []);
   if (d.isNew) Object.assign(fields, { createdAt: Date.now(), by: S.me });
   db.saveSupplement(d.id, fields);
-  closeSheet();
+  const back = S.sheet.back;
+  if (back) { back.onSup?.(d.id); S.sheet = back; drawSheet(); setTimeout(() => { if (S.sheet === back) drawSheet(); }, 150); } else closeSheet(); // again once it's in S
   toast(d.isNew ? `${fields.name} added` : 'Saved', []);
 }
 
-const newDraft = () => ({ id: db.newSupplementId(), isNew: true, name: '', dose: '', perDay: 1, times: [''], paused: false });
+// A medicine picked (or just added from ＋ New medicine): back to the set-up card it came from with it, or a new one.
+function pickMed(pick, medId, name = '') {
+  const back = pick?.back;
+  if (back?.kind === 'supsetup') { back.draft.medId = medId; back.draft.name = medById(medId)?.name || name || back.draft.name; S.sheet = back; drawSheet(); }
+  else { S.sheet = { kind: 'supsetup', draft: { ...newDraft(medId), ...(name && !medById(medId) ? { name } : {}) }, confirmDelete: false }; drawSheet(); }
+}
+const newDraft = (medId = '') => ({ id: db.newSupplementId(), isNew: true, name: medById(medId)?.name || '', medId, dose: '', perDay: 1, times: [''], until: '', paused: false });
+// ＋ on Supplements (and "💊 Give it" on a visit's prescription): with the cabinet on, pick a medicine first.
+// medId given: straight to the set-up card for it. back: the card to return to after Save (gets onSup(id)).
+export function newSupplement(medId = '', back = null) {
+  if (medId || !cabOn()) {
+    const sheet = { kind: 'supsetup', draft: newDraft(medId), confirmDelete: false, ...(back ? { back } : {}) };
+    if (S.sheet) { S.sheet = sheet; drawSheet(); } else openSheet('supsetup', sheet);
+    return;
+  }
+  openSheet('suppick', {});
+}
+
+// Older supplements (from before Dec 14) get their own cabinet item once, so everything is one stock: an item with
+// the same name is linked, otherwise a new one (id 'sup-<supplement id>', so both phones doing it at once make one).
+// Supplies items linked to a supplement move to that medicine. Test baby data is left alone (it carries its own links).
+let linking = false;
+function linkOld() {
+  if (linking || !cabOn() || !S.medicinesLoaded || !S.supplementsLoaded) return;
+  const todo = S.supplements.filter(s => !s.deleted && !s.medId && !s.demo);
+  if (!todo.length) return;
+  linking = true;
+  for (const s of todo) {
+    const same = cabItems().find(m => m.name.trim().toLowerCase() === (s.name || '').trim().toLowerCase());
+    const medId = same?.id || `sup-${s.id}`;
+    if (!same) db.saveItem('medicines', medId, { name: s.name || 'Supplement', contains: '', strength: '', form: '', usedFor: 'vitamins', expiry: '', note: '', deleted: false, createdAt: s.createdAt || Date.now(), by: s.by || S.me });
+    db.saveSupplement(s.id, { medId });
+    for (const x of (S.supplies || []).filter(x => x.link === `sup:${s.id}`)) db.saveItem('supplies', x.id, { link: `med:${medId}`, cat: 'Medicine cabinet' });
+  }
+  setTimeout(() => { linking = false; }, 3000);
+}
 
 export default {
   id: 'supplement', name: 'Supplement', emoji: '💊', group: 'Health', defaultOn: true,
@@ -188,19 +277,24 @@ export default {
     beforeSave(x) { x.end = x.start; if ($('#ed-dose')) x.dose = $('#ed-dose').value.trim(); },
   }),
   card,
-  watch: () => db.watchSupplements(({ list }) => { S.supplements = list; render(); }),
+  watch: () => db.watchSupplements(({ list }) => { S.supplements = list; S.supplementsLoaded = true; linkOld(); render(); }),
   views: { supplements: renderPage },
   health: healthRow,
   hand, quick, cardRow,
-  sheets: { supsetup: { body: setupBody, keep: keepSetup }, supgear: { body: gearBody }, supgive: { body: giveBody } },
+  sheets: { supsetup: { body: setupBody, keep: keepSetup }, suppick: { body: pickBody }, supgear: { body: gearBody }, supgive: { body: giveBody } },
   actions: {
-    addsup: () => openSheet('supsetup', { draft: newDraft(), confirmDelete: false }),
+    addsup: () => newSupplement(),
+    supsetupback: () => { S.sheet = S.sheet.back; drawSheet(); },
+    suppickback: () => { S.sheet = S.sheet.back; drawSheet(); },
+    // Change on the set-up card: pick another medicine, and come back to the same card.
+    supchange: () => { keepSetup(); const back = S.sheet; S.sheet = { kind: 'suppick', back, cur: back.draft.medId }; drawSheet(); },
+    supnewmed: () => { const here = S.sheet; addMedicine({ usedFor: 'vitamins' }, { ...here, onMed: (id, name) => pickMed(here, id, name) }); },
     supgear: () => openSheet('supgear', {}),
     supgive: () => openSheet('supgive', { picks: [] }),
     supconfirm: () => {
       const ids = S.sheet.picks || []; closeSheet();
       const made = ids.map(id => S.supplements.find(x => x.id === id)).filter(Boolean)
-        .map(s => logEntry({ type: 'supplement', supId: s.id, name: s.name, dose: s.dose || '' }, { undo: false, extra: () => [] }));
+        .map(s => logEntry({ type: 'supplement', supId: s.id, name: nameOf(s), dose: s.dose || '' }, { undo: false, extra: () => [] }));
       toast(`${made.length} given`, [{ label: 'Undo', fn: () => made.forEach(id => db.saveEntry(id, { deleted: true })) }]);
     },
     savesup: () => saveSetup(),
@@ -219,9 +313,10 @@ export default {
     if (ds.spPer) { keepSetup(); S.sheet.draft.perDay = +ds.spPer; drawSheet(); return true; }
     if (ds.sup) {
       const s = S.supplements.find(x => x.id === ds.sup);
-      if (s) openSheet('supsetup', { draft: { ...s, times: [...(s.times || [])] }, confirmDelete: false });
+      if (s) openSheet('supsetup', { draft: { ...s, times: [...(s.times || [])], until: s.until || '' }, confirmDelete: false });
       return true;
     }
+    if (ds.suppick) { pickMed(S.sheet, ds.suppick); return true; }
     return false;
   },
 };
