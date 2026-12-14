@@ -19,7 +19,7 @@ import { measurements, summary as growthSummary, changeLine } from './growth.js'
 import { plan as vacPlan, doses as vacDoses } from './vaccines.js';
 import { illnesses, records as illRecs, tempText, isFever, SYMPTOMS } from './illness.js';
 import { milestones, ageAt } from './milestones.js';
-import { visits, nextAppointment, asks, askLine, askText, visitOf } from './visits.js';
+import { visits, nextAppointment, asks, askLine, askText, visitOf, rxText } from './visits.js';
 import { setups as supSetups } from './supplement.js';
 import { meals as solidMeals, foods as solidFoods, reactionText } from './solids.js';
 
@@ -125,7 +125,7 @@ export function build(kind = S.pedPeriod || '7', now = Date.now()) {
 
   if (isOn('visits')) {
     const last = visits(list)[0], next = nextAppointment(list, now);
-    add('🩺', 'Doctor visits', [last && `Last: ${last.title || 'Visit'} on ${dateText(last.start)}${last.doctor ? ` with ${last.doctor}` : ''}${last.note ? `. ${last.note}` : ''}`,
+    add('🩺', 'Doctor visits', [last && `Last: ${last.title || 'Visit'} on ${dateText(last.start)}${last.doctor ? ` with ${last.doctor}` : ''}${last.note ? `. ${last.note}` : ''}${rxText(last) ? `. Prescribed: ${rxText(last)}` : ''}`,
       next && `Next appointment: ${dateText(next.at)}${next.time ? ` at ${next.time}` : ''}`].filter(Boolean));
   }
   const qs = asks();

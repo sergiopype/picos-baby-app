@@ -11,13 +11,18 @@
 // Its page (Dec 13 redesign): the questions bar ("🩺 4 questions waiting"), the Next visit as a big Card with a day
 // countdown, Later visits, then Past visits by month. One Card per visit, with its parts inside: 🩺 Questions,
 // 💉 Vaccines, 📝 Notes. Each kind has its own colour and icon.
+// 💊 Prescribed (Dec 14, with the Medicine cabinet on): a visit's rx = [{ name, medId, buyId }]. Picked from the cabinet
+// = ✓ At home (and "💊 Give it" makes it a supplement); typed = not at home, so it goes on the Supplies list (buyId) by
+// itself; bought + "Add to cabinet" there links it back here (medId). It's listed under the visit in the report and Notion.
 // Coming up (Today and Health): the next appointment, by its title, from 14 days before until the day itself;
 // on the visit day it lists the questions picked for it.
 
 import * as db from '../db.js';
 import { plan as vacPlan, doses as vacDoses } from './vaccines.js';
 import { S, $, esc, toast, closeSheet, drawSheet, openSheet, render, logEntry, hooks, store } from '../core.js';
-import { ownerOf } from '../features.js';
+import { ownerOf, isOn } from '../features.js';
+import { items as cabItems, medById, status as medStatus, stockLine, supFor, addMedicine } from './cabinet.js';
+import { newSupplement } from './supplement.js';
 import { symName } from './illness.js';
 import { reactionText, reactionAsk } from './solids.js';
 import { today, startFor, dayOf, dateText, daysFromNow, relDays, agoText, allOf, chips, healthRow, remindCard, pageTop, delBtn, hrow, qbtn, inDay } from './kit.js';
@@ -171,7 +176,7 @@ function nextCard(u, now) {
   return `<div class="vx k-${u.legacy ? 'other' : v.kind || 'checkup'} hero">
     ${head(u.legacy ? { ...v, title: u.title, kind: 'other' } : v, { sub: `<small>${esc(whenText(u.at, u.time))}</small>${where ? `<small>${esc(where)}</small>` : ''}<span class="vx-pill">${pill(u.confirmed)}</span>`, right: countdown(u, now) })}
     ${u.legacy ? part('🩺', 'Questions', '', '<small class="muted">Booked on an older visit. Add it with + as its own visit to pick questions.</small>', 'slim')
-      : `${vacPart(v, isDay(u, now))}${qPart(u, now)}${v.note ? part('📝', 'Notes', '', `<div class="vx-note">${esc(v.note)}</div>`) : ''}${bottomBtns(u, now)}`}</div>`;
+      : `${vacPart(v, isDay(u, now))}${qPart(u, now)}${rxPart(v)}${v.note ? part('📝', 'Notes', '', `<div class="vx-note">${esc(v.note)}</div>`) : ''}${bottomBtns(u, now)}`}</div>`;
 }
 function laterCard(u, now) {
   const v = u.from, q = u.legacy ? 0 : asksFor(v.id).length, vac = u.legacy ? 0 : vacsDue(v).length;
@@ -182,10 +187,11 @@ function laterCard(u, now) {
 function pastCard(v) {
   const open = !!(S.visitOpen ||= {})[v.id], asked = askedAt(v.id), given = vacsGiven(v.id);
   const sub = `<small>${esc([whenText(v.start, v.time), v.doctor, v.location].filter(Boolean).join(' · '))}</small>`
-    + (open ? '' : mini([asked.length && `✓ ${asked.length} asked`, given.length && `💉 ${given.length} given`, v.note && '📝 note']));
+    + (open ? '' : mini([asked.length && `✓ ${asked.length} asked`, given.length && `💉 ${given.length} given`, rxOf(v).length && `💊 ${rxOf(v).length} prescribed`, v.note && '📝 note']));
   return `<div class="vx k-${v.kind || 'checkup'} ${open ? 'open' : ''}">${head(v, { sub, right: `<span class="chev">${open ? '▴' : '▾'}</span>`, tap: `data-vopen="${v.id}" aria-expanded="${open}"` })}
     ${open ? `${asked.length ? part('🩺', 'Asked', asked.length, asked.map(e => `<div class="vx-q">✓ ${qLine(e)}</div>${e.askAnswer ? `<div class="vx-ans">${esc(e.askAnswer)}</div>` : ''}`).join('')) : ''}
       ${given.length ? part('💉', 'Vaccines', `${given.length} given`, mini(given.map(e => `✓ ${esc(e.name)}`))) : ''}
+      ${rxPart(v)}
       ${v.note ? part('📝', 'Notes', '', `<div class="vx-note">${esc(v.note)}</div>`) : ''}
       <div class="vx-part vx-btns"><button class="btn" data-visit="${v.id}">Open</button><button class="btn" data-booknext="${v.id}">📅 Book next</button></div>` : ''}</div>`;
 }
@@ -303,10 +309,64 @@ function viewBody() {
       <span class="vx-pill">${fut ? pill(v.confirmed) : ''}<span class="vx-kind">${esc(kindName(v.kind))}</span></span></span>${right}</div></button>
     ${visitVacs(v)}
     ${visitQs({ id: v.id })}
+    ${visitRx(v)}
     <div class="vx-box vx-in">${part('📝', fut ? 'Notes' : 'Visit notes', '', `<textarea id="vi-note" class="vx-notebox" data-vnote="${v.id}" placeholder="${fut ? 'Things to bring, anything else to discuss' : 'Weight, length, advice, anything to watch'}">${esc(v.note || '')}</textarea>`)}</div>
     ${u && isDay(u, now) ? `<button class="btn wide vx-done-btn" data-vdone="${v.id}">✓ Visit done</button>` : ''}
     <p class="fine">Everything here saves as you go. ✕ sends a question back to the waiting list, or takes a vaccine off this visit (it stays on your Vaccines list).</p>`;
 }
+// ---------- 💊 Prescribed ----------
+export const rxOf = v => (v.rx || []).filter(r => r && r.name);
+const rxOn = () => isOn('cabinet');
+// Where a prescribed medicine stands: at home (from the cabinet, not expired), on the To buy list, bought but not
+// in the cabinet yet, or not at home.
+export function rxState(r) {
+  const m = medById(r.medId);
+  if (m && medStatus(m) !== 'expired') return { home: true, m, text: `✓ At home${stockLine(m) ? ` · ${stockLine(m)}` : ''}` };
+  const x = r.buyId && (S.supplies || []).find(y => y.id === r.buyId && !y.deleted);
+  if (x && !x.bought) return { text: '🛒 On the To buy list' };
+  if (x) return { add: true, text: 'Bought · not in the cabinet yet' };
+  return { buy: true, text: m ? `Expired at home · ${stockLine(m)}` : 'Not at home' };
+}
+export const rxText = v => rxOf(v).map(r => `${r.name}${rxState(r).home ? ' (at home)' : ''}`).join(', ');
+// The read-only line on the Next visit and Past visit cards.
+function rxPart(v) {
+  const rx = rxOf(v);
+  return rx.length && rxOn() ? part('💊', 'Prescribed', String(rx.length), mini(rx.map(r => `${rxState(r).home ? '✓ ' : ''}${esc(r.name)}`))) : '';
+}
+// Inside the visit: each one with where it stands and one button (💊 Give it · ＋ To buy · Add to cabinet), ✕ removes it.
+function visitRx(v) {
+  if (!rxOn()) return '';
+  const rows = rxOf(v).map((r, i) => {
+    const st = rxState(r), sp = st.m && supFor(st.m.id), k = `${v.id}:${i}`;
+    const btn = st.home ? (sp ? `<span class="vx-st ok">💊 ${sp.paused ? 'Paused' : 'Giving'}</span>` : `<button class="chip" data-rxgive="${k}">💊 Give it</button>`)
+      : st.buy && isOn('supplies') ? `<button class="chip" data-rxbuy="${k}">＋ To buy</button>` : st.add ? `<button class="chip" data-rxcab="${k}">Add to cabinet</button>` : '';
+    return `<div class="vx-q vx-rx"><span class="t">${esc(r.name)}<small>${esc(st.text)}</small></span>${btn}<button class="vx-x" data-rxoff="${k}" aria-label="Remove">✕</button></div>`;
+  });
+  return `<div class="vx-box vx-in">${part('💊', 'Prescribed', `<button class="vx-link" data-rxadd="${v.id}">＋ Add</button>`, rows.join('') || '<small class="muted">Nothing prescribed.</small>')}</div>`;
+}
+// The card behind "＋ Add": what's in the cabinet (＋ Add / ✓ Added), or type one that isn't at home.
+function rxPickBody() {
+  const v = visits().find(x => x.id === S.sheet.visitId); if (!v) return '';
+  const on = new Set(rxOf(v).map(r => r.medId).filter(Boolean));
+  return `<div class="sheet-title"><h2>Prescribed at<small>${esc(titleOf(v))} · ${esc(dateText(v.start, false))}</small></h2><button class="iconbtn" data-act="pickdone" aria-label="Close">✕</button></div>
+    <div class="vx-ph">At home · in your Medicine cabinet</div>
+    <div class="vx-box">${cabItems().map(m => `<div class="vx-q"><span class="t">${esc(m.name)}<small class="${medStatus(m) === 'expired' ? 'sup-warn' : ''}">${esc(stockLine(m) || 'In the cabinet')}</small></span>
+      <button class="chip ${on.has(m.id) ? 'vx-added' : 'vx-add'}" data-rxpick="${m.id}">${on.has(m.id) ? '✓ Added' : '＋ Add'}</button></div>`).join('') || '<div class="empty">The cabinet is empty.</div>'}</div>
+    <div class="vx-ph">Not at home</div>
+    <div class="vx-new"><input id="rx-new" placeholder="Type its name, e.g. Amoxicillin" autocomplete="off"><button class="btn" data-act="rxnew">＋ Add</button></div>
+    <p class="fine">${isOn('supplies') ? 'One you type goes on the Supplies list to buy. Once bought, "Add to cabinet" there puts it at home.' : 'Check the cabinet above before you type one.'}</p>
+    <button class="btn primary vx-done" data-act="pickdone">Done${rxOf(v).length ? ` · ${rxOf(v).length} prescribed` : ''}</button>`;
+}
+const rxAt = k => { const [id, i] = k.split(':'), v = visits().find(x => x.id === id); return v ? { v, i: +i, r: rxOf(v)[+i] } : {}; };
+const setRx = (v, rx) => { db.saveEntry(v.id, { rx }); v.rx = rx; redraw(); };
+// A typed prescription: onto the Supplies list (Medicine cabinet), remembered as buyId.
+function buyRx(v, name) {
+  if (!isOn('supplies')) return '';
+  const id = db.newItemId('supplies');
+  db.saveItem('supplies', id, { name, cat: 'Medicine cabinet', rxVisit: v.id, bought: false, boughtAt: null, addedAt: Date.now(), deleted: false });
+  return id;
+}
+
 // The card behind the vaccines "＋ Pick": the parents' own list, still to give.
 function vacPickBody() {
   const v = visits().find(x => x.id === S.sheet.visitId); if (!v) return '';
@@ -446,11 +506,19 @@ export default {
   soon,
   watch: () => [db.watchType('visit', ({ list }) => { S.visits = list; render(); }), db.watchAsk(({ list }) => { S.asks = list; render(); })],
   views: { visits: renderPage },
-  sheets: { visit: { body, keep }, askfor: { body: forBody }, askpick: { body: pickBody }, asklist: { body: listBody }, vacpick: { body: vacPickBody } },
+  sheets: { rxpick: { body: rxPickBody }, visit: { body, keep }, askfor: { body: forBody }, askpick: { body: pickBody }, asklist: { body: listBody }, vacpick: { body: vacPickBody } },
   actions: {
     addvisit: () => openSheet('visit', { draft: newDraft(), confirmDelete: false }),
     savevisit: () => save(),
     pickdone: () => { backOr(); redraw(); },
+    rxnew: () => {
+      const v = visits().find(x => x.id === S.sheet.visitId), name = ($('#rx-new')?.value || '').trim().replace(/\s+/g, ' ');
+      if (!v || !name) return;
+      // Typed but it IS in the cabinet (same name): count it as at home instead of buying a second one.
+      const m = cabItems().find(x => x.name.trim().toLowerCase() === name.toLowerCase() && medStatus(x) !== 'expired');
+      setRx(v, [...rxOf(v), m ? { name: m.name, medId: m.id } : { name, medId: '', buyId: buyRx(v, name) }]);
+      toast(m ? `${m.name} is in the cabinet` : isOn('supplies') ? `${name} is on the To buy list` : `${name} added`, []);
+    },
     vcancel: () => { S.sheet = { kind: 'visit', id: S.sheet.id, edit: false }; drawSheet(); },
     delvisit: () => {
       if (!S.sheet.confirmDelete) { keep(); S.sheet.confirmDelete = true; return drawSheet(); }
@@ -505,6 +573,19 @@ export default {
       toast(`Visit done${back ? ` · ${plural(back, 'question')} back to waiting` : ''}`, [{ label: 'Undo', fn: () => db.saveEntry(v.id, { done: false }) }]);
       return true;
     }
+    if (ds.rxadd) { openSheet('rxpick', { visitId: ds.rxadd, back: fromView() }); return true; }
+    if (ds.rxpick) {
+      const v = visits().find(x => x.id === S.sheet.visitId), m = medById(ds.rxpick); if (!v || !m) return true;
+      const rx = rxOf(v); setRx(v, rx.some(r => r.medId === m.id) ? rx.filter(r => r.medId !== m.id) : [...rx, { name: m.name, medId: m.id }]); return true;
+    }
+    if (ds.rxoff) {
+      const { v, i, r } = rxAt(ds.rxoff); if (!r) return true;
+      const before = rxOf(v); setRx(v, before.filter((_, j) => j !== i));
+      toast(`${r.name} off this visit`, [{ label: 'Undo', fn: () => setRx(v, before) }]); return true;
+    }
+    if (ds.rxbuy) { const { v, i, r } = rxAt(ds.rxbuy); if (r) { setRx(v, rxOf(v).map((x, j) => (j === i ? { ...x, buyId: buyRx(v, x.name) } : x))); toast(`${r.name} is on the To buy list`, []); } return true; }
+    if (ds.rxcab) { const { v, i, r } = rxAt(ds.rxcab); if (r) addMedicine({ name: r.name, supplyId: r.buyId || '' }, { ...S.sheet, onMed: id => setRx(v, rxOf(v).map((x, j) => (j === i ? { ...x, medId: id } : x))) }); return true; }
+    if (ds.rxgive) { const { r } = rxAt(ds.rxgive); if (r?.medId) newSupplement(r.medId, S.sheet); return true; }
     if (ds.vedit) { const v = visits().find(x => x.id === ds.vedit); if (v) editVisit(v); return true; }
     if (ds.vacpk) { openSheet('vacpick', { visitId: ds.vacpk, back: fromView() }); return true; }
     if (ds.vacpick2) {
