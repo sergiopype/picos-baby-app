@@ -43,11 +43,11 @@ export default {
     what: 'Upcoming appointments and past visits in one place, with the questions to ask and the vaccines due.',
     parts: [
       ['Questions bar', `"🩺 N questions waiting": notes ticked ${ask} that aren't on a visit yet. Tap Open to see them.`],
-      ['Next visit', 'The next appointment as a big Card with a day countdown: date, time, place, doctor, and Planned or Confirmed. Inside, top to bottom: 💉 Vaccines, 🩺 Questions, 📝 Notes.'],
-      ['Questions to ask', 'Inside the visit Card. ＋ Add brings waiting questions or a new one you write; ✕ takes one off. A question that came from a record shows its emoji (😴 Sleep, 🧷 Diaper…); one you wrote says Written.'],
+      ['Next visit', 'The next appointment as a big Card with a day countdown: date, time, place, doctor, and Planned or Confirmed. Inside, top to bottom: 💉 Vaccines, 🩺 Questions, 📝 Notes. It is a summary only: everything is added and ticked inside the visit (Open).'],
+      ['Questions to ask', 'Inside the open visit. ＋ Add brings waiting questions or a new one you write; ✕ takes one off. A question that came from a record shows its emoji (😴 Sleep, 🧷 Diaper…); one you wrote says Written.'],
       ['Asked? and the doctor\'s answer', 'On the visit day, tap Asked? on each question that was asked. The box for the doctor\'s answer only appears once it\'s ticked. ↩ Keep for next time sends one back to the waiting list.'],
       ['Vaccines', 'The vaccines due around that visit. On the visit day, open the visit and tap Given? on each one given.'],
-      ['Open and ✓ Visit done', 'On the visit day, at the bottom of the Next visit Card: Open (to tick questions asked and vaccines given) and ✓ Visit done, which moves the visit to Past. Not marked? It moves to Past at midnight.'],
+      ['Open and ✓ Visit done', 'At the bottom of the Next visit Card: Open (add questions and vaccines; on the visit day, tick Asked and Given). On the visit day ✓ Visit done sits beside it and moves the visit to Past. Not marked? It moves to Past at midnight.'],
       ['Open visit', 'Tap a visit to open it. Tap the card at the top to change its details (date, time, kind, title, doctor, location) or delete it.'],
       ['Later', 'Appointments after the next one.'],
       ['Past visits', 'Earlier visits, filed by month, with their notes. Tap one to fold it open, then Open.'],
@@ -55,7 +55,7 @@ export default {
     ],
     how: [
       ['Book a check-up', ['Tap ＋.', 'Pick the date and time, Check-up, a Title, then Save. Tick Confirmed once the clinic confirms.']],
-      ['Prepare questions', ['Tick 🩺 Ask the doctor on any note in the app.', 'On the visit Card, tap ＋ Add and choose them, or write a new one.']],
+      ['Prepare questions', ['Tick 🩺 Ask the doctor on any note in the app.', 'Tap Open on the visit, then ＋ Add and choose them, or write a new one. Or use For… on the questions list.']],
       ['On the visit day', ['Tap Open on the Next visit Card.', 'Tick Asked? on each question (and write the answer), and Given? on each vaccine.', 'Tap ✓ Visit done.']],
       ['Log a visit that already happened', ['Tap ＋, leave the date as today (or pick the day).', 'Save: with no time it goes straight to Past.']],
     ],

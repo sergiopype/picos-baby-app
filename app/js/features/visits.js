@@ -144,32 +144,26 @@ const head = (v, { sub, right = '', tap = `data-visit="${v.id}"` }) => `<button 
 const part = (icon, title, right, inner, cls = '') => `<div class="vx-part ${cls}"><div class="vx-ph">${icon} ${title}${right ? `<span class="r">${right}</span>` : ''}</div>${inner}</div>`;
 const mini = items => items.filter(Boolean).length ? `<span class="vx-mini">${items.filter(Boolean).map(t => `<span>${t}</span>`).join('')}</span>` : '';
 
-// The questions part of an upcoming visit: the picked ones (✕ puts one back), or an "＋ Add questions" button.
-// ("Add", not "Pick": a question can come from the waiting list or be written there and then.)
+// The Next visit card is a read-only summary (Dec 14): no ＋ links on it. Adding questions or vaccines, ticking Asked
+// and Given all happen inside the visit (Open, or tap the card's top). Empty parts just say "none yet".
 function qPart(u, now) {
-  const v = u.from, qs = asksFor(v.id), w = waiting().length, add = `<button class="vx-link" data-askpick="${v.id}">＋ Add</button>`;
-  if (isDay(u, now)) {
-    const asked = askedAt(v.id).length;
-    if (!qs.length && !asked) return part('🩺', 'Questions', add, '');
-    return part('🩺', 'Questions', `${asked} of ${qs.length + asked} asked`, qs.map((e, i) => `<div class="vx-q">${i + 1}. ${qLine(e)}</div>`).join(''));
-  }
-  if (!qs.length) {
-    if (v.kind === 'vaccines' || v.kind === 'other') return part('🩺', 'Questions', `none · ${add}`, '', 'slim');
-    return part('🩺', 'Questions', 'none added', `<button class="vx-pick" data-askpick="${v.id}">＋ Add questions${w ? ` · ${w} waiting` : ''}</button>`);
-  }
-  return part('🩺', 'Questions to ask', add, qs.map((e, i) => `<div class="vx-q">${i + 1}. ${qLine(e)}</div>`).join('')); // removing one happens inside the visit card (tap the visit)
+  const v = u.from, qs = asksFor(v.id), asked = askedAt(v.id).length, w = waiting().length;
+  const list = qs.map((e, i) => `<div class="vx-q">${i + 1}. ${qLine(e)}</div>`).join('');
+  if (isDay(u, now) && (qs.length || asked)) return part('🩺', 'Questions', `${asked} of ${qs.length + asked} asked`, list);
+  if (qs.length) return part('🩺', 'Questions to ask', String(qs.length), list);
+  return part('🩺', 'Questions', `none yet${w ? ` · ${w} waiting` : ''}`, '', 'slim');
 }
-// The bottom of the Next visit card on the visit day: Open (to tick questions asked and vaccines given) when there's
-// something to tick, and ✓ Visit done beside it (moves the visit to Past now; otherwise it goes at midnight).
-function dayBtns(u, now) {
-  const v = u.from, tick = asksFor(v.id).length + askedAt(v.id).length + vacsDue(v).length + vacsGiven(v.id).length;
-  return `<div class="vx-part vx-btns vx-daybtns">${tick ? `<button class="btn vx-open" data-visit="${v.id}">Open</button>` : ''}<button class="btn vx-done-btn" data-vdone="${v.id}">✓ Visit done</button></div>`;
+// The bottom of the Next visit card: Open (add questions and vaccines; on the day, tick Asked and Given), and on the
+// visit day ✓ Visit done beside it (moves the visit to Past now; otherwise it goes at midnight).
+function bottomBtns(u, now) {
+  const v = u.from;
+  return `<div class="vx-part vx-btns vx-daybtns"><button class="btn vx-open" data-visit="${v.id}">Open</button>${isDay(u, now) ? `<button class="btn vx-done-btn" data-vdone="${v.id}">✓ Visit done</button>` : ''}</div>`;
 }
 function vacPart(v, day = false) {
-  const due = vacsDue(v), given = day ? vacsGiven(v.id) : [], pk = `<button class="vx-link" data-vacpk="${v.id}">＋ Pick</button>`;
-  if (day && given.length) return part('💉', 'Vaccines', `${given.length} of ${given.length + due.length} given`, mini([...given.map(e => `✓ ${esc(e.name)}`), ...due.map(r => esc(r.name))]));
-  if (due.length) return part('💉', 'Vaccines', pk, mini(due.map(r => esc(r.name))));
-  return ['checkup', 'vaccines'].includes(v.kind || 'checkup') ? part('💉', 'Vaccines', `none · ${pk}`, '', 'slim') : '';
+  const due = vacsDue(v), given = day ? vacsGiven(v.id) : [];
+  if (given.length) return part('💉', 'Vaccines', `${given.length} of ${given.length + due.length} given`, mini([...given.map(e => `✓ ${esc(e.name)}`), ...due.map(r => esc(r.name))]));
+  if (due.length) return part('💉', 'Vaccines', day ? `0 of ${due.length} given` : String(due.length), mini(due.map(r => esc(r.name))));
+  return ['checkup', 'vaccines'].includes(v.kind || 'checkup') ? part('💉', 'Vaccines', 'none yet', '', 'slim') : '';
 }
 
 function nextCard(u, now) {
@@ -177,7 +171,7 @@ function nextCard(u, now) {
   return `<div class="vx k-${u.legacy ? 'other' : v.kind || 'checkup'} hero">
     ${head(u.legacy ? { ...v, title: u.title, kind: 'other' } : v, { sub: `<small>${esc(whenText(u.at, u.time))}</small>${where ? `<small>${esc(where)}</small>` : ''}<span class="vx-pill">${pill(u.confirmed)}</span>`, right: countdown(u, now) })}
     ${u.legacy ? part('🩺', 'Questions', '', '<small class="muted">Booked on an older visit. Add it with + as its own visit to pick questions.</small>', 'slim')
-      : `${vacPart(v, isDay(u, now))}${qPart(u, now)}${v.note ? part('📝', 'Notes', '', `<div class="vx-note">${esc(v.note)}</div>`) : ''}${isDay(u, now) ? dayBtns(u, now) : ''}`}</div>`;
+      : `${vacPart(v, isDay(u, now))}${qPart(u, now)}${v.note ? part('📝', 'Notes', '', `<div class="vx-note">${esc(v.note)}</div>`) : ''}${bottomBtns(u, now)}`}</div>`;
 }
 function laterCard(u, now) {
   const v = u.from, q = u.legacy ? 0 : asksFor(v.id).length, vac = u.legacy ? 0 : vacsDue(v).length;
