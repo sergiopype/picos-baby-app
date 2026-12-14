@@ -219,7 +219,7 @@ function pastCard(i) {
       ${temps.length ? vpart('🌡️', 'Temperatures', peak != null ? `highest ${esc(tempText(peak))}` : '', spark(temps.slice(0, 12).reverse()) + `<span class="vx-mini">${temps.slice(0, 8).map(e => `<span>${esc(tempText(e.tempC))} · ${esc(dateText(e.start, false))}</span>`).join('')}</span>`) : ''}
       ${meds.length ? vpart('💊', 'Medicines', '', `<span class="vx-mini">${meds.map(m => `<span>${esc(m)} · ${r.filter(e => e.medName === m).length}×</span>`).join('')}</span>`) : ''}
       ${i.note ? vpart('📝', 'Notes', '', `<div class="vx-note">${esc(i.note)}</div>`) : ''}
-      <div class="vx-part vx-btns"><button class="btn" data-illedit="${i.id}">✏️ Edit</button></div>` : ''}</div>`;
+      <div class="vx-part vx-btns"><button class="btn" data-illedit="${i.id}">Open</button></div>` : ''}</div>`;
 }
 function renderPage(app) {
   const ill = active(), now = Date.now(), past = illnesses().filter(i => i.endDay);

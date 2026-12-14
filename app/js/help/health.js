@@ -87,7 +87,7 @@ export default {
       ['Better now: end this illness', 'Sets today as the end day. The illness moves to the past list and every record is kept.'],
       ['Temperatures and medicines', 'Every reading and dose, grouped by day. Tap a Record row to fix or delete it.'],
       ['Guidance line', 'When to call the pediatrician, by the baby\'s age. General guidance, not a diagnosis.'],
-      ['Past illnesses', 'Earlier illnesses with their dates, temperatures and medicines. Tap one to open it.'],
+      ['Past illnesses', 'Earlier illnesses with their dates, temperatures and medicines. Tap one to fold it open, then Open for its details.'],
       ['Edit illness Card', 'Symptoms (+ Other for your own), Started, Ended, Check temperature every (Off, 2 h, 4 h), What is it?, then its temperatures and medicines.'],
     ],
     how: [
