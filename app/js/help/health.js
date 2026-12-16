@@ -1,5 +1,5 @@
 // Help text: the Health features. Shape and rules: see ../help.js. Element names = the app map Legend.
-const checked = 'version 84 · Dec 16';
+const checked = 'version 85 · Dec 16';
 const ask = '🩺 Ask the doctor';
 export default {
   supplements: { title: 'How Supplements works', checked,
@@ -95,19 +95,19 @@ export default {
       ['Doctor visits', 'The visits for this illness: what the doctor said (the visit notes) and what they prescribed. Tap one to open it. ＋ Book opens a new appointment, already a Sick visit for this illness. A visit dated while the illness is going counts as for it by itself (change it on the visit). What a visit for it prescribes joins the Treatment by itself, with the doctor\'s dose and timing (Undo on the pop-up).'],
       ['Medicines', 'Any other medicine given during this illness (outside the Treatment), its dose, when it was last given and how many times today.'],
       ['Drinking', 'Feeds and wet diapers in the last 24 hours next to the usual number. Clearly fewer than usual is a reason to call the doctor.'],
-      ['Temperature and Medicine buttons', 'Log a new reading or a dose. 🌡️ opens Check temperature (+ Add a note opens the Note box with 🩺 Ask the doctor and ⭐ Milestone). 💊 Medicine always opens Give medicine; with nothing planned yet it offers ＋ Add medicines. With a Treatment, 💊 Medicine opens Give medicine: one tick per planned medicine (the ones due are ticked), the dose filled in (Change edits only this dose), 5/10/15 min or Pick a time. Ticking one before its next time shows an amber Early warning, but you can still save. + Add a note adds one note to the doses. Other medicine (not in the plan) is for a one-off dose. Today shows the same two buttons while the baby is ill.'],
+      ['Temperature and Medicine buttons', 'Log a new reading or a dose. 🌡️ opens Check temperature (+ Add a note opens the Note box with 🩺 Ask the doctor and ⭐ Milestone). 💊 Medicine always opens Give medicine; with nothing planned yet it offers ＋ Add medicines. With a Treatment, 💊 Medicine opens Give medicine: one tick per planned medicine (the ones due are ticked), the dose filled in (Change opens a Dose this time box for only this dose; the plan keeps its dose), ＋ Add a medicine adds one more to this illness\'s Treatment (picked from the cabinet, then dose and Give every) and comes back with it ticked, 5/10/15 min or Pick a time. Ticking one before its next time shows an amber Early warning, but you can still save. + Add a note adds one note to the doses. Other medicine (not in the plan) is for a one-off dose. Today shows the same two buttons while the baby is ill.'],
       ['Not in the cabinet · Add it', 'On the Medicine Card, when the name you type isn\'t in the Medicine cabinet. Add it opens Add medicine with the name filled in, then comes back. Nothing is added by itself.'],
       ['Better now: end this illness', 'Sets today as the end day. The illness moves to the past list and every record is kept.'],
       ['Temperatures and medicines', 'Every reading and dose, grouped by day. Tap a Record row to fix or delete it.'],
       ['Guidance line', 'When to call the pediatrician, by the baby\'s age. General guidance, not a diagnosis.'],
       ['Past illnesses', 'Folded into one row (how many, and the last one\'s date); tap it to open the list. This phone remembers it. Earlier illnesses with their dates, temperatures and medicines: tap one to fold it open, then Open for its details.'],
-      ['Edit illness Card', 'Symptoms (+ Other for your own), Started, Ended, Check temperature every (Off, 2 h, 4 h), 💊 Treatment (＋ Add a medicine: pick it from the Medicine cabinet, then its dose and Give every 4/6/8/12 h; tap one to change or remove it), What is it?, then its temperatures and medicines.'],
+      ['Edit illness Card', 'Symptoms (+ Other for your own), Started, Ended, Check temperature every (Off, 2 h, 4 h), 💊 Treatment (＋ Add a medicine: pick it from the Medicine cabinet, then its dose and Give every 4/6/8/12 h or Other (an Every how many hours? box: type any number, e.g. 3; the chip then shows Every 3 h); tap one to change or remove it), What is it?, then its temperatures and medicines.'],
     ],
     how: [
       ['Start an illness', ['Tap ＋ (or 🌡️ Temp on Health).', 'Tick the symptoms, write What is it?, Save.']],
       ['Check a temperature', ['Tap 🌡️ Temperature (🌡️ Temp on Today).', 'Type the number and pick where you measured, then Save.']],
       ['Book a doctor visit for it', ['Tap ＋ Book on 🩺 Doctor visits.', 'Fill in the date, doctor and place, then Save.', 'After the visit, add what was prescribed there: it joins the Treatment.']],
-      ['Plan the treatment', ['Tap the top of the illness Card (or Edit plan).', 'Under 💊 Treatment tap ＋ Add a medicine, pick it from the cabinet.', 'Type the dose, pick Give every, tap Add to treatment, then Save.']],
+      ['Plan the treatment', ['Tap the top of the illness Card (or Edit plan).', 'Under 💊 Treatment tap ＋ Add a medicine, pick it from the cabinet.', 'Type the dose, pick Give every (Other = type the hours), tap Add to treatment, then Save.']],
       ['Give a medicine', ['Tap 💊 Medicine.', 'Tick what was given (change a dose if needed), pick a time chip if it was earlier.', 'Confirm. Today shows "next at" for each one.']],
       ['End the illness', ['Tap Better now: end this illness.']],
     ],

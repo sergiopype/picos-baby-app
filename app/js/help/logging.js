@@ -113,7 +113,7 @@ export default {
     ],
     know: ['Past records count like any other: next side, Today, Reports and Notion.', 'A time in the future is refused.'],
   },
-  edit: { title: 'How the edit card works', checked: 'version 84 · Dec 16',
+  edit: { title: 'How the edit card works', checked: 'version 85 · Dec 16',
     what: 'Change or delete any record: its type, times, details and note.',
     parts: [
       ['Card title', 'What you are editing (Edit feed, Edit sleep…). Logged by shows S or AR.'],

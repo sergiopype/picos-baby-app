@@ -1613,3 +1613,12 @@ button.vx.vx-sum { display: block; width: 100%; padding: 0; text-align: left; fo
 .btn-row:has(> .dellink):has(> .btn.primary) .btn.primary { width: 100%; flex: none; }
 .btn-row:has(> .dellink):has(> .btn.primary) .dellink { flex: none; margin: 4px auto 0; }
 .btn.primary.give { background: var(--diaper); color: #fff; }
+/* Give medicine: full-width "Dose this time" box (beats .check input's tick-box size), ＋ Add a medicine,
+   Give every "Other" hours box */
+.check.givepick .gv-dosebox { display: block; margin: 6px 0 2px; }
+.check.givepick .gv-doselbl { display: block; font-size: var(--fs-label); color: var(--muted); font-weight: 700; margin-bottom: 4px; }
+.check.givepick input.gv-doseinput { display: block; width: 100%; height: 46px; margin: 0; padding: 0 12px; border-radius: var(--r-m); font: 600 var(--fs-text) var(--font-body); appearance: auto; -webkit-appearance: auto; }
+.check.givepick .gv-dosebox small { display: block; color: var(--muted); font-size: var(--fs-xs); margin-top: 4px; }
+.notebtn.gv-add { margin: 2px 0 10px; }
+.ev-other { margin-top: 8px; }
+.ev-other input { max-width: 140px; }
