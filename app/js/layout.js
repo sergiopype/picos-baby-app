@@ -29,6 +29,7 @@ import { textSizePanel } from './textsize.js';
 import { coloActive } from './features/colostrum.js';
 import { TYPES as PLAY_TYPES } from './features/play.js';
 import { INFO_SVG } from './help.js';
+import { rowSettings } from './pagesettings.js';
 
 export const MAX_BUTTONS = 4;
 const read = k => { try { const v = JSON.parse(store.get(k) || 'null'); return Array.isArray(v) ? v : null; } catch { return null; } };
@@ -205,8 +206,8 @@ export function moreBlocks(ctx, laterHtml) {
 }
 
 // ---------- The Arrange page ----------
-// A block that is one feature: tapping its name opens that feature's settings (Sergio, Dec 13).
-const featOf = id => (FEATURES.some(f => f.id === id && f.toggle !== false) ? id : '');
+// Tapping any row's name opens its settings page (Sergio, Dec 13; every row since Dec 16, pagesettings.js).
+const featOf = id => rowSettings(id, coloActive());
 let openGroup = ''; // the block whose ▾ is open (one at a time; closes when the page is left)
 export function renderArrange(app, ctx, tab = 'home') {
   const T = TABS[tab], defs = blockDefs(tab, ctx), hide = hiddenOf(tab), order = orderIds(defs.map(b => b.id), read(T.order)), def = id => defs.find(b => b.id === id);
@@ -229,7 +230,7 @@ export function renderArrange(app, ctx, tab = 'home') {
     const tile = id => { const [e, n] = btnInfo(id); return `<div class="ab-tile ${btnCls(id)}"><span>${e}</span>${esc(n)}</div>`; };
     const btnRow = id => { const [e, n] = btnInfo(id), isOnNow = on.includes(id);
       return `<div class="ar-row ${isOnNow ? '' : 'off'}" data-drag="btn" data-id="${id}"><span class="drag-h" aria-label="Drag to move">≡</span><span class="ar-e">${e}</span>
-        <span class="ar-m"><b>${esc(n)}</b><small>${isOnNow ? 'On Today' : 'Not on Today'}</small></span>
+        ${featOf(id) ? `<button class="ar-m ar-name" data-featset="${featOf(id)}" aria-label="${esc(n)} settings"><b>${esc(n)} <span class="chev">›</span></b><small>${isOnNow ? 'On Today' : 'Not on Today'}</small></button>` : `<span class="ar-m"><b>${esc(n)}</b><small>${isOnNow ? 'On Today' : 'Not on Today'}</small></span>`}
         <button class="switch ${isOnNow ? 'on' : ''}" role="switch" aria-checked="${isOnNow}" aria-label="${esc(n)} button on Today" data-bigbtn="${id}"><span></span></button></div>`; };
     buttons = `<div class="section-label">Big buttons · up to ${MAX_BUTTONS}</div>
       <div class="ab-preview">${on.map(tile).join('') || '<p class="fine">No big buttons. Switch one on below.</p>'}</div>

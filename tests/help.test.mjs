@@ -90,15 +90,15 @@ await go('activity'); await A.locator('#app [data-edit]').first().click(); await
 
 // ---------- Entry points ----------
 await go('illness'); await A.click('.topbar .gearbtn.dots'); await sleep(300);
-check(await visible('#app .help-row [data-help="illness"]'), 'Illness ⋮ → Illness settings: first row "How this page works" opens the Illness help');
-await A.click('#app .help-row [data-help]'); await sleep(300);
+check(await visible('#app .topbar .ar-info[data-help="illness"]') && !(await visible('#app .help-row')), 'Illness ⋮ → Illness settings: ⓘ in the title opens the Illness help (no help row)');
+await A.click('#app .topbar .ar-info'); await sleep(300);
 check(await visible('#help [data-helppage="illness"]') && (await A.locator('#help .h-part').count()) >= 5, 'The help page opens with its numbered parts');
 await A.click('#help [data-hfold]'); await sleep(100);
 check(await visible('#help .h-fold ol:not([hidden])'), 'A "How to…" Fold opens');
 await A.goBack(); await sleep(300);
 check(!(await visible('#help')) && await A.evaluate(async () => (await import('./js/core.js')).S.view === 'feature'), 'Phone Back closes the help and stays on Illness settings');
 await go('growthcharts'); await A.click('.topbar .gearbtn.dots'); await sleep(300);
-check(await visible('#app .help-row [data-help="growthcharts"]'), 'Growth graphs ⋮ → its own help (not the Growth page\'s)');
+check(await visible('#app .topbar .ar-info[data-help="growthcharts"]'), 'Growth graphs ⋮ → its own help (not the Growth page\'s)');
 await go('home'); await A.click('.topbar .eyebtn'); await sleep(300);
 check(await visible('#app .topbar .ar-info[data-help="today"]'), 'Today 👁 → Arrange Today: ⓘ beside the title opens the Today help');
 for (const v of ['activity', 'last24', 'reports']) { await go(v); check(await visible(`#app .topbar .help-q[data-help="${v}"]`), `${v}: a small ? in the top bar`); }

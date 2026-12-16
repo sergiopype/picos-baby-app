@@ -13,7 +13,7 @@ export default {
       ['Coming up card', 'Vaccines and doctor visits due soon or overdue. Tap one to open it. Today\'s visit stays here all day, until you mark it done or midnight comes.'],
       ['Big buttons row', 'Feed, Diaper, Sleep, Pump (up to 4): each opens its Card. The small line shows how long ago the last one was.'],
       ['Tab bar', 'Moves between Today, Health, Milestones, Milk stock and More. Change the order, or switch tabs off, in Settings → ✨ Personalize (just for this phone).'],
-      ['Arrange Today (👁)', 'ⓘ beside the title opens this help. Big buttons: a Switch each, up to 4. Blocks: a Switch each; off = greyed in place, "Not on Today". Baby care and Play have ▾ beside the Switch: tap it to tick what shows (Baby care tiles, Play activities on the Play page). Then View (Tiles or List), Text size and ⚙️ Settings.'],
+      ['Arrange Today (👁)', 'ⓘ beside the title opens this help. Big buttons: a Switch each, up to 4. Blocks: a Switch each; off = greyed in place, "Not on Today". Baby care and Play have ▾ beside the Switch: tap it to tick what shows (Baby care tiles, Play activities on the Play page). Tap any name (with ›) for its settings page: Feed has Breast and Bottle, Baby care has one fold per activity with How often. Then View (Tiles or List), Text size and ⚙️ Settings.'],
     ],
     how: [
       ['Log a feed', ['Tap Feed.', 'Tap Left or Right to start the timer, or Bottle to pick the milk.']],

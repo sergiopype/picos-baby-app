@@ -19,6 +19,8 @@ import { feedSig } from './features/feeding.js';
 import { units, imperial, vol, volNum, volUnit, volIn } from './units.js';
 import { installPickers, openPicker } from './picker.js';
 import { testPage, testLine, testActions } from './testbaby.js';
+import { pageOf, renderPageSettings, pageSettingsTap, infoBtn } from './pagesettings.js';
+import { helpForFeaturePage } from './help.js';
 import { bigButtons, todayBlocks, healthBlocks, moreBlocks, renderArrange, layoutTap, buttonLeftOut, tabOfPage, careItems, orderIds } from './layout.js';
 import { applyTextSize, textSizePanel, textSizeTap, textSizeName } from './textsize.js';
 import { helpList } from './help.js'; // ❓ How this page works: entry points add themselves after each draw
@@ -553,11 +555,12 @@ function renderSetPage(app, id) {
 
 // A feature's own page (Settings → tap its name): its switch, what it does, and its settings.
 function renderFeaturePage(app) {
+  if (pageOf(S.featPage)) return renderPageSettings(app, S.featPage, ctxNow()); // Feed, Baby care, Handoff… (pagesettings.js)
   const f = FEATURES.find(x => x.id === S.featPage);
   if (!f) { S.view = 'settings'; return renderSettings(app); }
   app.innerHTML = `<div class="screen" style="padding-bottom:40px">
     <div class="topbar"><button class="iconbtn" data-nav="home" aria-label="Back">←</button><div class="grow"><h1>${f.emoji} ${esc(f.name)} settings</h1>
-      <div class="sub">${esc(f.group)}</div></div></div>
+      <div class="sub">${esc(f.group)}</div></div>${infoBtn(helpForFeaturePage())}</div>
     <div class="panel"><div class="feat-row solo"><span class="feat-text"><b>${isOn(f.id) ? 'On' : 'Off'}</b><small>${esc(f.about || '')}</small></span>
       <button class="switch ${isOn(f.id) ? 'on' : ''}" role="switch" aria-checked="${isOn(f.id)}" aria-label="${esc(f.name)} on or off" data-feat="${f.id}"><span></span></button></div></div>
     ${f.settings?.() || '<div class="panel"><p class="fine" style="margin:0">Nothing else to set here yet.</p></div>'}
@@ -729,6 +732,7 @@ document.addEventListener('click', ev => {
   if (textSizeTap(ds)) return render();
   if (ds.look) { store.set('look', ds.look); applyTheme(); return render(); }
   if (ds.me) { S.me = ds.me; store.set('me', ds.me); return render(); }
+  if (pageSettingsTap(ds)) return;
   if (ds.featset) { S.featPage = ds.featset; S.featFrom = S.view; history.pushState({ view: 'feature' }, ''); S.view = 'feature'; window.scrollTo(0, 0); return render(); }
   if (ds.featpage) { S.featFrom = null; S.featPage = ds.featpage; history.pushState({ view: 'feature' }, ''); S.view = 'feature'; window.scrollTo(0, 0); return render(); }
   if (ds.feat) {
