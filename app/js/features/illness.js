@@ -20,7 +20,7 @@ import * as db from '../db.js';
 import * as L from '../logic.js';
 import { S, $, esc, toast, closeSheet, drawSheet, openSheet, render, logEntry, clock, toInput, fromInput, askDocBox, readMile, mileState, hooks, timeChips, sheetStart } from '../core.js';
 import { today, dayOf, dateText, daysFromNow, agoText, allOf, chips, healthRow, pageTop, delBtn, hrow, qbtn, listRow, inDay } from './kit.js';
-import { items as cabinetItems, status as medStatus, addMedicine, medById, useOf, USES, stockLine } from './cabinet.js';
+import { items as cabinetItems, status as medStatus, addMedicine, medById, useOf, USES, stockLine, latestRx, everyOf } from './cabinet.js';
 import { isOn } from '../features.js';
 import { matchMedicine } from './allergies.js';
 
@@ -385,6 +385,8 @@ function planPickBody() {
       <button class="li sup-pick sup-newmed" data-act="ilplannew"><span class="m"><b>＋ New medicine</b></span></button></div>
     <p class="fine">＋ New medicine adds it to the Medicine cabinet, then comes back here.</p>`;
 }
+const rxTag = id => { const v = (S.visits || []).find(x => x.id === id);
+  return v ? `<div class="from-tag">🩺 Filled in from ${esc(v.title || 'a doctor visit')} · ${esc(new Date(v.start).toLocaleDateString([], { month: 'short', day: 'numeric' }))}</div>` : ''; };
 function planMedBody() {
   const sh = S.sheet, d = sh.draft, m = medById(d.medId), ill = sh.back.draft, allergy = allergyWarn(m?.name || d.name);
   const top = d.medId || isOn('cabinet')
@@ -393,7 +395,7 @@ function planMedBody() {
     : `<label class="field"><span>Medicine</span><input id="tp-name" value="${esc(d.name)}" placeholder="e.g. Paracetamol" autocomplete="off"></label>`;
   return `<div class="sheet-title"><h2>${sh.idx >= 0 ? 'Edit treatment' : 'Add to treatment'}</h2><button class="iconbtn" data-act="ilplanback" aria-label="Close">✕</button></div>
     ${ill.name || ill.note ? `<div class="fine" style="margin-top:0">For: <b>${esc(illTitle(ill.note || '', ill.symptoms || []))}</b></div>` : ''}
-    ${top}${m?.note ? `<div class="fine">Cabinet note: ${esc(m.note)}</div>` : ''}${allergy}
+    ${top}${d.rxFrom ? rxTag(d.rxFrom) : ''}${m?.note ? `<div class="fine">Cabinet note: ${esc(m.note)}</div>` : ''}${allergy}
     <label class="field"><span>Dose</span><input id="tp-dose" value="${esc(d.dose)}" placeholder="e.g. 2.5 ml" autocomplete="off"></label>
     <div class="flabel">Give every <small class="muted">(as your pediatrician said)</small></div>${chips(EVERY, d.everyH, 'ilpevery')}
     <p class="fine">It stays with this illness and stops when you tap Better now. Daily vitamins go in Supplements.</p>
@@ -403,10 +405,13 @@ function planMedKeep() {
   const d = S.sheet?.draft; if (!d || !$('#tp-dose')) return;
   d.dose = $('#tp-dose').value; if ($('#tp-name')) d.name = $('#tp-name').value;
 }
-// The last dose given of this medicine fills in the dose and Give every.
+// What the doctor said at the newest visit that prescribed it fills in the dose and Give every (times of day count:
+// Morning + Night = every 12 h); otherwise the last dose given of this medicine does.
 function planDraft(medId, name, keep = {}) {
   const last = records().filter(e => e.kind === 'med' && ((medId && e.medId === medId) || (name && e.medName === name))).sort((a, b) => b.start - a.start)[0];
-  return { medId, name, dose: keep.dose ?? last?.dose ?? '', everyH: keep.everyH ?? last?.everyH ?? lastEvery(name) ?? null };
+  const rx = latestRx(medId), h = rx?.r.how;
+  const fromRx = rx && keep.dose == null && keep.everyH == null ? { rxFrom: rx.v.id } : {};
+  return { medId, name, dose: keep.dose ?? (h?.dose || last?.dose) ?? '', everyH: keep.everyH ?? everyOf(h) ?? last?.everyH ?? lastEvery(name) ?? null, ...fromRx };
 }
 function planPick(back, idx, medId, keep) {
   const m = medById(medId) || S.medicines.find(x => x.id === medId);

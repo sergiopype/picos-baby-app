@@ -1446,3 +1446,38 @@ button.vx.vx-sum { display: block; width: 100%; padding: 0; text-align: left; fo
 .gv-due { color: var(--warn); }
 .gv-early { margin: -4px 0 8px; padding: 8px 12px; border-radius: var(--r-m); background: color-mix(in srgb, var(--warn) 14%, var(--card)); color: color-mix(in srgb, var(--warn) 80%, var(--text)); font-size: var(--fs-small); font-weight: 600; line-height: 1.35; }
 .gv-other { display: block; margin: 6px auto 12px; background: none; border: 0; font: 700 var(--fs-small) var(--font-body); color: var(--muted); text-decoration: underline; min-height: 40px; }
+/* Dec 16: past visits locked (✏️ Edit visit → Save / Cancel) and the doctor's instructions on each prescribed medicine */
+.vx-editing { background: color-mix(in srgb, var(--sleep) 12%, var(--card)); color: color-mix(in srgb, var(--sleep) 75%, var(--text)); border-radius: var(--r-l); padding: 8px 12px; font-size: var(--fs-small); font-weight: 700; margin: 0 0 10px; }
+.vx-gv { flex: none; font-weight: 800; font-size: var(--fs-small); color: var(--ok); }
+.vx-unlock { margin-top: 4px; }
+.vx-save { margin-top: 4px; }
+.vx-cancel { display: block; margin: 6px auto 4px; min-height: 40px; background: none; border: 0; font: 700 var(--fs-small) var(--font-body); color: var(--muted); text-decoration: underline; }
+.vx-rx .rx-open { flex: 1; min-width: 0; text-align: left; background: none; border: 0; padding: 0; font: inherit; color: inherit; }
+.vx-q small.rx-how { color: var(--text); font-weight: 600; margin-top: 1px; }
+.vx-q small.rx-addhow { color: var(--sleep); font-weight: 800; margin-top: 2px; }
+.rx-chev { flex: none; background: none; border: 0; padding: 0 2px; color: var(--muted); font-size: 20px; min-height: 0; }
+.seg2 { display: flex; background: var(--card-2); border-radius: var(--r-pill); padding: 3px; margin-bottom: 8px; }
+.seg2 button { flex: 1; border: 0; background: none; border-radius: var(--r-pill); padding: 8px 6px; font: 800 var(--fs-small) var(--font-body); color: var(--muted); min-height: 0; }
+.seg2 button.on { background: var(--card); color: var(--text); box-shadow: 0 1px 3px rgb(0 0 0 / .12); }
+.rh-hrs { display: flex; align-items: center; gap: 10px; font-size: var(--fs-text); font-weight: 600; margin: 4px 0 2px; }
+.rh-hrs input { width: 76px; height: 44px; text-align: center; font-size: var(--fs-lead); font-weight: 800; }
+.rh-dd { display: flex; align-items: center; justify-content: space-between; width: 100%; background: var(--card); border: 1.5px solid var(--line); border-radius: var(--r-l); padding: 0 14px; height: 46px; font: 600 var(--fs-text) var(--font-body); color: var(--text); text-align: left; }
+.rh-dd.open { border-radius: var(--r-l) var(--r-l) 0 0; }
+.rh-dd .ar { color: var(--muted); }
+.rh-ddlist { background: var(--card); border: 1.5px solid var(--line); border-top: 0; border-radius: 0 0 var(--r-l) var(--r-l); padding: 2px 12px 4px; }
+.rh-ddlist label { display: flex; align-items: center; gap: 12px; padding: 10px 2px; font-size: var(--fs-text); border-top: 1px solid var(--line); }
+.rh-ddlist label:first-child { border-top: 0; }
+.rh-ddlist input { width: 20px; height: 20px; accent-color: var(--text); }
+.rh-othlink { display: inline-block; background: none; border: 0; padding: 6px 0; min-height: 36px; font: 700 var(--fs-small) var(--font-body); color: var(--sleep); text-decoration: underline; }
+.rh-oth { margin-top: 8px; }
+.rh-max { margin-top: 8px; }
+.med-dr { margin-top: 3px; font-size: var(--fs-small); color: var(--text); font-weight: 600; }
+.dr-box { background: var(--card); border: 1px solid var(--line); border-radius: var(--r-xl); padding: 10px 12px; margin-bottom: 12px; }
+.dr-box .vx-ph { margin-bottom: 4px; }
+.dr-row { display: block; width: 100%; text-align: left; background: none; border: 0; border-top: 1px solid var(--line); padding: 7px 0; font: inherit; color: inherit; min-height: 0; }
+.dr-box .vx-ph + .dr-row { border-top: 0; }
+.dr-row b { display: block; font-size: var(--fs-text); }
+.dr-row small { display: block; color: var(--muted); font-size: var(--fs-label); }
+.dr-row.old b { font-weight: 600; color: var(--muted); }
+.dr-row .dr-note { font-style: italic; }
+.from-tag { display: inline-block; font-size: var(--fs-xs); font-weight: 800; border-radius: var(--r-pill); padding: 3px 9px; background: color-mix(in srgb, var(--sleep) 14%, var(--card)); color: color-mix(in srgb, var(--sleep) 75%, var(--text)); margin: 0 0 8px; }

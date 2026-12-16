@@ -14,14 +14,20 @@
 // 💊 Prescribed (Dec 14, with the Medicine cabinet on): a visit's rx = [{ name, medId, buyId }]. Picked from the cabinet
 // = ✓ At home (and "💊 Give it" makes it a supplement); typed = not at home, so it goes on the Supplies list (buyId) by
 // itself; bought + "Add to cabinet" there links it back here (medId). It's listed under the visit in the report and Notion.
+// Past visits open LOCKED (Dec 16, Sergio): read only, with "✏️ Edit visit" at the bottom. That unlocks everything
+// (details, vaccines, questions and answers, notes, prescribed medicines and the doctor's instructions for each); Save
+// at the bottom locks it again, Cancel puts back everything changed since Edit visit. Changes are written as they're
+// made (both phones, offline) and every write in the session keeps the old values (ED.undo), so Cancel can undo them.
+// Closing with changes asks "Save your changes?"; the phone's Back keeps them. Upcoming and today's visits stay
+// editable as you go (questions and Asked are ticked live, in the room).
 // Coming up (Today and Health): the next appointment, by its title, from 14 days before until the day itself;
 // on the visit day it lists the questions picked for it.
 
 import * as db from '../db.js';
 import { plan as vacPlan, doses as vacDoses } from './vaccines.js';
-import { S, $, esc, toast, closeSheet, drawSheet, openSheet, render, logEntry, hooks, store } from '../core.js';
+import { S, $, esc, buzz, toast, closeSheet, drawSheet, openSheet, render, logEntry, hooks, store } from '../core.js';
 import { ownerOf, isOn } from '../features.js';
-import { items as cabItems, medById, status as medStatus, stockLine, supFor, addMedicine } from './cabinet.js';
+import { items as cabItems, medById, status as medStatus, stockLine, supFor, addMedicine, howText, TIMES } from './cabinet.js';
 import { newSupplement } from './supplement.js';
 import { symName } from './illness.js';
 import { reactionText, reactionAsk } from './solids.js';
@@ -124,7 +130,41 @@ export const asksFor = (id, ss = slots()) => asks().filter(e => visitOf(e, ss)?.
 export const waiting = (ss = slots()) => asks().filter(e => !visitOf(e, ss));
 const askedAt = id => allAsks().filter(e => e.askDone && e.askVisit === id).sort((a, b) => a.start - b.start);
 const allAsked = () => allAsks().filter(e => e.askDone).sort((a, b) => b.start - a.start);
-const putAsk = (e, f) => (e.coll ? db.saveItem(e.coll, e.id, f) : db.saveEntry(e.id, f));
+// ---------- Edit session (a past visit unlocked) ----------
+let ED = null; // { id, undo: [[coll, id, oldFields]], dirty }
+const before = (doc, f) => (doc ? Object.fromEntries(Object.keys(f).map(k => [k, doc[k] === undefined ? null : doc[k]])) : { deleted: true });
+// Every write a visit card makes goes through put(): during an edit session it remembers what was there before.
+function put(coll, id, f, doc) {
+  if (ED) { ED.undo.push([coll, id, before(doc, f)]); ED.dirty = true; }
+  return coll === 'entries' ? db.saveEntry(id, f) : db.saveItem(coll, id, f);
+}
+const putV = (v, f) => put('entries', v.id, f, v);
+const putAsk = (e, f) => put(e.coll || 'entries', e.id, f, e);
+export const isLocked = v => !!v && pastIds().has(v.id) && ED?.id !== v.id;
+const pastIds = () => new Set(past().map(v => v.id));
+function startEdit(v) { ED = { id: v.id, undo: [], dirty: false }; S.sheet = { kind: 'visit', id: v.id, edit: false }; drawSheet(); }
+function endEdit(keepIt) {
+  const e = ED; ED = null; if (!e) return;
+  if (!keepIt) for (const [coll, id, f] of e.undo.reverse()) coll === 'entries' ? db.saveEntry(id, f) : db.saveItem(coll, id, f);
+  if (e.dirty) toast(keepIt ? 'Visit saved' : 'Changes thrown away', []);
+}
+function saveBar(v) {
+  const el = $('#vi-note'); if (el && el.value.trim() !== (v.note || '')) putV(v, { note: el.value.trim() });
+}
+// ✕ while unlocked with changes: Save or Discard first (tapping outside keeps editing).
+function askSave() {
+  const el = document.createElement('div');
+  el.className = 'confirm';
+  el.innerHTML = `<div class="confirm-box" role="dialog"><p>Save your changes to this visit?</p>
+    <div class="btn-row"><button class="btn" data-vcf="no">Discard</button><button class="btn primary" data-vcf="yes">Save</button></div></div>`;
+  el.addEventListener('click', ev => {
+    const b = ev.target.closest('[data-vcf]'); ev.stopPropagation();
+    if (ev.target === el) return el.remove();
+    if (!b) return;
+    el.remove(); endEdit(b.dataset.vcf === 'yes'); if (S.sheet) closeSheet(); redraw();
+  });
+  document.body.appendChild(el);
+}
 const redraw = () => setTimeout(() => { if (S.sheet) drawSheet(); else render(); }, 60);
 const findAsk = id => allAsks().find(e => e.id === id);
 const isDay = (u, now = Date.now()) => u && L_startOfDay(u.at) <= L_startOfDay(now); // the visit day (or later)
@@ -267,8 +307,10 @@ function forBody() {
 // ---------- Add / edit card ----------
 // 🩺 Questions inside the visit. Before the day: the picked ones (✕ puts one back) and "＋ Pick questions".
 // On the day and after: each one with "✓ Asked" and a box for the doctor's answer; one not asked → "Keep for next time".
-function visitQs(d) {
+function visitQs(d, lk = false) {
   if (!d.id) return '';
+  if (lk) { const asked = askedAt(d.id); // read only: what was asked, and the doctor's answers
+    return `<div class="vx-box vx-in">${part('🩺', 'Questions', `${asked.length} asked`, asked.map(e => `<div class="vx-q">✓ ${qLine(e)}</div>${e.askAnswer ? `<div class="vx-ans">${esc(e.askAnswer)}</div>` : ''}`).join('') || '<small class="muted">No questions on this visit.</small>')}</div>`; }
   const u = slots().find(x => x.from.id === d.id), picked = u ? asksFor(d.id) : [], asked = askedAt(d.id), w = waiting().length;
   const pick = `<button class="vx-link" data-askpick="${d.id}">＋ Add${w ? ` (${w} waiting)` : ''}</button>`;
   if (u && !isDay(u)) return `<div class="vx-box vx-in">${part('🩺', `Questions to ask · ${picked.length}`, pick,
@@ -285,8 +327,10 @@ function visitQs(d) {
 const vacTag = r => (r.status === 'overdue' ? '<span class="vx-st od">Overdue</span>' : r.status === 'soon' ? '<span class="vx-st du">Due now</span>'
   : r.due ? `<span class="vx-st lt">Due ${esc(dateText(r.due, false))}</span>` : '');
 const liveVisit = () => visits().find(x => x.id === S.sheet?.id);
-function visitVacs(v) {
+function visitVacs(v, lk = false) {
   const u = slots().find(x => x.from.id === v.id), before = u && !isDay(u), given = vacsGiven(v.id), picked = vacsDue(v);
+  if (lk) return given.length || ['checkup', 'vaccines'].includes(v.kind || 'checkup') ? `<div class="vx-box vx-in">${part('💉', 'Vaccines', `${given.length} given`,
+    given.map(e => `<div class="vx-q"><span class="t">${esc(e.name)}<small>Given ${esc(dateText(e.start, false))}${v.location ? ` · ${esc(v.location)}` : ''}</small></span><span class="vx-gv">✓ Given</span></div>`).join('') || '<small class="muted">No vaccines at this visit.</small>')}</div>` : '';
   const pk = `<button class="vx-link" data-vacpk="${v.id}">＋ ${before ? 'Pick' : 'Add'}</button>`;
   if (before) return `<div class="vx-box vx-in">${part('💉', `Vaccines at this visit · ${picked.length}`, pk,
     picked.map(r => `<div class="vx-q"><span class="t">${esc(r.name)}<small>${vacTag(r)}</small></span><button class="vx-x" data-vacoff="${r.id}" aria-label="Not at this visit">✕</button></div>`).join('')
@@ -300,19 +344,28 @@ function viewBody() {
   const v = liveVisit();
   if (!v) return `<div class="sheet-title"><h2>Visit</h2><button class="iconbtn" data-act="close" aria-label="Close">✕</button></div><div class="empty">This visit was deleted.</div>`;
   const now = Date.now(), u = upcoming(S.entries, L_startOfDay(now)).find(x => !x.legacy && x.from.id === v.id), fut = v.start > now;
-  const right = u ? countdown(u, now) : '';
+  const right = u ? countdown(u, now) : '', lk = isLocked(v), editing = ED?.id === v.id;
+  if (ED && ED.id !== v.id) endEdit(true); // another visit was left unlocked: keep its changes
   const line = (ic, t) => (t ? `<small>${ic} ${esc(t)}</small>` : '');
-  return `<div class="sheet-title"><h2>${esc(titleOf(v))}<small>Tap the card to change the details</small></h2>
-      <button class="iconbtn" data-act="close" aria-label="Close">✕</button></div>
-    <button class="vx k-${v.kind || 'checkup'} vx-sum" data-vedit="${v.id}" aria-label="Change the details"><div class="vx-h"><span class="vx-ic">${kindIc(v.kind)}</span>
+  const nb = $('#vi-note'), typed = nb?.dataset.vnote === v.id ? nb.value : null; // a redraw (the other phone, a save) keeps what's being typed
+  const inner = `<div class="vx-h"><span class="vx-ic">${kindIc(v.kind)}</span>
       <span class="m"><b>${esc(titleOf(v))}</b>${line('📅', whenText(v.start, v.time))}${line('📍', v.location)}${line('👩‍⚕️', v.doctor)}
-      <span class="vx-pill">${fut ? pill(v.confirmed) : ''}<span class="vx-kind">${esc(kindName(v.kind))}</span></span></span>${right}</div></button>
-    ${visitVacs(v)}
-    ${visitQs({ id: v.id })}
-    ${visitRx(v)}
-    <div class="vx-box vx-in">${part('📝', fut ? 'Notes' : 'Visit notes', '', `<textarea id="vi-note" class="vx-notebox" data-vnote="${v.id}" placeholder="${fut ? 'Things to bring, anything else to discuss' : 'Weight, length, advice, anything to watch'}">${esc(v.note || '')}</textarea>`)}</div>
+      <span class="vx-pill">${fut ? pill(v.confirmed) : ''}<span class="vx-kind">${esc(kindName(v.kind))}</span></span></span>${right}</div>`;
+  const sub = lk ? `Past visit · ${dateText(v.start, false)}` : editing ? 'Editing · tap the card for date, doctor, place' : 'Tap the card to change the details';
+  return `<div class="sheet-title"><h2>${esc(titleOf(v))}<small>${esc(sub)}</small></h2>
+      <button class="iconbtn" data-act="${editing ? 'vclose' : 'close'}" aria-label="Close">✕</button></div>
+    ${editing ? '<div class="vx-editing">✏️ Editing. Save keeps your changes, Cancel throws them away.</div>' : ''}
+    ${lk ? `<div class="vx k-${v.kind || 'checkup'} vx-sum">${inner}</div>` : `<button class="vx k-${v.kind || 'checkup'} vx-sum" data-vedit="${v.id}" aria-label="Change the details">${inner}</button>`}
+    ${visitVacs(v, lk)}
+    ${visitQs({ id: v.id }, lk)}
+    ${visitRx(v, lk)}
+    <div class="vx-box vx-in">${part('📝', fut ? 'Notes' : 'Visit notes', '', lk ? (v.note ? `<div class="vx-note">${esc(v.note)}</div>` : '<small class="muted">No notes.</small>')
+      : `<textarea id="vi-note" class="vx-notebox" data-vnote="${v.id}" placeholder="${fut ? 'Things to bring, anything else to discuss' : 'Weight, length, advice, anything to watch'}">${esc(typed ?? v.note ?? '')}</textarea>`)}</div>
     ${u && isDay(u, now) ? `<button class="btn wide vx-done-btn" data-vdone="${v.id}">✓ Visit done</button>` : ''}
-    <p class="fine">Everything here saves as you go. ✕ sends a question back to the waiting list, or takes a vaccine off this visit (it stays on your Vaccines list).</p>`;
+    ${lk ? `<button class="btn wide vx-unlock" data-vunlock="${v.id}">✏️ Edit visit</button>
+      <p class="fine">Past visits are locked so nothing changes by accident. 💊 Give it and ＋ To buy still work.</p>`
+      : editing ? `<button class="btn primary wide vx-save" data-vsave="${v.id}">Save</button><button class="vx-cancel" data-vrevert="${v.id}">Cancel (throw away changes)</button>`
+      : '<p class="fine">Everything here saves as you go. ✕ sends a question back to the waiting list, or takes a vaccine off this visit (it stays on your Vaccines list). Tap a prescribed medicine to add what the doctor said.</p>'}`;
 }
 // ---------- 💊 Prescribed ----------
 export const rxOf = v => (v.rx || []).filter(r => r && r.name);
@@ -327,22 +380,77 @@ export function rxState(r) {
   if (x) return { add: true, text: 'Bought · not in the cabinet yet' };
   return { buy: true, text: m ? `Expired at home · ${stockLine(m)}` : 'Not at home' };
 }
-export const rxText = v => rxOf(v).map(r => `${r.name}${rxState(r).home ? ' (at home)' : ''}`).join(', ');
+export const rxText = v => rxOf(v).map(r => `${r.name}${howText(r.how) ? ` (${howText(r.how)})` : ''}${rxState(r).home ? ' (at home)' : ''}`).join(', ');
 // The read-only line on the Next visit and Past visit cards.
 function rxPart(v) {
   const rx = rxOf(v);
   return rx.length && rxOn() ? part('💊', 'Prescribed', String(rx.length), mini(rx.map(r => `${rxState(r).home ? '✓ ' : ''}${esc(r.name)}`))) : '';
 }
 // Inside the visit: each one with where it stands and one button (💊 Give it · ＋ To buy · Add to cabinet), ✕ removes it.
-function visitRx(v) {
+// Each row: the doctor's instructions (or "＋ Add the doctor's instructions"), where it stands, one button. Tap the row for
+// the instructions card (Remove is in there). Locked: the same rows, read only, but Give it / To buy still work.
+function visitRx(v, lk = false) {
   if (!rxOn()) return '';
   const rows = rxOf(v).map((r, i) => {
-    const st = rxState(r), sp = st.m && supFor(st.m.id), k = `${v.id}:${i}`;
+    const st = rxState(r), sp = st.m && supFor(st.m.id), k = `${v.id}:${i}`, how = howText(r.how);
     const btn = st.home ? (sp ? `<span class="vx-st ok">💊 ${sp.paused ? 'Paused' : 'Giving'}</span>` : `<button class="chip" data-rxgive="${k}">💊 Give it</button>`)
       : st.buy && isOn('supplies') ? `<button class="chip" data-rxbuy="${k}">＋ To buy</button>` : st.add ? `<button class="chip" data-rxcab="${k}">Add to cabinet</button>` : '';
-    return `<div class="vx-q vx-rx"><span class="t">${esc(r.name)}<small>${esc(st.text)}</small></span>${btn}<button class="vx-x" data-rxoff="${k}" aria-label="Remove">✕</button></div>`;
+    const t = `${esc(r.name)}${how ? `<small class="rx-how">🩺 ${esc(how)}</small>` : lk ? '' : '<small class="rx-addhow">＋ Add the doctor\'s instructions</small>'}<small>${esc(st.text)}</small>`;
+    return lk ? `<div class="vx-q vx-rx"><span class="t">${t}</span>${btn}</div>`
+      : `<div class="vx-q vx-rx"><button class="t rx-open" data-rxhow="${k}">${t}</button>${btn}<button class="rx-chev" data-rxhow="${k}" aria-label="Open">›</button></div>`;
   });
-  return `<div class="vx-box vx-in">${part('💊', 'Prescribed', `<button class="vx-link" data-rxadd="${v.id}">＋ Add</button>`, rows.join('') || '<small class="muted">Nothing prescribed.</small>')}</div>`;
+  return `<div class="vx-box vx-in">${part('💊', 'Prescribed', lk ? (rows.length ? String(rows.length) : '') : `<button class="vx-link" data-rxadd="${v.id}">＋ Add</button>`, rows.join('') || '<small class="muted">Nothing prescribed.</small>')}</div>`;
+}
+
+// ---------- The doctor's instructions for one prescribed medicine ----------
+// Opened from its row on the visit. Every part is optional. How often: Every [n] hours (typed) or Times of day
+// (a drop-down with ticks), and under it "Other" for their own words ("before going to bed"), shown exactly as written.
+// Done writes it onto the visit's rx item (r.how); Change swaps the medicine; Remove takes it off this visit.
+const DUR = [['3', '3 days'], ['5', '5 days'], ['7', '7 days'], ['10', '10 days'], ['u', 'Until better'], ['n', 'Only when needed']];
+const FOOD = [['with', 'With food'], ['before', 'Before food'], ['any', 'Doesn\'t matter']];
+const howDraft = r => { const h = r.how || {};
+  return { name: r.name, medId: r.medId || '', buyId: r.buyId || '', dose: h.dose || '', mode: (h.times || []).length ? 'times' : 'every', everyH: h.everyH || '', times: [...(h.times || [])],
+    other: h.other || '', otherOpen: !!h.other, maxDay: h.maxDay || '', dur: h.whenNeeded ? 'n' : h.untilBetter ? 'u' : h.days ? String(h.days) : '', food: h.food || '', note: h.note || '', ddOpen: false }; };
+function howKeep() {
+  const d = S.sheet?.draft; if (!d || !$('#rh-dose')) return;
+  d.dose = $('#rh-dose').value; d.note = $('#rh-note').value; d.maxDay = $('#rh-max').value;
+  if ($('#rh-every')) d.everyH = $('#rh-every').value; if ($('#rh-other')) d.other = $('#rh-other').value;
+}
+function howBody() {
+  const sh = S.sheet, d = sh.draft, v = visits().find(x => x.id === sh.visitId); if (!v) return '';
+  const st = rxState(d), m = medById(d.medId), times = d.times.map(t => TIMES.find(x => x[0] === t)?.[1]).filter(Boolean);
+  return `<div class="sheet-title"><h2>💊 ${esc(d.name)}<small>Prescribed at ${esc(titleOf(v))} · ${esc(dateText(v.start, false))}</small></h2><button class="iconbtn" data-act="rxhowback" aria-label="Close">✕</button></div>
+    <div class="sup-medbox"><span class="ic">🧴</span><span class="m"><b>${esc(m?.name || d.name)}</b><small>${esc(st.text)}</small></span><button class="sup-change" data-act="rxswap">Change</button></div>
+    <div class="flabel">🩺 What the doctor said</div>
+    <label class="field"><span>Dose</span><input id="rh-dose" value="${esc(d.dose)}" placeholder="e.g. 2.5 ml, 2 drops each ear" autocomplete="off"></label>
+    <div class="flabel">How often</div>
+    <div class="seg2"><button class="${d.mode === 'every' ? 'on' : ''}" data-rhmode="every">Every … hours</button><button class="${d.mode === 'times' ? 'on' : ''}" data-rhmode="times">Times of day</button></div>
+    ${d.mode === 'every' ? `<label class="rh-hrs">Every <input id="rh-every" type="number" inputmode="numeric" min="1" max="72" value="${esc(d.everyH)}" placeholder="–"> hours</label>`
+      : `<button class="rh-dd ${d.ddOpen ? 'open' : ''}" data-rhdd="1"><span>${esc(times.join(', ') || 'Pick times of day')}</span><span class="ar">${d.ddOpen ? '▴' : '▾'}</span></button>
+        ${d.ddOpen ? `<div class="rh-ddlist">${TIMES.map(([k, l]) => `<label><input type="checkbox" data-rhtime="${k}" ${d.times.includes(k) ? 'checked' : ''}>${l}</label>`).join('')}</div>` : ''}`}
+    ${d.otherOpen ? `<label class="field rh-oth"><span>Other</span><input id="rh-other" value="${esc(d.other)}" placeholder="e.g. after feeding, before bath, before bed" autocomplete="off"></label>`
+      : '<button class="rh-othlink" data-rhother="1">Other</button>'}
+    <label class="field rh-max"><span>At most, in 24 h (optional)</span><input id="rh-max" type="number" inputmode="numeric" min="1" max="24" value="${esc(d.maxDay)}" placeholder="e.g. 4"></label>
+    <div class="flabel">For how long</div>${chips(DUR, d.dur, 'rhdur')}
+    <div class="flabel">Food</div>${chips(FOOD, d.food, 'rhfood')}
+    <label class="field"><span>Anything else the doctor said</span><textarea id="rh-note" placeholder="e.g. warm the bottle in your hand first">${esc(d.note)}</textarea></label>
+    <button class="btn primary wide" data-act="rxhowdone">Done</button>
+    <button class="dellink" data-act="rxhowdel">Remove from this visit</button>`;
+}
+function howOf(d) {
+  const n = x => { const k = parseInt(x, 10); return k > 0 ? k : null; };
+  const how = { dose: d.dose.trim(), everyH: d.mode === 'every' ? n(d.everyH) : null, times: d.mode === 'times' ? TIMES.map(t => t[0]).filter(t => d.times.includes(t)) : [],
+    other: d.other.trim(), maxDay: n(d.maxDay), days: /^\d+$/.test(d.dur) ? +d.dur : null, untilBetter: d.dur === 'u', whenNeeded: d.dur === 'n', food: d.food || '', note: d.note.trim() };
+  return howText(how) || how.note ? how : null;
+}
+// The card behind Change: the cabinet, or type one that isn't at home.
+function swapBody() {
+  const sh = S.sheet, cur = sh.back.draft.medId;
+  return `<div class="sheet-title"><h2>Which medicine?</h2><button class="iconbtn" data-act="rxswapback" aria-label="Close">✕</button></div>
+    <div class="vx-ph">At home · in your Medicine cabinet</div>
+    <div class="list">${cabItems().map(m => `<button class="li ${m.id === cur ? 'on' : ''}" data-rxswapto="${m.id}"><span class="m"><b>${esc(m.name)}</b><small>${esc(stockLine(m) || 'In the cabinet')}</small></span><span class="chev">${m.id === cur ? '✓' : '›'}</span></button>`).join('') || '<div class="empty">The cabinet is empty.</div>'}</div>
+    <div class="vx-ph">Not at home</div>
+    <div class="vx-new"><input id="rx-swapnew" placeholder="Type its name" autocomplete="off"><button class="btn" data-act="rxswaptyped">Use it</button></div>`;
 }
 // The card behind "＋ Add": what's in the cabinet (＋ Add / ✓ Added), or type one that isn't at home.
 function rxPickBody() {
@@ -358,12 +466,12 @@ function rxPickBody() {
     <button class="btn primary vx-done" data-act="pickdone">Done${rxOf(v).length ? ` · ${rxOf(v).length} prescribed` : ''}</button>`;
 }
 const rxAt = k => { const [id, i] = k.split(':'), v = visits().find(x => x.id === id); return v ? { v, i: +i, r: rxOf(v)[+i] } : {}; };
-const setRx = (v, rx) => { db.saveEntry(v.id, { rx }); v.rx = rx; redraw(); };
+const setRx = (v, rx) => { putV(v, { rx }); v.rx = rx; redraw(); };
 // A typed prescription: onto the Supplies list (Medicine cabinet), remembered as buyId.
 function buyRx(v, name) {
   if (!isOn('supplies')) return '';
   const id = db.newItemId('supplies');
-  db.saveItem('supplies', id, { name, cat: 'Medicine cabinet', rxVisit: v.id, bought: false, boughtAt: null, addedAt: Date.now(), deleted: false });
+  put('supplies', id, { name, cat: 'Medicine cabinet', rxVisit: v.id, bought: false, boughtAt: null, addedAt: Date.now(), deleted: false });
   return id;
 }
 
@@ -378,14 +486,14 @@ function vacPickBody() {
     <p class="fine">Only vaccines on your own list show here (add more on the Vaccines page). Given ones don't show.</p>
     <button class="btn primary vx-done" data-act="pickdone">Done${on.size ? ` · ${on.size} picked` : ''}</button>`;
 }
-const setVacs = (v, ids) => db.saveEntry(v.id, { vacIds: [...new Set(ids)], vacSet: true });
+const setVacs = (v, ids) => putV(v, { vacIds: [...new Set(ids)], vacSet: true });
 function toggleGiven(v, vacId) {
   const dose = vacsGiven(v.id).find(e => e.vacId === vacId);
-  if (dose) { db.saveEntry(dose.id, { deleted: true }); toast('Not given', [{ label: 'Undo', fn: () => db.saveEntry(dose.id, { deleted: false }) }]); return; }
+  if (dose) { put('entries', dose.id, { deleted: true }, dose); toast('Not given', [{ label: 'Undo', fn: () => db.saveEntry(dose.id, { deleted: false }) }]); return; }
   const vac = (S.vaccines || []).find(x => x.id === vacId); if (!vac) return;
   const id = db.newId();
-  db.saveEntry(id, { type: 'vaccine', vacId, name: vac.name, place: 'clinic', start: v.start, end: v.start, visitId: v.id, note: v.location || '', by: S.me, deleted: false });
-  if (!(v.vacIds || []).includes(vacId)) db.saveEntry(v.id, { vacIds: [...(v.vacIds || []), vacId] });
+  put('entries', id, { type: 'vaccine', vacId, name: vac.name, place: 'clinic', start: v.start, end: v.start, visitId: v.id, note: v.location || '', by: S.me, deleted: false });
+  if (!(v.vacIds || []).includes(vacId)) putV(v, { vacIds: [...(v.vacIds || []), vacId] });
   toast(`${vac.name} given`, [{ label: 'Undo', fn: () => db.saveEntry(id, { deleted: true }) }]);
 }
 
@@ -451,7 +559,7 @@ function save() {
     confirmed: start > Date.now() && !done ? !!d.confirmed : true, note: d.note.trim(), vacIds: ['vaccines', 'checkup'].includes(d.kind) ? [...(d.vacIds || [])] : [] };
   if (d.id) { // details only; back to the locked card
     const { note, vacIds, ...details } = fields;
-    db.saveEntry(d.id, { ...details, start, end: start });
+    putV(visits().find(x => x.id === d.id), { ...details, start, end: start });
     S.sheet = { kind: 'visit', id: d.id, edit: false }; drawSheet(); redraw(); return toast('Saved', []);
   }
   closeSheet();
@@ -474,7 +582,7 @@ function addQuestion() {
   if (!t) return;
   const id = db.newId(), now = Date.now(), at = S.sheet?.kind === 'askpick' ? S.sheet.visitId : '';
   const open = at && slots().some(u => u.from.id === at);
-  db.saveEntry(id, { id, type: 'question', note: t, askDoc: true, askVisit: at || '', askDone: !!at && !open, start: now, end: now, by: S.me, createdAt: now, deleted: false });
+  put('entries', id, { id, type: 'question', note: t, askDoc: true, askVisit: at || '', askDone: !!at && !open, start: now, end: now, by: S.me, createdAt: now, deleted: false });
   redraw();
 }
 
@@ -485,6 +593,7 @@ const editVisit = v => { S.sheet = { kind: 'visit', id: v.id, edit: true, draft:
 // Back to the card this one was opened from (the visit), or close.
 const backOr = () => { const b = S.sheet?.back; if (b) { S.sheet = b; drawSheet(); } else closeSheet(); };
 const from = () => (S.sheet?.kind === 'visit' ? (keep(), S.sheet) : null);
+const keepNote = v => { const el = $('#vi-note'); if (el && el.dataset.vnote && el.value.trim() !== (v.note || '')) putV(v, { note: el.value.trim() }); };
 const fromView = () => (S.sheet?.kind === 'visit' && S.sheet.id && !S.sheet.edit ? S.sheet : null);
 
 export default {
@@ -506,7 +615,7 @@ export default {
   soon,
   watch: () => [db.watchType('visit', ({ list }) => { S.visits = list; render(); }), db.watchAsk(({ list }) => { S.asks = list; render(); })],
   views: { visits: renderPage },
-  sheets: { rxpick: { body: rxPickBody }, visit: { body, keep }, askfor: { body: forBody }, askpick: { body: pickBody }, asklist: { body: listBody }, vacpick: { body: vacPickBody } },
+  sheets: { rxpick: { body: rxPickBody }, rxhow: { body: howBody, keep: howKeep }, rxswap: { body: swapBody }, visit: { body, keep, close: () => { if (ED) endEdit(true); } }, askfor: { body: forBody }, askpick: { body: pickBody }, asklist: { body: listBody }, vacpick: { body: vacPickBody } },
   actions: {
     addvisit: () => openSheet('visit', { draft: newDraft(), confirmDelete: false }),
     savevisit: () => save(),
@@ -519,18 +628,42 @@ export default {
       setRx(v, [...rxOf(v), m ? { name: m.name, medId: m.id } : { name, medId: '', buyId: buyRx(v, name) }]);
       toast(m ? `${m.name} is in the cabinet` : isOn('supplies') ? `${name} is on the To buy list` : `${name} added`, []);
     },
+    // ✕ on an unlocked visit: ask first when something changed.
+    vclose: () => { const v = liveVisit(); if (v) saveBar(v); if (ED?.dirty) return askSave(); ED = null; closeSheet(); },
+    rxhowback: () => { howKeep(); S.sheet = S.sheet.back || null; S.sheet ? drawSheet() : closeSheet(); },
+    rxhowdone: () => {
+      howKeep();
+      const sh = S.sheet, d = sh.draft, v = visits().find(x => x.id === sh.visitId); if (!v) return closeSheet();
+      const rx = rxOf(v), how = howOf(d);
+      const buyId = !d.medId && d.typed && !d.buyId ? buyRx(v, d.name) : d.medId ? '' : d.buyId;
+      rx[sh.i] = { ...rx[sh.i], name: d.name, medId: d.medId, buyId: buyId || '', how };
+      S.sheet = sh.back || null; setRx(v, rx); if (S.sheet) drawSheet(); else closeSheet();
+    },
+    rxhowdel: () => {
+      const sh = S.sheet, v = visits().find(x => x.id === sh.visitId); if (!v) return closeSheet();
+      const before = rxOf(v), r = before[sh.i];
+      S.sheet = sh.back || null; setRx(v, before.filter((_, j) => j !== sh.i)); if (S.sheet) drawSheet(); else closeSheet();
+      if (r) toast(`${r.name} off this visit`, [{ label: 'Undo', fn: () => setRx(v, before) }]);
+    },
+    rxswap: () => { howKeep(); S.sheet = { kind: 'rxswap', back: S.sheet }; drawSheet(); },
+    rxswapback: () => { S.sheet = S.sheet.back; drawSheet(); },
+    rxswaptyped: () => {
+      const name = ($('#rx-swapnew')?.value || '').trim().replace(/\s+/g, ' '); if (!name) return;
+      const back = S.sheet.back; Object.assign(back.draft, { name, medId: '', buyId: '', typed: true }); S.sheet = back; drawSheet();
+    },
     vcancel: () => { S.sheet = { kind: 'visit', id: S.sheet.id, edit: false }; drawSheet(); },
     delvisit: () => {
       if (!S.sheet.confirmDelete) { keep(); S.sheet.confirmDelete = true; return drawSheet(); }
       const { id } = S.sheet.draft;
-      db.saveEntry(id, { deleted: true }); closeSheet();
+      ED = null; db.saveEntry(id, { deleted: true }); closeSheet();
       toast('Visit deleted', [{ label: 'Undo', fn: () => db.saveEntry(id, { deleted: false }) }]);
     },
   },
   change(ev) {
     const ds = ev.target.dataset || {};
     if (ds.answer) { const e = findAsk(ds.answer); if (e) putAsk(e, { askAnswer: ev.target.value.trim() }); return true; }
-    if (ds.vnote) { const v = visits().find(x => x.id === ds.vnote), t = ev.target.value.trim(); if (v && t !== (v.note || '')) db.saveEntry(v.id, { note: t }); return true; }
+    if (ds.vnote) { const v = visits().find(x => x.id === ds.vnote), t = ev.target.value.trim(); if (v && t !== (v.note || '')) putV(v, { note: t }); return true; }
+    if (ds.rhtime) { howKeep(); const d = S.sheet.draft, set = new Set(d.times); ev.target.checked ? set.add(ds.rhtime) : set.delete(ds.rhtime); d.times = [...set]; drawSheet(); return true; }
     if (S.sheet?.kind !== 'visit') return false;
     if (ds.vacpick) { const d = S.sheet.draft, id = ds.vacpick, set = new Set(d.vacIds || []); ev.target.checked ? set.add(id) : set.delete(id); d.vacIds = [...set]; return true; }
     if (['vi-date', 'vi-time', 'vi-done'].includes(ev.target.id)) { keep(); drawSheet(); return true; }
@@ -586,6 +719,16 @@ export default {
     if (ds.rxbuy) { const { v, i, r } = rxAt(ds.rxbuy); if (r) { setRx(v, rxOf(v).map((x, j) => (j === i ? { ...x, buyId: buyRx(v, x.name) } : x))); toast(`${r.name} is on the To buy list`, []); } return true; }
     if (ds.rxcab) { const { v, i, r } = rxAt(ds.rxcab); if (r) addMedicine({ name: r.name, supplyId: r.buyId || '' }, { ...S.sheet, onMed: id => setRx(v, rxOf(v).map((x, j) => (j === i ? { ...x, medId: id } : x))) }); return true; }
     if (ds.rxgive) { const { r } = rxAt(ds.rxgive); if (r?.medId) newSupplement(r.medId, S.sheet); return true; }
+    if (ds.rxhow) { const { v, i, r } = rxAt(ds.rxhow); if (r) { const back = fromView(); if (back) keepNote(v); S.sheet = { kind: 'rxhow', visitId: v.id, i, draft: howDraft(r), back }; drawSheet(); } return true; }
+    if (ds.rhmode) { howKeep(); S.sheet.draft.mode = ds.rhmode; drawSheet(); return true; }
+    if (ds.rhdd) { howKeep(); S.sheet.draft.ddOpen = !S.sheet.draft.ddOpen; drawSheet(); return true; }
+    if (ds.rhother) { howKeep(); S.sheet.draft.otherOpen = true; drawSheet(); setTimeout(() => $('#rh-other')?.focus(), 50); return true; }
+    if (ds.rhdur) { howKeep(); const d = S.sheet.draft; d.dur = d.dur === ds.rhdur ? '' : ds.rhdur; drawSheet(); return true; }
+    if (ds.rhfood) { howKeep(); const d = S.sheet.draft; d.food = d.food === ds.rhfood ? '' : ds.rhfood; drawSheet(); return true; }
+    if (ds.rxswapto) { const m = medById(ds.rxswapto), back = S.sheet.back; if (m) Object.assign(back.draft, { name: m.name, medId: m.id, buyId: '', typed: false }); S.sheet = back; drawSheet(); return true; }
+    if (ds.vunlock) { const v = visits().find(x => x.id === ds.vunlock); if (v) { buzz(); startEdit(v); } return true; }
+    if (ds.vsave) { const v = liveVisit(); if (v) saveBar(v); endEdit(true); if (!ED && v) { S.sheet = { kind: 'visit', id: v.id, edit: false }; drawSheet(); redraw(); } return true; }
+    if (ds.vrevert) { endEdit(false); drawSheet(); redraw(); return true; }
     if (ds.vedit) { const v = visits().find(x => x.id === ds.vedit); if (v) editVisit(v); return true; }
     if (ds.vacpk) { openSheet('vacpick', { visitId: ds.vacpk, back: fromView() }); return true; }
     if (ds.vacpick2) {

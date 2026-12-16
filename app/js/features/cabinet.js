@@ -64,6 +64,30 @@ export function stockLine(m, now = Date.now()) {
   return [formName(m.form), m.strength, exp].filter(Boolean).join(' · ');
 }
 
+// ---------- 🩺 What the doctors said ----------
+// A visit's Prescribed item can hold how (the doctor's instructions, Dec 16): { dose, everyH, times: ['morning', …],
+// other (their own words: "before going to bed"), maxDay, days, untilBetter, whenNeeded, food: 'with'|'before'|'', note }.
+// Nothing is copied onto the cabinet item: its latest instructions are read from the visits, newest first.
+export const TIMES = [['morning', 'Morning'], ['afternoon', 'Afternoon'], ['evening', 'Evening'], ['night', 'Night']];
+export function howText(h) {
+  if (!h) return '';
+  const times = (h.times || []).map(t => TIMES.find(x => x[0] === t)?.[1]).filter(Boolean);
+  return [h.dose, h.everyH ? `every ${h.everyH} h` : times.join(', '), h.other,
+    h.whenNeeded ? 'only when needed' : h.untilBetter ? 'until better' : h.days ? `${h.days} day${h.days === 1 ? '' : 's'}` : '',
+    h.maxDay ? `max ${h.maxDay} a day` : '', h.food === 'with' ? 'with food' : h.food === 'before' ? 'before food' : '']
+    .map(x => String(x || '').trim()).filter(Boolean).join(' · ');
+}
+// Every visit that prescribed this medicine with instructions: [{ v, r, text }], newest visit first.
+export function rxHistory(medId) {
+  if (!medId) return [];
+  return (S.visits || []).filter(v => !v.deleted).sort((a, b) => b.start - a.start)
+    .flatMap(v => (v.rx || []).filter(r => r && r.medId === medId && howText(r.how)).map(r => ({ v, r, text: howText(r.how) })));
+}
+export const latestRx = medId => rxHistory(medId)[0] || null;
+// Times of day → hours apart, for anything that needs a number (the illness Treatment): 2 a day = every 12 h.
+export const everyOf = h => h?.everyH || ({ 1: 24, 2: 12, 3: 8, 4: 6 })[(h?.times || []).length] || null;
+const visitWhen = v => `${v.title || 'Doctor visit'} · ${new Date(v.start).toLocaleDateString([], { month: 'short', day: 'numeric' })}`;
+
 // ---------- Health tab ----------
 function card({ now }) {
   const list = items();
@@ -77,7 +101,16 @@ function card({ now }) {
 // ---------- Page ----------
 const medRow = (m, now) => `<button class="contact rec-row med-row ${status(m, now)}" data-med="${m.id}"><div class="head"><span class="name">${matchMedicine(m.name) ? '⚠️ ' : ''}${esc(m.name)}${m.contains ? ` <span class="med-contains">· ${esc(m.contains)}</span>` : ''}${supTag(m)}</span>
     <span class="role">${esc([m.strength, formName(m.form)].filter(Boolean).join(' · '))}</span></div>
-    <div class="when">${esc(expiryText(m, now))}</div>${m.note ? `<div class="note">${esc(m.note)}</div>` : ''}</button>`;
+    <div class="when">${esc(expiryText(m, now))}</div>${drLine(m)}${m.note ? `<div class="note">${esc(m.note)}</div>` : ''}</button>`;
+function drLine(m) {
+  const x = latestRx(m.id);
+  return x ? `<div class="med-dr">🩺 ${esc(x.text)} · ${esc(visitWhen(x.v))}</div>` : '';
+}
+function drBox(id) {
+  const hs = rxHistory(id);
+  return hs.length ? `<div class="dr-box"><div class="vx-ph">🩺 What the doctors said</div>${hs.map((x, i) => `<button class="dr-row ${i ? 'old' : ''}" data-visit="${x.v.id}"><b>${esc(x.text)}</b>
+    <small>${esc([visitWhen(x.v), x.v.doctor].filter(Boolean).join(' · '))} ›</small>${x.r.how?.note ? `<small class="dr-note">${esc(x.r.how.note)}</small>` : ''}</button>`).join('')}</div>` : '';
+}
 function renderPage(app) {
   const list = items(), now = Date.now();
   const groups = USES.map(([k, label, ic]) => [k, label, ic, list.filter(m => useOf(m) === k)]).filter(g => g[3].length);
@@ -95,6 +128,7 @@ function body() {
   const supBox = s ? `<button class="med-supbox" data-act="medsup"><span class="ic">💊</span><span class="m"><b>Given as a supplement</b>
       <small>${esc([s.dose, s.paused ? 'paused' : ended(s) ? 'ended' : perDayOf(s) === 1 ? 'once a day' : `${perDayOf(s)} times a day`, (s.times || []).filter(Boolean).length ? `due ${(s.times || []).filter(Boolean).join(', ')}` : ''].filter(Boolean).join(' · '))}</small></span><span class="go">Schedule ›</span></button>` : '';
   return `<div class="sheet-title"><h2>${d.isNew ? 'Add medicine' : 'Edit medicine'}</h2><button class="iconbtn" data-act="${S.sheet.back ? 'medback' : 'close'}" aria-label="Close">✕</button></div>
+    ${d.isNew ? '' : drBox(d.id)}
     <label class="field"><span>Name</span><input id="md-name" value="${esc(d.name)}" placeholder="e.g. Ben-u-ron, Vitamin D" autocomplete="off"></label>
     ${supBox}
     <label class="field"><span>Contains (optional)</span><input id="md-contains" value="${esc(d.contains)}" placeholder="Active ingredient, e.g. Paracetamol" autocomplete="off"></label>

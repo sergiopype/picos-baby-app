@@ -1,5 +1,5 @@
 // Help text: the Health features. Shape and rules: see ../help.js. Element names = the app map Legend.
-const checked = 'version 77 · Dec 14';
+const checked = 'version 79 · Dec 16';
 const ask = '🩺 Ask the doctor';
 export default {
   supplements: { title: 'How Supplements works', checked,
@@ -50,9 +50,12 @@ export default {
       ['Questions to ask', 'Inside the open visit. ＋ Add brings waiting questions or a new one you write; ✕ takes one off. A question that came from a record shows its emoji (😴 Sleep, 🧷 Diaper…); one you wrote says Written.'],
       ['Asked? and the doctor\'s answer', 'On the visit day, tap Asked? on each question that was asked. The box for the doctor\'s answer only appears once it\'s ticked. ↩ Keep for next time sends one back to the waiting list.'],
       ['Vaccines', 'The vaccines due around that visit. On the visit day, open the visit and tap Given? on each one given.'],
-      ['💊 Prescribed', 'Inside the open visit (with the Medicine cabinet on). ＋ Add picks what the doctor prescribed from your cabinet (✓ At home), or you type one that isn\'t at home: it goes on the Supplies list to buy by itself. Each one shows where it stands, with one button: 💊 Give it (makes it a supplement), ＋ To buy, or Add to cabinet once bought. ✕ takes it off the visit.'],
+      ['💊 Prescribed', 'Inside the open visit (with the Medicine cabinet on). ＋ Add picks what the doctor prescribed from your cabinet (✓ At home), or you type one that isn\'t at home: it goes on the Supplies list to buy by itself. Each one shows the doctor\'s instructions and where it stands, with one button: 💊 Give it (makes it a supplement), ＋ To buy, or Add to cabinet once bought.'],
+      ['What the doctor said', 'Tap a prescribed medicine to fill in or fix the doctor\'s instructions, all optional: Dose; How often as Every [hours] (type the number) or Times of day (a drop-down: Morning, Afternoon, Evening, Night); Other for your own words (e.g. before going to bed), shown exactly as you write it; At most in 24 h; For how long (3 to 10 days, Until better, Only when needed); Food; and a note. Change swaps a wrong medicine; Remove from this visit takes it off. Done goes back to the visit.'],
+      ['Locked past visit', 'A past visit opens read only, so nothing changes by accident. 💊 Give it and ＋ To buy still work. ✏️ Edit visit at the bottom unlocks everything: details (tap the card), vaccines, questions and answers, notes and prescribed medicines.'],
+      ['Save and Cancel', 'While a past visit is unlocked: Save keeps your changes and locks it again; Cancel (throw away changes) puts back everything changed since ✏️ Edit visit. Closing it with changes asks Save or Discard; the phone\'s Back button keeps them.'],
       ['Open and ✓ Visit done', 'At the bottom of the Next visit Card: Open (add questions and vaccines; on the visit day, tick Asked and Given). On the visit day ✓ Visit done sits beside it and moves the visit to Past. Not marked? It moves to Past at midnight.'],
-      ['Open visit', 'Tap a visit to open it. Tap the card at the top to change its details (date, time, kind, title, doctor, location) or delete it.'],
+      ['Open visit', 'Tap a visit to open it. Tap the card at the top to change its details (date, time, kind, title, doctor, location) or delete it. Upcoming and today\'s visits save as you go; past ones need ✏️ Edit visit first.'],
       ['Later', 'Appointments after the next one.'],
       ['Past visits', 'Earlier visits, filed by month, with their notes. Tap one to fold it open, then Open.'],
       ['Add visit Card', 'Date, Time, kind Chips (Check-up, Sick visit, Vaccines, Other), Title, Doctor, Location and Visit notes. For a visit today: Already happened (on when there\'s no time or the time has passed).'],
@@ -62,6 +65,7 @@ export default {
       ['Prepare questions', ['Tick 🩺 Ask the doctor on any note in the app.', 'Tap Open on the visit, then ＋ Add and choose them, or write a new one. Or use For… on the questions list.']],
       ['On the visit day', ['Tap Open on the Next visit Card.', 'Tick Asked? on each question (and write the answer), and Given? on each vaccine.', 'Tap ✓ Visit done.']],
       ['Note a prescription', ['Open the visit, then 💊 Prescribed ＋ Add.', 'Tap ＋ Add on the ones at home, or type the name of one you need to buy.', 'Tap 💊 Give it to set its dose and how long.']],
+      ['Add what the doctor said later', ['Open the past visit (Doctor visits, or Activity).', 'Tap ✏️ Edit visit.', 'Tap the medicine under 💊 Prescribed, fill in the instructions, Done.', 'Add notes or answers if you remember more, then Save.']],
       ['Log a visit that already happened', ['Tap ＋, leave the date as today (or pick the day).', 'Save: with no time it goes straight to Past.']],
     ],
     know: ['The next visit shows under Coming up on Today from 14 days before. On the day it stays there until you tap ✓ Visit done, or until midnight.', 'Questions not ticked Asked go back to the waiting list when the visit is done.', 'Vaccines ticked Given are recorded with the visit\'s date and place.', 'Delete is the red text: tap it, then Tap again to delete. The Pop-up has Undo.'],
@@ -86,7 +90,7 @@ export default {
       ['Top bar', '← goes back. ⋮ opens Illness settings, where this help lives.'],
       ['Illness card', 'The illness happening now: its name, the day it started and its symptom Chips. The big number is the day count. Tap the top of the Card to change the name, symptoms, Started and Ended, notes or 🩺 Ask the doctor.'],
       ['Temperature', 'The last reading, when it was taken and where (armpit, ear…). 38 °C or more turns amber.'],
-      ['Treatment', 'The medicines your pediatrician said to give for this illness: dose, Give every, when it was last given, how many times today and when the next dose is OK. Edit plan opens the Edit illness Card.'],
+      ['Treatment', 'The medicines your pediatrician said to give for this illness (a medicine a doctor prescribed with instructions fills in its dose and Give every from the newest visit, marked 🩺 Filled in from…): dose, Give every, when it was last given, how many times today and when the next dose is OK. Edit plan opens the Edit illness Card.'],
       ['Medicines', 'Any other medicine given during this illness (outside the Treatment), its dose, when it was last given and how many times today.'],
       ['Drinking', 'Feeds and wet diapers in the last 24 hours next to the usual number. Clearly fewer than usual is a reason to call the doctor.'],
       ['Temperature and Medicine buttons', 'Log a new reading or a dose. With a Treatment, 💊 Medicine opens Give medicine: one tick per planned medicine (the ones due are ticked), the dose filled in (Change edits only this dose), 5/10/15 min or Pick a time. Ticking one before its next time shows an amber Early warning, but you can still save. Other medicine (not in the plan) is for a one-off dose. Today shows the same two buttons while the baby is ill.'],
@@ -113,6 +117,8 @@ export default {
       ['Record row', 'One per medicine, the ones expiring first on top: name, Contains (the active ingredient), strength, form and when it expires. Expired ones are amber. "💊 1× a day" = it is also given as a supplement. Tap one to edit or remove it.'],
       ['Add medicine Card', 'Name, Contains (optional, e.g. Paracetamol for Ben-u-ron), Strength (optional), the form Chips (Syrup, Drops…), the Used for Chips, Expires (month) and Description.'],
       ['Given as a supplement', 'On a medicine\'s Card when it is a supplement: its dose and schedule. Schedule › opens it.'],
+      ['🩺 Doctor\'s instructions', 'Under a medicine a doctor prescribed: the newest instructions and the visit they came from (e.g. 2.5 ml · every 6 h · 5 days · 2-month vaccines · Dec 14). They come from the visit\'s 💊 Prescribed, so there is nothing to type here.'],
+      ['What the doctors said', 'At the top of a prescribed medicine\'s Card: every visit that prescribed it, newest first. Tap a line to open that visit.'],
       ['Allergy banner', 'At the top: the baby\'s medicine allergies, from Allergies / Reactions.'],
     ],
     how: [
