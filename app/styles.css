@@ -442,6 +442,11 @@ body.toast-on #sheet { padding-bottom: calc(96px + env(safe-area-inset-bottom));
 .confirm { position: fixed; inset: 0; z-index: 30; background: rgb(0 0 0 / .45); display: flex; align-items: center; justify-content: center; padding: 16px; }
 .confirm-box { background: var(--bg); border-radius: var(--r-3xl); padding: 18px; width: 100%; max-width: 380px; box-shadow: 0 10px 30px rgb(0 0 0 / .35); }
 .confirm-box p { margin: 0 0 12px; font-size: var(--fs-lead); font-weight: 700; }
+.confirm-box .confirm-sub { margin: -4px 0 14px; font-size: var(--fs-text); font-weight: 400; color: var(--muted); }
+.confirm-box .btn.danger-fill { background: var(--danger); border-color: var(--danger); color: #fff; }
+/* Cancel this feed / sleep / pump: the red link at the very bottom of a card whose timer is running. */
+.dellink.cancel-run { margin-top: 14px; }
+body.toast-on #sheet:has(.cancel-run) { padding-bottom: calc(170px + env(safe-area-inset-bottom)) !important; }
 
 /* Pump page: Store separately / Combine all (Nov 2026) */
 .storebtn { display: flex; align-items: center; justify-content: space-between; width: 100%; min-height: 48px; margin-top: 10px; padding: 0 14px; border-radius: var(--r-l); background: var(--card-2); font-weight: 700; font-size: var(--fs-text); }

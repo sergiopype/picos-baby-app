@@ -165,6 +165,20 @@ export function returnMilk(e) {
   for (const t of e.topUps || []) db.topUpMilk(t.id, -t.ml);
   for (const u of e.uses || []) db.adjustMilk(u.id, u.ml);
 }
+// A timer started by mistake (Feed, Sleep, Pump): the red "Cancel this …" link at the bottom of its card.
+export const cancelLink = (act, what) => `<button class="dellink cancel-run" data-act="${act}">Cancel this ${what}</button>`;
+// Asks first, then deletes the records (and their ⭐ milestones), puts any bottle milk back, closes the card.
+// The Pop-up has Undo, in case Yes was the wrong tap too.
+export function cancelRecords(what, list, sub = 'Nothing will be saved. It won\u2019t show in Last 24 hours, the handoff or Notion.') {
+  const entries = [...new Map(list.map(e => [e.id, e])).values()]; // each record once (its milk goes back once)
+  if (!entries.length) return closeSheet();
+  confirmBox(`Cancel this ${what}?`, 'Yes, cancel', () => {
+    for (const e of entries) { db.saveEntry(e.id, { deleted: true }); if (e.mileId) db.saveEntry(e.mileId, { deleted: true }); returnMilk(e); }
+    closeSheet(); buzz();
+    toast(`${what[0].toUpperCase() + what.slice(1)} cancelled · nothing saved`, [{ label: 'Undo', fn: () => {
+      for (const e of entries) { db.saveEntry(e.id, { deleted: false }); if (e.mileId) db.saveEntry(e.mileId, { deleted: false }); retakeMilk(e); } } }]);
+  }, { sub, no: 'Keep it', danger: true });
+}
 export function retakeMilk(e) {
   if (e.type === 'pump' || e.type === 'colostrum') for (const id of e.portions || []) db.saveMilk(id, { deleted: false });
   for (const t of e.topUps || []) db.topUpMilk(t.id, t.ml);
@@ -190,11 +204,12 @@ export function hideToast() {
 export const stopToastTimer = () => clearTimeout(toastTimer);
 
 // A small in-app popup with Cancel and one action button.
-export function confirmBox(text, okLabel, onOk) {
+// Options: sub = a smaller line under the question, no = the label of the button that backs out, danger = red action button.
+export function confirmBox(text, okLabel, onOk, { sub = '', no = 'Cancel', danger = false } = {}) {
   const el = document.createElement('div');
   el.className = 'confirm';
-  el.innerHTML = `<div class="confirm-box" role="dialog"><p>${esc(text)}</p>
-    <div class="btn-row"><button class="btn" data-cf="no">Cancel</button><button class="btn primary" data-cf="yes">${esc(okLabel)}</button></div></div>`;
+  el.innerHTML = `<div class="confirm-box" role="dialog"><p>${esc(text)}</p>${sub ? `<p class="confirm-sub">${esc(sub)}</p>` : ''}
+    <div class="btn-row"><button class="btn" data-cf="no">${esc(no)}</button><button class="btn ${danger ? 'danger-fill' : 'primary'}" data-cf="yes">${esc(okLabel)}</button></div></div>`;
   el.addEventListener('click', ev => {
     const b = ev.target.closest('[data-cf]');
     ev.stopPropagation();

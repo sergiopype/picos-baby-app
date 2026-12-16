@@ -9,7 +9,7 @@ import * as db from '../db.js';
 import * as L from '../logic.js';
 import {
   S, $, store, esc, dur, agoLong, clockTimer, side, buzz, toast, logEntry, closeSheet, drawSheet, openSheet,
-  noteBlock, readNote, readAsk, all, alertBox, PLACE, CONTAINER, pastFab, pastBanner, timeChips, sheetStart,
+  noteBlock, readNote, readAsk, all, alertBox, PLACE, CONTAINER, pastFab, pastBanner, timeChips, sheetStart, cancelLink, cancelRecords,
 } from '../core.js';
 import { feedEdit } from './bottle.js';
 import { coloActive, doneRecord } from './colostrum.js';
@@ -38,7 +38,7 @@ function openPumpCard(ps) {
   const mins = Math.max(1, Math.round((ps.end - ps.start) / L.MIN));
   const sideState = () => ({ ml: 0, min: mins, bags: [newBag(0)], open: false });
   openSheet('pump', { sessionId: ps.id, pStart: ps.start, pEnd: ps.end, sides: { left: sideState(), right: sideState() },
-    combo: { open: false, bags: [newBag(0)] }, note: ps.note || '', showNote: !!ps.note, confirmDiscard: false });
+    combo: { open: false, bags: [newBag(0)] }, note: ps.note || '', showNote: !!ps.note });
 }
 // Past pump ("+ Past record"): the same Pump page with a Started time on top and no timer. From the Pump page of a
 // session that just stopped, it keeps that session (most likely started by mistake) and only changes its times.
@@ -49,7 +49,7 @@ export function openPastPump() {
   const sideState = () => ({ ml: 0, min: 15, bags: [newBag(0)], open: false });
   const now = Date.now();
   openSheet('pump', { past: true, sessionId: null, pStart: now - 15 * L.MIN, pEnd: now, sides: { left: sideState(), right: sideState() },
-    combo: { open: false, bags: [newBag(0)] }, confirmDiscard: false, startOffset: null });
+    combo: { open: false, bags: [newBag(0)] }, startOffset: null });
 }
 function keepPumpNote() { if (S.sheet.showNote) S.sheet.note = readNote(); }
 // A past pump's times: the picked start (or "just finished"), and as long as its longest side.
@@ -135,10 +135,8 @@ function pumpBody() {
     ${comboBlock()}
     ${noteBlock({ mile: false })}
     <p class="fine" id="pump-problem">${problem || pumpHint(sh, total)}</p>
-    <div class="btn-row">${sh.saved
-      ? '<button class="btn" data-act="close">Cancel</button>' // after Back: keeps what was already saved
-      : `<button class="btn danger ${sh.confirmDiscard ? 'sure' : ''}" data-act="discardsession">${sh.confirmDiscard ? 'Tap again to discard' : 'Cancel'}</button>`}
-      <button class="btn primary pumpsave" data-act="savepump" ${sh.saving || problem || !total ? 'disabled' : ''}>${sh.saving ? 'Saving…' : `Save · ${vol(total)}`}</button></div>
+    <button class="btn primary wide pumpsave" data-act="savepump" ${sh.saving || problem || !total ? 'disabled' : ''}>${sh.saving ? 'Saving…' : `Save · ${vol(total)}`}</button>
+    ${sh.saved || !sh.sessionId ? '' : cancelLink('discardsession', 'pump')}
     ${sh.past ? '' : pastFab('pastpump')}`;
 }
 // Number fields in the pump card update the state as you type (no redraw, so the keyboard stays up).
@@ -272,12 +270,14 @@ function pumpBack() {
   drawSheet();
   $('#sheet').scrollTop = 0;
 }
+// "Cancel this pump": a session started by mistake. Asks first, then deletes it (Pop-up with Undo).
+// Only on a session not saved yet: after Back from the codes page, ✕ closes and keeps what was saved.
 function discardSession() {
   const id = S.sheet.sessionId;
-  if (!id) return closeSheet(); // a past pump has no timer session: Cancel just closes
-  db.saveEntry(id, { deleted: true });
-  closeSheet();
-  toast('Pump session discarded', [{ label: 'Undo', fn: () => db.saveEntry(id, { deleted: false }) }]);
+  if (!id) return closeSheet(); // a past pump has no timer session
+  if (S.sheet.showNote) S.sheet.note = readNote(); // kept if Keep it
+  const e = all().find(x => x.id === id) || { id };
+  cancelRecords('pump', [e], 'Nothing will be saved. No bags go into Milk stock.');
 }
 
 function pumpButton({ list, now }) {
@@ -336,10 +336,7 @@ export default {
       if (sh.combo.open) for (const k of ['left', 'right']) sh.sides[k].open = false;
       drawSheet();
     },
-    discardsession: () => {
-      if (!S.sheet.confirmDiscard) { S.sheet.note = readNote(); S.sheet.confirmDiscard = true; return drawSheet(); }
-      discardSession();
-    },
+    discardsession: () => discardSession(),
   },
   tap(ds) {
     if (!(ds.pstep || ds.pplace || ds.pcont || ds.addbag || ds.rmbag || ds.pstore || ds.ppeek || ds.cstep || ds.cplace || ds.ccont || ds.caddbag || ds.crmbag)) return false;
