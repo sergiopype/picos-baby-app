@@ -52,6 +52,7 @@ await A.evaluate(async d => { const db = await import('./js/db.js'); const t = n
   await db.saveEntry('tt1', { id: 'tt1', type: 'illness', kind: 'temp', tempC: 38.4, site: 'ear', start: t, end: t, illnessId: '', by: 'Sergio', note: '', deleted: false });
   await db.saveEntry('tt2', { id: 'tt2', type: 'illness', kind: 'temp', tempC: 37.6, site: 'ear', start: t - 3 * 864e5, end: t - 3 * 864e5, illnessId: '', by: 'Sergio', note: '', deleted: false }); }, ymd(-6));
 await nav('illness'); await sleep(500);
+if (await A.locator('[data-illpastfold][aria-expanded="false"]').count()) await A.click('[data-illpastfold]');
 await A.click('[data-illopen]'); await sleep(300);
 const past = await A.textContent('.vx.k-ill.open');
 check(/highest 38.4/.test(past), 'Past illness (opened): its temperature joined by date');
@@ -180,7 +181,7 @@ await nav('home'); await sleep(600);
 const card = (await A.textContent('.illcard')).replace(/\s+/g, ' ');
 check(/Ibuprofen\s*next at/.test(card) && /Temperature check due/.test(card), `Today card: next dose and check due (${card.trim().slice(0, 120)})`);
 check(await visible('.illcard.due') && await visible('.illcard [data-act="addtemp"]') && await visible('.illcard [data-act="illgive"]'), 'Amber when due, with 🌡️ Temp and 💊 Medicine on Today');
-await A.click('.illcard [data-act="illgive"]'); await sleep(300); await A.fill('#ir-med', 'Ibuprofen'); await A.click('[data-act="saveillrec"]'); await sleep(500);
+await A.click('.illcard [data-act="illgive"]'); await sleep(300); await A.click('[data-act="ilgiveother"]'); await sleep(300); await A.fill('#ir-med', 'Ibuprofen'); await A.click('[data-act="saveillrec"]'); await sleep(500);
 const ev = await A.evaluate(async () => { const { S } = await import('./js/core.js'); return S.entries.filter(e => e.medName === 'Ibuprofen').sort((a, b) => b.start - a.start)[0]?.everyH; });
 check(ev === 6, 'A new dose remembers "Give every 6 h" for that medicine');
 await nav('illness'); await sleep(400);
