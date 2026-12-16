@@ -180,7 +180,7 @@ await A.evaluate(async () => { const db = await import('./js/db.js'); const now 
   await db.saveEntry('ma', { id: 'ma', type: 'illness', kind: 'med', medName: 'Ibuprofen', dose: '2 ml', everyH: 6, start: now - 2 * H, end: now - 2 * H, illnessId: 'ilA', by: 'Sergio', note: '', deleted: false }); });
 await nav('home'); await sleep(600);
 const card = (await A.textContent('.illcard')).replace(/\s+/g, ' ');
-check(/Ibuprofen\s*next at/.test(card) && /Temperature check due/.test(card), `Today card: next dose and check due (${card.trim().slice(0, 120)})`);
+check(!/Ibuprofen/.test(card) && /Temperature check due/.test(card), `Today card: check due, a medicine outside the Treatment has no timer (${card.trim().slice(0, 120)})`);
 check(await visible('.illcard.due') && await visible('.illcard [data-act="addtemp"]') && await visible('.illcard [data-act="illgive"]'), 'Amber when due, with 🌡️ Temp and 💊 Medicine on Today');
 await A.click('.illcard [data-act="illgive"]'); await sleep(300); await A.click('[data-act="ilgiveother"]'); await sleep(300); await A.fill('#ir-med', 'Ibuprofen'); await A.click('[data-act="saveillrec"]'); await sleep(500);
 const ev = await A.evaluate(async () => { const { S } = await import('./js/core.js'); return S.entries.filter(e => e.medName === 'Ibuprofen').sort((a, b) => b.start - a.start)[0]?.everyH; });

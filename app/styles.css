@@ -1627,3 +1627,6 @@ button.vx.vx-sum { display: block; width: 100%; padding: 0; text-align: left; fo
 .notebtn.gv-add { margin: 2px 0 10px; }
 .ev-other { margin-top: 8px; }
 .ev-other input { max-width: 140px; }
+
+/* Illness page: a medicine given outside the Treatment = history + ＋ Add to treatment */
+.ill-other .ill-toplan { background: none; border: 0; padding: 6px 0 6px 8px; font: 800 var(--fs-small) var(--font-body); color: var(--sleep); white-space: nowrap; }
