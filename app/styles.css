@@ -1500,3 +1500,11 @@ button.vx.vx-sum { display: block; width: 100%; padding: 0; text-align: left; fo
 .ar-sub .tk .bx { flex: none; width: 24px; height: 24px; border-radius: 7px; border: 2px solid var(--line); display: grid; place-items: center; font-size: 14px; color: #fff; font-weight: 900; }
 .ar-sub .tk.on .bx { background: var(--ok); border-color: var(--ok); }
 .ar-sub .fine { margin: 6px 0 0; }
+
+/* Personalize → Tab bar (Dec 16): preview of the bar + rows like the Arrange pages */
+.tb-prev { display: flex; background: var(--card); border-radius: var(--r-card); box-shadow: var(--shadow-card); padding: 8px 4px; margin-bottom: 8px; }
+.tb-prev span { flex: 1; min-width: 0; text-align: center; font-size: 11px; font-weight: 700; color: var(--text); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.tb-prev span i { display: block; font-style: normal; font-size: 18px; margin-bottom: 2px; }
+.pz-screen .ar-list { margin-bottom: 4px; }
+.ar-row .switch.lock { opacity: .45; }
+.off-tabs { margin-bottom: 12px; }

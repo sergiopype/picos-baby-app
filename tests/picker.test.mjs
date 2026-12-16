@@ -89,8 +89,8 @@ check(await done() === '2027-03-01', 'Done writes 2027-03-01');
 
 // Settings → General: Clock 12 / 24 hour.
 await A.click('[data-tab="more"]'); await A.click('[data-nav="settings"]');
-check(/12 hour clock/.test(await text('[data-nav="set-general"]')), 'Settings row says 12 hour clock');
-await A.click('[data-nav="set-general"]'); await sleep(200);
+check(/Tabs, look, units and clock/.test(await text('[data-nav="set-personalize"]')), 'Settings row: Personalize (tabs, look, units and clock)');
+await A.click('[data-nav="set-personalize"]'); await sleep(200);
 check(!/Coming later/.test(await text('.panel:has([data-clock])')) && await visible('[data-clock="24"]'), 'Clock choice is live (no longer "coming later")');
 await A.click('[data-clock="24"]'); await sleep(200);
 check(await A.evaluate(() => localStorage.getItem('picos.clock')) === '24' && /14:30/.test(await text('.panel:has([data-clock])')), '24 hour picked and explained');

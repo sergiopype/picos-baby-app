@@ -291,7 +291,7 @@ export function layoutTap(ds, ctx) {
 // The row follows the finger inside its own list; the others move out of the way. Saved when the finger lifts.
 let drag = null;
 document.addEventListener('pointerdown', ev => {
-  const h = ev.target.closest('.arrange-screen .drag-h');
+  const h = ev.target.closest('.arrange-screen .drag-h, .pz-screen .drag-h');
   if (!h) return;
   const row = h.closest('[data-drag]');
   ev.preventDefault();
@@ -312,7 +312,8 @@ for (const t of ['pointerup', 'pointercancel']) document.addEventListener(t, ev 
   if (!drag || ev.pointerId !== drag.id) return;
   const { list } = drag, ids = [...list.children].filter(r => r.dataset.drag).map(r => r.dataset.id), tab = tabOfPage(S.view) || 'home';
   drag.row.classList.remove('lift'); drag = null; S.dragging = false;
-  if (list.dataset.list === 'btn') write('bigBtns', [...list.querySelectorAll('.ar-row:not(.off)')].map(r => r.dataset.id).slice(0, MAX_BUTTONS));
+  if (list.dataset.list === 'tabs') write('tabOrder', ids); // Personalize → Tab bar (app.js)
+  else if (list.dataset.list === 'btn') write('bigBtns', [...list.querySelectorAll('.ar-row:not(.off)')].map(r => r.dataset.id).slice(0, MAX_BUTTONS));
   else write(TABS[tab].order, ids);
   render();
 });

@@ -16,7 +16,7 @@ await p.locator('.now').waitFor();
 const scale = () => p.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue('--text-scale').trim());
 const bodyPx = () => p.evaluate(() => parseFloat(getComputedStyle(document.body).fontSize));
 const btnH = () => p.evaluate(() => document.querySelector('.act')?.getBoundingClientRect().height);
-const openAppearance = async () => { await p.click('[data-tab="more"]'); await p.click('.gearbtn'); await p.click('[data-nav="set-appearance"]'); await sleep(200); };
+const openAppearance = async () => { await p.click('[data-tab="more"]'); await p.click('.gearbtn'); await p.click('[data-nav="set-personalize"]'); await sleep(200); };
 
 check(await scale() === '.92' || await scale() === '0.92', `Standard by default (--text-scale ${await scale()})`);
 const std = await bodyPx(), stdBtn = await btnH();
@@ -44,8 +44,9 @@ check(await p.evaluate(() => localStorage.getItem('picos.textSize')) === 'xl', '
 await p.reload(); await p.locator('.now').waitFor();
 check(Math.abs(await bodyPx() - sizes.xl) < 0.01, 'Extra large kept after reload');
 check(Math.abs((await btnH()) - stdBtn) < 1, `Big buttons row keeps its height (${stdBtn} → ${await btnH()})`);
-const settingsRow = async () => { await p.click('[data-tab="more"]'); await p.click('.gearbtn'); await sleep(150); return p.textContent('[data-nav="set-appearance"]'); };
-check((await settingsRow()).includes('Extra large text'), 'Settings row says "Extra large text"');
+const settingsRow = async () => { await p.click('[data-tab="more"]'); await p.click('.gearbtn'); await sleep(150); return p.textContent('[data-nav="set-personalize"]'); };
+await settingsRow(); await p.click('[data-nav="set-personalize"]'); await sleep(150);
+check(await p.$eval('.ts-seg .chip.on', b => b.dataset.textsize) === 'xl', 'Personalize shows Extra large picked');
 
 // Nothing wider than the screen at Extra large (Today, Health, More, Settings, Appearance).
 const wide = () => p.evaluate(() => document.documentElement.scrollWidth);

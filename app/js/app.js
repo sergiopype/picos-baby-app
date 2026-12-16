@@ -19,7 +19,7 @@ import { feedSig } from './features/feeding.js';
 import { units, imperial, vol, volNum, volUnit, volIn } from './units.js';
 import { installPickers, openPicker } from './picker.js';
 import { testPage, testLine, testActions } from './testbaby.js';
-import { bigButtons, todayBlocks, healthBlocks, moreBlocks, renderArrange, layoutTap, buttonLeftOut, tabOfPage, careItems } from './layout.js';
+import { bigButtons, todayBlocks, healthBlocks, moreBlocks, renderArrange, layoutTap, buttonLeftOut, tabOfPage, careItems, orderIds } from './layout.js';
 import { applyTextSize, textSizePanel, textSizeTap, textSizeName } from './textsize.js';
 import { helpList } from './help.js'; // ❓ How this page works: entry points add themselves after each draw
 
@@ -106,11 +106,18 @@ function runShortcut() {
 // ---------- Rendering ----------
 // Four tabs at the bottom: Today, Health, Reports, More. Every other view (Growth, Milk stock, Contacts,
 // Settings…) is a page opened from a tab; its ← goes back to that tab. S.tab = the tab underneath.
-// Milestones can be its own tab (default) or a row inside Health: Settings → Tab bar (per phone).
-export const mileTab = () => store.get('mileTab') !== 'health' && isOn('milestones');
-// Tabs (Dec 9): Today, Health, Milestones, Milk stock, More. Reports is a page inside More.
-const tabsNow = () => [['home', '🏠', 'Today'], ['health', '🩺', 'Health'], ...(mileTab() ? [['milestones', '⭐', 'Milestones']] : []),
-  ...(isOn('milkstock') ? [['stock', '🥛', 'Milk stock']] : []), ['more', '☰', 'More']];
+// Tab bar (Settings → ✨ Personalize → Tab bar, per phone, Sergio Dec 16): the order left to right ('tabOrder')
+// and a switch per tab. Today and More always stay (More holds ⚙️ Settings). Milestones off = a row inside Health
+// ('mileTab' = 'health', as before). Health or Milk stock off ('tabOff') = a row at the top of More.
+// Milestones and Milk stock only exist while their feature is on. Reports is a page inside More.
+const readArr = k => { try { const v = JSON.parse(store.get(k) || 'null'); return Array.isArray(v) ? v : null; } catch { return null; } };
+export const TAB_DEFS = [['home', '🏠', 'Today'], ['health', '🩺', 'Health'], ['milestones', '⭐', 'Milestones'], ['stock', '🥛', 'Milk stock'], ['more', '☰', 'More']];
+const TAB_LOCKED = ['home', 'more'];
+const tabAvail = id => (id === 'milestones' ? isOn('milestones') : id === 'stock' ? isOn('milkstock') : true);
+const tabOff = id => (id === 'milestones' ? store.get('mileTab') === 'health' : (readArr('tabOff') || []).includes(id));
+const tabsAll = () => orderIds(TAB_DEFS.map(t => t[0]), readArr('tabOrder')).map(id => TAB_DEFS.find(t => t[0] === id)).filter(([id]) => tabAvail(id));
+const tabsNow = () => tabsAll().filter(([id]) => !tabOff(id));
+export const mileTab = () => isOn('milestones') && !tabOff('milestones');
 // A feature page shown as a tab: the same page, with the tab bar and no back arrow.
 function asTab(app, id) {
   viewDef(id).render(app);
@@ -152,7 +159,7 @@ function renderView() {
   if (S.view.startsWith('set-')) return renderSetPage(app, S.view.slice(4));
   if (S.view === 'feature') return renderFeaturePage(app);
   if (S.view === 'milestones' && mileTab()) return asTab(app, 'milestones');
-  if (S.view === 'stock' && isOn('milkstock')) return asTab(app, 'stock');
+  if (S.view === 'stock' && isOn('milkstock') && isTab('stock')) return asTab(app, 'stock'); // off the tab bar = its own page (row on More)
   const v = viewDef(S.view);
   if (v && isOn(v.feature.id)) return v.render(app);
   if (S.view !== 'home') S.view = S.tab = 'home'; // its feature was switched off
@@ -196,7 +203,7 @@ function renderHome(app) {
 function renderHealth(app) {
   const ctx = ctxNow(), soon = collect('soon', ctx);
   app.innerHTML = `<div class="screen tab-screen">
-    <div class="topbar"><div class="grow"><h1>Health</h1><div class="sub">Records for the pediatrician</div></div>
+    <div class="topbar">${isTab('health') ? '' : '<button class="iconbtn" data-nav="home" aria-label="Back">←</button>'}<div class="grow"><h1>Health</h1><div class="sub">Records for the pediatrician</div></div>
       <button class="eyebtn" data-nav="arrange-health" aria-label="Arrange Health">👁</button></div>
     ${healthBlocks(ctx, { soon: soon ? `<div class="section-label">Coming up</div><div class="reminds">${soon}</div>` : '' })}
   </div>
@@ -221,9 +228,16 @@ function renderMore(app) {
   app.innerHTML = `<div class="screen tab-screen">
     <div class="topbar"><div class="grow"><h1>More</h1><div class="sub">Extra features, records and reports</div></div>
       <button class="eyebtn" data-nav="arrange-more" aria-label="Arrange More">👁</button></div>
-    ${moreBlocks(ctxNow(), later('🔔', 'Reminders', 'Feeds, supplements, vaccines') + later('📔', 'Baby journal', 'Notes and photos of the days'))}
+    ${offTabRows()}${moreBlocks(ctxNow(), later('🔔', 'Reminders', 'Feeds, supplements, vaccines') + later('📔', 'Baby journal', 'Notes and photos of the days'))}
   </div>
   ${dock(ctxNow())}`;
+}
+
+// Tabs switched off in the tab bar (Health, Milk stock) open from the top of More.
+function offTabRows() {
+  const rows = [['health', '🩺', 'Health', 'Records for the pediatrician'], ['stock', '🥛', 'Milk stock', 'Milk bags in the fridge and freezer']]
+    .filter(([id]) => tabAvail(id) && tabOff(id) && tabShown(id)).map(r => navRow(...r)).join('');
+  return rows ? `<div class="list off-tabs">${rows}</div>` : '';
 }
 
 // Live clocks without redrawing the whole screen.
@@ -438,6 +452,22 @@ function saveEdit() {
 // ---------- Settings ----------
 function inviteLink() { return `${location.origin}${location.pathname}#join=${S.fid}`; }
 
+// Personalize → Tab bar: a preview of the bar, then one row per tab (drag ≡ for the order, layout.js saves it;
+// a switch each, Today and More locked on).
+function tabBarPanel() {
+  const all = tabsAll(), on = tabsNow().filter(([id]) => tabShown(id));
+  const note = id => (TAB_LOCKED.includes(id) ? 'Always on' : tabOff(id) ? (id === 'milestones' ? 'Inside Health' : 'A row on More') : 'In the tab bar');
+  const row = ([id, ic, n]) => { const locked = TAB_LOCKED.includes(id), shown = !tabOff(id);
+    return `<div class="ar-row ${shown ? '' : 'off'}" data-drag="tab" data-id="${id}"><span class="drag-h" aria-label="Drag to move">≡</span><span class="ar-e">${ic}</span>
+      <span class="ar-m"><b>${esc(n)}</b><small>${note(id)}</small></span>
+      <button class="switch ${shown ? 'on' : ''} ${locked ? 'lock' : ''}" role="switch" aria-checked="${shown}" aria-label="${esc(n)} in the tab bar" ${locked ? 'disabled' : `data-tabon="${id}"`}><span></span></button></div>`; };
+  return `<p class="fine ar-note">Drag ≡ to change the order, left to right. The other phone keeps its own.</p>
+    <div class="section-label">Tab bar</div>
+    <div class="tb-prev">${on.map(([, ic, n]) => `<span><i>${ic}</i>${esc(n)}</span>`).join('')}</div>
+    <div class="ar-list" data-list="tabs">${all.map(row).join('')}</div>
+    <p class="fine ar-note">Today and More always stay (More holds ⚙️ Settings). A tab switched off keeps everything: Milestones sits inside Health, Health and Milk stock become a row on More.</p>`;
+}
+
 // Settings → Features: one switch per feature, grouped. Shared by both phones.
 
 // Settings = an overview list; each row opens its own page (view "set-<id>"). Opens from the ⚙️ gear
@@ -446,9 +476,8 @@ const SET_PAGES = [
   ['baby', '👶', 'Baby', () => `${esc(S.baby?.name || 'Name')} · birth or due date`],
   ['family', '👨‍👩‍👧', 'Family & sharing', () => `This phone: ${S.me} · add the other phone`],
   ['features', '🧩', 'Features', () => `${FEATURES.filter(f => f.toggle !== false && isOn(f.id)).length} of ${FEATURES.filter(f => f.toggle !== false).length} on · what shows in the app`],
-  ['layout', '🗂', 'Layout', () => `Milestones ${(store.get('mileTab') || 'tab') === 'tab' ? 'as a tab' : 'inside Health'}`],
-  ['appearance', '🎨', 'Appearance', () => ({ auto: 'Auto (night look 10 PM–6 AM)', phone: 'Match phone', light: 'Light', night: 'Night' }[lookPick()]) + ' · ' + textSizeName() + ' text'],
-  ['general', '⚙️', 'General', () => `${imperial() ? 'Imperial units' : 'Metric units'} · ${h24() ? '24' : '12'} hour clock`],
+  // ✨ Personalize (Dec 16) = the old Layout, Appearance and General on one page, all just for this phone.
+  ['personalize', '✨', 'Personalize', () => 'Tabs, look, units and clock · this phone'],
   ['notifications', '🔔', 'Notifications', () => 'Coming with Reminders'],
   ['account', '💳', 'Account & Subscription', () => `${S.me} · Free plan`],
   ['data', '🔒', 'Data & privacy', () => 'Backup, Notion copy, sync'],
@@ -479,6 +508,7 @@ function featuresPanel() {
 }
 
 function renderSetPage(app, id) {
+  if (['layout', 'appearance', 'general'].includes(id)) id = 'personalize'; // the three old pages live on Personalize now
   const [, ic, title] = SET_PAGES.find(x => x[0] === id) || [];
   const seg = (attr, opts, cur) => `<div class="seg">${opts.map(([v, l]) => `<button class="chip ${cur === v ? 'on' : ''}" data-${attr}="${v}">${l}</button>`).join('')}</div>`;
   const body = {
@@ -492,16 +522,16 @@ function renderSetPage(app, id) {
       <div class="btn-row"><button class="btn" data-act="share">Share link</button><button class="btn" data-act="copy">Copy</button></div></div>
       <div class="list">${later('🧑‍🍼 Caregivers · read-only helper link', 'For grandparents or a nanny · coming later')}</div>`,
     features: () => featuresPanel(),
-    layout: () => `<div class="panel"><h3>Tab bar</h3><p style="margin:0 0 8px">Where Milestones sits.</p>${seg('miletab', [['tab', '⭐ Own tab'], ['health', 'Inside Health']], store.get('mileTab') || 'tab')}
-      <p class="fine" style="margin:6px 0 0">Just for this phone. Nothing is lost when you move it.</p></div><div class="list">${navRow('arrange', '✏️', 'Arrange Today', 'Big buttons, and the order of the Handoff, Baby care, Daily checks and Coming up')}${navRow('arrange-health', '🩺', 'Arrange Health', 'Health handoff, Coming up and the health records · Tiles or List')}${navRow('arrange-more', '☰', 'Arrange More', 'Activity, Reports and the feature pages · Tiles or List')}</div>`,
-    appearance: () => `<div class="panel"><h3>Theme</h3>${seg('look', LOOKS, lookPick()).replace('class="seg"', 'class="seg look-seg"')}
+    personalize: () => `${tabBarPanel()}
+      <div class="section-label">Arrange each tab</div><div class="list">${navRow('arrange', '✏️', 'Arrange Today', 'Big buttons, and the order of the Handoff, Baby care, Daily checks and Coming up')}${navRow('arrange-health', '🩺', 'Arrange Health', 'Health handoff, Coming up and the health records · Tiles or List')}${navRow('arrange-more', '☰', 'Arrange More', 'Activity, Reports and the feature pages · Tiles or List')}</div>
+      <div class="section-label">Appearance</div><div class="panel"><h3>Theme</h3>${seg('look', LOOKS, lookPick()).replace('class="seg"', 'class="seg look-seg"')}
       <p style="margin:8px 0 0">${{ auto: 'Light by day. From 10 PM to 6 AM the screen turns dim and warm by itself.', phone: 'Follows the phone\'s own light or dark setting.', light: 'Always light, day and night.', night: 'Always the dim, warm night look.' }[lookPick()]}</p>
-      <p class="fine" style="margin:6px 0 0">Theme and text size are just for this phone.</p></div>${textSizePanel()}`,
-    general: () => `<div class="panel"><h3>Units</h3>${seg('units', [['metric', 'Metric'], ['imperial', 'Imperial']], units())}
+</div>${textSizePanel()}
+      <div class="section-label">General</div><div class="panel"><h3>Units</h3>${seg('units', [['metric', 'Metric'], ['imperial', 'Imperial']], units())}
       <p style="margin:8px 0 0">${imperial() ? 'oz for milk, lb and oz for weight, inches for length, °F for temperature.' : 'ml for milk, kg for weight, cm for length, °C for temperature.'}</p></div>
       <div class="panel"><h3>Clock</h3>${seg('clock', [['12', '12 hour'], ['24', '24 hour']], clockPick())}
       <p style="margin:8px 0 0">${h24() ? '14:30. The time picker has no AM/PM wheel.' : '2:30 PM. The time picker has an AM/PM wheel.'}</p>
-      <p class="fine" style="margin:6px 0 0">Just for this phone.</p></div>
+</div>
       <div class="list">${later('Language', 'Coming later')}</div>`,
     notifications: () => `<div class="list">${later('Reminders on or off', 'Feeds, supplements, vaccines')}${later('Quiet hours', 'No alerts at night unless urgent')}</div>
       <p class="fine center">These come with Reminders. The reminders themselves will live on More.</p>`,
@@ -518,7 +548,7 @@ function renderSetPage(app, id) {
       <p class="fine center version">Picos Baby App ${APP_VERSION}</p>`,
     test: () => testPage(),
   }[id];
-  app.innerHTML = `<div class="screen set-screen" style="padding-bottom:40px">${setTop(`${ic} ${esc(title)}`)}${body ? body() : ''}</div>`;
+  app.innerHTML = `<div class="screen set-screen ${id === 'personalize' ? 'pz-screen' : ''}" style="padding-bottom:40px">${setTop(`${ic} ${esc(title)}`, id === 'personalize' ? 'Just for this phone' : '')}${body ? body() : ''}</div>`;
 }
 
 // A feature's own page (Settings → tap its name): its switch, what it does, and its settings.
@@ -689,7 +719,11 @@ document.addEventListener('click', ev => {
     if (e && ownerOf(e)?.openRecord?.(e)) return;
     return openEdit(ds.edit);
   }
-  if (ds.miletab) { store.set('mileTab', ds.miletab); return render(); }
+  if (ds.tabon) { // Personalize → Tab bar switch
+    if (ds.tabon === 'milestones') store.set('mileTab', tabOff('milestones') ? 'tab' : 'health');
+    else { const off = readArr('tabOff') || []; store.set('tabOff', JSON.stringify(off.includes(ds.tabon) ? off.filter(x => x !== ds.tabon) : [...off, ds.tabon])); }
+    return render();
+  }
   if (ds.units) { store.set('units', ds.units); return render(); }
   if (ds.clock) { store.set('clock', ds.clock); return render(); }
   if (textSizeTap(ds)) return render();
