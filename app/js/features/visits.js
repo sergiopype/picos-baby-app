@@ -25,7 +25,7 @@
 
 import * as db from '../db.js';
 import { plan as vacPlan, doses as vacDoses } from './vaccines.js';
-import { S, $, esc, buzz, toast, closeSheet, drawSheet, openSheet, render, logEntry, hooks, store } from '../core.js';
+import { S, $, esc, buzz, toast, closeSheet, drawSheet, openSheet, render, logEntry, hooks, store, initials } from '../core.js';
 import { ownerOf, isOn } from '../features.js';
 import { items as cabItems, medById, status as medStatus, stockLine, supFor, addMedicine, howText, TIMES, everyOf } from './cabinet.js';
 import { newSupplement } from './supplement.js';
@@ -120,7 +120,7 @@ export function askText(e) {
   const what = ownerOf(e)?.describe?.(e)?.what;
   return what || srcOf(e);
 }
-export const askLine = e => `${srcOf(e)} · ${dateText(e.start, false)}${e.by ? ` · ${e.by}` : ''}${e.coll === 'illnesses' && e.note ? ` · ${e.note.split('\n').join(' ')}` : ''}`;
+export const askLine = e => `${srcOf(e)} · ${dateText(e.start, false)}${e.by ? ` · ${initials(e.by)}` : ''}${e.coll === 'illnesses' && e.note ? ` · ${e.note.split('\n').join(' ')}` : ''}`;
 // The appointments a question can be picked for: upcoming ones plus today's (until the day is over).
 const slots = (now = Date.now()) => upcoming(S.entries, L_startOfDay(now)).filter(u => !u.legacy);
 export function visitOf(e, ss = slots()) {

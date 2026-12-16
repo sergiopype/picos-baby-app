@@ -2,6 +2,7 @@
 // add from a suggestion and their own, edit, delete with Undo, Reports, the Milestone report (share text), switch off.
 import { chromium, devices } from 'playwright';
 import fs from 'node:fs';
+const openNote = async p => { const b = p.locator('#sheet [data-opennote]'); if (await b.count() && await b.first().isVisible()) await b.first().click(); };
 const URL0 = 'http://localhost:5173/?emu=1';
 const shots = process.env.SHOTS || '/tmp/shots'; fs.mkdirSync(shots, { recursive: true });
 const sleep = ms => new Promise(r => setTimeout(r, ms));
@@ -58,7 +59,7 @@ check(sugg.includes('First smile') && sugg.includes('First laugh') && !sugg.incl
 // Add from a suggestion, 3 days ago.
 await A.click('[data-milesug="smile"]');
 check(await A.isVisible('#sheet h2:has-text("Add milestone")') && (await A.inputValue('#mi-title')) === 'First smile', 'Tap a suggestion: Add milestone with its name');
-await A.fill('#mi-date', ymd(-3)); await A.fill('#mi-note', 'Looking at Mum');
+await A.fill('#mi-date', ymd(-3)); await openNote(A); await A.fill('#mi-note', 'Looking at Mum');
 await A.click('[data-act="savemile"]');
 check((await text(A, '#toast')).includes('⭐ First smile'), '"⭐ First smile"');
 check(await until(async () => (await text(A, '.rec-row')).includes('at 6 weeks')), `On the page with the age: "${await text(A, '.rec-row .when')}"`);

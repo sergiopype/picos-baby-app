@@ -3,6 +3,7 @@
 // Untick on the edit card removes it; deleting the record removes it; Pump has no ⭐; Milestones off hides it.
 import { chromium } from 'playwright';
 import fs from 'node:fs';
+const openNote = async p => { const b = p.locator('#sheet [data-opennote]'); if (await b.count() && await b.first().isVisible()) await b.first().click(); };
 const URL0 = 'http://localhost:5173/?emu=1';
 const shots = process.env.SHOTS || '/tmp/shots'; fs.mkdirSync(shots, { recursive: true });
 const sleep = ms => new Promise(r => setTimeout(r, ms));
@@ -31,7 +32,7 @@ check(!(await visible('#sheet .askdoc small')), 'No description line under Ask t
 const [b1, b2] = await Promise.all(['#sheet .noteticks label:nth-child(1)', '#sheet .noteticks label:nth-child(2)'].map(s => A.locator(s).boundingBox()));
 check(Math.abs(b1.y - b2.y) < 2 && b1.height <= 40, `Both ticks side by side, slim (h ${b1.height})`);
 check(!(await A.isVisible('#sheet #mile-name')), 'Milestone name hidden until ⭐ is ticked');
-await A.fill('#note', 'First poo in the potty. Amazing'); await A.check('#mile'); await sleep(150);
+await openNote(A); await A.fill('#note', 'First poo in the potty. Amazing'); await openNote(A); await A.check('#mile'); await sleep(150);
 check(await A.isVisible('#sheet #mile-name') && (await A.inputValue('#mile-name')) === 'First poo in the potty', 'Ticking ⭐ shows the name, filled from the note');
 await A.screenshot({ path: `${shots}/milenote-card.png` });
 await A.click('#sheet [data-diaper="dirty"]'); await sleep(700);
@@ -50,15 +51,15 @@ await A.screenshot({ path: `${shots}/milenote-page.png` });
 // Edit card: ticked with the name; rename; then untick removes it
 await A.evaluate(async id => { const { openEdit } = await import('./js/core.js'); openEdit(id); }, rec.id); await sleep(300);
 check(await visible('#sheet #mile:checked') && (await A.inputValue('#mile-name')) === 'First poo in the potty', 'Edit card: ⭐ ticked with its name');
-await A.fill('#mile-name', 'First potty'); await A.click('#sheet [data-act="saveedit"]'); await sleep(500);
+await openNote(A); await A.fill('#mile-name', 'First potty'); await A.click('#sheet [data-act="saveedit"]'); await sleep(500);
 check((await miles()).some(m => m.id === d1.id && m.title === 'First potty'), 'Renamed from the edit card');
 await A.evaluate(async id => { const { openEdit } = await import('./js/core.js'); openEdit(id); }, rec.id); await sleep(300);
-await A.uncheck('#mile'); await A.click('#sheet [data-act="saveedit"]'); await sleep(500);
+await openNote(A); await A.uncheck('#mile'); await A.click('#sheet [data-act="saveedit"]'); await sleep(500);
 check(!(await miles()).some(m => m.id === d1.id) && !(await entry(rec.id)).mileId, 'Untick: milestone removed, link cleared');
 
 // Edit card: tick it again on an old record, typed name wins
 await A.evaluate(async id => { const { openEdit } = await import('./js/core.js'); openEdit(id); }, rec.id); await sleep(300);
-await A.check('#mile'); await A.fill('#mile-name', 'Potty hero'); await A.click('#sheet [data-act="saveedit"]'); await sleep(500);
+await openNote(A); await A.check('#mile'); await openNote(A); await A.fill('#mile-name', 'Potty hero'); await A.click('#sheet [data-act="saveedit"]'); await sleep(500);
 ms = await miles(); const d2 = ms.find(m => m.title === 'Potty hero');
 check(!!d2 && (await entry(rec.id)).mileId === d2.id, 'Ticked on the edit card: new milestone with the typed name');
 // Delete the record: its milestone goes, Undo brings both back
@@ -70,7 +71,7 @@ check((await miles()).some(m => m.id === d2.id), 'Undo brings the milestone back
 
 // Undo right after logging removes the milestone too
 await home(); await A.click('.bar [data-act="diaper"]'); await sleep(300);
-await A.click('#sheet [data-act="shownote"]'); await A.fill('#note', 'laughed at the diaper change'); await A.check('#mile');
+await A.click('#sheet [data-act="shownote"]'); await openNote(A); await A.fill('#note', 'laughed at the diaper change'); await openNote(A); await A.check('#mile');
 await A.click('#sheet [data-diaper="wet"]'); await sleep(600);
 check((await miles()).some(m => m.title === 'Laughed at the diaper change'), 'Wet diaper with ⭐: milestone added');
 await A.click('#toast button:has-text("Undo")'); await sleep(500);
@@ -79,7 +80,7 @@ check(!(await miles()).some(m => m.title === 'Laughed at the diaper change'), 'U
 // Allergies (an item) get it too
 await A.evaluate(async () => { const { openSheet, S } = await import('./js/core.js'); const db = await import('./js/db.js');
   openSheet('allergy', { draft: { id: db.newItemId('allergies'), isNew: true, name: '', kind: 'food', reaction: '', serious: false, since: '', note: '' }, confirmDelete: false }); }); await sleep(300);
-await A.fill('#al-name', 'Egg'); await A.fill('#al-note', 'first reaction to egg'); await A.check('#mile'); await sleep(100);
+await A.fill('#al-name', 'Egg'); await openNote(A); await A.fill('#al-note', 'first reaction to egg'); await openNote(A); await A.check('#mile'); await sleep(100);
 check((await A.inputValue('#mile-name')) === 'First reaction to egg', 'Allergy card: name from its own note box');
 await A.click('[data-act="saveallergy"]'); await sleep(600);
 check((await miles()).some(m => m.title === 'First reaction to egg' && m.fromType === 'allergy'), 'Allergy: milestone from Allergies');

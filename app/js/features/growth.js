@@ -15,7 +15,7 @@ import { weight, length, imperial } from '../units.js';
 import * as L from '../logic.js';
 import * as db from '../db.js';
 import { fab, hrow, qbtn, inDay } from './kit.js';
-import { S, $, esc, toast, logEntry, closeSheet, drawSheet, openSheet, render, toInput, fromInput, navRow, store } from '../core.js';
+import { S, $, esc, toast, logEntry, closeSheet, drawSheet, openSheet, render, toInput, fromInput, navRow, store, whoTag } from '../core.js';
 import { setGoal } from '../features.js';
 
 export const PLACES = [['clinic', 'Clinic'], ['home', 'Home']];
@@ -135,22 +135,34 @@ const nudgeHtml = ({ list, now }) => { const t = nudge(list, now); return t ? `<
   <button class="chip" data-act="addgrowth">Add</button><button class="chip ghost" data-gnot="1">Not now</button></div>` : ''; };
 
 // ---------- Growth page ----------
+// Each card: the date and the baby's age then, Clinic/Home + who (initials) as tags; the weight as the big number
+// with its change as a coloured chip (green ▲ gain, amber ▼ loss) and the grams a day under it; length and head
+// in two small boxes with their own chips. The newest card is outlined in the Growth blue.
+const chip = (f, c) => c ? `<span class="dl ${c.d < 0 ? 'down' : 'up'}">${c.d < 0 ? '▼' : c.d > 0 ? '▲' : '='} ${esc(deltaText(f, c.d).replace(/^[+−±]/, ''))}${f === 'weightG' ? ` in ${c.days} d` : ''}</span>` : '';
+function ageThen(t) {
+  if (!S.baby?.birth) return '';
+  const d = Math.round((L.startOfDay(t) - new Date(`${S.baby.birth}T00:00`).getTime()) / L.DAY);
+  return d < 0 ? '' : d === 1 ? '1 day old' : d < 14 ? `${d} days old` : d < 91 ? `${Math.floor(d / 7)} weeks old` : `${Math.floor(d / 30.44)} months old`;
+}
+function grCard(ms, i) {
+  const m = ms[i], cw = change(ms, i, 'weightG'), age = ageThen(m.start);
+  const big = (txt) => { const [n, ...u] = txt.split(' '); return `<span class="gx-w">${esc(n)}<small>${esc(u.join(' '))}</small></span>`; };
+  const hero = m.weightG != null ? `<div class="gx-hero">${imperial() ? `<span class="gx-w">${esc(kg(m.weightG))}</span>` : big(kg(m.weightG))}${cw ? chip('weightG', cw) : i === ms.length - 1 ? '<span class="tg">First one</span>' : ''}</div>
+      ${cw?.days ? `<div class="gx-rate">${sign(cw.d)}${Math.round(Math.abs(cw.d) / cw.days)} g a day</div>` : ''}` : '';
+  const mini = [['lengthCm', 'Length'], ['headCm', 'Head']].filter(([f]) => m[f] != null)
+    .map(([f, l]) => `<div><small>${l}</small><b>${esc(cm(m[f]))}</b>${chip(f, change(ms, i, f))}</div>`).join('');
+  const place = m.place ? `<span class="tg">${m.place === 'home' ? '🏠' : '🏥'} ${esc(placeName(m.place))}</span>` : '';
+  return `<button class="gx gr-row ${i === 0 ? 'latest' : ''}" data-gedit="${m.id}">${i === 0 && ms.length > 1 ? '<div class="gx-latest">Latest</div>' : ''}
+    <div class="gx-top"><span class="gx-date">${esc(new Date(m.start).toLocaleDateString([], { day: 'numeric', month: 'short', ...(new Date(m.start).getFullYear() !== new Date().getFullYear() ? { year: 'numeric' } : {}) }))}${age ? ` <small>· ${age}</small>` : ''}</span>${place}${whoTag(m.by)}</div>
+    ${hero}${mini ? `<div class="gx-mini">${mini}</div>` : ''}${m.note ? `<div class="note">${esc(m.note)}</div>` : ''}</button>`;
+}
 function renderPage(app) {
   const ms = measurements(S.entries);
-  const line = (m, i, f, label) => {
-    if (m[f] == null) return '';
-    const c = change(ms, i, f), perDay = f === 'weightG' && c?.days ? ` · ${sign(c.d)}${Math.round(Math.abs(c.d) / c.days)} g a day` : '';
-    const val = f === 'weightG' ? kg(m[f]) : cm(m[f]);
-    return `<div class="gr-line"><span>${label}</span><b>${val}</b>${c ? `<small>${deltaText(f, c.d)} in ${c.days} d${perDay}</small>` : ''}</div>`;
-  };
-  app.innerHTML = `<div class="screen" style="padding-bottom:40px">
+  app.innerHTML = `<div class="screen rp-growth" style="padding-bottom:40px">
     <div class="topbar"><button class="iconbtn" data-nav="home" aria-label="Back">←</button><div class="grow"><h1>Growth</h1></div></div>${fab('addgrowth')}
-    ${ms.map((m, i) => `<button class="contact gr-row" data-gedit="${m.id}"><div class="head"><span class="name">${esc(dateText(m.start))}</span>
-        <span class="role">${esc([placeName(m.place), m.by].filter(Boolean).join(' · '))}</span></div>
-        ${line(m, i, 'weightG', 'Weight')}${line(m, i, 'lengthCm', 'Length')}${line(m, i, 'headCm', 'Head')}
-        ${m.note ? `<div class="note">${esc(m.note)}</div>` : ''}</button>`).join('')
+    ${ms.map((m, i) => grCard(ms, i)).join('')
       || `<div class="empty">No measurements yet. After a check-up, add what the doctor read out.</div>`}
-    <p class="fine">Newest first. Each change is since the measurement before it. Tap one to fix or delete it. Graphs are on Reports → Growth graphs.</p>
+    <p class="fine">Newest first. Each change is since the measurement before it: green ▲ up, amber ▼ down. Tap one to fix or delete it. Graphs are on Reports → Growth graphs.</p>
   </div>`;
 }
 

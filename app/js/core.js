@@ -107,7 +107,9 @@ export function untilText(t, now = Date.now()) {
 // A list row that opens a page (More, Reports): icon, title, note, ›.
 export const navRow = (nav, icon, title, note, extra = '') => `<button class="li" data-nav="${nav}"><span class="ic">${icon}</span>
       <span class="m"><b>${esc(title)}</b><small>${esc(note)}</small></span>${extra}<span class="chev">›</span></button>`;
-export const whoTag = by => by ? `<span class="who ${by === 'Sergio' ? 's' : 'a'}">${by === 'Sergio' ? 'S' : 'AR'}</span>` : '';
+// Who logged a record is always shown by initials (S / AR), never the full name (Sergio, 2026-12-16).
+export const initials = by => (by === 'Sergio' ? 'S' : by === 'Ana Rita' ? 'AR' : String(by || '').split(/\s+/).filter(Boolean).map(w => w[0].toUpperCase()).join(''));
+export const whoTag = by => by ? `<span class="who ${by === 'Sergio' ? 's' : 'a'}">${initials(by)}</span>` : '';
 
 // ---------- Milk labels (shared by Pumping, Bottle and Milk Stock) ----------
 export const PLACE = { room: 'Room temp', fridge: 'Fridge', freezer: 'Freezer', thawed: 'Defrosted' };
@@ -281,6 +283,13 @@ export function noteBlock({ mile = true } = {}) {
   return S.sheet.showNote
     ? `<label class="field"><span>Note (optional)</span><textarea id="note" placeholder="e.g. spit up a bit">${esc(S.sheet.note)}</textarea></label>${askDocBox(S.sheet.askDoc, { mile })}`
     : `<button class="notebtn" data-act="shownote">+ Add a note</button>`;
+}
+// A note box (with its ticks) folded behind "+ Add a note" on record cards. Both are drawn, the box hidden, so
+// nothing typed elsewhere is lost: tapping the link (data-opennote, app.js) just shows the box. It starts open
+// when the record already has a note or a tick, and stays open through redraws once opened (S.sheet.noteOpen).
+export function noteFold(inner, open = false, label = '+ Add a note') {
+  return open || S.sheet?.noteOpen ? `<div class="notefold">${inner}</div>`
+    : `<button class="notebtn" data-opennote>${esc(label)}</button><div class="notefold" hidden>${inner}</div>`;
 }
 // The tick boxes under a note, side by side on one slim row:
 // 🩺 Ask the doctor (the note joins the list on the next doctor visit) and ⭐ Milestone (only when Milestones is on;

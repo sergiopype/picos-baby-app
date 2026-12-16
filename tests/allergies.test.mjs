@@ -55,7 +55,7 @@ await A.click('[data-act="saveallergy"]');
 check(await until(async () => (await A.locator('.allergy-row').count()) === 2), 'Two allergies');
 const names = await A.locator('.allergy-row .name').allTextContents();
 check(names[0] === 'Amoxicillin' && await visible(A, '.allergy-row.serious:has-text("Amoxicillin")'), `Serious first, in red (${names})`);
-check((await text(A, '.allergy-row.serious .role')) === 'Medicine · Serious', 'Its type: "Medicine · Serious"');
+check((await A.locator('.allergy-row.serious .tg').allTextContents()).join('|') === 'Medicine|Serious', 'Its tags: Medicine, Serious');
 await hideToast(A);
 await A.screenshot({ path: shots + '/allergies-page.png' });
 

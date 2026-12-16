@@ -13,7 +13,7 @@
 // "not at home" is worse than scanning a short list.
 
 import * as db from '../db.js';
-import { S, $, esc, toast, closeSheet, drawSheet, openSheet, render } from '../core.js';
+import { S, $, esc, toast, closeSheet, drawSheet, openSheet, render, noteFold, store } from '../core.js';
 import { chips, healthRow, pageTop, delBtn, hrow, today } from './kit.js';
 import { banner as allergyBanner, matchMedicine } from './allergies.js';
 
@@ -99,9 +99,17 @@ function card({ now }) {
 }
 
 // ---------- Page ----------
-const medRow = (m, now) => `<button class="contact rec-row med-row ${status(m, now)}" data-med="${m.id}"><div class="head"><span class="name">${matchMedicine(m.name) ? '⚠️ ' : ''}${esc(m.name)}${m.contains ? ` <span class="med-contains">· ${esc(m.contains)}</span>` : ''}${supTag(m)}</span>
-    <span class="role">${esc([m.strength, formName(m.form)].filter(Boolean).join(' · '))}</span></div>
-    <div class="when">${esc(expiryText(m, now))}</div>${drLine(m)}${m.note ? `<div class="note">${esc(m.note)}</div>` : ''}</button>`;
+// Each medicine: a form icon, name with what it contains under it, strength/form tags, the supplement tag, and the
+// expiry as a tag (amber when soon, filled amber when expired, the card tinted too).
+const FORM_IC = { syrup: '🥄', drops: '💧', suppository: '💊', cream: '🧴', spray: '💨', tablet: '💊', other: '📦' };
+function medRow(m, now) {
+  const st = status(m, now), when = expiryText(m, now);
+  const exp = st === 'expired' ? `<span class="tg warn when">${esc(when)}</span>` : st === 'soon' ? `<span class="tg soonw when">${esc(when)}</span>` : st === 'nodate' ? '' : `<span class="tg when">${esc(when)}</span>`;
+  const tags = [m.strength, formName(m.form)].filter(Boolean).map(x => `<span class="tg pc">${esc(x)}</span>`).join('');
+  return `<button class="mr med-row ${st}" data-med="${m.id}"><span class="ictile">${FORM_IC[m.form] || '📦'}</span><div class="m">
+    <b class="n name">${matchMedicine(m.name) ? '⚠️ ' : ''}${esc(m.name)}</b>${m.contains ? `<div class="ct">${esc(m.contains)}</div>` : ''}
+    <div class="tags">${tags}${supTag(m)}${exp}</div>${drLine(m)}${m.note ? `<div class="nt">${esc(m.note)}</div>` : ''}</div></button>`;
+}
 function drLine(m) {
   const x = latestRx(m.id);
   return x ? `<div class="med-dr">🩺 ${esc(x.text)} · ${esc(visitWhen(x.v))}</div>` : '';
@@ -111,14 +119,17 @@ function drBox(id) {
   return hs.length ? `<div class="dr-box"><div class="vx-ph">🩺 What the doctors said</div>${hs.map((x, i) => `<button class="dr-row ${i ? 'old' : ''}" data-visit="${x.v.id}"><b>${esc(x.text)}</b>
     <small>${esc([visitWhen(x.v), x.v.doctor].filter(Boolean).join(' · '))} ›</small>${x.r.how?.note ? `<small class="dr-note">${esc(x.r.how.note)}</small>` : ''}</button>`).join('')}</div>` : '';
 }
+// Grouped by Used for; each group folds by tapping its title (folded groups remembered on this phone).
+const shutGroups = () => (store.get('medShut') || '').split(',').filter(Boolean);
 function renderPage(app) {
-  const list = items(), now = Date.now();
+  const list = items(), now = Date.now(), shut = shutGroups();
   const groups = USES.map(([k, label, ic]) => [k, label, ic, list.filter(m => useOf(m) === k)]).filter(g => g[3].length);
-  app.innerHTML = `<div class="screen" style="padding-bottom:40px">${pageTop('Medicine cabinet', list.length ? `${list.length} item${list.length === 1 ? '' : 's'}` : '', 'addmed')}
+  app.innerHTML = `<div class="screen rp-cabinet" style="padding-bottom:40px">${pageTop('Medicine cabinet', list.length ? `${list.length} item${list.length === 1 ? '' : 's'}` : '', 'addmed')}
     ${allergyBanner()}
-    ${groups.map(([k, label, ic, ms]) => `<div class="section-label med-group" data-medgroup="${k}">${ic} ${esc(label)}</div>${ms.map(m => medRow(m, now)).join('')}`).join('')
+    ${groups.map(([k, label, ic, ms]) => { const open = !shut.includes(k);
+      return `<button class="section-label fold-h med-group" data-medgroup="${k}" aria-expanded="${open}"><span class="sl-ic">${ic}</span> ${esc(label)} <span class="sl-n">${ms.length}</span><span class="chev">${open ? '⌄' : '›'}</span></button>${open ? ms.map(m => medRow(m, now)).join('') : ''}`; }).join('')
       || '<div class="empty">Nothing yet. Add the medicines you keep for the baby, e.g. paracetamol syrup, saline drops, Vitamin D.</div>'}
-    <p class="fine">Grouped by what each one is for; the ones expiring first come first. Expired ones are amber: throw them away (a pharmacy can take them). Always follow your pediatrician's advice on what to give and how much.</p>
+    <p class="fine">Grouped by what each one is for (tap a title to fold it); the ones expiring first come first. Expired ones are amber: throw them away (a pharmacy can take them). Always follow your pediatrician's advice on what to give and how much.</p>
   </div>`;
 }
 
@@ -136,7 +147,7 @@ function body() {
     <div class="flabel">Form</div>${chips(FORMS, d.form, 'mform')}
     <div class="flabel">Used for</div>${chips(USES.map(u => [u[0], u[1]]), d.usedFor, 'muse')}
     <label class="field"><span>Expires (month)</span><input type="month" id="md-exp" value="${esc(d.expiry)}"></label>
-    <label class="field"><span>Description (optional)</span><textarea id="md-note" placeholder="e.g. opened 1 Dec, keep in the fridge">${esc(d.note)}</textarea></label>
+    ${noteFold(`<label class="field"><span>Description (optional)</span><textarea id="md-note" placeholder="e.g. opened 1 Dec, keep in the fridge">${esc(d.note)}</textarea></label>`, !!d.note, '+ Add a description')}
     <button class="btn primary wide" data-act="savemed">Save</button>
     ${d.isNew ? '' : delBtn('delmed', S.sheet.confirmDelete, 'Remove')}
     ${!d.isNew && S.sheet.confirmDelete && s && !s.paused ? `<p class="fine">${esc(d.name)} is also a supplement: removing it pauses that too (its history stays).</p>` : ''}`;
@@ -204,6 +215,7 @@ export default {
     },
   },
   tap(ds) {
+    if (ds.medgroup) { const sh = shutGroups(), k = ds.medgroup; store.set('medShut', (sh.includes(k) ? sh.filter(x => x !== k) : [...sh, k]).join(',')); render(); return true; }
     if (ds.mform) { keep(); S.sheet.draft.form = ds.mform; drawSheet(); return true; }
     if (ds.muse) { keep(); S.sheet.draft.usedFor = S.sheet.draft.usedFor === ds.muse ? '' : ds.muse; drawSheet(); return true; }
     if (ds.med) { editMedicine(ds.med); return true; }

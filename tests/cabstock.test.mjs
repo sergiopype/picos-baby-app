@@ -39,8 +39,8 @@ await A.evaluate(async () => {
 await toHealth(A); await A.click('.li:has-text("Medicine cabinet")');
 await until(() => visible(A, '.med-row'));
 const groups = await A.locator('.med-group').allTextContents();
-check(JSON.stringify(groups.map(g => g.replace(/\s+/g, ' ').trim())) === JSON.stringify(['🌡️ Fever & pain', '💊 Vitamins', '📦 Other']), `Groups in order, empty ones hidden (${groups.join(' | ')})`);
-check((await text(A, '.med-row:has-text("Ben-u-ron")')).includes('· Paracetamol'), 'Contains shows beside the name');
+check(JSON.stringify(groups.map(g => g.replace(/[\d⌄›]/g, '').replace(/\s+/g, ' ').trim())) === JSON.stringify(['🌡️ Fever & pain', '💊 Vitamins', '📦 Other']), `Groups in order, empty ones hidden (${groups.join(' | ')})`);
+check((await text(A, '.med-row:has-text("Ben-u-ron") .ct')) === 'Paracetamol', 'Contains shows under the name');
 const ban = await text(A, '.allergy-banner');
 check(ban.includes('Medicine allergies') && ban.includes('Amoxicillin') && !ban.includes('Banana'), `Banner: medicine allergies only ("${ban}")`);
 check(!(await visible(A, 'input[type="search"], #cab-search')), 'No search bar');

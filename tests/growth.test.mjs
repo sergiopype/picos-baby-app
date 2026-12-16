@@ -71,14 +71,14 @@ await sleep(400); await A.screenshot({ path: shots + '/growth-home.png' });
 await A.click('.growline'); await A.locator('.gr-row').first().waitFor();
 check(await A.locator('.gr-row').count() === 2, 'Growth page lists both measurements');
 const first = await A.locator('.gr-row').first().textContent();
-check(first.includes('+170 g in 10 d') && first.includes('+17 g a day') && first.includes('+3.5 cm in 10 d'), 'Newest row: "+170 g in 10 d · +17 g a day", "+3.5 cm"');
+check(first.includes('▲ 170 g in 10 d') && first.includes('+17 g a day') && first.includes('▲ 3.5 cm') && await A.locator('.gr-row').first().locator('.dl.up').count() === 2, 'Newest card: green chips "▲ 170 g in 10 d" (+17 g a day) and "▲ 3.5 cm"');
 await A.screenshot({ path: shots + '/growth-page.png' });
 
 // Fix the old one (outside the live week): weight 3.90.
 await A.locator('.gr-row').nth(1).click();
 check(await A.inputValue('#ed-weight') === '3.95', 'Old measurement opens in the edit card');
 await A.fill('#ed-weight', '3.90'); await A.click('[data-act="saveedit"]');
-check(await until(async () => (await A.locator('.gr-row').first().textContent()).includes('+220 g in 10 d')), 'Editing the old weight updates the change to +220 g');
+check(await until(async () => (await A.locator('.gr-row').first().textContent()).includes('▲ 220 g in 10 d')), 'Editing the old weight updates the change to ▲ 220 g');
 await toHome(A);
 
 // Activity: today's measurement (the 7-day default) with a 📏 chip.

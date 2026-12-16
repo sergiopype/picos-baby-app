@@ -5,6 +5,7 @@
 // Solids: picking a reaction ticks 🩺 by itself, one question per meal. Vaccines get the tick too.
 import { chromium } from 'playwright';
 import fs from 'node:fs';
+const openNote = async p => { const b = p.locator('#sheet [data-opennote]'); if (await b.count() && await b.first().isVisible()) await b.first().click(); };
 const URL0 = 'http://localhost:5173/?emu=1';
 const shots = process.env.SHOTS || '/tmp/shots'; fs.mkdirSync(shots, { recursive: true });
 const sleep = ms => new Promise(r => setTimeout(r, ms));
@@ -26,7 +27,7 @@ await A.fill('#su-name', 'Test baby'); await A.fill('#su-birth', ymd(-200)); awa
 await A.evaluate(async () => { const F = await import('./js/features.js'); F.setOn('solid', true); });
 
 // 1. Diaper: tick without a note is kept, and reads like the record
-await A.click('.bar [data-act="diaper"]'); await sleep(300); await A.click('#sheet [data-act="shownote"]'); await A.check('#askdoc');
+await A.click('.bar [data-act="diaper"]'); await sleep(300); await A.click('#sheet [data-act="shownote"]'); await openNote(A); await A.check('#askdoc');
 await A.click('#sheet [data-diaper="dirty"]'); await sleep(600);
 check(await until(() => has('Dirty')), 'Diaper, no note: the tick is kept and reads like the record');
 
@@ -35,7 +36,7 @@ const tid = await A.evaluate(async () => { const db = await import('./js/db.js')
   await db.saveEntry(id, { id, type: 'tummy', start: t, end: t + 5 * 60e3, by: 'Sergio', note: '', deleted: false }); return id; });
 await sleep(400);
 await A.evaluate(async id => { const { openEdit } = await import('./js/core.js'); openEdit(id); }, tid); await sleep(300);
-await A.check('#askdoc'); await A.click('#sheet [data-act="saveedit"]'); await sleep(500);
+await openNote(A); await A.check('#askdoc'); await A.click('#sheet [data-act="saveedit"]'); await sleep(500);
 check(await until(() => has('Tummy')), 'Edit card, no note: kept');
 
 // 3. Illness: the new card, ended, empty box, ticked
@@ -45,7 +46,7 @@ const order = await A.evaluate(() => [...document.querySelectorAll('#sheet .flab
 check(/^Symptoms\|Started\|Ended\|Check temperature every\|💊 Treatment[^|]*\|What is it\?/.test(order), `Order: ${order}`);
 await A.click('[data-ilsym="fever"]'); await A.click('[data-ilsym="feeding"]'); await A.click('[data-ilsym="other"]'); await A.fill('#il-other', 'teething'); await A.click('[data-act="iladdsym"]'); await sleep(200);
 check(await visible('[data-ilsym="Teething"].on'), '+ Other adds its own chip ("Teething"), picked');
-await A.fill('#il-start', ymd(-6)); await A.fill('#il-end', ymd(-5)); await A.check('#askdoc'); await A.click('[data-act="saveill"]'); await sleep(600);
+await A.fill('#il-start', ymd(-6)); await A.fill('#il-end', ymd(-5)); await openNote(A); await A.check('#askdoc'); await A.click('[data-act="saveill"]'); await sleep(600);
 check(await until(() => has('Fever, Not feeding well, Teething')), 'Ended illness, empty box, ticked: on the list (title from the symptoms)');
 // temperatures logged outside the illness, on its days, join it by date
 await A.evaluate(async d => { const db = await import('./js/db.js'); const t = new Date(`${d}T21:00`).getTime();
@@ -73,7 +74,7 @@ await A.click('[data-act="close"]');
 // 4. Allergy without a note
 await A.evaluate(async () => { const { openSheet } = await import('./js/core.js'); const db = await import('./js/db.js');
   openSheet('allergy', { draft: { id: db.newItemId('allergies'), isNew: true, name: '', kind: 'food', reaction: '', serious: false, since: '', note: '' }, confirmDelete: false }); }); await sleep(300);
-await A.fill('#al-name', 'Egg'); await A.check('#askdoc'); await A.click('[data-act="saveallergy"]'); await sleep(500);
+await A.fill('#al-name', 'Egg'); await openNote(A); await A.check('#askdoc'); await A.click('[data-act="saveallergy"]'); await sleep(500);
 check(await until(() => has('Allergy: Egg')), 'Allergy, no note: kept');
 
 // 5. Solids: a reaction ticks 🩺 by itself; one meal = one question
@@ -93,7 +94,7 @@ check(n === 1, `The allergy item doesn't add a second question (${n})`);
 await A.evaluate(async () => { const db = await import('./js/db.js'); await db.saveVaccine('vx1', { name: 'Hep B', ageM: 0, date: '', note: '', deleted: false, createdAt: 1 }); });
 await A.evaluate(async () => { const { openSheet } = await import('./js/core.js'); const { today } = await import('./js/features/kit.js'); openSheet('vacgive', { draft: { vacId: 'vx1', name: 'Hep B', date: today(), place: 'clinic', note: '' } }); }); await sleep(300);
 check(await visible('#sheet #askdoc'), 'Vaccine given card has 🩺 Ask the doctor');
-await A.check('#askdoc'); await A.click('[data-act="savegive"]'); await sleep(500);
+await openNote(A); await A.check('#askdoc'); await A.click('[data-act="savegive"]'); await sleep(500);
 check(await until(() => has('Hep B')), 'Vaccine given, no note: kept');
 
 // 7. Appointments (Dec 13 redesign): nothing lands on a visit by itself; pick per visit; ✓ Asked + the doctor's answer

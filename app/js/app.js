@@ -7,7 +7,7 @@ import * as L from './logic.js';
 import {
   S, store, pastFab, pastBanner, manualTag, $, esc, hooks, render, drawSheet, openSheet, closeSheet, toast, hideToast, toastAutoHide, stopToastTimer,
   toastActions, all, syncBadge, dur, clockTimer, ago, clock, toInput, fromInput, dayLabel, shortDate, whoTag, returnMilk, retakeMilk,
-  readNote, askDocBox, readMile, mileState, mileTitle, pickedTime, PEOPLE, WINDOW_DAYS, APP_VERSION, navRow,
+  readNote, askDocBox, noteFold, readMile, mileState, mileTitle, pickedTime, PEOPLE, WINDOW_DAYS, APP_VERSION, navRow,
   h24, clockPick, hm,
 } from './core.js';
 import {
@@ -403,7 +403,7 @@ function editBody() {
   const long = orig.end != null && orig.end !== orig.start ? ` · ${clock(orig.start)}–${clock(orig.end)} (${dur(orig.end - orig.start)})` : ` · ${clock(orig.start)}`;
   return `<div class="sheet-title"><h2>${c.title}</h2><button class="iconbtn" data-act="close" aria-label="Close">✕</button></div>
     <div class="rec-sum"><span class="ic">${ic}</span><div><b>${esc(what)}</b><small>${esc(dayLabel(orig.start))}${long}</small>
-      <small>Logged by ${esc(d.by || 'unknown')} · ${S.pending.has(d.id) ? '🔄 not synced yet' : '✓ synced'}</small></div></div>
+      <small>Logged by ${d.by ? whoTag(d.by) : 'unknown'} · ${S.pending.has(d.id) ? '🔄 not synced yet' : '✓ synced'}</small></div></div>
     ${c.kinds.length ? `<div class="seg" style="margin-bottom:12px">${c.kinds.map(([k, l]) => `<button class="chip ${d.kind === k ? 'on' : ''}" data-kind="${k}">${l}</button>`).join('')}</div>` : ''}
     <label class="field"><span>${c.hasEnd ? 'Started' : 'Time'}</span><input type="datetime-local" id="ed-start" value="${toInput(d.start)}"></label>
     ${c.hasEnd ? (d.end == null
@@ -412,8 +412,8 @@ function editBody() {
     ${c.extra || ''}
     ${c.hasMl ? `<label class="field"><span>Amount (${volUnit()})</span><input type="number" inputmode="decimal" step="any" id="ed-ml" value="${d.ml != null ? volNum(d.ml) : ''}"></label>` : ''}
     ${c.after || ''}
-    <label class="field"><span>Note</span><textarea id="note">${esc(d.note)}</textarea></label>
-    ${askDocBox(d.askDoc, { mile: !['pump', 'pumpsession'].includes(d.type) })}
+    ${noteFold(`<label class="field"><span>Note</span><textarea id="note">${esc(d.note)}</textarea></label>
+    ${askDocBox(d.askDoc, { mile: !['pump', 'pumpsession'].includes(d.type) })}`, !!(d.note || d.askDoc || S.sheet.mile))}
     <div class="btn-row"><button class="dellink ${S.sheet.confirmDelete ? 'sure' : ''}" data-act="delete">${S.sheet.confirmDelete ? 'Tap again to delete' : 'Delete'}</button>
       <button class="btn primary" data-act="saveedit">Save</button></div>`;
 }
@@ -694,6 +694,7 @@ document.addEventListener('click', ev => {
   const list = all();
 
   if (ds.toast != null) { hideToast(); return toastActions[+ds.toast]?.fn(); }
+  if (ds.opennote != null) { if (S.sheet) S.sheet.noteOpen = true; const f = t.nextElementSibling; t.remove(); if (f) { f.hidden = false; f.querySelector('textarea, input')?.focus(); } return; }
   if (ds.setup) return finishSetup(ds.setup);
   if (ds.nav === 'activity' || (ds.tab === 'reports' && S.view !== 'reports')) S.af = afDefaults(); // filters start fresh every time
   if (ds.tab || ds.nav) S.sel = null;

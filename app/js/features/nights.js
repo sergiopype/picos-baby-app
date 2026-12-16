@@ -18,7 +18,7 @@
 
 import * as db from '../db.js';
 import * as L from '../logic.js';
-import { S, esc, dur, render, PEOPLE, all, navRow } from '../core.js';
+import { S, esc, dur, render, PEOPLE, all, navRow, whoTag } from '../core.js';
 import { pageTop } from './kit.js';
 import { isOn } from '../features.js';
 
@@ -117,7 +117,7 @@ function body(list, now) {
     : !t.up ? 'Last night was calm: nobody had to get up 🌙'
     : `Last night the baby needed you <b>${times(t.up)}</b>${t.together ? ` <span class="m">· <b>${t.together}</b> together 💛</span>` : ''}`;
   const each = p => { const x = t?.people[p];
-    return `<div class="nt-p"><span class="nt-n">${esc(p)}</span> ${!x?.used ? '<span class="m">no app use</span>' : `up ${times(x.up)} <span class="m">· longest sleep ${esc(dur(x.longest))}</span>`}</div>`; };
+    return `<div class="nt-p"><span class="nt-n">${whoTag(p)}</span> ${!x?.used ? '<span class="m">no app use</span>' : `up ${times(x.up)} <span class="m">· longest sleep ${esc(dur(x.longest))}</span>`}</div>`; };
   const up = nights.reduce((a, n) => a + (n.s?.up || 0), 0), together = nights.reduce((a, n) => a + (n.s?.together || 0), 0);
   return `<div class="panel nights">
     <div class="nt-last"><div class="nt-h">${head}</div>
