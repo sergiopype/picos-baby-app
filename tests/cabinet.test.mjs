@@ -3,6 +3,7 @@
 // switch off.
 import { chromium, devices } from 'playwright';
 import fs from 'node:fs';
+const openNote = async p => { const b = p.locator('#sheet [data-opennote]'); if (await b.count() && await b.first().isVisible()) await b.first().click(); };
 const URL0 = 'http://localhost:5173/?emu=1';
 const shots = process.env.SHOTS || '/tmp/shots'; fs.mkdirSync(shots, { recursive: true });
 const sleep = ms => new Promise(r => setTimeout(r, ms));
@@ -56,11 +57,11 @@ await A.click('[data-act="addmed"]');
 check(await A.isVisible('#sheet h2:has-text("Add medicine")'), 'Add medicine card');
 await A.click('[data-act="savemed"]');
 check((await text(A, '#toast')).includes('Add a name first'), 'No name: "Add a name first"');
-await A.fill('#md-name', 'Paracetamol'); await A.fill('#md-strength', '120 mg/5 ml'); await A.fill('#md-exp', ym(8)); await A.fill('#md-note', 'Opened 1 Dec');
+await A.fill('#md-name', 'Paracetamol'); await A.fill('#md-strength', '120 mg/5 ml'); await A.fill('#md-exp', ym(8)); await openNote(A); await A.fill('#md-note', 'Opened 1 Dec');
 await A.screenshot({ path: shots + '/cabinet-add.png' });
 await A.click('[data-act="savemed"]');
 check((await text(A, '#toast')).includes('Paracetamol added'), '"Paracetamol added"');
-check(await until(async () => (await text(A, '.med-row')).includes('120 mg/5 ml · Syrup')), 'On the page with strength and form');
+check(await until(async () => (await A.locator('.med-row .tg.pc').allTextContents()).join('|') === '120 mg/5 ml|Syrup'), 'On the page with strength and form tags');
 
 // Saline drops expiring next month, nappy cream already expired: sorted by expiry, expired first.
 await A.click('[data-act="addmed"]'); await A.fill('#md-name', 'Saline drops'); await A.click('[data-mform="drops"]'); await A.fill('#md-exp', ym(1)); await A.click('[data-act="savemed"]');

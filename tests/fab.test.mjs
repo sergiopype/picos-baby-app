@@ -1,6 +1,7 @@
 // Round "+" on feature pages (bottom right, in front, hidden while a card is open, lifted by pop-ups),
 // and the "🩺 Ask the doctor" tick on Allergies and Illness joining the doctor list.
 import { chromium, devices } from 'playwright';
+const openNote = async p => { const b = p.locator('#sheet [data-opennote]'); if (await b.count() && await b.first().isVisible()) await b.first().click(); };
 const URL0 = 'http://localhost:5173/?emu=1';
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 let fails = 0; const check = (ok, m) => { console.log((ok ? 'PASS ' : 'FAIL ') + m); if (!ok) fails++; };
@@ -33,9 +34,9 @@ check(await A.locator('.fab').isVisible(), 'Back after the card closes');
 
 // Ask the doctor on Allergies and Illness.
 await toPage('allergies'); await A.click('.fab'); await sleep(300);
-await A.fill('#al-name', 'Cow milk'); await A.fill('#al-note', 'Ask about formula'); await A.check('#askdoc'); await A.click('[data-act="saveallergy"]'); await sleep(500);
+await A.fill('#al-name', 'Cow milk'); await openNote(A); await A.fill('#al-note', 'Ask about formula'); await openNote(A); await A.check('#askdoc'); await A.click('[data-act="saveallergy"]'); await sleep(500);
 await toPage('illness'); await A.click('[data-act="addill"]'); await sleep(300);
-await A.fill('#il-note', 'Cold. Is the cough normal?'); await A.check('#askdoc'); await A.click('[data-act="saveill"]'); await sleep(500);
+await A.fill('#il-note', 'Cold. Is the cough normal?'); await openNote(A); await A.check('#askdoc'); await A.click('[data-act="saveill"]'); await sleep(500);
 await toPage('visits');
 check(await until(() => visible('.askbox:has-text("Ask about formula"):has-text("Allergy")') ), 'Allergy note on the doctor list');
 check(await visible('.askbox:has-text("Is the cough normal?"):has-text("Illness")'), 'Illness note on the doctor list');

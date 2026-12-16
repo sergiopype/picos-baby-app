@@ -3,6 +3,7 @@ import { chromium, devices } from 'playwright';
 const URL0 = 'http://localhost:5173/?emu=1';
 const shots = process.env.SHOTS || '/tmp/shots';
 import fs from 'node:fs'; fs.mkdirSync(shots, { recursive: true });
+const openNote = async p => { const b = p.locator('#sheet [data-opennote]'); if (await b.count() && await b.first().isVisible()) await b.first().click(); };
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 let fails = 0; const check = (ok, m) => { console.log((ok ? 'PASS ' : 'FAIL ') + m); if (!ok) fails++; };
 const phone = { ...devices['Galaxy S9+'], viewport: { width: 384, height: 832 }, deviceScaleFactor: 2, colorScheme: 'dark' };
@@ -175,7 +176,7 @@ check(await hasRow(B, '· Crib · Blanket'), 'Editing a sleep changes its detail
 
 // Edit: add a note to the diaper from A, and backdate
 await A.click('.row:has-text("Dirty")');
-await A.fill('#note', 'seedy, normal');
+await openNote(A); await A.fill('#note', 'seedy, normal');
 await A.click('[data-act="saveedit"]');
 check(await (async () => { await toAct(B); const ok = await B.locator('.row:has-text("Dirty") .notemark').first().waitFor({ timeout: 8000 }).then(() => true, () => false)
   && await B.evaluate(async () => (await import('./js/core.js')).S.entries.some(e => e.note === 'seedy, normal')); await toHome(B); return ok; })(), 'B: sees note added on A (📝 on the row)');
@@ -328,7 +329,7 @@ await A.click('#sheet [data-act="close"]'); // the Feed card stays open after St
 await A.click('[data-act="feed"]'); await A.click('.bottle-btn');
 for (let i = 0; i < 5; i++) await A.click('[data-step="target:-10"]'); // 80 → 30 ml
 await A.click('[data-pick]:has-text("L-001-1")');
-await A.click('[data-act="shownote"]'); await A.fill('#note', 'sleepy');
+await A.click('[data-act="shownote"]'); await openNote(A); await A.fill('#note', 'sleepy');
 await A.click('[data-act="startbottle"]');
 line = await waitStock(B, 'Fridge · 130 ml'); check(line.includes('Fridge · 130 ml'), 'Only the 30 ml taken leaves stock');
 await A.click('[data-act="stopbottle"]'); await A.fill('#leftover', '10');

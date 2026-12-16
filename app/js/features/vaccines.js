@@ -18,7 +18,7 @@
 import * as L from '../logic.js';
 import * as db from '../db.js';
 import { fab, hrow, inDay } from './kit.js';
-import { S, $, esc, toast, logEntry, closeSheet, drawSheet, openSheet, render, toInput, fromInput, askDocBox } from '../core.js';
+import { S, $, esc, toast, logEntry, closeSheet, drawSheet, openSheet, render, toInput, fromInput, askDocBox, noteFold, store } from '../core.js';
 
 export const SOON_DAYS = 14;
 export const PLACES = [['clinic', 'Clinic'], ['home', 'Home']];
@@ -139,20 +139,31 @@ function soon({ list, now }) {
 }
 
 // ---------- Vaccines page ----------
+// To give: 💉 tile, age tag, due date + how far off, small Edit + green ✓ Mark given on the right.
+// Given: a green ✓ tile and line, folded under "Given N ›" (open or shut remembered on this phone).
+const givenOpen = () => store.get('vacGiven') === '1';
+const farOff = n => n == null ? '' : n < 0 ? '' : n < 14 ? relDays(n) : n < 60 ? `in ${Math.round(n / 7)} weeks` : `in ${Math.round(n / 30.44)} months`;
+function vacRow(r) {
+  const age = `<span class="tg pc role">${r.date ? 'Set date' : esc(ageLabel(r.ageM))}</span>`, note = r.note ? `<div class="nt">${esc(r.note)}</div>` : '';
+  if (r.dose) return `<div class="vr vac-row given" data-vac-row="${r.id}"><span class="ictile">✓</span><div class="m"><div class="h"><b>${esc(r.name)}</b>${age}</div>
+      <div class="due when">${esc(dueText(r).replace(/^✓ /, ''))}</div>${note}
+      <div class="acts"><button class="act-r sm" data-vdose="${r.dose.id}">Edit given</button><button class="act-r sm" data-vac="${r.id}">Edit</button></div></div></div>`;
+  const off = r.status === 'later' ? farOff(r.days) : '';
+  return `<div class="vr vac-row ${r.status}" data-vac-row="${r.id}"><span class="ictile">💉</span><div class="m"><div class="h"><b>${esc(r.name)}</b>${age}</div>
+      <div class="due when">${esc(dueText(r))}${off ? ` <span>· ${esc(off)}</span>` : ''}</div>${note}
+      <div class="acts"><button class="act-r sm" data-vac="${r.id}">Edit</button><button class="act-r go" data-vgive="${r.id}">✓ Mark given</button></div></div></div>`;
+}
 function renderPage(app) {
-  const rows = plan(S.entries), todo = rows.filter(r => !r.dose), done = rows.filter(r => r.dose);
-  const row = r => `<div class="contact vac-row ${r.status}" data-vac-row="${r.id}"><div class="head"><span class="name">${esc(r.name)}</span>
-      <span class="role">${r.date ? 'Set date' : esc(ageLabel(r.ageM))}</span></div>
-      <div class="when">${esc(dueText(r))}</div>${r.note ? `<div class="note">${esc(r.note)}</div>` : ''}
-      <div class="actions">${r.dose ? `<button data-vdose="${r.dose.id}">Edit given</button>` : `<button class="give" data-vgive="${r.id}">Mark given</button>`}
-        <button data-vac="${r.id}">Edit</button></div></div>`;
-  app.innerHTML = `<div class="screen" style="padding-bottom:40px">
+  const rows = plan(S.entries), todo = rows.filter(r => !r.dose), done = rows.filter(r => r.dose), open = givenOpen();
+  app.innerHTML = `<div class="screen rp-vaccines" style="padding-bottom:40px">
     <div class="topbar"><button class="iconbtn" data-nav="home" aria-label="Back">←</button><div class="grow"><h1>Vaccines</h1>
-      <div class="sub">${rows.length ? `${done.length} of ${rows.length} given` : 'The ones you choose'}</div></div></div>${fab('addvac')}
-    ${!rows.length ? `<div class="empty">No vaccines yet. Tap <b>+</b> to pick from the recommended ones or type your own.</div>` : ''}
-    ${todo.length ? `<div class="section-label">To give</div>${todo.map(row).join('')}` : ''}
-    ${done.length ? `<div class="section-label">Given</div>${done.map(row).join('')}` : ''}
-    <p class="fine">Dates come from the birth date (Settings) or the exact date you set. Vaccines due in the next ${SOON_DAYS} days or overdue show under "Coming up" on Today.</p>
+      <div class="sub">The ones you choose</div></div></div>${fab('addvac')}
+    ${!rows.length ? `<div class="empty">No vaccines yet. Tap <b>+</b> to pick from the recommended ones or type your own.</div>`
+      : `<div class="vx-prog"><div class="t"><b>${done.length} of ${rows.length}</b><span>given</span></div><div class="vac-bar"><span class="vx-fill" style="width:${Math.round(done.length / rows.length * 100)}%"></span></div>
+      <small>${todo.length ? `Next: ${esc(todo[0].name)}` : 'All given 🎉'}</small></div>`}
+    ${todo.length ? `<div class="section-label"><span class="sl-ic">💉</span>To give<span class="sl-n">${todo.length}</span></div>${todo.map(vacRow).join('')}` : ''}
+    ${done.length ? `<button class="section-label fold-h" data-vacgiven aria-expanded="${open}"><span class="sl-ic">✅</span>Given<span class="sl-n">${done.length}</span><span class="chev">${open ? '⌄' : '›'}</span></button>${open ? done.map(vacRow).join('') : ''}` : ''}
+    <p class="fine">Dates come from the birth date (Settings) or the exact date you set. Vaccines due in the next ${SOON_DAYS} days or overdue show under "Coming up" on Today. Tap Given to open or fold the list.</p>
   </div>`;
 }
 
@@ -239,8 +250,8 @@ function giveBody() {
     <label class="field"><span>Given on</span><input type="date" id="vg-date" value="${esc(d.date)}" max="${today()}"></label>
     <div class="flabel">Where</div>
     <div class="timeline-chips">${PLACES.map(([k, l]) => `<button class="chip ${d.place === k ? 'on' : ''}" data-vplace="${k}">${l}</button>`).join('')}</div>
-    <label class="field"><span>Note (optional)</span><textarea id="vg-note" placeholder="e.g. batch number, any reaction">${esc(d.note)}</textarea></label>${askDocBox(d.askDoc, { noteId: 'vg-note', mile: false })}
-    <div class="btn-row"><button class="btn primary" data-act="savegive">Mark given</button></div>`;
+    ${noteFold(`<label class="field"><span>Note (optional)</span><textarea id="vg-note" placeholder="e.g. batch number, any reaction">${esc(d.note)}</textarea></label>${askDocBox(d.askDoc, { noteId: 'vg-note', mile: false })}`, !!(d.note || d.askDoc))}
+    <div class="btn-row"><button class="btn primary give" data-act="savegive">✓ Mark given</button></div>`;
 }
 
 function keepGive() {
@@ -306,6 +317,7 @@ export default {
     },
   },
   tap(ds) {
+    if (ds.vacgiven != null) { store.set('vacGiven', givenOpen() ? '0' : '1'); render(); return true; }
     if (ds.vsug) { keepAdd(); const p = S.sheet.draft.picked; S.sheet.draft.picked = p.includes(ds.vsug) ? p.filter(x => x !== ds.vsug) : [...p, ds.vsug]; drawSheet(); return true; }
     if (ds.vwhen || ds.vewhen) { keepAdd(); const w = ds.vwhen || ds.vewhen; S.sheet.draft.when = w === 'date' ? 'date' : +w; drawSheet(); return true; }
     if (ds.vplace) { keepGive(); S.sheet.draft.place = ds.vplace; drawSheet(); return true; }
