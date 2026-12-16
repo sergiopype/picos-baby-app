@@ -144,12 +144,30 @@ check(await A.isVisible('#sheet h2:has-text("Give medicine")') && await A.isVisi
 await A.locator('[data-ilgive="0"]').check();
 check((await text(A, '.gv-early')).includes('Early'), 'Ticked early: amber warning');
 check(await visible(A, '[data-act="ilgiveother"]') && await visible(A, '[data-offset="5"]'), 'Other medicine link and 5/10/15 min chips');
-await A.click('[data-ilgivedose="0"]'); await A.fill('#gv-dose', '3 ml'); await A.click('[data-act="ilgiveconfirm"]');
+await A.click('[data-ilgivedose="0"]');
+check(((await A.locator('#gv-dose').boundingBox())?.width || 0) > 200 && await visible(A, '.gv-dosebox:has-text("Dose this time")'), 'Change: a full-width "Dose this time" box');
+await A.fill('#gv-dose', '3 ml'); await A.click('[data-act="ilgiveconfirm"]');
 check((await text(A, '#toast')).includes('Paracetamol given'), 'Still saves: "Paracetamol given"');
 await B.click('[data-tab="home"]'); await B.locator('.tab.on[data-tab="home"]').waitFor();
 { const ok = await until(async () => (await B.locator(".illcard").count()) && /Paracetamol\s*next at/.test(await text(B, ".illcard"))); if (!ok) await B.screenshot({ path: shots + "/fail-b.png", fullPage: true }); check(ok, "Other phone, Today: Paracetamol next at"); } await toHealth(B);
 await toHome(A); await A.click('.illcard .ill-open');
 check(await until(async () => visible(A, '.ill-row:has-text("Paracetamol · 3 ml")')), 'The changed dose is the one saved');
+
+// ＋ Add a medicine on the Give card: pick, Give every Other = typed hours, back on the card with it ticked.
+await hideToast(A);
+await A.evaluate(async () => { const db = await import('./js/db.js'); db.saveItem('medicines', 'm4', { name: 'Saline drops', strength: '', form: 'drops', expiry: '2030-01', note: '', usedFor: 'cold', deleted: false }); });
+await sleep(500);
+await A.click('.vx.hero [data-act="illgive"]'); await A.click('#sheet .gv-add');
+await A.click('[data-ilpick="m4"]'); await A.fill('#tp-dose', '2 drops');
+await A.click('[data-ilpevery="other"]');
+check(await visible(A, '#ev-h'), 'Give every Other: an "Every how many hours?" box');
+await A.fill('#ev-h', '3'); await A.click('[data-act="ilplansave"]');
+check(await until(async () => (await A.isVisible('#sheet h2:has-text("Give medicine")')) && await A.isChecked('[data-ilgive="1"]')), 'Back on Give medicine, the new one ticked');
+await A.click('#sheet [data-act="close"]');
+check(await until(async () => (await text(A, '.vx.hero')).includes('Saline drops') && /Saline drops · 2 drops\s*every 3 h/.test(await text(A, '.vx.hero'))), 'Illness page: Saline drops, every 3 h');
+await A.click('.vx.hero .vx-h[data-illedit]'); await A.click('.tp-row:has-text("Saline drops")');
+check((await text(A, '[data-ilpevery="other"]')) === 'Every 3 h' && (await A.inputValue('#ev-h')) === '3', 'Edit: the Other chip shows "Every 3 h"');
+await A.click('[data-act="ilplanback"]'); await A.click('[data-act="close"]'); await sleep(300);
 
 // Better now: it moves to Past, the card and badge go.
 // Doctor visits (Dec 16 eve): ＋ Book = a Sick visit for this illness; what it prescribes joins the Treatment.
