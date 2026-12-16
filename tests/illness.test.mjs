@@ -74,7 +74,7 @@ check((await text(A, '#toast')).includes('call your pediatrician now') || true, 
 check((await text(A, '.ill-row .t')) === '38.4 °C · Armpit' && (await text(A, '.vx-month')) === 'Today', 'In the list under Today: "38.4 °C · Armpit"');
 
 // A medicine: the cabinet's names (not the expired one) as chips.
-await A.click('[data-act="addmedgiven"]');
+await A.click('[data-act="illgive"]');
 const medChips = await A.locator('[data-irmed]').allTextContents();
 check(JSON.stringify(medChips) === '["Paracetamol"]', `Medicine chips from the cabinet, expired left out (${medChips})`);
 await A.click('[data-act="saveillrec"]');
@@ -89,7 +89,7 @@ await hideToast(A);
 await A.screenshot({ path: shots + '/illness-page.png', fullPage: true });
 
 // The other phone: the Today card and the Health row.
-check(await until(async () => (await text(B, '.illcard')).includes('Cold') && (await text(B, '.illcard .dc-st')) === '38.4 °C' && await visible(B, '.illcard .dc-st.fever')), 'Other phone, Today: Cold card with 38.4 °C in amber');
+check(await until(async () => (await text(B, '.illcard')).includes('Cold') && (await text(B, '.illcard .dc-st')).endsWith('38.4 °C') && await visible(B, '.illcard .dc-st.fever')), 'Other phone, Today: Cold card with 38.4 °C in amber');
 check(await B.evaluate(() => document.querySelector('.daily .dc')?.classList.contains('illcard')), 'It comes first in Daily checks');
 await hideToast(B);
 await B.screenshot({ path: shots + '/illness-today.png' });
@@ -110,7 +110,7 @@ await A.click('.row:has-text("38.4 °C")');
 check(await A.isVisible('#sheet h2:has-text("Edit temperature")') && (await A.inputValue('#ir-temp')) === '38.4', 'Tap it in Reports: Edit temperature');
 await A.fill('#ir-temp', '37.9'); await A.click('[data-act="saveillrec"]');
 await toHome(A);
-check(await until(async () => (await text(A, '.illcard .dc-st')) === '37.9 °C' && !(await visible(A, '.illcard .dc-st.fever'))), 'Edited: 37.9 °C, not amber');
+check(await until(async () => (await text(A, '.illcard .dc-st')).endsWith('37.9 °C') && !(await visible(A, '.illcard .dc-st.fever'))), 'Edited: 37.9 °C, not amber');
 
 // Delete the medicine, Undo.
 await A.click('.illcard .ill-open');
@@ -118,6 +118,31 @@ await A.click('.ill-row:has-text("Paracetamol")'); await A.click('[data-act="del
 check(await until(async () => !(await visible(A, '.ill-medrow'))), 'Medicine deleted');
 await A.click('#toast [data-toast="0"]');
 check(await until(async () => visible(A, '.ill-medrow')), 'Undo brings it back');
+
+// Treatment (Dec 16): Edit illness → ＋ Add a medicine → pick from the cabinet (expired greyed out) → dose and Give
+// every → saved with the illness. The 💊 Medicine button then gives it (ticks, dose filled in), early = warning.
+await hideToast(A);
+await A.click('.vx.hero .vx-h[data-illedit]'); await A.click('[data-act="ilplanadd"]');
+check(await visible(A, '[data-ilpick="m1"]') && await visible(A, '.sup-pick.off:has-text("Old drops")'), 'Pick from the cabinet: Paracetamol, the expired one greyed out');
+await A.click('[data-ilpick="m1"]');
+check((await A.inputValue('#tp-dose')) === '2.5 ml', 'Dose filled in from the last dose given');
+await A.click('[data-ilpevery="6"]'); await A.click('[data-act="ilplansave"]');
+check((await text(A, '.tp-row')).includes('Paracetamol') && (await text(A, '.tp-row small')) === '2.5 ml · every 6 h', `Treatment row: "${await text(A, '.tp-row')}"`);
+await A.click('[data-act="ilplanadd"]');
+check(await visible(A, '.sup-pick.off:has-text("Already in this treatment")'), 'Already in the plan: greyed out');
+await A.click('[data-act="ilplanback"]'); await A.click('[data-act="saveill"]');
+check(await until(async () => (await text(A, '.vx.hero')).includes('Treatment') && (await text(A, '.vx.hero .ill-medrow')).includes('every 6 h')), 'Illness page: 💊 Treatment part with every 6 h');
+await A.click('.vx.hero [data-act="illgive"]');
+check(await A.isVisible('#sheet h2:has-text("Give medicine")') && await A.isVisible('[data-ilgive="0"]:not(:checked)'), 'Medicine button: Give medicine card, Paracetamol not ticked (given just now)');
+await A.locator('[data-ilgive="0"]').check();
+check((await text(A, '.gv-early')).includes('Early'), 'Ticked early: amber warning');
+check(await visible(A, '[data-act="ilgiveother"]') && await visible(A, '[data-offset="5"]'), 'Other medicine link and 5/10/15 min chips');
+await A.click('[data-ilgivedose="0"]'); await A.fill('#gv-dose', '3 ml'); await A.click('[data-act="ilgiveconfirm"]');
+check((await text(A, '#toast')).includes('Paracetamol given'), 'Still saves: "Paracetamol given"');
+await B.click('[data-tab="home"]'); await B.locator('.tab.on[data-tab="home"]').waitFor();
+{ const ok = await until(async () => (await B.locator(".illcard").count()) && /Paracetamol\s*next at/.test(await text(B, ".illcard"))); if (!ok) await B.screenshot({ path: shots + "/fail-b.png", fullPage: true }); check(ok, "Other phone, Today: Paracetamol next at"); } await toHealth(B);
+await toHome(A); await A.click('.illcard .ill-open');
+check(await until(async () => visible(A, '.ill-row:has-text("Paracetamol · 3 ml")')), 'The changed dose is the one saved');
 
 // Better now: it moves to Past, the card and badge go.
 await A.click('[data-act="illend"]');

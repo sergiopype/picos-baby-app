@@ -1425,3 +1425,24 @@ button.vx.vx-sum { display: block; width: 100%; padding: 0; text-align: left; fo
 .ir-notcab:empty { display: none; }
 .vx-st.ok { background: color-mix(in srgb, var(--ok) 18%, var(--card)); color: color-mix(in srgb, var(--ok) 60%, var(--text)); }
 .vx-new input { flex: 1; min-height: 44px; font: inherit; }
+
+/* ---------- Illness Treatment (Dec 16): plan rows, Today card lines, Give medicine card ---------- */
+.illcard .ill-pill { display: flex; flex-direction: column; align-items: flex-end; gap: 2px; align-self: flex-start; flex: none; }
+.illcard .ill-pill small { font-size: var(--fs-xs); color: var(--muted); font-weight: 700; }
+.illcard .ill-pill .dc-st { margin: 0; align-self: flex-end; }
+.ill-time { display: flex; gap: 4px; align-items: baseline; }
+.ill-time .nm { flex: 0 1 auto; min-width: 0; color: var(--text); font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ill-time .st { flex: none; }
+.ill-time.due .nm { color: var(--warn); }
+.tp-row { display: flex; align-items: center; gap: 10px; width: 100%; text-align: left; background: var(--card); border: 0; border-radius: var(--r-l); padding: 10px 12px; margin-bottom: 6px; font: inherit; color: inherit; }
+.tp-row .ic { font-size: 20px; } .tp-row .m { flex: 1; min-width: 0; } .tp-row b { display: block; font-size: var(--fs-text); }
+.tp-row small { display: block; color: var(--muted); font-size: var(--fs-label); } .tp-row .chev { color: var(--muted); }
+.tp-add { width: 100%; background: transparent; border: 1.5px dashed var(--muted); border-radius: var(--r-l); padding: 11px; font: 800 var(--fs-text) var(--font-body); color: var(--text); margin-bottom: 12px; }
+.tp-grp { margin: 12px 2px 6px; }
+.ill-editplan { margin-left: auto; background: none; border: 0; padding: 0; font: 700 var(--fs-small) var(--font-body); color: var(--text); text-decoration: underline; text-transform: none; letter-spacing: 0; }
+.givepick .gv-doseline { color: var(--text); font-weight: 600; }
+.gv-dose { background: none; border: 0; padding: 0 0 0 6px; font: 800 var(--fs-label) var(--font-body); color: var(--text); text-decoration: underline; }
+.gv-doseinput { display: block; width: 100%; margin: 4px 0; height: 40px; }
+.gv-due { color: var(--warn); }
+.gv-early { margin: -4px 0 8px; padding: 8px 12px; border-radius: var(--r-m); background: color-mix(in srgb, var(--warn) 14%, var(--card)); color: color-mix(in srgb, var(--warn) 80%, var(--text)); font-size: var(--fs-small); font-weight: 600; line-height: 1.35; }
+.gv-other { display: block; margin: 6px auto 12px; background: none; border: 0; font: 700 var(--fs-small) var(--font-body); color: var(--muted); text-decoration: underline; min-height: 40px; }
