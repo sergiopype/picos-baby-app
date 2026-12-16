@@ -7,7 +7,7 @@ export default {
       ['Top bar', 'The baby\'s name and age. The Sync line says whether both phones are up to date (🔄 = still waiting to sync). 👁 opens Arrange Today.'],
       ['Handoff card', 'Last feed, last diaper and sleeping or awake time, each with a Who tag for the parent who logged it. Tap it for the Last 24 hours page.'],
       ['Today\'s totals', 'Feeds, bottle and pumped ml, wet and dirty diapers and total sleep since midnight.'],
-      ['Illness card', 'Only while the baby is ill: the last temperature, with Temp and Medicine buttons. It sits right under the Handoff card.'],
+      ['Illness card', 'Only while the baby is ill: the day count, the last temperature and when it was taken, one line per Treatment medicine ("can be given now" in amber, or "next at"), with Temp and Medicine buttons. It sits right under the Handoff card.'],
       ['Baby care tiles', 'Bath, Massage, Nails and the others you switched on. One tap logs it now; each says when it was last done, and turns amber when it\'s due.'],
       ['Daily checks', 'Cards for Supplements, Tummy time, Play and Solid food, with what\'s left for today. Give and Log play take one tap. All the cards are the same size.'],
       ['Coming up card', 'Vaccines and doctor visits due soon or overdue. Tap one to open it. Today\'s visit stays here all day, until you mark it done or midnight comes.'],

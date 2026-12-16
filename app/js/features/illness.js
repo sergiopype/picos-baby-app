@@ -2,7 +2,8 @@
 //
 // - An illness is an item in the "illnesses" collection: symptoms (list: SYMPTOMS keys, or typed ones from "Other"),
 //   startDay and endDay ("YYYY-MM-DD"; endDay '' while it's still going), note (the "What is it?" box), name (its
-//   title, worked out on save: the first words of the note, else the symptoms, else "Unwell"), askDoc, deleted.
+//   title, worked out on save: the first words of the note, else the symptoms, else "Unwell"), askDoc, deleted,
+//   plan (Dec 16, the Treatment: [{ medId, name, dose, everyH }], the medicines the pediatrician said to give for it).
 //   At most one is "active" (no endDay).
 // - Its temperatures and medicines: the ones logged while it was active (illnessId), plus any other one whose day
 //   falls between its Started and Ended days (joined by date, Sergio 2026-12-10), so ones added afterwards count too.
@@ -17,9 +18,9 @@
 import { temp, tempNum, tempIn, tempUnit } from '../units.js';
 import * as db from '../db.js';
 import * as L from '../logic.js';
-import { S, $, esc, toast, closeSheet, drawSheet, openSheet, render, logEntry, clock, toInput, fromInput, askDocBox, readMile, mileState, hooks } from '../core.js';
+import { S, $, esc, toast, closeSheet, drawSheet, openSheet, render, logEntry, clock, toInput, fromInput, askDocBox, readMile, mileState, hooks, timeChips, sheetStart } from '../core.js';
 import { today, dayOf, dateText, daysFromNow, agoText, allOf, chips, healthRow, pageTop, delBtn, hrow, qbtn, listRow, inDay } from './kit.js';
-import { items as cabinetItems, status as medStatus, addMedicine } from './cabinet.js';
+import { items as cabinetItems, status as medStatus, addMedicine, medById, useOf, USES, stockLine } from './cabinet.js';
 import { isOn } from '../features.js';
 import { matchMedicine } from './allergies.js';
 
@@ -74,12 +75,21 @@ const lastEvery = name => records().filter(e => e.kind === 'med' && e.medName ==
 // [{ text, due }] for the active illness: one line per medicine with an interval, then the temperature check.
 export function timings(ill, list, now = Date.now()) {
   if (!ill) return [];
-  const recs = recordsOf(ill.id, list), out = [];
-  const meds = [...new Map(recs.filter(e => e.kind === 'med').sort((a, b) => a.start - b.start).map(e => [e.medName, e])).values()];
+  const recs = recordsOf(ill.id, list), out = [], inPlan = new Set();
+  const line = (name, at, extra) => (at <= now ? { due: true, med: name, short: 'can be given now', text: `💊 ${name} can be given now`, ...extra }
+    : { due: false, med: name, short: `next at ${clock(at)}`, text: `💊 ${name} next at ${clock(at)}`, at, ...extra });
+  // The Treatment first, in its order: not given yet = "can be given now".
+  for (const p of planOf(ill)) {
+    const name = planName(p), last = lastDose(p, recs);
+    recs.filter(e => isDose(p, e)).forEach(e => inPlan.add(e.medName)); inPlan.add(name);
+    const h = p.everyH || last?.everyH || null;
+    out.push(!last ? line(name, 0, { plan: p }) : h ? line(name, last.start + h * L.HOUR, { plan: p, last }) : { due: false, med: name, plan: p, last, short: `given ${clock(last.start)}`, text: `💊 ${name} given ${clock(last.start)}` });
+  }
+  // Any other medicine given with a Give every (a one-off "Other medicine").
+  const meds = [...new Map(recs.filter(e => e.kind === 'med' && !inPlan.has(e.medName)).sort((a, b) => a.start - b.start).map(e => [e.medName, e])).values()];
   for (const m of meds) {
     const h = m.everyH || lastEvery(m.medName); if (!h) continue;
-    const at = m.start + h * L.HOUR;
-    out.push(at <= now ? { due: true, med: m.medName, short: 'can be given now', text: `💊 ${m.medName} can be given now` } : { due: false, med: m.medName, short: `OK again at ${clock(at)}`, text: `💊 ${m.medName} OK again at ${clock(at)}` });
+    out.push(line(m.medName, m.start + h * L.HOUR));
   }
   if (ill.tempEveryH) {
     const t = lastTemp(recs), at = t ? t.start + ill.tempEveryH * L.HOUR : 0;
@@ -87,7 +97,19 @@ export function timings(ill, list, now = Date.now()) {
   }
   return out;
 }
-const timingHtml = ts => ts.map(x => `<div class="ill-time ${x.due ? 'due' : ''}">${esc(x.text)}</div>`).join('');
+const timingHtml = ts => ts.map(x => (x.med ? `<div class="ill-time ${x.due ? 'due' : ''}"><span class="nm">💊 ${esc(x.med)}</span><span class="st">${esc(x.short)}</span></div>`
+  : `<div class="ill-time ${x.due ? 'due' : ''}">${esc(x.text)}</div>`)).join('');
+
+// ---------- Treatment (Dec 16) ----------
+// The medicines the pediatrician said to give for this illness, each with its dose and Give every (4/6/8/12 h).
+// Picked from the Medicine cabinet (medId; the name is kept too, for a cabinet item removed later). The 💊 Medicine
+// button then gives these (ticks, doses filled in), and the card says when each one is next due. It stops with the
+// illness ("Better now"). Daily vitamins stay in Supplements.
+export const planOf = ill => (ill?.plan || []).filter(p => p && (p.medId || p.name));
+export const planName = p => medById(p.medId)?.name || p.name || 'Medicine';
+const isDose = (p, e) => e.kind === 'med' && ((p.medId && e.medId === p.medId) || e.medName === planName(p) || (p.name && e.medName === p.name));
+const lastDose = (p, recs) => recs.filter(e => isDose(p, e)).sort((a, b) => b.start - a.start)[0] || null;
+const planSub = p => [p.dose, p.everyH && `every ${p.everyH} h`].filter(Boolean).join(' · ') || 'Add the dose';
 
 const recIcon = e => (e.kind === 'temp' ? '🌡️' : '💊');
 const recWhat = e => e.kind === 'temp' ? `${tempText(e.tempC)}${e.site ? ` · ${siteName(e.site)}` : ''}` : `${e.medName || 'Medicine'}${e.dose ? ` · ${e.dose}` : ''}`;
@@ -118,16 +140,18 @@ function cardRow({ list, now }) {
   const t = lastTemp(recordsOf(ill.id, list)), ts = timings(ill, list, now);
   return { order: 5, html: listRow('illness', '🤒', `${ill.name} · day ${dayNum(ill, now)}`, [t ? `${tempText(t.tempC)} at ${clock(t.start)}` : 'No temp yet', ...ts.map(x => x.text.replace(/^\S+ /, ''))].join(' · '), quick()) };
 }
+// "Tue, Dec 15"
+const sinceDay = ill => new Date(`${ill.startDay}T12:00`).toLocaleDateString([], { weekday: 'short', month: 'short', day: 'numeric' });
 function todayCard({ list, now }) {
   const ill = active();
   if (!ill) return '';
   const t = lastTemp(recordsOf(ill.id, list)), fever = t && isFever(t.tempC), ts = timings(ill, list, now);
   // Full width while an illness is going: tap it for the page; 🌡️ and 💊 log from Today; amber when something is due.
   return { order: 5, html: `<div class="dc illcard ${ts.some(x => x.due) ? 'due' : ''}"><button class="ill-open" data-nav="illness">
-      <span class="dc-e">🤒</span><span class="ill-mid"><span class="dc-t">${esc(ill.name)}</span><span class="dc-s">Day ${dayNum(ill, now)}${t ? ` · at ${clock(t.start)}` : ''}</span></span>
-      <span class="dc-st ${fever ? 'fever' : 'ok'}">${t ? tempText(t.tempC) : 'No temp yet'}</span></button>
+      <span class="dc-e">🤒</span><span class="ill-mid"><span class="dc-t">${esc(ill.name)}</span><span class="dc-s">Day ${dayNum(ill, now)} · since ${esc(sinceDay(ill))}</span></span>
+      <span class="ill-pill"><span class="dc-st ${fever ? 'fever' : 'ok'}">${t ? `🌡️ ${tempText(t.tempC)}` : 'No temp yet'}</span>${t ? `<small>at ${clock(t.start)}${dayOf(t.start) !== dayOf(now) ? ` · ${esc(dateText(t.start, false))}` : ''}</small>` : ''}</span></button>
     ${timingHtml(ts)}${t && now - t.start < L.DAY && callAdvice(t.tempC, now) ? `<div class="ill-warn red">${esc(callAdvice(t.tempC, now))}</div>` : ''}
-    <div class="ill-acts"><button class="btn" data-act="addtemp">🌡️ Temp</button><button class="btn" data-act="addmedgiven">💊 Medicine</button></div></div>` };
+    <div class="ill-acts"><button class="btn" data-act="addtemp">🌡️ Temp</button><button class="btn" data-act="illgive">💊 Medicine</button></div></div>` };
 }
 
 // ---------- Page (Dec 13: same style as Doctor visits) ----------
@@ -185,7 +209,8 @@ function byDay(recs) {
 function activeCard(ill, now) {
   const recs = recordsOf(ill.id), temps = recs.filter(e => e.kind === 'temp' && e.tempC != null), t = temps[0] || null, ts = timings(ill, S.entries, now);
   const peak = temps.length ? Math.max(...temps.map(e => e.tempC)) : null, n = dayNum(ill, now);
-  const meds = [...new Map(recs.filter(e => e.kind === 'med').map(e => [e.medName, e])).values()]; // last dose of each medicine
+  const plan = planOf(ill), planned = new Set(recs.filter(e => plan.some(p => isDose(p, e))).map(e => e.id));
+  const meds = [...new Map(recs.filter(e => e.kind === 'med' && !planned.has(e.id)).map(e => [e.medName, e])).values()]; // last dose of each other medicine
   const today0 = L.startOfDay(now), dr = drinking(ill, S.entries, now), check = ts.find(x => !x.med);
   return `<div class="vx k-ill hero">
     <button class="vx-h" data-illedit="${ill.id}"><span class="vx-ic">🤒</span><span class="m"><b>${esc(ill.name)}</b>
@@ -197,12 +222,15 @@ function activeCard(ill, now) {
       t ? `<div class="ill-now ${isFever(t.tempC) ? 'fever' : ''}"><b>${esc(tempText(t.tempC))}</b><span>${esc(clock(t.start))}${t.site ? ` · ${esc(siteName(t.site))}` : ''}${dayOf(t.start) !== dayOf(now) ? ` · ${esc(dateText(t.start, false))}` : ''}</span></div>${spark(temps.slice(0, 12).reverse())}` : '<small class="muted">No temperature yet.</small>',
       '') }
     ${check ? `<div class="ill-time vx-tline ${check.due ? 'due' : ''}">${esc(check.text)}</div>` : ''}
-    ${meds.length ? vpart('💊', 'Medicines', '', meds.map(m => { const tm = ts.find(x => x.med === m.medName), today = recs.filter(e => e.kind === 'med' && e.medName === m.medName && e.start >= today0).length;
+    ${plan.length ? vpart('💊', 'Treatment', `<button class="ill-editplan" data-illedit="${ill.id}">Edit plan</button>`, plan.map(p => {
+      const tm = ts.find(x => x.plan === p), doses = recs.filter(e => isDose(p, e)), today = doses.filter(e => e.start >= today0).length, last = doses.sort((a, b) => b.start - a.start)[0];
+      return `<div class="ill-medrow ${tm?.due ? 'due' : ''}"><span class="t">${esc(planName(p))}${p.dose ? ` · ${esc(p.dose)}` : ''}<small>${[p.everyH && `every ${p.everyH} h`, last ? `last ${clock(last.start)}${dayOf(last.start) !== dayOf(now) ? ` ${dateText(last.start, false)}` : ''}` : 'not given yet', `${today} today`].filter(Boolean).map(esc).join(' · ')}</small></span>${tm ? `<span class="nx">${esc(tm.short.replace('next at ', 'next '))}</span>` : ''}</div>`; }).join('')) : ''}
+    ${meds.length ? vpart('💊', plan.length ? 'Other medicines' : 'Medicines', '', meds.map(m => { const tm = ts.find(x => x.med === m.medName), today = recs.filter(e => e.kind === 'med' && e.medName === m.medName && e.start >= today0).length;
       return `<div class="ill-medrow ${tm?.due ? 'due' : ''}"><span class="t">${esc(m.medName)}${m.dose ? ` · ${esc(m.dose)}` : ''}<small>last given ${esc(sinceText(m.start))} · ${today} today</small></span>${tm ? `<span class="nx">${esc(tm.short)}</span>` : ''}</div>`; }).join('')) : ''}
     ${vpart('🍼', 'Drinking', 'last 24 h', `<div class="ill-drink ${dr.low ? 'low' : ''}"><span><b>${dr.feeds}</b> feeds${dr.base ? ` <small>usual ${dr.base.feeds}</small>` : ''}</span><span><b>${dr.wet}</b> wet diapers${dr.base ? ` <small>usual ${dr.base.wet}</small>` : ''}</span></div>
       ${dr.low ? '<div class="ill-time due">Fewer than usual. Offer feeds more often, and call your pediatrician if wet diapers keep dropping.</div>' : ''}`)}
     ${ill.note ? vpart('📝', 'Notes', '', `<div class="vx-note">${esc(ill.note)}</div>`) : ''}
-    <div class="vx-part vx-btns"><button class="btn" data-act="addtemp">🌡️ Temperature</button><button class="btn" data-act="addmedgiven">💊 Medicine</button></div>
+    <div class="vx-part vx-btns"><button class="btn" data-act="addtemp">🌡️ Temperature</button><button class="btn" data-act="illgive">💊 Medicine</button></div>
     <div class="vx-part"><button class="btn wide ill-end" data-act="illend">Better now: end this illness</button></div>
   </div>`;
 }
@@ -253,6 +281,9 @@ function illBody() {
     <div class="two"><label class="field"><span>Started</span><input type="date" id="il-start" value="${esc(d.startDay)}"></label>
       <label class="field"><span>Ended</span><input type="date" id="il-end" value="${esc(d.endDay)}"></label></div>
     ${d.endDay ? '' : `<div class="flabel">Check temperature every</div>${chips(TEMP_EVERY, d.tempEveryH || 0, 'iltemp')}`}
+    <div class="flabel">💊 Treatment <small class="muted">(as your pediatrician said)</small></div>
+    ${(d.plan || []).map((p, i) => `<button class="tp-row" data-ilplan="${i}"><span class="ic">🧴</span><span class="m"><b>${esc(planName(p))}</b><small>${esc(planSub(p))}</small></span><span class="chev">›</span></button>`).join('')}
+    <button class="tp-add" data-act="ilplanadd">＋ Add a medicine</button>
     <label class="field"><span>What is it?</span><textarea id="il-note" rows="3" placeholder="e.g. Fever since the morning, not finishing his bottles">${esc(d.note)}</textarea></label>
     ${askDocBox(d.askDoc, { noteId: 'il-note' })}
     ${d.isNew ? '' : `<div class="flabel">Temperatures and medicines</div>
@@ -268,7 +299,7 @@ function illKeep() {
 function illSave(stay = false) {
   illKeep();
   const d = S.sheet.draft;
-  const note = d.note.trim(), fields = { name: illTitle(note, d.symptoms), symptoms: d.symptoms, tempEveryH: d.tempEveryH || 0, startDay: d.startDay || today(), endDay: d.endDay || '', note, askDoc: !!d.askDoc, deleted: false };
+  const note = d.note.trim(), fields = { name: illTitle(note, d.symptoms), symptoms: d.symptoms, plan: (d.plan || []).map(p => ({ ...p, medId: p.medId || '', name: p.name || '', dose: p.dose || '', everyH: p.everyH || null })), tempEveryH: d.tempEveryH || 0, startDay: d.startDay || today(), endDay: d.endDay || '', note, askDoc: !!d.askDoc, deleted: false };
   if (fields.endDay && fields.endDay < fields.startDay) return toast('It ended before it started', []);
   if (!fields.endDay && illnesses().some(i => !i.endDay && i.id !== d.id)) return toast('Another illness is still going: end it first', []);
   if (d.isNew) Object.assign(fields, { createdAt: Date.now(), by: S.me });
@@ -340,6 +371,108 @@ function recSave() {
     { toastText: more.kind === 'temp' ? `${tempText(more.tempC)} saved${adv ? `. ${adv}` : ''}` : `${more.medName} given`,
       extra: () => (ped ? [{ label: '📞 Call', fn: () => { location.href = `tel:${ped.phone.replace(/[^\d+]/g, '')}`; } }] : []) });
 }
+// ---------- Treatment: pick a medicine, then its dose and Give every ----------
+// Cards on top of the Edit illness card (back = that card); the plan is saved with the illness (its Save).
+function planPickBody() {
+  const sh = S.sheet, plan = sh.back.draft.plan || [], cur = sh.idx >= 0 ? plan[sh.idx]?.medId : null;
+  const taken = new Set(plan.map(p => p.medId).filter(id => id && id !== cur)), list = cabinetItems();
+  const row = m => { const exp = medStatus(m) === 'expired', off = exp || taken.has(m.id), warn = matchMedicine(m.name);
+    return `<button class="li sup-pick ${off ? 'off' : ''}" ${off ? 'disabled' : `data-ilpick="${m.id}"`}><span class="m"><b>${warn ? '⚠️ ' : ''}${esc(m.name)}</b>
+      <small class="${exp ? 'sup-warn' : ''}">${esc(taken.has(m.id) ? 'Already in this treatment' : stockLine(m) || 'In the cabinet')}</small></span>${off ? '' : '<span class="chev">›</span>'}</button>`; };
+  return `<div class="sheet-title"><h2>Pick from the cabinet</h2><button class="iconbtn" data-act="ilplanback" aria-label="Close">✕</button></div>
+    <div class="list sup-picks">${USES.map(([k, label, ic]) => { const ms = list.filter(m => useOf(m) === k); return ms.length ? `<div class="section-label tp-grp">${ic} ${esc(label)}</div>${ms.map(row).join('')}` : ''; }).join('')
+      || '<div class="empty">The cabinet is empty. Add the medicine first.</div>'}
+      <button class="li sup-pick sup-newmed" data-act="ilplannew"><span class="m"><b>＋ New medicine</b></span></button></div>
+    <p class="fine">＋ New medicine adds it to the Medicine cabinet, then comes back here.</p>`;
+}
+function planMedBody() {
+  const sh = S.sheet, d = sh.draft, m = medById(d.medId), ill = sh.back.draft, allergy = allergyWarn(m?.name || d.name);
+  const top = d.medId || isOn('cabinet')
+    ? `<div class="sup-medbox"><span class="ic">🧴</span><span class="m"><b>${esc(m?.name || d.name || 'Pick a medicine')}</b><small>${esc(m ? stockLine(m) || 'In the Medicine cabinet' : d.medId ? 'In the Medicine cabinet' : 'Not in the cabinet')}</small></span>
+        <button class="sup-change" data-act="ilplanchange">Change</button></div>`
+    : `<label class="field"><span>Medicine</span><input id="tp-name" value="${esc(d.name)}" placeholder="e.g. Paracetamol" autocomplete="off"></label>`;
+  return `<div class="sheet-title"><h2>${sh.idx >= 0 ? 'Edit treatment' : 'Add to treatment'}</h2><button class="iconbtn" data-act="ilplanback" aria-label="Close">✕</button></div>
+    ${ill.name || ill.note ? `<div class="fine" style="margin-top:0">For: <b>${esc(illTitle(ill.note || '', ill.symptoms || []))}</b></div>` : ''}
+    ${top}${m?.note ? `<div class="fine">Cabinet note: ${esc(m.note)}</div>` : ''}${allergy}
+    <label class="field"><span>Dose</span><input id="tp-dose" value="${esc(d.dose)}" placeholder="e.g. 2.5 ml" autocomplete="off"></label>
+    <div class="flabel">Give every <small class="muted">(as your pediatrician said)</small></div>${chips(EVERY, d.everyH, 'ilpevery')}
+    <p class="fine">It stays with this illness and stops when you tap Better now. Daily vitamins go in Supplements.</p>
+    <div class="btn-row">${sh.idx >= 0 ? '<button class="dellink" data-act="ilplandel">Remove</button>' : ''}<button class="btn primary" data-act="ilplansave">${sh.idx >= 0 ? 'Save' : 'Add to treatment'}</button></div>`;
+}
+function planMedKeep() {
+  const d = S.sheet?.draft; if (!d || !$('#tp-dose')) return;
+  d.dose = $('#tp-dose').value; if ($('#tp-name')) d.name = $('#tp-name').value;
+}
+// The last dose given of this medicine fills in the dose and Give every.
+function planDraft(medId, name, keep = {}) {
+  const last = records().filter(e => e.kind === 'med' && ((medId && e.medId === medId) || (name && e.medName === name))).sort((a, b) => b.start - a.start)[0];
+  return { medId, name, dose: keep.dose ?? last?.dose ?? '', everyH: keep.everyH ?? last?.everyH ?? lastEvery(name) ?? null };
+}
+function planPick(back, idx, medId, keep) {
+  const m = medById(medId) || S.medicines.find(x => x.id === medId);
+  S.sheet = { kind: 'illplanmed', back, idx, draft: { ...(idx >= 0 ? back.draft.plan[idx] : {}), ...planDraft(medId, m?.name || keep?.name || '', keep || {}) } };
+  drawSheet();
+}
+function planAdd() {
+  illKeep();
+  const back = S.sheet;
+  back.draft.plan ||= [];
+  if (isOn('cabinet')) { S.sheet = { kind: 'illplanpick', back, idx: -1 }; drawSheet(); }
+  else { S.sheet = { kind: 'illplanmed', back, idx: -1, draft: { medId: '', name: '', dose: '', everyH: null } }; drawSheet(); }
+}
+function planSave() {
+  planMedKeep();
+  const sh = S.sheet, d = sh.draft, name = (medById(d.medId)?.name || d.name || '').trim();
+  if (!name) return toast('Pick the medicine first', []);
+  const item = { ...d, name, dose: (d.dose || '').trim(), everyH: d.everyH || null }, plan = sh.back.draft.plan ||= [];
+  if (sh.idx >= 0) plan[sh.idx] = item; else plan.push(item);
+  S.sheet = sh.back; drawSheet();
+}
+
+// ---------- 💊 Medicine button: give the Treatment ----------
+// One tick per planned medicine (ticked to start: the ones that can be given now), its dose filled in (Change edits
+// only this dose), the usual 5/10/15 min / Pick a time chips. A medicine ticked before its next time gets an amber
+// warning, but it still saves (the doctor may have said so). "Other medicine" = the Add medicine card, for a
+// one-off dose that isn't in the plan. No Treatment: straight to Add medicine, as before.
+function giveBody() {
+  const sh = S.sheet, ill = illnesses().find(i => i.id === sh.illId), ts = timings(ill, S.entries), plan = planOf(ill);
+  const rows = plan.map((p, i) => {
+    const tm = ts.find(x => x.plan === p), on = sh.picks.includes(i), dose = sh.doses[i] ?? p.dose ?? '', early = on && tm && !tm.due && tm.at;
+    const sub = [tm?.last ? `last ${clock(tm.last.start)}` : 'not given yet', tm?.due ? '<b class="gv-due">can be given now</b>' : tm ? esc(tm.short) : ''].filter(Boolean).join(' · ');
+    return `<label class="check givepick"><input type="checkbox" data-ilgive="${i}" ${on ? 'checked' : ''}><span><b>${esc(planName(p))}</b>
+      ${sh.editDose === i ? `<input class="gv-doseinput" id="gv-dose" value="${esc(dose)}" placeholder="Dose, e.g. 2.5 ml" autocomplete="off">`
+        : `<small class="gv-doseline">${esc(dose || 'No dose set')}<button class="gv-dose" data-ilgivedose="${i}">Change</button></small>`}
+      <small>${sub}</small></span></label>
+      ${early ? `<div class="gv-early">⚠️ Early: last given ${esc(agoShort(tm.last.start))} ago, every ${p.everyH || tm.last.everyH} h means next at ${esc(clock(tm.at))}. You can still save if the doctor said so.</div>` : ''}`;
+  }).join('');
+  const n = sh.picks.length;
+  return `<div class="sheet-title"><h2>💊 Give medicine</h2><button class="iconbtn" data-act="close" aria-label="Close">✕</button></div>
+    <div class="fine" style="margin-top:0">For: <b>${esc(ill?.name || '')}</b></div>
+    ${rows}
+    <div class="flabel">When</div>${timeChips()}
+    <button class="gv-other" data-act="ilgiveother">Other medicine (not in the plan) ›</button>
+    <button class="btn primary wide" data-act="ilgiveconfirm" ${n ? '' : 'disabled'}>${n ? `Confirm ${n} given` : 'Tick what was given'}</button>`;
+}
+const agoShort = t => { const m = Math.max(0, Math.round((Date.now() - t) / L.MIN)); return m < 60 ? `${m} min` : `${Math.floor(m / 60)} h${m % 60 ? ` ${m % 60} min` : ''}`; };
+function giveKeep() { const sh = S.sheet; if (sh?.kind === 'illgive' && $('#gv-dose') && sh.editDose != null) sh.doses[sh.editDose] = $('#gv-dose').value; }
+function openGive() {
+  const ill = active(), plan = planOf(ill);
+  if (!plan.length) return openSheet('illrec', { draft: newRec('med'), confirmDelete: false });
+  const ts = timings(ill, S.entries);
+  openSheet('illgive', { illId: ill.id, picks: plan.map((p, i) => (ts.find(x => x.plan === p)?.due ? i : -1)).filter(i => i >= 0), doses: {}, editDose: null, startOffset: null });
+}
+function giveConfirm() {
+  giveKeep();
+  const sh = S.sheet, ill = illnesses().find(i => i.id === sh.illId), plan = planOf(ill), start = Math.min(sheetStart(), Date.now());
+  if (!ill || !sh.picks.length) return;
+  closeSheet();
+  const made = sh.picks.map(i => plan[i]).filter(Boolean).map((p, k) => {
+    const i = sh.picks[k], dose = String(sh.doses[i] ?? p.dose ?? '').trim();
+    return logEntry({ type: 'illness', start, end: start, more: { kind: 'med', medName: planName(p), dose, medId: medById(p.medId) ? p.medId : '', everyH: p.everyH || null, illnessId: ill.id, illnessName: ill.name } }, { undo: false, extra: () => [] });
+  });
+  toast(made.length === 1 ? `${planName(plan[sh.picks[0]])} given` : `${made.length} given`, [{ label: 'Undo', fn: () => made.forEach(id => db.saveEntry(id, { deleted: true })) }]);
+}
+
 function addSym() {
   illKeep();
   const v = ($('#il-other')?.value || '').trim(), d = S.sheet.draft;
@@ -357,7 +490,7 @@ const openRec = e => openSheet('illrec', { draft: { ...e, tempC: e.tempC != null
 // An illness saved before the "What is it?" box: its old name goes on the box's first line, the old note below it.
 const boxText = i => { const n = (i.name || '').trim(), t = (i.note || '').trim(), auto = !n || n === 'Unwell' || n === illTitle(t, i.symptoms || []);
   return auto ? t : t ? `${n}\n${t}` : n; };
-const openIll = i => openSheet('ill', { draft: { ...i, symptoms: [...(i.symptoms || [])], note: boxText(i), endDay: i.endDay || '' }, confirmDelete: false, ...mileState(i) });
+const openIll = i => openSheet('ill', { draft: { ...i, symptoms: [...(i.symptoms || [])], plan: (i.plan || []).map(p => ({ ...p })), note: boxText(i), endDay: i.endDay || '' }, confirmDelete: false, ...mileState(i) });
 
 export default {
   id: 'illness', name: 'Illness', emoji: '🤒', group: 'Health', defaultOn: true,
@@ -371,9 +504,10 @@ export default {
   hand, quick, cardRow,
   watch: () => [db.watchCol('illnesses', ({ list }) => { S.illnesses = list; render(); }), db.watchType('illness', ({ list }) => { S.illnessRecs = list; render(); })],
   views: { illness: renderPage },
-  sheets: { ill: { body: illBody, keep: illKeep }, illrec: { body: recBody, keep: recKeep } },
+  sheets: { ill: { body: illBody, keep: illKeep }, illrec: { body: recBody, keep: recKeep }, illplanpick: { body: planPickBody },
+    illplanmed: { body: planMedBody, keep: planMedKeep }, illgive: { body: giveBody, keep: giveKeep } },
   actions: {
-    addill: () => openSheet('ill', { draft: { id: db.newItemId('illnesses'), isNew: true, name: '', symptoms: [], startDay: today(), endDay: '', note: '' }, confirmDelete: false }),
+    addill: () => openSheet('ill', { draft: { id: db.newItemId('illnesses'), isNew: true, name: '', symptoms: [], plan: [], startDay: today(), endDay: '', note: '' }, confirmDelete: false }),
     saveill: () => illSave(),
     illend: () => {
       const ill = active(); if (!ill) return;
@@ -392,6 +526,15 @@ export default {
     illaddmed: () => recFor('med'),
     iladdsym: () => addSym(),
     addmedgiven: () => openSheet('illrec', { draft: newRec('med'), confirmDelete: false }),
+    illgive: () => openGive(),
+    ilgiveconfirm: () => giveConfirm(),
+    ilgiveother: () => { const id = S.sheet.illId; S.sheet = null; openSheet('illrec', { draft: { ...newRec('med'), illnessId: id }, confirmDelete: false }); },
+    ilplanadd: () => planAdd(),
+    ilplanback: () => { planMedKeep(); S.sheet = S.sheet.back; drawSheet(); },
+    ilplansave: () => planSave(),
+    ilplandel: () => { const sh = S.sheet; sh.back.draft.plan.splice(sh.idx, 1); S.sheet = sh.back; drawSheet(); },
+    ilplanchange: () => { planMedKeep(); const sh = S.sheet; S.sheet = { kind: 'illplanpick', back: sh.back, idx: sh.idx, keep: { dose: sh.draft.dose, everyH: sh.draft.everyH } }; drawSheet(); },
+    ilplannew: () => { const here = S.sheet; addMedicine({}, { ...here, onMed: (id, name) => planPick(here.back, here.idx, id, { ...(here.keep || {}), name }) }); },
     saveillrec: () => recSave(),
     delillrec: () => {
       if (!S.sheet.confirmDelete) { recKeep(); S.sheet.confirmDelete = true; return drawSheet(); }
@@ -402,6 +545,10 @@ export default {
     // "Not in the cabinet · Add it": Add medicine with the name filled in, then back to this card.
     iraddcab: () => { recKeep(); const here = S.sheet; addMedicine({ name: here.draft.medName.trim() }, { ...here, onMed: (id, name) => { here.draft.medName = name; } }); },
   },
+  change(ev) {
+    const i = ev.target.dataset?.ilgive; if (i == null || S.sheet?.kind !== 'illgive') return false;
+    giveKeep(); const p = new Set(S.sheet.picks); ev.target.checked ? p.add(+i) : p.delete(+i); S.sheet.picks = [...p].sort((x, y) => x - y); drawSheet(); return true;
+  },
   input(ev) {
     if (ev.target.id !== 'ir-med' || !$('#ir-allergy')) return false;
     $('#ir-allergy').innerHTML = allergyWarn(ev.target.value);
@@ -411,6 +558,10 @@ export default {
   tap(ds) {
     if (ds.illopen) { const o = S.illOpen ||= {}; o[ds.illopen] = !o[ds.illopen]; render(); return true; }
     if (ds.iltemp != null) { illKeep(); S.sheet.draft.tempEveryH = +ds.iltemp; drawSheet(); return true; }
+    if (ds.ilplan != null) { illKeep(); const back = S.sheet; S.sheet = { kind: 'illplanmed', back, idx: +ds.ilplan, draft: { ...back.draft.plan[+ds.ilplan] } }; drawSheet(); return true; }
+    if (ds.ilpick) { const sh = S.sheet; planPick(sh.back, sh.idx, ds.ilpick, sh.keep); return true; }
+    if (ds.ilpevery != null) { planMedKeep(); S.sheet.draft.everyH = S.sheet.draft.everyH === +ds.ilpevery ? null : +ds.ilpevery; drawSheet(); return true; }
+    if (ds.ilgivedose != null) { giveKeep(); S.sheet.editDose = +ds.ilgivedose; drawSheet(); $('#gv-dose')?.focus(); return true; }
     if (ds.ilevery != null) { recKeep(); S.sheet.draft.everyH = S.sheet.draft.everyH === +ds.ilevery ? null : +ds.ilevery; drawSheet(); return true; }
     if (ds.ilsym === 'other') { illKeep(); S.sheet.otherOpen = !S.sheet.otherOpen; drawSheet(); $('#il-other')?.focus(); return true; }
     if (ds.ilsym) { illKeep(); const s = S.sheet.draft.symptoms; S.sheet.draft.symptoms = s.includes(ds.ilsym) ? s.filter(x => x !== ds.ilsym) : [...s, ds.ilsym]; drawSheet(); return true; }

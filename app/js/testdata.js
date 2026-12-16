@@ -400,7 +400,7 @@ export function makeTestData(now = Date.now()) {
   rec(62, 13, 0, { kind: 'temp', tempC: 36.9, site: 'armpit', ...fever }, { note: 'Back to normal, feeding well' });
   rec(16, 20, 0, { kind: 'temp', tempC: 37.1, site: 'forehead', illnessId: '', illnessName: '' }, { note: 'Felt warm after the bath. Fine', by: SG }); // a quick check, no illness
 
-  out.illnesses.push(tag({ id: 'demo-ill-nose', name: 'Blocked nose', symptoms: ['nose'], tempEveryH: 0, startDay: ymd(at(62, 18)), endDay: '',
+  out.illnesses.push(tag({ id: 'demo-ill-nose', name: 'Blocked nose', symptoms: ['nose'], plan: [{ medId: 'demo-med-saline', name: 'Saline nose drops', dose: '2 drops each side', everyH: 4 }], tempEveryH: 0, startDay: ymd(at(62, 18)), endDay: '',
     note: 'Blocked nose, noisy breathing at night', askDoc: false, createdAt: at(62, 18, 30), by: AR }));
   const nose = { illnessId: 'demo-ill-nose', illnessName: 'Blocked nose' };
   for (const [d, h, m] of [[62, 18, 40], [62, 23, 10], [63, 4, 0], [63, 9, 0], [63, 14, 0], [63, 19, 0]])
