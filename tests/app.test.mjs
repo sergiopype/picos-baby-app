@@ -243,7 +243,7 @@ check(await B.inputValue('[data-cin="0"]') === '95' && await B.inputValue('[data
 await B.click('[data-cplace="1:freezer"]');
 await B.evaluate(() => { document.querySelector('[data-act="combine"]').scrollIntoView(); });
 await B.screenshot({ path: shots + '/8b-pump-combined.png' });
-check(await B.isVisible('.btn-row [data-act="discardsession"]:has-text("Cancel")') && await B.locator('[data-act="discardsession"]').count() === 1, 'Cancel (discard session) next to Save, no separate Discard button');
+check(await B.isVisible('.cancel-run[data-act="discardsession"]:has-text("Cancel this pump")') && await B.locator('[data-act="discardsession"]').count() === 1, 'Red Cancel this pump under Save, no separate Discard button');
 await B.click('[data-act="savepump"]');
 { await B.locator('.label-card .code').first().waitFor({ timeout: 8000 });
   const c = await B.locator('.label-card .code').allTextContents();
@@ -302,8 +302,10 @@ check(await A.isVisible('.act.pump:has-text("Finish pump")'), 'Closing the card 
 await A.click('[data-act="pump"]');
 check(await A.isVisible('[data-act="savepump"]'), 'Finish pump reopens the card');
 await A.click('[data-act="discardsession"]');
-check(await A.isVisible('[data-act="discardsession"]:has-text("Tap again to discard")'), 'Cancel asks for a second tap before discarding');
-await A.click('[data-act="discardsession"]');
+check(await A.isVisible('.confirm-box:has-text("Cancel this pump?")'), 'Cancel this pump asks first');
+await A.click('.confirm-box [data-cf="no"]');
+check(await A.isVisible('[data-act="savepump"]'), 'Keep it goes back to the Pump page');
+await A.click('[data-act="discardsession"]'); await A.click('.confirm-box [data-cf="yes"]');
 check(await A.locator('.act.pump:not(.running)').waitFor({ timeout: 8000 }).then(() => true, () => false), 'Discard session clears it');
 // Bottle from stock: pick bags until the target is covered, timer, leftover, eaten
 await A.click('[data-act="feed"]'); await A.click('.bottle-btn');

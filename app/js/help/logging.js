@@ -1,5 +1,5 @@
 // Help text: the cards and features you log with. Shape and rules: see ../help.js. Element names = the app map Legend.
-const checked = 'version 76 · Dec 14';
+const checked = 'version 86 · Dec 16';
 export default {
   feed: { title: 'How the Feed card works', checked,
     what: 'Log a breast or bottle feed with a timer. The card remembers which side is next.',
@@ -11,11 +11,13 @@ export default {
       ['🍯 Colostrum', 'Shows while there\'s colostrum in Milk stock: Pick what to give (oldest first), Given with (syringe, spoon, cup, finger), Baby took (All or Some), then Save feed. The containers leave the stock.'],
       ['+ Add a note', 'A note on this feed, with the 🩺 Ask the doctor and ⭐ Milestone Tick boxes.'],
       ['✕ and ⏹ Stop feeding', '✕ closes the Card and keeps the feed running. ⏹ Stop feeding ends it and saves it.'],
+      ['Cancel this feed', 'The red link at the very bottom, only while a feed is running. For a feed started by mistake: it asks first (Keep it or Yes, cancel), then deletes the feed so nothing is saved. A bottle\'s milk goes back to its bag. The Pop-up has Undo.'],
       ['+ Past record', 'The round button at the bottom right: log a feed that already happened, without a timer (see How Past record works).'],
     ],
     how: [
       ['Feed from both sides', ['Tap Left.', 'When you switch, tap Right. The Left time is kept.', 'Tap ⏹ Stop feeding when done.']],
       ['Log a feed that already happened', ['Tap + Past record at the bottom right.', 'Pick when it started, tick the sides with their minutes (or a bottle), then Save past feed.']],
+      ['Tapped Feed by mistake', ['Open the Feed card.', 'Tap Cancel this feed at the bottom, then Yes, cancel.']],
       ['Give a bottle', ['Tap Bottle.', 'Pick Breast milk and tick the bags, or Formula, and set the ml.', 'Tap ▶ Start bottle feeding. When done, say how much was left over.']],
     ],
     know: ['The other phone sees the running timer straight away.', 'Next side is worked out from the last breast feed.', 'Milk taken from a bag comes off Milk stock by itself.'],
@@ -51,12 +53,14 @@ export default {
       ['+ Add a note', 'A note on this sleep, with 🩺 Ask the doctor and ⭐ Milestone.'],
       ['🌤️ Baby woke up', 'Ends the sleep and saves it. The Pop-up has Undo and Edit.'],
       ['✕', 'Closes the Card. The sleep keeps running and changes are already saved.'],
+      ['Cancel this sleep', 'The red link at the very bottom. For a sleep started by mistake: it asks first (Keep it or Yes, cancel), then deletes the sleep so nothing is saved. The Pop-up has Undo.'],
       ['+ Past record', 'The round button at the bottom right: log a sleep that already ended (Fell asleep and Woke up), without a timer. If you just started a timer by mistake, it is removed.'],
     ],
     how: [
       ['Start a sleep', ['On Today, tap Sleep.', 'The Pop-up has Undo.']],
       ['End a sleep', ['On Today, tap the Sleep button (it says Sleeping).', 'Tap 🌤️ Baby woke up at the bottom.']],
       ['The baby fell asleep a while ago', ['Tap Sleep, tap it again, then a Time chip under Fell asleep earlier?']],
+      ['Tapped Sleep by mistake', ['Tap the Sleep button again to open the Card.', 'Tap Cancel this sleep at the bottom, then Yes, cancel.']],
     ],
     know: ['The other phone sees the sleep running.', 'Tap a picked Chip again to clear it.', 'The long-press 😴 icon shortcut does the same as the Sleep button.'],
   },
@@ -68,7 +72,8 @@ export default {
       ['Storage', 'Add storage details (where each bag goes: room, fridge or freezer) or Combine all (Left + Right in one bag).'],
       ['+ Add a note', 'A note on this session.'],
       ['+ Past record', 'On the Pump page: log a session that already happened, with a Started time on top and no timer.'],
-      ['Save and Cancel', 'Save keeps the session and makes the bags; the codes to write on the bags show after saving. Cancel twice discards it.'],
+      ['Save', 'Keeps the session and makes the bags; the codes to write on the bags show after saving.'],
+      ['Cancel this pump', 'The red link under Save, for a session started by mistake. It asks first (Keep it or Yes, cancel), then deletes the session so nothing is saved and no bags are made. The Pop-up has Undo.'],
     ],
     how: [
       ['Pump and store in the fridge', ['Tap Pump, pump, then tap Pump again.', 'Set the ml for each side.', 'Tap Add storage details, pick Fridge, then Save. Write the codes on the bags.']],

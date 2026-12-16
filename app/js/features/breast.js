@@ -3,7 +3,7 @@
 
 import * as db from '../db.js';
 import * as L from '../logic.js';
-import { S, side, dur, buzz, toast, logEntry, closeSheet, sheetStart, readNote, readAsk, readMile, clock, all } from '../core.js';
+import { S, side, dur, buzz, toast, logEntry, closeSheet, sheetStart, readNote, readAsk, readMile, clock, all, cancelRecords } from '../core.js';
 import { feedTile, feedButton, feedsToday } from './feeding.js';
 import { feedEdit, feedSheet } from './bottle.js';
 
@@ -20,6 +20,16 @@ function stopFeeding() {
   toast(`${sides || 'Feed'} saved`, [{ label: 'Undo', fn: () => { for (const e of of.parts) db.saveEntry(e.id, { open: true }); if (was) db.saveEntry(was.id, { end: null }); } }]);
 }
 
+// "Cancel this feed" on the Feed card (a feed started by mistake): after Yes, cancel, every part of the open
+// feed and a running bottle are deleted. A bottle's milk goes back to its bags.
+function cancelFeed() {
+  const list = all(), of = L.openFeed(list), bottle = L.runningBottle(list);
+  const entries = [...new Map([...(of?.parts || []), ...(bottle ? [bottle] : [])].map(e => [e.id, e])).values()]; // a bottle can be a part too
+  cancelRecords('feed', entries, bottle?.uses?.length
+    ? 'Nothing will be saved. The milk goes back to its bag in Milk stock.'
+    : undefined);
+}
+
 export default {
   id: 'breast', name: 'Breast feeding', emoji: '🤱', group: 'Activities', defaultOn: true,
   about: 'Left and right timers, and which side is next.',
@@ -33,6 +43,7 @@ export default {
   sheets: { feed: feedSheet },
   actions: {
     stopfeeding: () => stopFeeding(),
+    cancelfeed: () => cancelFeed(),
   },
   // Left / Right on the Feed card. The card stays open while the baby feeds: tapping the other side
   // switches (the first one stops), tapping the side that's running pauses it, tapping it again carries on.

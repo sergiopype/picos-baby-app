@@ -6,7 +6,7 @@ import { tempNum, tempIn, tempUnit } from '../units.js';
 import * as db from '../db.js';
 import * as L from '../logic.js';
 import { openPicker } from '../picker.js';
-import { S, $, dur, ago, clock, clockTimer, whoTag, buzz, toast, logEntry, closeSheet, drawSheet, openSheet, openEdit, noteBlock, readNote, readAsk, readMile, hooks, all, pastFab } from '../core.js';
+import { S, $, dur, ago, clock, clockTimer, whoTag, buzz, toast, logEntry, closeSheet, drawSheet, openSheet, openEdit, noteBlock, readNote, readAsk, readMile, hooks, all, pastFab, cancelLink, cancelRecords } from '../core.js';
 
 // Sleep options: [stored value, label]. Labels also go to Notion as-is.
 export const SLEEP_OPTS = {
@@ -84,7 +84,7 @@ function sleepBody() {
       ${sleepDetails(sh.d)}
       ${noteBlock()}
       <button class="save stop-feeding stop-sleep" data-act="stopsleep">🌤️ Baby woke up</button>
-      <p class="fine center">Changes save as you make them. ✕ keeps the sleep running.</p></div>${pastFab('pastsleep')}`;
+      <p class="fine center">Changes save as you make them. ✕ keeps the sleep running.</p>${cancelLink('cancelsleep', 'sleep')}</div>${pastFab('pastsleep')}`;
 }
 
 function describe(e) {
@@ -124,6 +124,8 @@ export default {
   actions: {
     sleep: () => openSleep(),
     stopsleep: () => stopSleep(),
+    // "Cancel this sleep": a sleep started by mistake. Asks first, then deletes it (Pop-up with Undo).
+    cancelsleep: () => { const e = all().find(x => x.id === S.sheet?.runningId) || L.runningSleep(all()); cancelRecords('sleep', e ? [e] : []); },
   },
   // edit: true when the tap comes from the edit card (the sleep options are shown there too).
   tap(ds, list, { readEditInputs }) {
