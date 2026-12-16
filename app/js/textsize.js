@@ -17,12 +17,13 @@ export const textScale = (id = textSize()) => TEXT_SIZES.find(t => t[0] === id)[
 export const textSizeName = (id = textSize()) => TEXT_SIZES.find(t => t[0] === id)[1];
 export function applyTextSize() { document.documentElement.style.setProperty('--text-scale', String(textScale())); }
 
+// "Just for this phone" is said once at the top of each page that shows this panel (Dec 16).
 // Each button shows an "A" in the size it gives (no % needed). The bar is fixed px, so it never
 // grows or wraps whichever size is picked.
 export const textSizePanel = () => `<div class="panel textsize"><h3>Text size</h3>
   <div class="seg ts-seg">${TEXT_SIZES.map(([id, label, k]) => `<button class="chip ${textSize() === id ? 'on' : ''}" data-textsize="${id}"><b style="font-size:${Math.round(20 * k)}px">A</b><small>${label}</small></button>`).join('')}</div>
   <div class="ts-sample"><b>Last feed</b> 2:40 PM · 90 ml<br><span>Sleeping for 1 h 20 min</span></div>
-  <p class="fine" style="margin:6px 0 0">Just for this phone.</p></div>`;
+</div>`;
 
 // Returns true when it handled the tap.
 export function textSizeTap(ds) {

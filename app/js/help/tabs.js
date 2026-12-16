@@ -1,7 +1,7 @@
 // Help text: the tabs and the record lists. Shape and rules: see ../help.js. Element names = the app map Legend.
-const checked = 'version 76 · Dec 14';
+const checked = 'version 76 · Dec 14', arrangeChecked = 'version 80 · Dec 16';
 export default {
-  today: { title: 'How Today works', checked,
+  today: { title: 'How Today works', checked: arrangeChecked,
     what: 'Your home screen for the shift: what happened last, what\'s due, and one tap to log a feed, diaper, sleep or pump.',
     parts: [
       ['Top bar', 'The baby\'s name and age. The Sync line says whether both phones are up to date (🔄 = still waiting to sync). 👁 opens Arrange Today.'],
@@ -13,18 +13,20 @@ export default {
       ['Coming up card', 'Vaccines and doctor visits due soon or overdue. Tap one to open it. Today\'s visit stays here all day, until you mark it done or midnight comes.'],
       ['Big buttons row', 'Feed, Diaper, Sleep, Pump (up to 4): each opens its Card. The small line shows how long ago the last one was.'],
       ['Tab bar', 'Moves between Today, Health, Milestones, Milk stock and More.'],
+      ['Arrange Today (👁)', 'ⓘ beside the title opens this help. Big buttons: a Switch each, up to 4. Blocks: a Switch each; off = greyed in place, "Not on Today". Baby care and Play have ▾ beside the Switch: tap it to tick what shows (Baby care tiles, Play activities on the Play page). Then View (Tiles or List), Text size and ⚙️ Settings.'],
     ],
     how: [
       ['Log a feed', ['Tap Feed.', 'Tap Left or Right to start the timer, or Bottle to pick the milk.']],
       ['See what happened overnight', ['Tap the Handoff card.', 'The Last 24 hours page lists every record; tap one to fix it.']],
-      ['Hide, move or resize things', ['Tap 👁.', 'Drag ≡ to move a block, tap 👁 on a row to hide it, pick Tiles or List and the text size.', 'Tap Done.']],
+      ['Hide, move or resize things', ['Tap 👁.', 'Drag ≡ to move a block, switch a block off to hide it, pick Tiles or List and the text size.', 'Tap Done.']],
+      ['Show only some Baby care tiles', ['Tap 👁.', 'Tap ▾ next to Baby care.', 'Untick what you don\'t need on Today (at least one stays), then Done.']],
     ],
-    know: ['Everything you log shows on both phones.', 'Arrange is per phone: each parent can set up Today their own way.', 'The night look (dim and warm) turns on by itself from 10 PM to 6 AM; change it in Settings → Appearance.'],
+    know: ['Everything you log shows on both phones.', 'Arrange is per phone: each parent can set up Today their own way. Unticked or switched-off things keep their records.', 'The night look (dim and warm) turns on by itself from 10 PM to 6 AM; change it in Settings → Appearance.'],
   },
-  health: { title: 'How Health works', checked: 'version 74 · Dec 13',
+  health: { title: 'How Health works', checked: arrangeChecked,
     what: 'Everything for the pediatrician in one tab: what happened in the last 24 hours, what\'s due, and every health record.',
     parts: [
-      ['Top bar', '👁 opens Arrange Health, where you choose the order, Tiles or List, and what to hide.'],
+      ['Top bar', '👁 opens Arrange Health: ⓘ beside the title opens this help; drag ≡ to change the order, a Switch per block (off = greyed in place, "Not on Health"), Tiles or List, Text size and ⚙️ Settings.'],
       ['Health handoff', 'The last 24 hours and what\'s due: supplements given, temperatures, medicines, visits and vaccines, in tinted rows like the Handoff on Today. Rows hide when there\'s nothing to show. Tap the card to see the last 24 hours of health records.'],
       ['Coming up card', 'Vaccines and doctor visits due soon or overdue. Tap one to open it.'],
       ['Health records', 'One tile (or Row) per health feature: Supplements, Growth, Doctor visits, Vaccines, Illness, Medicine cabinet, Allergies / Reactions, Milestones. Each shows its latest status; tap it to open its page.'],
@@ -32,14 +34,14 @@ export default {
     ],
     how: [
       ['Add a doctor visit', ['Tap ＋ Visit on the Doctor visits tile.', 'Fill in the date and title, then Save.']],
-      ['Change what Health shows', ['Tap 👁.', 'Drag ≡ to move, 👁 to hide, Tiles or List for the look.', 'Tap Done.']],
+      ['Change what Health shows', ['Tap 👁.', 'Drag ≡ to move, switch a block off to hide it, Tiles or List for the look.', 'Tap Done.']],
     ],
     know: ['The tab only shows when at least one health feature is switched on.', 'Hiding a tile only hides it on your phone; the records stay.'],
   },
-  more: { title: 'How More works', checked,
+  more: { title: 'How More works', checked: arrangeChecked,
     what: 'Extra features, the full record list, reports and settings.',
     parts: [
-      ['Top bar', '👁 opens Arrange More. ⚙️ opens Settings.'],
+      ['Top bar', '👁 opens Arrange More (ⓘ help, drag ≡ to change the order, a Switch per row, Tiles or List, Text size, ⚙️ Settings). ⚙️ opens Settings.'],
       ['Activity', 'Every record from both phones, with a filter.'],
       ['Reports', 'Stats, Daily rhythm, Night shifts, Growth graphs, the Pediatrician report and the Milestone report.'],
       ['Feature rows', 'Contacts, Supplies list and other features that live here. Tap one to open it.'],

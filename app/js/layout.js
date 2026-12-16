@@ -8,8 +8,12 @@
 //   Health   Blocks: Health handoff (last 24 h and what's due), Coming up, and each health feature's block.
 //   More     Rows: Activity, Reports, and each feature's page (Contacts, Supplies list…). "Later" rows stay last.
 //
-// On every tab: drag ≡ to reorder, 👁 hides a block on this phone (the feature stays on; any block can be
-// hidden, the handoff cards too), and View: Tiles or List for the whole tab. Text size is on each page too.
+// On every tab (one look for all three pages, Sergio Dec 16): ⓘ beside the title opens the tab's help; drag ≡ to
+// reorder; each block has a switch like the big buttons (off = greyed in place, "Not on <tab>", the feature stays
+// on; any block can be switched off, the handoff cards too); View: Tiles or List for the whole tab; Text size;
+// a ⚙️ Settings row to the main Settings page.
+// Grouped blocks (Today: Baby care, Play) have a ▾ button beside the switch: it opens ticks for what shows inside
+// (Baby care: which tiles; Play: which activities on the Play page). Tapping a block's name opens its settings.
 // List view never adds a tap: each row keeps its quick button on the right (Give, ＋ Measure, 🌡️ Temp…).
 //
 // Stored on this phone only: the records are shared by both phones, the layout is not, so neither parent
@@ -23,6 +27,8 @@ import { S, esc, store, toast, render, navRow } from './core.js';
 import { FEATURES, isOn, active, collectItems } from './features.js';
 import { textSizePanel } from './textsize.js';
 import { coloActive } from './features/colostrum.js';
+import { TYPES as PLAY_TYPES } from './features/play.js';
+import { INFO_SVG } from './help.js';
 
 export const MAX_BUTTONS = 4;
 const read = k => { try { const v = JSON.parse(store.get(k) || 'null'); return Array.isArray(v) ? v : null; } catch { return null; } };
@@ -89,6 +95,19 @@ function grouper(view, label) {
   return { add: (html, ex = '') => { run += html; extra += ex; }, put: html => { flush(); out += html; }, done: () => { flush(); return out; } };
 }
 
+// ---------- Groups: ticks for what shows inside a block (this phone) ----------
+// Baby care = its features' tiles (Bath, Massage…), Play = its activities. Unticked = not shown on this phone;
+// the records stay and the other phone keeps its own ticks.
+export const GROUPS = { care: 'careHide', play: 'playHide' };
+export const subHidden = blk => read(GROUPS[blk]) || [];
+function groupItems(blk, ctx) { // Baby care: only the tiles Today can show now (Cord goes once the cord has fallen off)
+  if (blk === 'care') { const ids = collectItems('care', ctx).map(c => c.id); return active().filter(f => f.care && ids.includes(f.id)).map(f => ({ id: f.id, e: f.emoji, n: f.name })); }
+  if (blk === 'play') return PLAY_TYPES.map(t => ({ id: t.k, e: t.e, n: t.n }));
+  return [];
+}
+// Today's Baby care tiles, without the unticked ones.
+export function careItems(ctx) { const off = subHidden('care'); return collectItems('care', ctx).filter(c => !off.includes(c.id)); }
+
 // ---------- Big buttons (Today) ----------
 const BTN = { feed: ['🍼', 'Feed'], pumping: ['🫙', 'Pump'], solid: ['🥣', 'Solids'] };
 // Pump's place shows Colostrum while colostrum is collected (colostrum.js).
@@ -147,7 +166,7 @@ export function todayBlocks(ctx, parts) {
 }
 // Baby care in List view: one row each, with its Log button (the same tap as the tile).
 function careList(ctx) {
-  const rows = collectItems('care', ctx).map(c => {
+  const rows = careItems(ctx).map(c => {
     const el = parse(c.html).querySelector('[data-care]');
     if (!el) return '';
     const e = el.querySelector('.wk-e')?.textContent || '', b = el.querySelector('b')?.textContent || '', s = el.querySelector('small')?.textContent || '';
@@ -188,15 +207,22 @@ export function moreBlocks(ctx, laterHtml) {
 // ---------- The Arrange page ----------
 // A block that is one feature: tapping its name opens that feature's settings (Sergio, Dec 13).
 const featOf = id => (FEATURES.some(f => f.id === id && f.toggle !== false) ? id : '');
+let openGroup = ''; // the block whose ▾ is open (one at a time; closes when the page is left)
 export function renderArrange(app, ctx, tab = 'home') {
   const T = TABS[tab], defs = blockDefs(tab, ctx), hide = hiddenOf(tab), order = orderIds(defs.map(b => b.id), read(T.order)), def = id => defs.find(b => b.id === id);
-  const blkRow = id => { const b = def(id);
-    return `<div class="ar-row" data-drag="blk" data-id="${id}"><span class="drag-h" aria-label="Drag to move">≡</span><span class="ar-e">${b.icon}</span>
-      ${featOf(id) ? `<button class="ar-m ar-name" data-featset="${featOf(id)}" aria-label="${esc(b.name)} settings"><b>${esc(b.name)} <span class="chev">›</span></b><small>${esc(b.note)}</small></button>` : `<span class="ar-m"><b>${esc(b.name)}</b><small>${esc(b.note)}</small></span>`}
-      <button class="ar-eye" data-blkhide="${id}" aria-label="Hide ${esc(b.name)} from ${T.name}">👁</button></div>`; };
-  const hidRow = id => { const b = def(id);
-    return `<div class="ar-row off"><span class="ar-e">${b.icon}</span><span class="ar-m"><b>${esc(b.name)}</b><small>Hidden from ${T.name} · the feature stays on</small></span>
-      <button class="btn ar-show" data-blkshow="${id}">Show</button></div>`; };
+  if (!defs.some(b => b.id === openGroup && GROUPS[b.id])) openGroup = '';
+  const sw = (on, attr, label) => `<button class="switch ${on ? 'on' : ''}" role="switch" aria-checked="${on}" aria-label="${esc(label)}" ${attr}><span></span></button>`;
+  const blkRow = id => { const b = def(id), on = !hide.includes(id), items = tab === 'home' && GROUPS[id] ? groupItems(id, ctx) : [], off = items.length ? subHidden(id) : [];
+    const note = !on ? `Not on ${T.name}` : items.length ? `${items.filter(x => !off.includes(x.id)).length} of ${items.length} on ${T.name}` : b.note;
+    const row = `<div class="ar-row ${on ? '' : 'off'}" ${items.length ? '' : `data-drag="blk" data-id="${id}"`}><span class="drag-h" aria-label="Drag to move">≡</span><span class="ar-e">${b.icon}</span>
+      ${featOf(id) ? `<button class="ar-m ar-name" data-featset="${featOf(id)}" aria-label="${esc(b.name)} settings"><b>${esc(b.name)} <span class="chev">›</span></b><small>${esc(note)}</small></button>` : `<span class="ar-m"><b>${esc(b.name)}</b><small>${esc(note)}</small></span>`}
+      ${items.length ? `<button class="ar-exp ${openGroup === id ? 'open' : ''}" data-grpopen="${id}" aria-expanded="${openGroup === id}" aria-label="Choose what shows in ${esc(b.name)}">▾</button>` : ''}
+      ${sw(on, `data-blkon="${id}"`, `${b.name} on ${T.name}`)}</div>`;
+    if (!items.length) return row;
+    const ticks = openGroup === id ? `<div class="ar-sub">${items.map(x => { const t = !off.includes(x.id);
+      return `<button class="tk ${t ? 'on' : ''}" data-grptick="${id}:${esc(x.id)}" role="checkbox" aria-checked="${t}"><span class="e">${x.e}</span><span class="n">${esc(x.n)}</span><span class="bx">${t ? '✓' : ''}</span></button>`; }).join('')}
+      <p class="fine">${id === 'care' ? 'Ticked ones get a tile in the Baby care block on this phone. Unticked keeps its records.' : 'Ticked ones show on the Play page, to log with one tap on this phone. Unticked keeps its records.'}</p></div>` : '';
+    return `<div class="ar-grp" data-drag="blk" data-id="${id}">${row.replace('class="ar-row', 'class="ar-row ar-in')}${ticks}</div>`; };
   let buttons = '';
   if (tab === 'home') {
     const items = collectItems('button', ctx), ids = items.map(x => x.id), on = pickButtons(ids, read('bigBtns'));
@@ -210,21 +236,21 @@ export function renderArrange(app, ctx, tab = 'home') {
       <div class="ar-list" data-list="btn">${[...on, ...ids.filter(id => !on.includes(id))].map(btnRow).join('')}</div>`;
   }
   const v = viewOf(tab), viewCard = (id, label, note) => `<button class="vpick ${v === id ? 'on' : ''}" data-viewpick="${id}" aria-pressed="${v === id}"><i class="vp-${id}"></i><b>${label}</b><small>${note}</small></button>`;
-  const custom = (tab === 'home' && read('bigBtns')) || read(T.order) || hide.length || store.get(T.view);
+  const custom = (tab === 'home' && (read('bigBtns') || Object.values(GROUPS).some(k => read(k)?.length))) || read(T.order) || hide.length || store.get(T.view);
   app.innerHTML = `<div class="screen arrange-screen" style="padding-bottom:40px">
-    <div class="topbar"><button class="iconbtn" data-nav="home" aria-label="Back">←</button><div class="grow"><h1>Arrange ${T.name}</h1><div class="sub">Just for this phone</div></div></div>
+    <div class="topbar"><button class="iconbtn" data-nav="home" aria-label="Back">←</button><div class="grow"><h1>Arrange ${T.name}</h1><div class="sub">Just for this phone</div></div>
+      <button class="ar-info" data-help="${tab === 'home' ? 'today' : tab}" aria-label="How this page works">${INFO_SVG}</button></div>
     <p class="fine ar-note">Drag ≡ to move a row. The other phone keeps its own layout; the records are shared.</p>
     ${buttons}
     <div class="section-label">${tab === 'more' ? 'Rows' : 'Blocks'} on ${T.name}</div>
-    <div class="ar-list" data-list="blk">${order.filter(id => !hide.includes(id)).map(blkRow).join('')}</div>
+    <div class="ar-list" data-list="blk">${order.map(blkRow).join('')}</div>
     ${tab === 'home' && isOn('illness') ? '<p class="fine ar-note">📌 While the baby is ill, the Illness card sits right under the Handoff (on top if the Handoff is hidden).</p>' : ''}
     ${tab === 'more' ? '<p class="fine ar-note">🔒 Coming-later rows (Reminders, Baby journal) stay at the bottom.</p>' : ''}
     <div class="section-label">View</div>
     <div class="vpicks">${viewCard('tiles', 'Tiles', 'Cards side by side')}${viewCard('list', 'List', 'One row each')}</div>
     <p class="fine ar-note">For the whole ${T.name} tab.${tab === 'home' ? ' The Handoff and the big buttons look the same in both.' : tab === 'health' ? ' The Health handoff looks the same in both.' : ''}</p>
-    ${order.some(id => hide.includes(id)) ? `<div class="section-label">Hidden from ${T.name}</div><div class="ar-list">${order.filter(id => hide.includes(id)).map(hidRow).join('')}</div>` : ''}
     <div class="section-label">Text size</div>${textSizePanel().replace('<h3>Text size</h3>', '')}
-    <div class="list" style="margin-top:14px">${navRow('set-features', '🧩', 'Feature settings', 'Each feature\'s settings, and switch features on or off for both phones')}</div>
+    <div class="list" style="margin-top:14px">${navRow('settings', '⚙️', 'Settings', 'All settings: features on or off, each feature, look, family')}</div>
     <button class="btn primary wide ar-done" data-nav="home">Done</button>
     ${custom ? '<button class="arrange-link" data-act="layoutreset">↺ Back to the standard layout</button>' : ''}
   </div>`;
@@ -246,11 +272,16 @@ export function layoutTap(ds, ctx) {
     }
     render(); return true;
   }
-  if (ds.blkhide) { write(T.hide, [...hiddenOf(tab), ds.blkhide]); render(); return true; }
-  if (ds.blkshow) { write(T.hide, hiddenOf(tab).filter(id => id !== ds.blkshow)); render(); return true; }
+  if (ds.blkon) { const h = hiddenOf(tab); write(T.hide, h.includes(ds.blkon) ? h.filter(id => id !== ds.blkon) : [...h, ds.blkon]); render(); return true; }
+  if (ds.grpopen) { openGroup = openGroup === ds.grpopen ? '' : ds.grpopen; render(); return true; }
+  if (ds.grptick) {
+    const [blk, item] = ds.grptick.split(':'), off = subHidden(blk);
+    if (!off.includes(item) && groupItems(blk, ctx).filter(x => !off.includes(x.id)).length === 1) { toast('Keep at least one ticked, or switch the block off', []); return true; }
+    write(GROUPS[blk], off.includes(item) ? off.filter(x => x !== item) : [...off, item]); render(); return true;
+  }
   if (ds.viewpick) { store.set(T.view, ds.viewpick); render(); return true; }
   if (ds.act === 'layoutreset') {
-    for (const k of [T.order, T.hide, T.view, ...(tab === 'home' ? ['bigBtns'] : [])]) store.set(k, '');
+    for (const k of [T.order, T.hide, T.view, ...(tab === 'home' ? ['bigBtns', ...Object.values(GROUPS)] : [])]) store.set(k, '');
     toast('Back to the standard layout', []); render(); return true;
   }
   return false;
@@ -262,7 +293,7 @@ let drag = null;
 document.addEventListener('pointerdown', ev => {
   const h = ev.target.closest('.arrange-screen .drag-h');
   if (!h) return;
-  const row = h.closest('.ar-row');
+  const row = h.closest('[data-drag]');
   ev.preventDefault();
   drag = { row, list: row.parentElement, id: ev.pointerId };
   S.dragging = true;
@@ -272,16 +303,16 @@ document.addEventListener('pointerdown', ev => {
 document.addEventListener('pointermove', ev => {
   if (!drag || ev.pointerId !== drag.id) return;
   ev.preventDefault();
-  const rows = [...drag.list.children].filter(r => r !== drag.row && r.classList.contains('ar-row'));
+  const rows = [...drag.list.children].filter(r => r !== drag.row && r.dataset.drag);
   const next = rows.find(r => { const b = r.getBoundingClientRect(); return ev.clientY < b.top + b.height / 2; });
   if (next) { if (drag.row.nextElementSibling !== next) drag.list.insertBefore(drag.row, next); }
   else if (drag.list.lastElementChild !== drag.row) drag.list.append(drag.row);
 }, { passive: false });
 for (const t of ['pointerup', 'pointercancel']) document.addEventListener(t, ev => {
   if (!drag || ev.pointerId !== drag.id) return;
-  const { list } = drag, ids = [...list.querySelectorAll('.ar-row')].map(r => r.dataset.id), tab = tabOfPage(S.view) || 'home';
+  const { list } = drag, ids = [...list.children].filter(r => r.dataset.drag).map(r => r.dataset.id), tab = tabOfPage(S.view) || 'home';
   drag.row.classList.remove('lift'); drag = null; S.dragging = false;
   if (list.dataset.list === 'btn') write('bigBtns', [...list.querySelectorAll('.ar-row:not(.off)')].map(r => r.dataset.id).slice(0, MAX_BUTTONS));
-  else write(TABS[tab].order, [...ids, ...hiddenOf(tab)]);
+  else write(TABS[tab].order, ids);
   render();
 });
