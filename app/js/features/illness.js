@@ -82,6 +82,20 @@ const sinceText = t => { const m = Math.max(0, Math.floor((Date.now() - t) / L.M
 // An illness can carry tempEveryH (Check temperature every… 2/4 h, or 0 = off). Nothing here suggests a dose:
 // it only says when the time since the last one has passed.
 export const EVERY = [[4, '4 h'], [6, '6 h'], [8, '8 h'], [12, '12 h']];
+// Give every chips + "Other": any whole number of hours (1–72) typed in a box under the chips. A typed number
+// that isn't one of the chips shows on the Other chip ("Every 3 h").
+const isStd = h => EVERY.some(([v]) => v === h);
+function everyChips(h, attr, open) {
+  const own = h && !isStd(h), on = open || own;
+  return chips([...EVERY, ['other', own ? `Every ${h} h` : 'Other']], on ? 'other' : h, attr)
+    + (on ? `<label class="field ev-other"><span>Every how many hours?</span><input id="ev-h" inputmode="numeric" maxlength="2" value="${own ? h : ''}" placeholder="e.g. 3" autocomplete="off"></label>` : '');
+}
+function everyTap(v) {
+  const sh = S.sheet, d = sh.draft;
+  if (v === 'other') { const on = sh.everyOpen || (d.everyH && !isStd(d.everyH)); sh.everyOpen = !on; if (on) d.everyH = null; else if (isStd(d.everyH)) d.everyH = null; drawSheet(); if (sh.everyOpen) $('#ev-h')?.focus(); return; }
+  sh.everyOpen = false; d.everyH = d.everyH === +v ? null : +v; drawSheet();
+}
+const typedEvery = () => { const n = parseInt($('#ev-h')?.value, 10); return n >= 1 && n <= 72 ? n : null; };
 export const TEMP_EVERY = [[0, 'Off'], [2, '2 h'], [4, '4 h']];
 const lastEvery = name => records().filter(e => e.kind === 'med' && e.medName === name && e.everyH).sort((a, b) => b.start - a.start)[0]?.everyH || null;
 // [{ text, due }] for the active illness: one line per medicine with an interval, then the temperature check.
@@ -364,7 +378,7 @@ function recBody() {
       <div id="ir-notcab" class="ir-notcab">${notCab(d.medName)}</div>
       <div id="ir-allergy">${allergyWarn(d.medName)}</div>
       <label class="field"><span>Dose given</span><input id="ir-dose" value="${esc(d.dose)}" placeholder="e.g. 2.5 ml" autocomplete="off"></label>
-      <div class="flabel">Give every <small class="muted">(as your pediatrician said)</small></div>${chips(EVERY, d.everyH ?? lastEvery(d.medName), 'ilevery')}`}
+      <div class="flabel">Give every <small class="muted">(as your pediatrician said)</small></div>${everyChips(d.everyH ?? lastEvery(d.medName), 'ilevery', S.sheet.everyOpen)}`}
     <label class="field"><span>When</span><input type="datetime-local" id="ir-when" value="${esc(d.when)}"></label>
     ${noteOpen ? `<label class="field"><span>Note (optional)</span><textarea id="ir-note" placeholder="${temp ? 'e.g. after the bath' : 'e.g. as the doctor said'}">${esc(d.note)}</textarea></label>${askDocBox(d.askDoc, { noteId: 'ir-note' })}`
       : '<button class="notebtn" data-act="irnote">+ Add a note</button>'}
@@ -374,6 +388,7 @@ function recKeep() {
   const d = S.sheet?.draft;
   if (!d || !$('#ir-when')) return;
   if (d.kind === 'temp') d.tempC = $('#ir-temp').value; else { d.medName = $('#ir-med').value; d.dose = $('#ir-dose').value; }
+  if ($('#ev-h')) d.everyH = typedEvery();
   d.when = $('#ir-when').value; if ($('#ir-note')) { d.note = $('#ir-note').value; d.askDoc = !!$('#askdoc')?.checked; }
 }
 function recSave() {
@@ -432,13 +447,14 @@ function planMedBody() {
     ${ill.name || ill.note ? `<div class="fine" style="margin-top:0">For: <b>${esc(illTitle(ill.note || '', ill.symptoms || []))}</b></div>` : ''}
     ${top}${d.rxFrom ? rxTag(d.rxFrom) : ''}${m?.note ? `<div class="fine">Cabinet note: ${esc(m.note)}</div>` : ''}${allergy}
     <label class="field"><span>Dose</span><input id="tp-dose" value="${esc(d.dose)}" placeholder="e.g. 2.5 ml" autocomplete="off"></label>
-    <div class="flabel">Give every <small class="muted">(as your pediatrician said)</small></div>${chips(EVERY, d.everyH, 'ilpevery')}
+    <div class="flabel">Give every <small class="muted">(as your pediatrician said)</small></div>${everyChips(d.everyH, 'ilpevery', S.sheet.everyOpen)}
     <p class="fine">It stays with this illness and stops when you tap Better now. Daily vitamins go in Supplements.</p>
     <div class="btn-row">${sh.idx >= 0 ? '<button class="dellink" data-act="ilplandel">Remove</button>' : ''}<button class="btn primary" data-act="ilplansave">${sh.idx >= 0 ? 'Save' : 'Add to treatment'}</button></div>`;
 }
 function planMedKeep() {
   const d = S.sheet?.draft; if (!d || !$('#tp-dose')) return;
   d.dose = $('#tp-dose').value; if ($('#tp-name')) d.name = $('#tp-name').value;
+  if ($('#ev-h')) d.everyH = typedEvery();
 }
 // What the doctor said at the newest visit that prescribed it fills in the dose and Give every (times of day count:
 // Morning + Night = every 12 h); otherwise the last dose given of this medicine does.
@@ -486,7 +502,8 @@ function quickDone(back) {
   db.saveItem('illnesses', d.id, { plan: d.plan.map(p => ({ ...p, medId: p.medId || '', name: p.name || '', dose: p.dose || '', everyH: p.everyH || null })) });
   ill.plan = d.plan; // show it now, before the copy comes back
   toast(`${d.plan.at(-1)?.name || 'Medicine'} added to the treatment`, []);
-  if (back.quick === 'give') { S.sheet = null; return openGive(); }
+  if (back.quick === 'give') { S.sheet = null; openGive(); const sh = S.sheet, i = d.plan.length - 1; // the new one comes ticked
+    if (sh?.kind === 'illgive' && i >= 0 && !sh.picks.includes(i)) { sh.picks.push(i); drawSheet(); } return; }
   closeSheet();
 }
 
@@ -501,7 +518,7 @@ function giveBody() {
     const tm = ts.find(x => x.plan === p), on = sh.picks.includes(i), dose = sh.doses[i] ?? p.dose ?? '', early = on && tm && !tm.due && tm.at;
     const sub = [tm?.last ? `last ${clock(tm.last.start)}` : 'not given yet', tm?.due ? '<b class="gv-due">can be given now</b>' : tm ? esc(tm.short) : ''].filter(Boolean).join(' · ');
     return `<label class="check givepick"><input type="checkbox" data-ilgive="${i}" ${on ? 'checked' : ''}><span><b>${esc(planName(p))}</b>
-      ${sh.editDose === i ? `<input class="gv-doseinput" id="gv-dose" value="${esc(dose)}" placeholder="Dose, e.g. 2.5 ml" autocomplete="off">`
+      ${sh.editDose === i ? `<span class="gv-dosebox"><span class="gv-doselbl">Dose this time</span><input class="gv-doseinput" id="gv-dose" value="${esc(dose)}" placeholder="Dose, e.g. 2.5 ml" autocomplete="off"><small>Just this dose.${p.dose ? ` The plan keeps ${esc(p.dose)}.` : ''}</small></span>`
         : `<small class="gv-doseline">${esc(dose || 'No dose set')}<button class="gv-dose" data-ilgivedose="${i}">Change</button></small>`}
       <small>${sub}</small></span></label>
       ${early ? `<div class="gv-early">⚠️ Early: last given ${esc(agoShort(tm.last.start))} ago, every ${p.everyH || tm.last.everyH} h means next at ${esc(clock(tm.at))}. You can still save if the doctor said so.</div>` : ''}`;
@@ -513,6 +530,7 @@ function giveBody() {
     <button class="gv-other" data-act="ilgiveother">Give a one-off medicine (not in the plan) ›</button>`;
   return `${top}
     ${rows}
+    <button class="notebtn gv-add" data-act="ilplanquick">＋ Add a medicine</button>
     <div class="flabel">When</div>${timeChips()}
     ${sh.noteOpen ? `<label class="field"><span>Note (optional)</span><textarea id="gv-note" placeholder="e.g. as the doctor said">${esc(sh.note || '')}</textarea></label>${askDocBox(sh.askDoc, { noteId: 'gv-note', mile: false })}`
       : '<button class="notebtn" data-act="ilgivenote">+ Add a note</button>'}
@@ -634,9 +652,9 @@ export default {
     if (ds.iltemp != null) { illKeep(); S.sheet.draft.tempEveryH = +ds.iltemp; drawSheet(); return true; }
     if (ds.ilplan != null) { illKeep(); const back = S.sheet; S.sheet = { kind: 'illplanmed', back, idx: +ds.ilplan, draft: { ...back.draft.plan[+ds.ilplan] } }; drawSheet(); return true; }
     if (ds.ilpick) { const sh = S.sheet; planPick(sh.back, sh.idx, ds.ilpick, sh.keep); return true; }
-    if (ds.ilpevery != null) { planMedKeep(); S.sheet.draft.everyH = S.sheet.draft.everyH === +ds.ilpevery ? null : +ds.ilpevery; drawSheet(); return true; }
+    if (ds.ilpevery != null) { planMedKeep(); everyTap(ds.ilpevery); return true; }
     if (ds.ilgivedose != null) { giveKeep(); S.sheet.editDose = +ds.ilgivedose; drawSheet(); $('#gv-dose')?.focus(); return true; }
-    if (ds.ilevery != null) { recKeep(); S.sheet.draft.everyH = S.sheet.draft.everyH === +ds.ilevery ? null : +ds.ilevery; drawSheet(); return true; }
+    if (ds.ilevery != null) { recKeep(); everyTap(ds.ilevery); return true; }
     if (ds.ilsym === 'other') { illKeep(); S.sheet.otherOpen = !S.sheet.otherOpen; drawSheet(); $('#il-other')?.focus(); return true; }
     if (ds.ilsym) { illKeep(); const s = S.sheet.draft.symptoms; S.sheet.draft.symptoms = s.includes(ds.ilsym) ? s.filter(x => x !== ds.ilsym) : [...s, ds.ilsym]; drawSheet(); return true; }
     if (ds.irsite) { recKeep(); S.sheet.draft.site = S.illSite = ds.irsite; drawSheet(); return true; }
