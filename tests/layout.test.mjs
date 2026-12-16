@@ -78,6 +78,27 @@ check(!(await visible('#app .weekly')), 'Baby care hidden on Today');
 check((await btns()) === 'feed,diaper,sleep,solid', `Big buttons: Feed, Diaper, Sleep, Solids (${await btns()})`);
 check(await visible('#app .topbar .eyebtn[data-nav="arrange"]'), 'Today has 👁 at the top right (opens Arrange Today)');
 
+// Dec 16: every row opens a settings page (features: their own; Feed, Baby care, Handoff, Coming up: pagesettings.js).
+await A.click('#app .eyebtn'); await sleep(300);
+for (const [id, h1] of [['p:feed', 'Feed settings'], ['diaper', 'Diaper settings'], ['p:handoff', 'Handoff settings'], ['p:care', 'Baby care settings'], ['p:soon', 'Coming up settings']]) {
+  await A.click(`.arrange-screen [data-featset="${id}"]`); await sleep(300);
+  check(await visible(`h1:has-text("${h1}")`) && await visible('#app .topbar .ar-info[data-help]'), `Arrange Today row → ${h1} (with ⓘ)`);
+  if (id === 'p:feed') check(await A.locator('.pfold [data-feat="breast"]').count() === 1 && await A.locator('.pfold [data-feat="bottle"]').count() === 1, 'Feed settings: Breast and Bottle, each with its switch');
+  if (id === 'p:care') {
+    check(await visible('.pfold[data-fold="bath"]') && !(await visible('.pf-body')), 'Baby care settings: one fold per activity, closed');
+    check(await visible('.pfold[data-fold="bath"] small:has-text("Every 2 days")'), 'Closed fold says how often');
+    await A.click('[data-pgfold="bath"]'); await sleep(200);
+    check(await visible('.pfold[data-fold="bath"] .pf-body [data-gap="bath:3"]'), '▾ opens Bath: How often');
+    await A.click('[data-gap="bath:3"]'); await sleep(400);
+    check(await visible('.pfold[data-fold="bath"] small:has-text("Every 3 days")'), 'Picking 3 days updates the line');
+    await A.click('[data-gap="bath:2"]'); await sleep(300);
+  }
+  if (id === 'p:handoff') check(!(await visible('#app [data-feat]')), 'Handoff settings: no On switch');
+  await A.goBack(); await sleep(300);
+  check(await visible('h1:has-text("Arrange Today")'), `Back from ${h1} → Arrange Today`);
+}
+await A.click('.ar-done'); await sleep(300); await home(); await sleep(200);
+
 // Baby care ▾ ticks: what shows inside the block, on this phone.
 await A.click('#app .eyebtn'); await sleep(300); await A.click('[data-blkon="care"]'); await sleep(200);
 check(!(await visible('.ar-sub')), 'Ticks closed until ▾ is tapped');

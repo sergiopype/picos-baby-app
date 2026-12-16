@@ -1483,8 +1483,8 @@ button.vx.vx-sum { display: block; width: 100%; padding: 0; text-align: left; fo
 .from-tag { display: inline-block; font-size: var(--fs-xs); font-weight: 800; border-radius: var(--r-pill); padding: 3px 9px; background: color-mix(in srgb, var(--sleep) 14%, var(--card)); color: color-mix(in srgb, var(--sleep) 75%, var(--text)); margin: 0 0 8px; }
 
 /* Arrange pages, one look for all three (Dec 16): ⓘ in the title, switches, ▾ ticks for grouped blocks */
-.arrange-screen .ar-info { flex: none; background: none; border: 0; box-shadow: none; width: 44px; height: 44px; padding: 8px; margin: 0; min-height: 0; color: var(--sleep); }
-.arrange-screen .ar-info .info-ic { width: 26px; height: 26px; display: block; }
+.ar-info { flex: none; background: none; border: 0; box-shadow: none; width: 44px; height: 44px; padding: 8px; margin: 0; min-height: 0; color: var(--sleep); }
+.ar-info .info-ic { width: 26px; height: 26px; display: block; }
 .ar-row button.switch { padding: 0; margin: 0; min-height: 0; }
 .ar-grp { background: var(--card); border-radius: var(--r-card); box-shadow: var(--shadow-card); overflow: hidden; }
 .ar-grp.lift { position: relative; z-index: 2; box-shadow: 0 10px 24px rgb(0 0 0 / .22); outline: 2px solid var(--sleep); }
@@ -1522,3 +1522,14 @@ button.vx.vx-sum { display: block; width: 100%; padding: 0; text-align: left; fo
 .gv-empty { background: var(--card); border-radius: var(--r-l); padding: 16px; text-align: center; margin: 8px 0 12px; }
 .gv-empty b { display: block; font-size: var(--fs-text); margin-bottom: 4px; } .gv-empty small { display: block; color: var(--muted); font-size: var(--fs-small); margin-bottom: 12px; }
 .ill-pastfold b { flex: 0 1 auto; } .ill-pastfold small { color: var(--muted); font-weight: 600; margin-left: auto; margin-right: 6px; text-transform: none; letter-spacing: 0; }
+
+/* Settings pages with folds (Feed, Baby care; pagesettings.js, Dec 16) */
+.pfold { padding: 10px 14px; }
+.pf-row { display: flex; align-items: center; gap: 10px; }
+.pf-e { font-size: 22px; } .pf-m { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.pf-m b { font-size: var(--fs-text); } .pf-m small { color: var(--muted); font-size: var(--fs-small); }
+.pf-row .ar-exp { margin-right: 4px; }
+.pf-row button.switch { padding: 0; margin: 0; min-height: 0; }
+.pf-body { border-top: 1px solid var(--line); margin-top: 10px; padding-top: 10px; }
+.pf-part h3 { margin: 0 0 6px; font-size: var(--fs-body); }
+.pf-part + .pf-part { margin-top: 12px; }

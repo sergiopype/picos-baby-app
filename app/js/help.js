@@ -1,7 +1,7 @@
 // Help: a "How this page works" page for every page, tab and card (Sergio, 2026-12-13).
 //
 // Where it opens (always the top right corner):
-// - A feature's page: ⋮ → the "X settings" page → first row "ⓘ How this page works".
+// - A feature's page: ⋮ → the "X settings" page → ⓘ beside the title (drawn by app.js / pagesettings.js, Dec 16).
 // - A tab (Today, Health, More): 👁 → its Arrange page → ⓘ beside the title (drawn by layout.js, Dec 16).
 // - A card (Feed, Diaper, Sleep, Pump, any edit card): a small ⓘ beside ✕.
 // - Activity, Last 24 hours, Reports (no menu there): a small ⓘ in the top bar.
@@ -48,7 +48,7 @@ export function helpForSheet(kind) {
   return f ? helpForFeature(f.id) : '';
 }
 // The "X settings" page: the help of the page it was opened from (if that page is the feature's), else the feature's.
-function helpForFeaturePage() {
+export function helpForFeaturePage() {
   const from = S.featFrom, v = from && viewDef(from);
   return v && v.feature.id === S.featPage ? helpForView(from) : helpForFeature(S.featPage);
 }
@@ -104,9 +104,7 @@ const qBtn = (k, cls) => `<button class="${cls} help-q" data-help="${k}" aria-la
 export function decorate() {
   const app = document.querySelector('#app'), top = app?.querySelector('.topbar');
   if (top && !app.querySelector('[data-help]')) {
-    const k = S.view === 'feature' ? helpForFeaturePage() : '';
-    if (k) top.insertAdjacentHTML('afterend', row(k));
-    else if (CORNER.includes(S.view) && has(S.view)) {
+    if (CORNER.includes(S.view) && has(S.view)) {
       const filter = top.querySelector('.filterbtn');
       if (filter) filter.insertAdjacentHTML('beforebegin', qBtn(S.view, 'gearbtn'));
       else top.insertAdjacentHTML('beforeend', qBtn(S.view, 'gearbtn'));
