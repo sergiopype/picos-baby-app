@@ -2,6 +2,7 @@
 // outgrown, the stamp on each record, the edit card, Blowout / Red marks, the rash nudge → Ask the doctor,
 // the Diaper settings switch, the Diaper brands card on Reports, the Supplies hint and the other phone.
 import { chromium } from 'playwright';
+const openNote = async p => { const b = p.locator('#sheet [data-opennote]'); if (await b.count() && await b.first().isVisible()) await b.first().click(); };
 const URL0 = 'http://localhost:5173/?emu=1';
 const SHOTS = process.env.SHOTS;
 const sleep = ms => new Promise(r => setTimeout(r, ms));
@@ -85,7 +86,7 @@ await A.click('[data-act="close"]'); await sleep(200);
 // 5. Edit a change: fix the type on that record only.
 await A.evaluate(async id => { const { openEdit } = await import('./js/core.js'); openEdit(id); }, d.id); await sleep(300);
 check((await text('.dt-line')).includes('Pampers · Size 2'), 'Edit card shows the Diaper used line');
-await A.fill('#note', 'kept while switching'); await A.click('.dt-line'); await sleep(300);
+await openNote(A); await A.fill('#note', 'kept while switching'); await A.click('.dt-line'); await sleep(300);
 check(await visible('.dt-row.on:has-text("Pampers")') && await visible('.fine:has-text("this one record only")'), 'From edit: Pampers ticked, "Changes this one record only"');
 await A.click('.dt-row:has-text("Huggies") [data-dtpick]'); await sleep(300);
 check(await visible('.sheet-title h2:has-text("Edit diaper")') && (await text('.dt-line')).includes('Huggies') && (await A.inputValue('#note')) === 'kept while switching', 'Back on the edit card with Huggies and the note kept');

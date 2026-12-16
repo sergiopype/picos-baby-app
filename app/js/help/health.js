@@ -1,5 +1,5 @@
 // Help text: the Health features. Shape and rules: see ../help.js. Element names = the app map Legend.
-const checked = 'version 79 · Dec 16';
+const checked = 'version 84 · Dec 16';
 const ask = '🩺 Ask the doctor';
 export default {
   supplements: { title: 'How Supplements works', checked,
@@ -23,7 +23,7 @@ export default {
     what: 'Weight, length and head size over time, with the change since the last measurement.',
     parts: [
       ['Round + button', 'Opens Add measurement.'],
-      ['Record row', 'One per measurement, newest first: date, Clinic or Home, who added it, and each value with the change since the one before (and grams a day). Tap one to fix or delete it.'],
+      ['Record card', 'One per measurement, newest first. On top: the date and the baby\'s age then, Clinic or Home, and who added it (S or AR). The weight is the big number with its change since the one before as a chip: green ▲ = up, amber ▼ = down, and the grams a day under it. Length and head sit in two small boxes with their own chips. The newest one is outlined in blue. Tap one to fix or delete it.'],
       ['Add measurement Card', 'Date, Weight (kg), Length (cm), Head size (cm) and Measured at (Clinic or Home). Fill in only what was measured.'],
     ],
     how: [
@@ -74,14 +74,14 @@ export default {
   vaccines: { title: 'How Vaccines works', checked,
     what: 'Your own list of vaccines with their due dates, so nothing is missed.',
     parts: [
-      ['Top bar', 'How many are given so far.'],
-      ['To give', 'The vaccines still to give, by due date. Overdue ones are amber. Mark given records it; Edit changes the name or due date.'],
-      ['Given', 'The ones already given, with the date. Edit given fixes it.'],
+      ['Progress', 'At the top: how many are given so far (6 of 9), a green bar, and the next one due.'],
+      ['To give', 'The vaccines still to give, by due date, with the age tag and how far off they are (in 8 weeks). Overdue ones have an amber edge. The green ✓ Mark given records it; Edit changes the name or due date.'],
+      ['Given', 'Folded at the bottom: tap Given to open or close the list (this phone remembers). Each one has a green ✓ and the date. Edit given fixes the date or place; Edit changes the vaccine.'],
       ['Add vaccines Card', 'Your own (Name and the age Chips, or an Exact date), or pick from the recommended UAE schedule.'],
     ],
     how: [
       ['Add the first vaccines', ['Tap ＋.', 'Tap the recommended ones your clinic gives, or type your own, then Add.']],
-      ['Mark one given', ['Tap Mark given, check the date, Save.']],
+      ['Mark one given', ['Tap ✓ Mark given, check the date, tap ✓ Mark given.']],
     ],
     know: ['Due dates come from the birth date (Settings) or the exact date you set.', 'Due in the next 14 days or overdue: they show under Coming up on Today.', 'Clinics differ: check the ages with your pediatrician.'],
   },
@@ -116,9 +116,9 @@ export default {
   cabinet: { title: 'How Medicine cabinet works', checked,
     what: 'Every medicine and vitamin you have at home for the baby, with its expiry: the one stock that Supplements, Doctor visits, Illness and the Supplies list all use.',
     parts: [
-      ['Groups', 'The list is grouped by Used for: Fever & pain, Cold & nose, Tummy, Skin, Vitamins, Other. A group only shows when it has something in it.'],
-      ['Record row', 'One per medicine, the ones expiring first on top: name, Contains (the active ingredient), strength, form and when it expires. Expired ones are amber. "💊 1× a day" = it is also given as a supplement. Tap one to edit or remove it.'],
-      ['Add medicine Card', 'Name, Contains (optional, e.g. Paracetamol for Ben-u-ron), Strength (optional), the form Chips (Syrup, Drops…), the Used for Chips, Expires (month) and Description.'],
+      ['Groups', 'The list is grouped by Used for: Fever & pain, Cold & nose, Tummy, Skin, Vitamins, Other, each with how many it holds. Tap a group\'s title to fold or open it (this phone remembers). A group only shows when it has something in it.'],
+      ['Record card', 'One per medicine, the ones expiring first on top: an icon for its form, name, Contains (the active ingredient) under it, then tags for strength, form and expiry. Expiring soon = amber tag; expired = filled amber tag and the card turns amber. The green "💊 1× a day" tag = it is also given as a supplement. Tap one to edit or remove it.'],
+      ['Add medicine Card', 'Name, Contains (optional, e.g. Paracetamol for Ben-u-ron), Strength (optional), the form Chips (Syrup, Drops…), the Used for Chips, Expires (month) and + Add a description.'],
       ['Given as a supplement', 'On a medicine\'s Card when it is a supplement: its dose and schedule. Schedule › opens it.'],
       ['🩺 Doctor\'s instructions', 'Under a medicine a doctor prescribed: the newest instructions and the visit they came from (e.g. 2.5 ml · every 6 h · 5 days · 2-month vaccines · Dec 14). They come from the visit\'s 💊 Prescribed, so there is nothing to type here.'],
       ['What the doctors said', 'At the top of a prescribed medicine\'s Card: every visit that prescribed it, newest first. Tap a line to open that visit.'],
@@ -133,8 +133,8 @@ export default {
   allergies: { title: 'How Allergies / Reactions works', checked,
     what: 'Known allergies and reactions (food, medicine or other), so both parents and the doctor know them.',
     parts: [
-      ['Record row', 'One per allergy: what it is, Food, Medicine or Other, Mild or Serious, and what happens. Serious ones are red. Tap one to edit it.'],
-      ['Add allergy or reaction Card', 'Allergic or reacts to, the type Chips, What happens, Mild or Serious, Since (optional), Note, and 🩺 Ask the doctor.'],
+      ['Record card', 'One per allergy: an icon and tag for Food, Medicine or Other, a red Serious tag when serious, what happens as small chips, Since and the note. Serious ones have a red edge. Tap one to edit it.'],
+      ['Add allergy or reaction Card', 'Allergic or reacts to, the type Chips, What happens, Mild or Serious, Since (optional), and + Add a note (opens the note with 🩺 Ask the doctor and ⭐ Milestone).'],
     ],
     how: [
       ['Add an allergy', ['Tap ＋.', 'Type what the baby reacts to and what happens, pick Mild or Serious, Save.']],

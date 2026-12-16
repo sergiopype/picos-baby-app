@@ -100,7 +100,7 @@ await A.screenshot({ path: `${shots}/nights-page.png` });
 await A.click('.nt-each summary');
 await A.screenshot({ path: `${shots}/nights-page-open.png` });
 const each = await text(A, '.nt-each');
-check(/Sergio up 1 time · longest sleep 4 h/.test(each) && /Ana Rita up 1 time · longest sleep 4 h 01/.test(each), `Each of you: up once each, longest sleep (${each})`);
+check(/S up 1 time · longest sleep 4 h/.test(each) && /AR up 1 time · longest sleep 4 h 01/.test(each), `Each of you: up once each, longest sleep (${each})`);
 check(await A.locator('.nt-tab tbody tr').count() === 6, 'Then the 6 nights before, one row each');
 check(/This week, as a team: up 1 time, 1 of them together/.test(await text(A, '.nights .nt-sum')), 'And the 7-night team total');
 await A.goBack(); await A.locator('.reports-screen').waitFor();

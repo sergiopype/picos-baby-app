@@ -8,7 +8,7 @@
 // given in Illness matches one, and in the Pediatrician report.
 
 import * as db from '../db.js';
-import { S, $, esc, toast, closeSheet, drawSheet, openSheet, render, askDocBox, readMile, mileState, hooks } from '../core.js';
+import { S, $, esc, toast, closeSheet, drawSheet, openSheet, render, askDocBox, readMile, mileState, hooks, noteFold } from '../core.js';
 import { chips, healthRow, pageTop, delBtn, dateText } from './kit.js';
 import { isOn } from '../features.js';
 
@@ -39,13 +39,16 @@ function card() {
 }
 
 // ---------- Page ----------
+// Each one: an icon for its type, type tag, red Serious tag, "What happens" split into soft chips, Since line, note.
+const KIND_IC = { food: '🥣', medicine: '💊', other: '🌿' };
+const reactChips = r => String(r || '').split(/[,;]\s*/).map(x => x.trim()).filter(Boolean).map(x => `<span>${esc(x[0].toUpperCase() + x.slice(1))}</span>`).join('');
 function renderPage(app) {
-  const list = allergies();
-  app.innerHTML = `<div class="screen" style="padding-bottom:40px">${pageTop('Allergies / Reactions', list.length ? `${list.length} known` : 'None known', 'addallergy')}
-    ${list.map(a => `<button class="contact rec-row allergy-row ${a.serious ? 'serious' : ''}" data-allergy="${a.id}"><div class="head"><span class="name">${esc(a.name)}</span>
-        <span class="role">${esc([kindName(a.kind), a.serious ? 'Serious' : ''].filter(Boolean).join(' · '))}</span></div>
-        ${a.reaction ? `<div class="when">${esc(a.reaction)}</div>` : ''}
-        ${a.since || a.note ? `<div class="note">${esc([a.since ? `Since ${dateText(new Date(`${a.since}T12:00`).getTime())}` : '', a.note].filter(Boolean).join(' · '))}</div>` : ''}</button>`).join('')
+  const list = allergies(), serious = list.filter(a => a.serious).length;
+  app.innerHTML = `<div class="screen rp-allergies" style="padding-bottom:40px">${pageTop('Allergies / Reactions', list.length ? `${list.length} known${serious ? ` · ${serious} serious` : ''}` : 'None known', 'addallergy')}
+    ${list.map(a => `<button class="ar-card allergy-row ${a.serious ? 'serious' : ''}" data-allergy="${a.id}"><span class="ictile">${KIND_IC[a.kind] || '⚠️'}</span><div class="m">
+        <div class="h"><b class="name">${esc(a.name)}</b><span class="tg pc">${esc(kindName(a.kind))}</span>${a.serious ? '<span class="tg bad">Serious</span>' : ''}</div>
+        ${a.reaction ? `<div class="rx">${reactChips(a.reaction)}</div>` : ''}
+        ${a.since ? `<div class="since">📅 Since ${esc(dateText(new Date(`${a.since}T12:00`).getTime()))}</div>` : ''}${a.note ? `<div class="nt">${esc(a.note)}</div>` : ''}</div></button>`).join('')
       || '<div class="empty">None known. If the baby reacts to a food or a medicine, add it here so both of you, and the pediatrician, can see it. A Solids meal with a reaction picked adds its food here by itself.</div>'}
     <p class="fine">Serious ones are red. Medicine allergies also show on the Medicine cabinet, warn you when you add that medicine in Illness, and are in the Pediatrician report.</p>
   </div>`;
@@ -60,7 +63,7 @@ function body() {
     <label class="field"><span>What happens</span><input id="al-reaction" value="${esc(d.reaction)}" placeholder="e.g. rash, vomiting, swelling" autocomplete="off"></label>
     <div class="flabel">How serious</div>${chips([['mild', 'Mild'], ['serious', 'Serious']], d.serious ? 'serious' : 'mild', 'alsev')}
     <label class="field"><span>Since (optional)</span><input type="date" id="al-since" value="${esc(d.since)}"></label>
-    <label class="field"><span>Note (optional)</span><textarea id="al-note" placeholder="e.g. confirmed by the pediatrician">${esc(d.note)}</textarea></label>${askDocBox(d.askDoc, { noteId: 'al-note' })}
+    ${noteFold(`<label class="field"><span>Note (optional)</span><textarea id="al-note" placeholder="e.g. confirmed by the pediatrician">${esc(d.note)}</textarea></label>${askDocBox(d.askDoc, { noteId: 'al-note' })}`, !!(d.note || d.askDoc))}
     <div class="btn-row">${d.isNew ? '' : delBtn('delallergy', S.sheet.confirmDelete, 'Remove')}<button class="btn primary" data-act="saveallergy">Save</button></div>`;
 }
 function keep() {

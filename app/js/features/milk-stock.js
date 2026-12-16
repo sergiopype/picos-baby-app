@@ -75,7 +75,7 @@ function milkBody() {
         : `✅ Ready to use${p.usedEarly ? ' (used before the 12 h)' : ''} · defrosted ${shortDate(p.thawedAt)}, ${clock(p.thawedAt)}`}</p>` : '';
   const note = sh.showNote
     ? `<label class="field"><span>Note (optional)</span><textarea id="mk-note">${esc(sh.note)}</textarea></label>`
-    : `<button class="notebtn" data-act="mknote">+ Add note</button>`;
+    : `<button class="notebtn" data-act="mknote">+ Add a note</button>`;
   return `<div class="sheet-title"><h2 class="code-title">${esc(p.code)}</h2><button class="iconbtn" data-act="close" aria-label="Close">✕</button></div>
     <p class="mk-line mk-place"><span class="emoji">${PLACE_EMOJI[p.place]}</span> <b>${PLACE[p.place]}</b> <span class="muted">(${PLACE_KEEP[p.place]})</span></p>
     <p class="mk-line mk-pumped">🫙 Pumped ${shortDate(p.pumpedAt)}, ${clock(p.pumpedAt)}</p>
@@ -100,7 +100,7 @@ function coloBody(sh, p, f) {
     freezer: `use within ${L.MILK_RULES.freezerMonths} months`, thawed: `use within ${L.MILK_RULES.thawedHours} h` }[p.place];
   const note = sh.showNote
     ? `<label class="field"><span>Note (optional)</span><textarea id="mk-note">${esc(sh.note)}</textarea></label>`
-    : `<button class="notebtn" data-act="mknote">+ Add note</button>`;
+    : `<button class="notebtn" data-act="mknote">+ Add a note</button>`;
   return `<div class="sheet-title"><h2 class="code-title">${esc(p.code)}</h2><button class="iconbtn" data-act="close" aria-label="Close">✕</button></div>
     <p class="mk-line mk-place"><span class="emoji">${PLACE_EMOJI[p.place]}</span> <b>${PLACE[p.place]}</b> <span class="muted">(${keep})</span></p>
     <p class="mk-line mk-pumped">🍯 Colostrum · first drop ${shortDate(p.pumpedAt)}, ${clock(p.pumpedAt)}</p>

@@ -2,6 +2,7 @@
 // Today on/off), soft pulse on running timers, vaccines ticked inside a doctor visit, and notes with
 // "🩺 Ask the doctor" (📝 on rows, list on the Doctor visits page and in the Pediatrician report).
 import { chromium, devices } from 'playwright';
+const openNote = async p => { const b = p.locator('#sheet [data-opennote]'); if (await b.count() && await b.first().isVisible()) await b.first().click(); };
 const URL0 = 'http://localhost:5173/?emu=1';
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 let fails = 0; const check = (ok, m) => { console.log((ok ? 'PASS ' : 'FAIL ') + m); if (!ok) fails++; };
@@ -103,7 +104,7 @@ await toHome();
 await A.click('.bar [data-act="diaper"]'); await sleep(300);
 await A.click('#sheet [data-act="shownote"]'); await sleep(200);
 check(await visible('#sheet #askdoc:not(:checked)'), '+ Add a note shows the "Ask the doctor" tick, off by default');
-await A.fill('#note', 'Small red spots'); await A.check('#askdoc');
+await openNote(A); await A.fill('#note', 'Small red spots'); await openNote(A); await A.check('#askdoc');
 await A.click('#sheet [data-diaper="dirty"]'); await sleep(600);
 const askId = await A.evaluate(async () => { const { S } = await import('./js/core.js'); return S.entries.find(e => e.note === 'Small red spots')?.id; });
 check(!!askId && await A.evaluate(async id => { const { S } = await import('./js/core.js'); return S.entries.find(e => e.id === id).askDoc === true; }, askId), 'Saved with askDoc');

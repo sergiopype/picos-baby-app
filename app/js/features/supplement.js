@@ -16,13 +16,13 @@
 import * as L from '../logic.js';
 import * as db from '../db.js';
 import { fab, hrow, qbtn, listRow, inDay, today, dateText } from './kit.js';
-import { S, $, esc, store, clock, toast, logEntry, closeSheet, drawSheet, openSheet, render } from '../core.js';
+import { S, $, esc, store, clock, toast, logEntry, closeSheet, drawSheet, openSheet, render, initials } from '../core.js';
 import { isOn } from '../features.js';
 import { items as cabItems, medById, status as medStatus, stockLine, useOf, addMedicine, supFor } from './cabinet.js';
 import { matchMedicine } from './allergies.js';
 
 const TIMES = [1, 2, 3];
-const short = by => (by === 'Ana Rita' ? 'AR' : by || '');
+const short = by => initials(by);
 
 // Set-up rows that are live (not deleted), in the order they were added.
 export const setups = () => S.supplements.filter(s => !s.deleted).sort((a, b) => (a.createdAt || 0) - (b.createdAt || 0));
@@ -40,12 +40,12 @@ export function dosesToday(list, supId, now = Date.now()) {
   return list.filter(e => e.type === 'supplement' && e.supId === supId && e.start >= from && e.start <= now + L.HOUR);
 }
 
-// The line under the name: "not given today · due 09:00", "1 of 2 today · next 21:00", "given 08:12 by Sergio".
+// The line under the name: "not given today · due 09:00", "1 of 2 today · next 21:00", "given 08:12 by S".
 export function statusText(s, doses) {
   const n = doses.length, want = perDay(s), due = (s.times || []).filter(Boolean);
   if (!n) return `not given today${due[0] ? ` · due ${due[0]}` : ''}`;
   const last = doses[0];
-  if (want === 1) return `given ${clock(last.start)}${last.by ? ` by ${last.by}` : ''}`;
+  if (want === 1) return `given ${clock(last.start)}${last.by ? ` by ${initials(last.by)}` : ''}`;
   if (n < want) return `${n} of ${want} today${due[n] ? ` · next ${due[n]}` : ''}`;
   return `${n} of ${want} today · last ${clock(last.start)} ${short(last.by)}`;
 }

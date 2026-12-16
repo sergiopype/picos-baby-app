@@ -96,11 +96,15 @@ await B.click('.reminds .remind:first-child');
 await B.locator('h1:has-text("Vaccines")').waitFor();
 await B.click('.vac-row:has-text("BCG") [data-vgive]');
 check(await B.isVisible('#sheet h2:has-text("BCG")') && await B.isVisible('[data-vplace="clinic"].on'), 'Mark given: date (today) and Clinic');
+check(!(await B.isVisible('#vg-note')) && await B.isVisible('[data-opennote]'), 'Note folded behind "+ Add a note"');
+await B.click('[data-opennote]');
 await B.fill('#vg-note', 'Left arm');
 await B.click('[data-act="savegive"]');
 check((await text(B, '#toast')).includes('BCG (tuberculosis) given'), '"BCG given" with Undo');
-check(await until(async () => (await text(A, '.vac-row:has-text("BCG") .when')).startsWith('✓ Given') && (await text(A, '.vac-row:has-text("BCG") .when')).includes('Clinic')), 'First phone: BCG "✓ Given … · Clinic" under Given');
-const parts = (await A.locator('.screen .section-label').allTextContents()).join('|');
+check(await until(async () => (await text(A, '[data-vacgiven]')).includes('Given') && !(await visible(A, '.vac-row.given'))), 'Given starts folded: "Given 1 ›"');
+await A.click('[data-vacgiven]');
+check(await until(async () => (await text(A, '.vac-row:has-text("BCG") .when')).startsWith('Given') && (await text(A, '.vac-row:has-text("BCG") .when')).includes('Clinic')), 'First phone: BCG "Given … · Clinic" under Given (opened)');
+const parts = (await A.locator('.screen .section-label').allTextContents()).map(x => x.replace(/[^A-Za-z ]/g, '').trim()).join('|');
 check(parts === 'To give|Given', `Two parts: To give, then Given (${parts})`);
 
 // A dose given 40 days ago (older than the live week) still counts.
@@ -109,7 +113,7 @@ await A.evaluate(async () => {
   const v = S.vaccines.find(x => x.key === 'hepb1'), t = Date.now() - 40 * 86400e3;
   db.saveEntry('oldhepb', { type: 'vaccine', vacId: v.id, name: v.name, place: 'clinic', start: t, end: t, by: 'Ana Rita', note: '', deleted: false });
 });
-check(await until(async () => (await text(A, '.vac-row:has-text("Hepatitis B") .when')).startsWith('✓ Given')), 'A dose from 40 days ago shows as given');
+check(await until(async () => (await text(A, '.vac-row:has-text("Hepatitis B") .when')).startsWith('Given')), 'A dose from 40 days ago shows as given');
 check(await until(async () => !(await visible(B, '.reminds .remind.late'))), 'Nothing overdue now');
 await A.click('.vac-row:has-text("Hepatitis B") [data-vdose]');
 check(await A.isVisible('#sheet h2:has-text("Edit vaccine given")') && await A.isVisible('#ed-vplace'), 'Edit given opens the edit card (date, where, note)');

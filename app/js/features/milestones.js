@@ -13,7 +13,7 @@
 
 import * as db from '../db.js';
 import * as L from '../logic.js';
-import { S, $, esc, toast, closeSheet, drawSheet, openSheet, render, logEntry, navRow, store, hooks, mileTitle } from '../core.js';
+import { S, $, esc, toast, closeSheet, drawSheet, openSheet, render, logEntry, navRow, store, hooks, mileTitle, noteFold } from '../core.js';
 import { today, startFor, dayOf, dateText, agoText, allOf, healthRow, pageTop, delBtn } from './kit.js';
 
 // [key, title, usual age in months, what to look for]. Based on the CDC "Learn the signs. Act early." milestones
@@ -192,7 +192,7 @@ function body() {
     <label class="field"><span>What happened?</span><input id="mi-title" value="${esc(d.title)}" placeholder="e.g. First smile" autocomplete="off"></label>
     <label class="field"><span>When</span><input type="date" id="mi-date" value="${esc(d.date)}"></label>
     <div class="fine" id="mi-age">${ageAt(startFor(d.date)) ? `At ${esc(ageAt(startFor(d.date)))}` : ''}</div>
-    <label class="field"><span>Note (optional)</span><textarea id="mi-note" placeholder="e.g. at Grandma's, looking at Dad">${esc(d.note)}</textarea></label>
+    ${noteFold(`<label class="field"><span>Note (optional)</span><textarea id="mi-note" placeholder="e.g. at Grandma's, looking at Dad">${esc(d.note)}</textarea></label>`, !!d.note)}
     <div class="btn-row">${d.id ? delBtn('delmile', S.sheet.confirmDelete) : ''}<button class="btn primary" data-act="savemile">Save</button></div>`;
 }
 function keep() {
