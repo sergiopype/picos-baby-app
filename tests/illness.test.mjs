@@ -63,7 +63,10 @@ check(!(await visible(A, '[data-act="addill"]')), 'No "+ Add" while one is activ
 
 // A temperature: a typo first, then 38.4 under the arm.
 await A.click('[data-act="addtemp"]');
-check(await A.isVisible('#sheet h2:has-text("Add temperature")') && (await text(A, '#sheet .fine')).includes('Cold'), 'Add temperature, for: Cold');
+check(await A.isVisible('#sheet h2:has-text("Check temperature")') && (await text(A, '#sheet .fine')).includes('Cold'), 'Check temperature, for: Cold');
+check(await visible(A, '[data-act="irnote"]') && !(await visible(A, '#ir-note')), 'Note folded: "+ Add a note"');
+await A.click('[data-act="irnote"]');
+check(await visible(A, '#ir-note') && await visible(A, '#askdoc'), '+ Add a note opens the Note box and the ticks');
 await A.fill('#ir-temp', '384'); await A.click('[data-act="saveillrec"]');
 check((await text(A, '#toast')).includes('Type the temperature in °C'), 'A typo (384) is caught');
 await A.fill('#ir-temp', '38,4'); await A.click('[data-act="saveillrec"]');
@@ -74,7 +77,11 @@ check((await text(A, '#toast')).includes('call your pediatrician now') || true, 
 check((await text(A, '.ill-row .t')) === '38.4 °C · Armpit' && (await text(A, '.vx-month')) === 'Today', 'In the list under Today: "38.4 °C · Armpit"');
 
 // A medicine: the cabinet's names (not the expired one) as chips.
+check((await text(A, '.vx.hero')).includes('No medicines planned yet') && await visible(A, '.vx.hero [data-act="ilplanquick"]'), 'Illness page: empty Treatment part with ＋ Add a medicine');
+check(await visible(A, '.vx.hero [data-act="illbook"]'), 'Doctor visits part with ＋ Book');
 await A.click('[data-act="illgive"]');
+check(await visible(A, '.gv-empty') && await visible(A, '.gv-empty [data-act="ilplanquick"]'), 'Medicine button with nothing planned: Give card says so, ＋ Add medicines');
+await A.click('[data-act="ilgiveother"]');
 const medChips = await A.locator('[data-irmed]').allTextContents();
 check(JSON.stringify(medChips) === '["Paracetamol"]', `Medicine chips from the cabinet, expired left out (${medChips})`);
 await A.click('[data-act="saveillrec"]');
@@ -145,8 +152,28 @@ await toHome(A); await A.click('.illcard .ill-open');
 check(await until(async () => visible(A, '.ill-row:has-text("Paracetamol · 3 ml")')), 'The changed dose is the one saved');
 
 // Better now: it moves to Past, the card and badge go.
+// Doctor visits (Dec 16 eve): ＋ Book = a Sick visit for this illness; what it prescribes joins the Treatment.
+await hideToast(A);
+await A.click('.vx.hero [data-act="illbook"]');
+check(await A.isVisible('#sheet h2:has-text("Add visit")') && await visible(A, '[data-vkind="sick"].on') && await visible(A, '[data-vill].on:has-text("Cold")'), '＋ Book: Add visit, Sick visit, For illness: Cold');
+await A.fill('#vi-title', 'Sick visit: cold'); await A.click('[data-act="savevisit"]');
+check(await until(async () => (await text(A, '.vx.hero')).includes('Sick visit: cold')), 'The visit shows under 🩺 Doctor visits');
+await hideToast(A);
+await A.click('.ill-visit:has-text("Sick visit: cold")');
+if (await visible(A, '[data-vunlock]')) await A.click('[data-vunlock]');
+check((await text(A, '.vx-for')).includes('For illness: Cold'), 'On the visit: "For illness: Cold"');
+await A.evaluate(async () => { const db = await import('./js/db.js'); db.saveItem('medicines', 'm3', { name: 'Nose spray', strength: '', form: 'spray', expiry: '2030-01', note: '', usedFor: 'cold', deleted: false }); });
+await sleep(500); await A.click('[data-rxadd]'); await A.click('[data-rxpick="m3"]');
+check(await until(async () => (await text(A, '#toast')).includes('Nose spray added to the Cold treatment')), 'Prescribed → "Nose spray added to the Cold treatment"');
+await A.click('.vx-done[data-act="pickdone"]'); await sleep(300);
+if (await visible(A, '[data-vsave]')) await A.click('[data-vsave]');
+check(await until(async () => visible(A, '.vx-rx:has-text("Nose spray") .vx-st:has-text("In treatment")')), 'Visit: Nose spray "🤒 In treatment"');
+await A.click('[data-act="close"]'); await sleep(300);
+check(await until(async () => (await text(A, '.vx.hero')).includes('Nose spray') && await visible(A, '.vx.hero .tp-tag')), 'Illness page: Nose spray in the Treatment, tagged 🩺 with the visit date');
 await A.click('[data-act="illend"]');
 check((await text(A, '#toast')).includes('Cold ended'), '"Cold ended"');
+check(await until(async () => visible(A, '[data-illpastfold]')) && !(await visible(A, '.vx.k-ill:not(.hero):has-text("Cold")')), 'Past illnesses folded by default');
+await A.click('[data-illpastfold]');
 const pc = '.vx.k-ill:not(.hero):has-text("Cold")';
 check(await until(async () => (await text(A, pc)).includes('1 day') && (await text(A, pc)).includes('highest 37.9 °C') && (await text(A, pc)).includes('Paracetamol')), `Past illnesses: "${await text(A, pc)}"`);
 check(await visible(A, '[data-act="addill"]'), '+ Add is back');

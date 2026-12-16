@@ -1508,3 +1508,17 @@ button.vx.vx-sum { display: block; width: 100%; padding: 0; text-align: left; fo
 .pz-screen .ar-list { margin-bottom: 4px; }
 .ar-row .switch.lock { opacity: .45; }
 .off-tabs { margin-bottom: 12px; }
+
+/* ---------- Illness ↔ Doctor visits (Dec 16 eve): empty Treatment, Doctor visits part, Give card empty state ---------- */
+.ill-empty { color: var(--muted); font-size: var(--fs-small); margin: 0 0 8px; }
+.ill-addln { display: block; width: 100%; background: transparent; border: 1.5px dashed var(--muted); border-radius: var(--r-l); padding: 10px; font: 800 var(--fs-small) var(--font-body); color: var(--text); }
+.ill-visit { display: flex; gap: 10px; align-items: flex-start; width: 100%; background: none; border: 0; padding: 6px 0; text-align: left; font: inherit; color: inherit; }
+.ill-visit .ic { font-size: 20px; } .ill-visit .m { flex: 1; min-width: 0; } .ill-visit b { display: block; font-size: var(--fs-text); }
+.ill-visit small { display: block; color: var(--muted); font-size: var(--fs-label); } .ill-visit .chev { color: var(--muted); }
+.ill-visit .said { display: block; color: var(--text); font-size: var(--fs-small); margin: 4px 0 2px; line-height: 1.35; }
+.tp-tag { display: inline-block; font-size: var(--fs-xs); font-weight: 800; border-radius: var(--r-pill); padding: 1px 7px; margin-left: 4px; background: color-mix(in srgb, var(--danger) 12%, var(--card)); color: color-mix(in srgb, var(--danger) 70%, var(--text)); vertical-align: middle; }
+.vx-for { display: flex; align-items: center; gap: 8px; background: color-mix(in srgb, var(--danger) 10%, var(--card)); border-radius: var(--r-xl); padding: 10px 12px; margin: 0 0 10px; font-size: var(--fs-small); }
+.vx-for b { flex: 1; }
+.gv-empty { background: var(--card); border-radius: var(--r-l); padding: 16px; text-align: center; margin: 8px 0 12px; }
+.gv-empty b { display: block; font-size: var(--fs-text); margin-bottom: 4px; } .gv-empty small { display: block; color: var(--muted); font-size: var(--fs-small); margin-bottom: 12px; }
+.ill-pastfold b { flex: 0 1 auto; } .ill-pastfold small { color: var(--muted); font-weight: 600; margin-left: auto; margin-right: 6px; text-transform: none; letter-spacing: 0; }
