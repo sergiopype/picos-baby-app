@@ -8,6 +8,15 @@
 //   update that same page and deletes move it to Notion's trash. Running it twice is harmless.
 // - Feeds (breast or bottle) and sleeps that are still running are skipped; they're copied once stopped.
 
+// A prescribed medicine's instructions (visit rx[].how), same words as the app: "2.5 ml · every 6 h · 5 days".
+const TIMES = { morning: 'Morning', afternoon: 'Afternoon', evening: 'Evening', night: 'Night' };
+function howLine(h) {
+  if (!h) return '';
+  return [h.dose, h.everyH ? `every ${h.everyH} h` : (h.times || []).map(t => TIMES[t]).filter(Boolean).join(', '), h.other,
+    h.whenNeeded ? 'only when needed' : h.untilBetter ? 'until better' : h.days ? `${h.days} day${h.days === 1 ? '' : 's'}` : '',
+    h.maxDay ? `max ${h.maxDay} a day` : '', h.food === 'with' ? 'with food' : h.food === 'before' ? 'before food' : '']
+    .map(x => String(x || '').trim()).filter(Boolean).join(' · ');
+}
 const env = k => { const v = process.env[k]; if (!v) throw new Error(`Missing setting ${k}`); return v; };
 const PROJECT = env('FIREBASE_PROJECT_ID');
 const API_KEY = process.env.FIREBASE_API_KEY || '';
@@ -168,7 +177,7 @@ function entryProps(e) {
     return { ds: DS.visit, props: { Entry: title(e.title || kind || 'Visit'), Date: date(e.start), Type: sel(kind), Doctor: txt(e.doctor),
       'Next appointment': day(e.nextDate), 'Logged by': who(e.by),
       Notes: txt([e.location && `At ${e.location}`, e.start > Date.now() && (e.confirmed ? 'Confirmed' : 'Planned'), e.note,
-        (e.rx || []).filter(r => r && r.name).length && `Prescribed: ${e.rx.filter(r => r && r.name).map(r => r.name).join(', ')}`].filter(Boolean).join(' · ')) } };
+        (e.rx || []).filter(r => r && r.name).length && `Prescribed: ${e.rx.filter(r => r && r.name).map(r => r.name + (howLine(r.how) ? ` (${howLine(r.how)})` : '')).join(', ')}`].filter(Boolean).join(' · ')) } };
   }
   if (e.type === 'illness') {
     const temp = e.kind === 'temp', SITE = { armpit: 'Armpit', ear: 'Ear', forehead: 'Forehead', rectal: 'Rectal' };

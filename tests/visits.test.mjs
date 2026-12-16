@@ -102,14 +102,17 @@ await A.click('[data-vopen="oldvisit"]');
 
 // Edit: change to a sick visit.
 await A.click('[data-vopen]:has-text("1-month check-up")'); await A.click('.vx.open [data-visit]:has-text("Open")');
-check(await A.isVisible('#sheet .vx-sum:has-text("1-month check-up")') && !(await visible(A, '#vi-title')) && (await A.inputValue('#vi-note')) === 'Gaining well. Vitamin D daily.', 'Tap a visit: locked card (summary, no detail fields) with the notes');
+check(await A.isVisible('#sheet .vx-sum:has-text("1-month check-up")') && !(await visible(A, '#vi-title')) && !(await visible(A, '#vi-note')) && (await A.textContent('#sheet .vx-note')) === 'Gaining well. Vitamin D daily.', 'Tap a past visit: locked card (summary, notes as text, no note box)');
+await A.click('#sheet [data-vunlock]'); // Dec 16: a past visit opens locked; ✏️ Edit visit unlocks it
 await A.fill('#vi-note', 'Gaining well. Vitamin D daily. Next at 2 months.'); await A.click('#sheet .sheet-title h2');
 check(await until(async () => (await A.evaluate(async () => (await import('./js/core.js')).S.visits.find(v => v.title === '1-month check-up')?.note)) === 'Gaining well. Vitamin D daily. Next at 2 months.'), 'Notes save as you go (no Save button)');
 check(!(await visible(A, '#sheet [data-act="savevisit"]')) && !(await visible(A, '#sheet [data-act="delvisit"]')), 'Locked card: no Save, no Delete');
 await A.click('#sheet [data-vedit]');
 check(await visible(A, '#vi-title') && (await A.inputValue('#vi-title')) === '1-month check-up' && await visible(A, '#sheet [data-act="delvisit"]'), 'Tapping the summary card opens the details, with Delete');
 await A.click('[data-vkind="sick"]'); await A.click('[data-act="savevisit"]');
-check(await until(() => visible(A, '#sheet .vx-sum.k-sick')), 'Save goes back to the locked card');
+check(await until(() => visible(A, '#sheet .vx-sum.k-sick')), 'Save goes back to the visit card');
+await A.click('#sheet [data-vsave]'); // the visit's own Save locks it again
+check(await until(() => visible(A, '#sheet [data-vunlock]')), 'Visit Save: locked again');
 await A.click('#sheet [data-act="close"]');
 check(await until(() => visible(A, '.vx.k-sick:has-text("1-month check-up")')), 'Edited: Sick visit (its own colour)');
 
@@ -130,7 +133,7 @@ await A.click('.row:has-text("1-month check-up")');
 check(await A.isVisible('#sheet .vx-sum'), 'Tapping it in Reports opens the visit card');
 
 // Delete (behind ✏️), Undo.
-await A.click('#sheet [data-vedit]'); await A.click('[data-act="delvisit"]'); await A.click('[data-act="delvisit"]');
+await A.click('#sheet [data-vunlock]'); await A.click('#sheet [data-vedit]'); await A.click('[data-act="delvisit"]'); await A.click('[data-act="delvisit"]');
 check(await until(async () => !(await visible(A, '.row:has-text("1-month check-up")'))), 'Deleted');
 await A.click('#toast [data-toast="0"]');
 check(await until(async () => visible(A, '.row:has-text("1-month check-up")')), 'Undo brings it back');
