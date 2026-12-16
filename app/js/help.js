@@ -2,7 +2,7 @@
 //
 // Where it opens (always the top right corner):
 // - A feature's page: ⋮ → the "X settings" page → first row "ⓘ How this page works".
-// - A tab (Today, Health, More): 👁 → its Arrange page → the same first row.
+// - A tab (Today, Health, More): 👁 → its Arrange page → ⓘ beside the title (drawn by layout.js, Dec 16).
 // - A card (Feed, Diaper, Sleep, Pump, any edit card): a small ⓘ beside ✕.
 // - Activity, Last 24 hours, Reports (no menu there): a small ⓘ in the top bar.
 // - Settings → Help & resources lists every help page.
@@ -104,7 +104,7 @@ const qBtn = (k, cls) => `<button class="${cls} help-q" data-help="${k}" aria-la
 export function decorate() {
   const app = document.querySelector('#app'), top = app?.querySelector('.topbar');
   if (top && !app.querySelector('[data-help]')) {
-    const k = S.view === 'feature' ? helpForFeaturePage() : ['arrange', 'arrange-health', 'arrange-more'].includes(S.view) ? helpForView(S.view) : '';
+    const k = S.view === 'feature' ? helpForFeaturePage() : '';
     if (k) top.insertAdjacentHTML('afterend', row(k));
     else if (CORNER.includes(S.view) && has(S.view)) {
       const filter = top.querySelector('.filterbtn');

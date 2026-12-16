@@ -57,12 +57,19 @@ await A.mouse.move(hb.x + hb.width / 2, hb.y + hb.height / 2); await A.mouse.dow
 for (let k = 1; k <= 8; k++) { await A.mouse.move(hb.x + 5, hb.y - (hb.y - top.y + 10) * k / 8); await sleep(20); }
 await A.mouse.up(); await sleep(300);
 check(await A.evaluate(() => document.querySelector('[data-list="blk"] .ar-row').dataset.id) === 'tummy', 'Dragging ≡ moves Tummy Time to the top');
-await A.click('[data-blkhide="care"]'); await sleep(200);
-check(await visible('[data-blkshow="care"]'), 'Hide moves Baby care to "Hidden from Today"');
-await A.click('[data-blkhide="handoff"]'); await sleep(200);
-check(await visible('[data-blkshow="handoff"]'), 'The Handoff can be hidden too');
+// Dec 16: one look for all Arrange pages: ⓘ in the title, switches on blocks, ▾ ticks for Baby care and Play.
+check(await visible('.arrange-screen .topbar .ar-info[data-help="today"]') && !(await visible('.arrange-screen .help-row')), 'ⓘ beside the title (no "How this page works" row)');
+check(!(await visible('.arrange-screen .ar-eye')) && await A.locator('[data-list="blk"] [data-blkon]').count() >= 4, 'Blocks have switches, no 👁');
+check(!(await visible('.arrange-screen .textsize .fine')), 'Text size: no "Just for this phone" line');
+check(await visible('.arrange-screen .li[data-nav="settings"]:has-text("Settings")'), 'Last row is ⚙️ Settings (main Settings)');
+await A.click('[data-blkon="care"]'); await sleep(200);
+check(await visible('.ar-grp[data-id="care"] .ar-row.off:has-text("Not on Today")'), 'Switching Baby care off greys it in place ("Not on Today")');
+check(!(await visible('.section-label:has-text("Hidden from")')), 'No "Hidden from Today" list any more');
+await A.click('[data-blkon="handoff"]'); await sleep(200);
+check(await visible('.ar-row.off[data-id="handoff"]'), 'The Handoff can be switched off too');
 await home(); await sleep(200); check(!(await visible('#app .now.handoff')), 'Handoff hidden on Today');
-await A.click('#app .eyebtn'); await sleep(300); await A.click('[data-blkshow="handoff"]'); await sleep(200);
+await A.click('#app .eyebtn'); await sleep(300); await A.click('[data-blkon="handoff"]'); await sleep(200);
+check(!(await visible('.ar-row.off[data-id="handoff"]')), 'Switching the Handoff back on');
 
 await A.click('.ar-done'); await sleep(300); await home(); await sleep(200);
 const o = await order();
@@ -71,12 +78,25 @@ check(!(await visible('#app .weekly')), 'Baby care hidden on Today');
 check((await btns()) === 'feed,diaper,sleep,solid', `Big buttons: Feed, Diaper, Sleep, Solids (${await btns()})`);
 check(await visible('#app .topbar .eyebtn[data-nav="arrange"]'), 'Today has 👁 at the top right (opens Arrange Today)');
 
-// Reset
+// Baby care ▾ ticks: what shows inside the block, on this phone.
+await A.click('#app .eyebtn'); await sleep(300); await A.click('[data-blkon="care"]'); await sleep(200);
+check(!(await visible('.ar-sub')), 'Ticks closed until ▾ is tapped');
+await A.click('[data-grpopen="care"]'); await sleep(200);
+const careTicks = await A.locator('.ar-sub [data-grptick^="care:"]').count();
+check(careTicks >= 3 && await visible('[data-grpopen="care"][aria-expanded="true"]'), `▾ opens the Baby care ticks (${careTicks})`);
+await A.click('[data-grptick="care:massage"]'); await sleep(200);
+check(await visible(`.ar-grp[data-id="care"] small:has-text("${careTicks - 1} of ${careTicks} on Today")`), 'Unticking Massage: "N-1 of N on Today"');
+await A.click('.ar-done'); await sleep(300); await home(); await sleep(200);
+check(await visible('#app .weekly [data-care="bath"]') && !(await visible('#app .weekly [data-care="massage"]')), 'Today: Baby care without Massage');
 await A.click('#app .eyebtn'); await sleep(300);
+
+// Reset
+
 await A.click('[data-act="layoutreset"]'); await sleep(300);
 await A.click('.ar-done'); await sleep(300); await home(); await sleep(200);
 const o2 = await order();
 check(o2.startsWith('Handoff') && await visible('#app .weekly'), `Reset: standard order again (${o2})`);
+check(await visible('#app .weekly [data-care="massage"]'), 'Reset: all Baby care ticks back');
 check((await btns()) === 'feed,diaper,sleep,pump', `Reset: Feed, Diaper, Sleep, Pump (${await btns()})`);
 // Settings → Layout has the row
 await A.evaluate(async () => { const { S, hooks } = await import('./js/core.js'); S.view = 'set-layout'; hooks.render(); }); await sleep(200);
@@ -94,10 +114,11 @@ await A.click('#app .eyebtn'); await sleep(300);
 check(await visible('h1:has-text("Arrange Health")'), '👁 opens Arrange Health');
 const secs = await A.evaluate(() => [...document.querySelectorAll('.arrange-screen .section-label')].map(x => x.textContent.trim()));
 check(secs.indexOf('View') > secs.indexOf('Blocks on Health') && secs.indexOf('View') < secs.indexOf('Text size'), `View sits after the blocks (${secs.join(' | ')})`);
-check(await visible('.li[data-nav="set-features"]:has-text("Feature settings")'), 'Bottom row is "Feature settings"');
+check(await visible('.li[data-nav="settings"]:has-text("Settings")') && await visible('.arrange-screen .ar-info[data-help="health"]'), 'Arrange Health: ⓘ in the title, bottom row ⚙️ Settings');
+check(!(await visible('[data-grpopen]')), 'Arrange Health has no ▾ (no grouped blocks)');
 check(!(await visible('.topbar .ar-done')) && await visible('.screen > .ar-done'), 'Done is at the bottom; only ← at the top');
-await A.click('[data-blkhide="hhand"]'); await sleep(150);
-check(await visible('[data-blkshow="hhand"]'), 'The Health handoff can be hidden');
+await A.click('[data-blkon="hhand"]'); await sleep(150);
+check(await visible('.ar-row.off[data-id="hhand"]'), 'The Health handoff can be switched off');
 await A.click('[data-viewpick="list"]'); await sleep(150);
 await A.click('.ar-name[data-featset="supplement"]'); await sleep(300);
 check(await visible('h1:has-text("Supplement settings")'), 'Tapping a block name opens its settings');
@@ -116,6 +137,21 @@ await A.evaluate(() => localStorage.setItem('picos.todayView', 'list'));
 await A.evaluate(async () => { const { S, hooks } = await import('./js/core.js'); S.view = S.tab = 'home'; S.stack = []; hooks.render(); }); await sleep(300);
 check(await visible('#app .lrow .act-r[data-act="tummy"]') && await visible('#app .lrow .act-r[data-care]'), 'Today in List view: Tummy ▶ Start and Baby care Log buttons');
 check(await visible('#app .now.handoff') && await A.locator('.bar .act').count() === 4, 'Today List view keeps the Handoff and the big buttons');
+
+// Play ▾ ticks: which activities show on the Play page.
+await A.evaluate(async () => { const db = await import('./js/db.js'); await db.saveFeatures({ on: { play: true } }); }); await sleep(800);
+await A.evaluate(async () => { const { S, hooks } = await import('./js/core.js'); S.view = 'arrange'; hooks.render(); }); await sleep(300);
+await A.click('[data-grpopen="play"]'); await sleep(200);
+check(await A.locator('.ar-sub [data-grptick^="play:"]').count() === 6, 'Play ▾ lists its 6 activities');
+await A.click('[data-grptick="play:ribbons"]'); await sleep(200);
+await A.evaluate(async () => { const { S, hooks } = await import('./js/core.js'); S.view = 'play'; hooks.render(); }); await sleep(300);
+check(await A.locator('.playbtn').count() === 5 && !(await visible('.playbtn[data-play="ribbons"]')), 'Play page without Ribbons');
+await A.evaluate(async () => { const { S, hooks } = await import('./js/core.js'); S.view = 'arrange'; hooks.render(); }); await sleep(300);
+await A.click('[data-grpopen="play"]').catch(() => {}); await sleep(150);
+if (!(await visible('.ar-sub'))) { await A.click('[data-grpopen="play"]'); await sleep(150); }
+for (const k of ['gas', 'contrast', 'rattle', 'mobile']) { await A.click(`[data-grptick="play:${k}"]`); await sleep(120); }
+await A.click('[data-grptick="play:mirror"]'); await sleep(200);
+check(await visible('#toast:not([hidden]):has-text("at least one")'), 'The last tick stays (pop-up says switch the block off instead)');
 
 await browser.close();
 console.log(fails ? `${fails} FAILED` : 'All layout checks passed');

@@ -100,7 +100,7 @@ check(!(await visible('#help')) && await A.evaluate(async () => (await import('.
 await go('growthcharts'); await A.click('.topbar .gearbtn.dots'); await sleep(300);
 check(await visible('#app .help-row [data-help="growthcharts"]'), 'Growth graphs ⋮ → its own help (not the Growth page\'s)');
 await go('home'); await A.click('.topbar .eyebtn'); await sleep(300);
-check(await visible('#app .help-row [data-help="today"]'), 'Today 👁 → Arrange Today: first row opens the Today help');
+check(await visible('#app .topbar .ar-info[data-help="today"]'), 'Today 👁 → Arrange Today: ⓘ beside the title opens the Today help');
 for (const v of ['activity', 'last24', 'reports']) { await go(v); check(await visible(`#app .topbar .help-q[data-help="${v}"]`), `${v}: a small ? in the top bar`); }
 await go('home'); await A.click('.bar [data-act="feed"]'); await sleep(400);
 check(await visible('#sheet .sheet-title .help-q[data-help="feed"]'), 'Feed card: a small ? beside ✕');

@@ -19,7 +19,7 @@ import { feedSig } from './features/feeding.js';
 import { units, imperial, vol, volNum, volUnit, volIn } from './units.js';
 import { installPickers, openPicker } from './picker.js';
 import { testPage, testLine, testActions } from './testbaby.js';
-import { bigButtons, todayBlocks, healthBlocks, moreBlocks, renderArrange, layoutTap, buttonLeftOut, tabOfPage } from './layout.js';
+import { bigButtons, todayBlocks, healthBlocks, moreBlocks, renderArrange, layoutTap, buttonLeftOut, tabOfPage, careItems } from './layout.js';
 import { applyTextSize, textSizePanel, textSizeTap, textSizeName } from './textsize.js';
 import { helpList } from './help.js'; // ❓ How this page works: entry points add themselves after each draw
 
@@ -177,7 +177,7 @@ function renderHome(app) {
   // Each feature's total ("<b>7</b><span>feeds</span>") becomes one small chip.
   const totals = collect('today', ctx).replace(/<b>([\s\S]*?)<\/b><span>([\s\S]*?)<\/span>/g, '<div class="chip-t"><b>$1</b>$2</div>');
   const today = `<div class="tile today"><div class="label">Today</div><div class="today-grid">${totals}</div></div>`;
-  const care = collect('care', ctx), soon = collect('soon', ctx);
+  const care = careItems(ctx).map(c => c.html).join(''), soon = collect('soon', ctx); // Baby care: only the ticked tiles (Arrange Today ▾)
   app.innerHTML = `<div class="screen tab-screen">
     <div class="topbar"><div class="grow"><h1>${esc(S.baby?.name || 'Baby')}</h1>
       <div class="sub">${syncBadge()}${S.baby?.birth ? `<span>· ${esc(babyAge(S.baby.birth))}</span>` : ''}</div></div>
@@ -496,7 +496,7 @@ function renderSetPage(app, id) {
       <p class="fine" style="margin:6px 0 0">Just for this phone. Nothing is lost when you move it.</p></div><div class="list">${navRow('arrange', '✏️', 'Arrange Today', 'Big buttons, and the order of the Handoff, Baby care, Daily checks and Coming up')}${navRow('arrange-health', '🩺', 'Arrange Health', 'Health handoff, Coming up and the health records · Tiles or List')}${navRow('arrange-more', '☰', 'Arrange More', 'Activity, Reports and the feature pages · Tiles or List')}</div>`,
     appearance: () => `<div class="panel"><h3>Theme</h3>${seg('look', LOOKS, lookPick()).replace('class="seg"', 'class="seg look-seg"')}
       <p style="margin:8px 0 0">${{ auto: 'Light by day. From 10 PM to 6 AM the screen turns dim and warm by itself.', phone: 'Follows the phone\'s own light or dark setting.', light: 'Always light, day and night.', night: 'Always the dim, warm night look.' }[lookPick()]}</p>
-      <p class="fine" style="margin:6px 0 0">Just for this phone.</p></div>${textSizePanel()}`,
+      <p class="fine" style="margin:6px 0 0">Theme and text size are just for this phone.</p></div>${textSizePanel()}`,
     general: () => `<div class="panel"><h3>Units</h3>${seg('units', [['metric', 'Metric'], ['imperial', 'Imperial']], units())}
       <p style="margin:8px 0 0">${imperial() ? 'oz for milk, lb and oz for weight, inches for length, °F for temperature.' : 'ml for milk, kg for weight, cm for length, °C for temperature.'}</p></div>
       <div class="panel"><h3>Clock</h3>${seg('clock', [['12', '12 hour'], ['24', '24 hour']], clockPick())}
