@@ -90,7 +90,8 @@ await A.click('[data-irmed="Paracetamol"]'); await A.fill('#ir-dose', '2.5 ml');
 await A.screenshot({ path: shots + '/illness-medicine.png' });
 await A.click('[data-act="saveillrec"]');
 check((await text(A, '#toast')).includes('Paracetamol given'), '"Paracetamol given"');
-check(await until(async () => (await text(A, '.ill-medrow')).includes('Paracetamol · 2.5 ml') && (await text(A, '.ill-medrow')).includes('last given just now · 1 today')), `"${await text(A, '.ill-medrow')}"`);
+check(await until(async () => (await text(A, '.ill-medrow')).includes('Paracetamol · 2.5 ml') && /given .+ at /.test(await text(A, '.ill-medrow')) && await visible(A, '.ill-medrow [data-iltoplan]')), `Outside the Treatment = history + ＋ Add to treatment: "${await text(A, '.ill-medrow')}"`);
+check(!(await visible(A, '.vx.hero .ill-time:has-text("Paracetamol")')), 'No "can be given now" timer for it');
 check(await visible(A, '.ill-drink'), 'Drinking part: feeds and wet diapers in the last 24 h');
 await hideToast(A);
 await A.screenshot({ path: shots + '/illness-page.png', fullPage: true });
@@ -168,6 +169,21 @@ check(await until(async () => (await text(A, '.vx.hero')).includes('Saline drops
 await A.click('.vx.hero .vx-h[data-illedit]'); await A.click('.tp-row:has-text("Saline drops")');
 check((await text(A, '[data-ilpevery="other"]')) === 'Every 3 h' && (await A.inputValue('#ev-h')) === '3', 'Edit: the Other chip shows "Every 3 h"');
 await A.click('[data-act="ilplanback"]'); await A.click('[data-act="close"]'); await sleep(300);
+
+// Only a Sick visit links by date: a vaccines visit on an illness day stays off the illness until picked.
+await A.evaluate(async () => { const db = await import('./js/db.js'); const t = Date.now() - 60e3;
+  await db.saveEntry('vxv', { id: 'vxv', type: 'visit', kind: 'vaccines', title: 'Vaccines today', doctor: '', location: '', time: '', start: t, end: t, done: true, confirmed: true, note: '', vacIds: [], rx: [], by: 'S', deleted: false }); });
+await sleep(800);
+check(!(await text(A, '.vx.hero')).includes('Vaccines today'), 'A vaccines visit on the same day is not on the illness');
+// ＋ Add to treatment on an older medicine record outside the plan.
+await A.evaluate(async () => { const db = await import('./js/db.js'); const { S } = await import('./js/core.js'); const ill = S.illnesses.find(i => !i.endDay && !i.deleted); const t = Date.now() - 3 * 3600e3;
+  await db.saveEntry('oldm', { id: 'oldm', type: 'illness', kind: 'med', medName: 'Ben-u-ron', dose: '2.5 ml', everyH: 6, start: t, end: t, illnessId: ill.id, illnessName: ill.name, by: 'S', note: '', deleted: false }); });
+check(await until(async () => visible(A, '[data-iltoplan="Ben-u-ron"]')), 'Ben-u-ron (outside the plan) shows with ＋ Add to treatment');
+await A.click('[data-iltoplan="Ben-u-ron"]');
+check((await A.inputValue('#tp-dose')) === '2.5 ml' && await visible(A, '[data-ilpevery="6"].on'), 'Add to treatment: 2.5 ml, every 6 h filled in');
+await A.click('[data-act="ilplansave"]');
+check(await until(async () => /Ben-u-ron · 2\.5 ml\s*every 6 h/.test(await text(A, '.vx.hero')) && !(await visible(A, '[data-iltoplan="Ben-u-ron"]'))), 'Ben-u-ron now in the Treatment');
+await hideToast(A);
 
 // Better now: it moves to Past, the card and badge go.
 // Doctor visits (Dec 16 eve): ＋ Book = a Sick visit for this illness; what it prescribes joins the Treatment.

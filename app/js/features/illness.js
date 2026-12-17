@@ -51,6 +51,7 @@ export function recordsOf(id, list) {
 export function linkOf(v) {
   if (v.illnessId != null) return illnesses().some(i => i.id === v.illnessId) ? v.illnessId : '';
   if (dayOf(v.start) > today()) return ''; // an appointment still to come links only when picked (or booked from the illness)
+  if (v.kind !== 'sick') return ''; // a check-up, vaccines or other visit links only when picked on the visit
   return illnesses().find(i => inDays(i, v.start))?.id || '';
 }
 // Illnesses a visit on this day could be for: going on that day, or ended up to 14 days before.
@@ -111,12 +112,8 @@ export function timings(ill, list, now = Date.now()) {
     const h = p.everyH || last?.everyH || null;
     out.push(!last ? line(name, 0, { plan: p }) : h ? line(name, last.start + h * L.HOUR, { plan: p, last }) : { due: false, med: name, plan: p, last, short: `given ${clock(last.start)}`, text: `💊 ${name} given ${clock(last.start)}` });
   }
-  // Any other medicine given with a Give every (a one-off "Other medicine").
-  const meds = [...new Map(recs.filter(e => e.kind === 'med' && !inPlan.has(e.medName)).sort((a, b) => a.start - b.start).map(e => [e.medName, e])).values()];
-  for (const m of meds) {
-    const h = m.everyH || lastEvery(m.medName); if (!h) continue;
-    out.push(line(m.medName, m.start + h * L.HOUR));
-  }
+  // A medicine outside the Treatment (an old record, or a one-off "Other medicine") has no timer: it shows on the
+  // illness page as history only, with ＋ Add to treatment.
   if (ill.tempEveryH) {
     const t = lastTemp(recs), at = t ? t.start + ill.tempEveryH * L.HOUR : 0;
     out.push(!t || at <= now ? { due: true, text: '🌡️ Temperature check due' } : { due: false, text: `🌡️ Next check at ${clock(at)}` });
@@ -254,7 +251,8 @@ function activeCard(ill, now) {
       : '<p class="ill-empty">No medicines planned yet. Add what the doctor said to give, from the cabinet or new.</p><button class="ill-addln" data-act="ilplanquick">＋ Add a medicine</button>')}
     ${visitsPart(ill)}
     ${meds.length ? vpart('💊', plan.length ? 'Other medicines' : 'Medicines', '', meds.map(m => { const tm = ts.find(x => x.med === m.medName), today = recs.filter(e => e.kind === 'med' && e.medName === m.medName && e.start >= today0).length;
-      return `<div class="ill-medrow ${tm?.due ? 'due' : ''}"><span class="t">${esc(m.medName)}${m.dose ? ` · ${esc(m.dose)}` : ''}<small>last given ${esc(sinceText(m.start))} · ${today} today</small></span>${tm ? `<span class="nx">${esc(tm.short)}</span>` : ''}</div>`; }).join('')) : ''}
+      const n = recs.filter(e => e.kind === 'med' && e.medName === m.medName).length;
+      return `<div class="ill-medrow ill-other"><span class="t">${esc(m.medName)}${m.dose ? ` · ${esc(m.dose)}` : ''}<small>given ${esc(dateText(m.start, false))} at ${esc(clock(m.start))}${n > 1 ? ` · ${n} times` : ''}</small></span><button class="ill-toplan" data-iltoplan="${esc(m.medName)}">＋ Add to treatment</button></div>`; }).join('')) : ''}
     ${vpart('🍼', 'Drinking', 'last 24 h', `<div class="ill-drink ${dr.low ? 'low' : ''}"><span><b>${dr.feeds}</b> feeds${dr.base ? ` <small>usual ${dr.base.feeds}</small>` : ''}</span><span><b>${dr.wet}</b> wet diapers${dr.base ? ` <small>usual ${dr.base.wet}</small>` : ''}</span></div>
       ${dr.low ? '<div class="ill-time due">Fewer than usual. Offer feeds more often, and call your pediatrician if wet diapers keep dropping.</div>' : ''}`)}
     ${ill.note ? vpart('📝', 'Notes', '', `<div class="vx-note">${esc(ill.note)}</div>`) : ''}
@@ -488,9 +486,16 @@ function planSave() {
 }
 // ＋ Add a medicine on the illness page, ＋ Add medicines on the Give card: straight to the cabinet list; the medicine
 // is saved with the illness at once (no Edit illness card in between), then back to the page or the Give card.
-function planQuick() {
+function planQuick(name = '') {
   const ill = active(), from = S.sheet?.kind === 'illgive' ? 'give' : '';
   if (!ill) return;
+  if (name) { // ＋ Add to treatment on a medicine given outside the plan: straight to its dose and Give every
+    const draft = { ...ill, symptoms: [...(ill.symptoms || [])], plan: (ill.plan || []).map(p => ({ ...p })), note: boxText(ill), endDay: ill.endDay || '' };
+    const m = (S.medicines || []).find(x => !x.deleted && x.name.trim().toLowerCase() === name.trim().toLowerCase());
+    if (!S.sheet) history.pushState({ sheet: true }, '');
+    S.sheet = { kind: 'illplanmed', back: { kind: 'ill', draft, confirmDelete: false, quick: 'page' }, idx: -1, draft: planDraft(m?.id || '', m?.name || name) };
+    drawSheet(); $('#sheet').hidden = false; document.documentElement.classList.add('sheet-open'); $('#sheet').scrollTop = 0; return;
+  }
   const draft = { ...ill, symptoms: [...(ill.symptoms || [])], plan: (ill.plan || []).map(p => ({ ...p })), note: boxText(ill), endDay: ill.endDay || '' };
   const back = { kind: 'ill', draft, confirmDelete: false, quick: from || 'page' };
   if (!S.sheet) history.pushState({ sheet: true }, '');
@@ -651,6 +656,7 @@ export default {
     if (ds.illopen) { const o = S.illOpen ||= {}; o[ds.illopen] = !o[ds.illopen]; render(); return true; }
     if (ds.iltemp != null) { illKeep(); S.sheet.draft.tempEveryH = +ds.iltemp; drawSheet(); return true; }
     if (ds.ilplan != null) { illKeep(); const back = S.sheet; S.sheet = { kind: 'illplanmed', back, idx: +ds.ilplan, draft: { ...back.draft.plan[+ds.ilplan] } }; drawSheet(); return true; }
+    if (ds.iltoplan) { planQuick(ds.iltoplan); return true; }
     if (ds.ilpick) { const sh = S.sheet; planPick(sh.back, sh.idx, ds.ilpick, sh.keep); return true; }
     if (ds.ilpevery != null) { planMedKeep(); everyTap(ds.ilpevery); return true; }
     if (ds.ilgivedose != null) { giveKeep(); S.sheet.editDose = +ds.ilgivedose; drawSheet(); $('#gv-dose')?.focus(); return true; }
