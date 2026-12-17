@@ -3,6 +3,7 @@
 
 import * as L from '../logic.js';
 import * as DT from './dtypes.js';
+import { defineOptions } from '../opts.js';
 import { S, esc, ago, agoLong, whoTag, logEntry, closeSheet, drawSheet, openSheet, timeChips, noteBlock, readNote, readAsk, readMile, sheetStart } from '../core.js';
 
 export const COLORS = { Yellow: '#e8c547', Green: '#6b8e3a', Brown: '#8a5a2b', Black: '#222', Red: '#c0392b', White: '#f4f4f4' };
@@ -74,7 +75,10 @@ export default {
   actions: { diaper: () => openSheet('diaper'), ...DT.actions },
   report: () => ({ order: 300, html: DT.brandsCard() }),
   reportrow: () => ({ order: 50, html: DT.brandsRow() }),
-  settings: DT.settingsHtml,
+  options: defineOptions('diaper', [
+    { id: 'line', part: 'rule', kind: 'chips', label: 'Diaper used line', choices: [[true, 'Show'], [false, 'Hide']], get: DT.lineOn, set: DT.setLine,
+      note: 'One line at the top of the Diaper card with the brand and size in use, to compare brands on Reports. Hiding it keeps the types you saved.' },
+  ]),
   watch: DT.watch,
   tap(ds, list, { readEditInputs }) {
     if (ds.dtedit) { readEditInputs(); DT.openPicker(); return true; }

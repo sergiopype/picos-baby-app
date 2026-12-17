@@ -1630,3 +1630,26 @@ button.vx.vx-sum { display: block; width: 100%; padding: 0; text-align: left; fo
 
 /* Illness page: a medicine given outside the Treatment = history + ＋ Add to treatment */
 .ill-other .ill-toplan { background: none; border: 0; padding: 6px 0 6px 8px; font: 800 var(--fs-small) var(--font-body); color: var(--sleep); white-space: nowrap; }
+
+/* ---------- Feature settings, one shared pattern (opts.js) ---------- */
+.opt-seg { display: grid; grid-template-columns: 1fr 1fr; gap: 4px; background: var(--card-2); border-radius: 999px; padding: 4px; }
+.opt-seg button { border: 0; border-radius: 999px; min-height: 40px; font: 700 var(--fs-small) var(--font-body); background: transparent; color: var(--muted); }
+.opt-seg button.on { background: var(--card); color: var(--text); box-shadow: 0 1px 4px rgb(0 0 0 / .12); }
+.opt-mode .fine { text-align: center; margin: 6px 0 0; }
+.opt-h { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 2px; }
+.opt-h h3 { margin: 0; }
+.opt-sc { font-style: normal; font-weight: 700; font-size: var(--fs-xs); color: var(--muted); background: var(--card-2); border-radius: 999px; padding: 2px 8px; white-space: nowrap; }
+.opt-row { display: flex; align-items: center; gap: 10px; min-height: 48px; padding: 8px 0; border-top: 1px solid var(--line); }
+.opt-h + .opt-row { border-top: 0; }
+.opt-row.opt-ch { display: block; }
+.opt-l { flex: 1; min-width: 0; }
+.opt-l b { font-weight: 700; }
+.opt-l small { display: block; color: var(--muted); font-size: var(--fs-sm); line-height: 1.35; margin-top: 2px; }
+.opt-l .opt-sc { margin-left: 4px; vertical-align: middle; }
+.opt-ch .gap-opts { grid-template-columns: repeat(auto-fill, minmax(76px, 1fr)); margin: 8px 0 2px; }
+.opt-ch .gap-opts .chip { white-space: normal; line-height: 1.2; }
+.opt-tick { flex: none; width: 28px; height: 28px; border-radius: var(--r-s); border: 2px solid var(--muted); background: var(--card); padding: 0; }
+.opt-tick.on { background: var(--sleep) no-repeat center/18px url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M5 12l5 5 9-10' stroke='white' stroke-width='3' fill='none'/%3E%3C/svg%3E"); border-color: var(--sleep); }
+.opt-row .switch { padding: 0; }
+.opt-note { margin: 8px 0 4px; }
+.pf-part.opt-sec .opt-h h3 { margin: 0; }

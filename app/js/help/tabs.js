@@ -1,5 +1,5 @@
 // Help text: the tabs and the record lists. Shape and rules: see ../help.js. Element names = the app map Legend.
-const checked = 'version 76 · Dec 14', arrangeChecked = 'version 80 · Dec 16';
+const checked = 'version 88 · Dec 17', arrangeChecked = 'version 88 · Dec 17';
 export default {
   today: { title: 'How Today works', checked: arrangeChecked,
     what: 'Your home screen for the shift: what happened last, what\'s due, and one tap to log a feed, diaper, sleep or pump.',
@@ -21,7 +21,7 @@ export default {
       ['Hide, move or resize things', ['Tap 👁.', 'Drag ≡ to move a block, switch a block off to hide it, pick Tiles or List and the text size.', 'Tap Done.']],
       ['Show only some Baby care tiles', ['Tap 👁.', 'Tap ▾ next to Baby care.', 'Untick what you don\'t need on Today (at least one stays), then Done.']],
     ],
-    know: ['Everything you log shows on both phones.', 'Arrange is per phone: each parent can set up Today their own way. Unticked or switched-off things keep their records.', 'The night look (dim and warm) turns on by itself from 10 PM to 6 AM; change it in Settings → Appearance.'],
+    know: ['Everything you log shows on both phones.', 'Arrange is per phone: each parent can set up Today their own way. Unticked or switched-off things keep their records.', 'The night look (dim and warm) turns on by itself in the night hours (Sleep settings → Night is from … to …, 8 PM to 7 AM to start); change the look in Settings → Appearance.'],
   },
   health: { title: 'How Health works', checked: arrangeChecked,
     what: 'Everything for the pediatrician in one tab: what happened in the last 24 hours, what\'s due, and every health record.',
@@ -52,7 +52,7 @@ export default {
       ['Find a record from last week', ['Tap Activity.', 'Tap Filter and pick the days or types.']],
       ['Switch a feature on or off', ['Tap ⚙️ → Features.', 'Tap the Switch next to it. It changes both phones; records are kept.']],
     ],
-    know: ['Arrange More is per phone.', 'Settings → ✨ Personalize has the tab bar (order and switches), the Arrange pages, the look, text size, units and clock, all for this phone only.'],
+    know: ['Every settings page has the same parts: Simple or Detailed (this phone), Show (this phone), How it works (both phones) and Extras (both phones, off until you switch them on).', 'Arrange More is per phone.', 'Settings → ✨ Personalize has the tab bar (order and switches), the Arrange pages, the look, text size, units and clock, all for this phone only.'],
   },
   activity: { title: 'How Activity works', checked,
     what: 'Every record from both phones in one list, newest first. Use it to check or fix anything that was logged.',
@@ -76,7 +76,7 @@ export default {
       ['Top bar', '← goes back to where you came from (Today or Health). Under the title: how many records, since when, and the Sync line.'],
       ['Filter', 'Show only some types or one parent.'],
       ['Counts strip', 'At the top: feeds (and minutes of breastfeeding), ml bottle, ml pumped, wet / dirty diapers and sleep for the whole 24 hours. Under it: the longest sleep and when the last feed was.'],
-      ['Parts of the day', 'Records sit in white cards: Now (anything still running), This evening, This afternoon, This morning, Last night (10 PM to 6 AM, one card across midnight) and the same for yesterday. With 12 records or fewer they are grouped only by Today and Yesterday.'],
+      ['Parts of the day', 'Records sit in white cards: Now (anything still running), This evening, This afternoon, This morning, Last night (the night hours from Sleep settings, 8 PM to 7 AM to start, one card across midnight) and the same for yesterday. With 12 records or fewer they are grouped only by Today and Yesterday.'],
       ['Record row', 'One slim line per record, newest first: icon, what it was (details in grey), then ✍️ if it was added afterwards, 📝 for a note, the Who tag, and the time on the right. The thin strip on the left is the Today colour: orange feed, green diaper, blue sleep, pink pump. Tap a row to fix or delete it.'],
       ['Health only', 'Opened from the Health handoff, the page shows only health records (supplements, temperatures and medicines, growth, visits, vaccines). Tap 🩺 Health only ✕ to see everything.'],
       ['+ Past record', 'The round button at the bottom right: opens Add a past record, to log anything that already happened.'],

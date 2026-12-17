@@ -1,5 +1,5 @@
 // Help text: the cards and features you log with. Shape and rules: see ../help.js. Element names = the app map Legend.
-const checked = 'version 86 · Dec 16';
+const checked = 'version 88 · Dec 17';
 export default {
   feed: { title: 'How the Feed card works', checked,
     what: 'Log a breast or bottle feed with a timer. The card remembers which side is next.',
@@ -47,7 +47,7 @@ export default {
       ['Sleep button', 'On Today. The first tap starts the sleep, and the button then shows Sleeping with the time counting. Tap it again to open this Card.'],
       ['Timer', 'Next to the title: how long the baby has been asleep.'],
       ['Fell asleep earlier?', 'Time chips: move the start back 5, 10 or 15 min, or Pick a time.'],
-      ['Day or Night', 'Whether this is a nap or night sleep. It is picked for you from the start time until you change it.'],
+      ['Day or Night', 'Whether this is a nap or night sleep. It is picked for you from the start time (Night is from … to … in Sleep settings) until you change it.'],
       ['Cover, Where, Sound', 'Optional Chips: swaddle or sleeping bag, where the baby sleeps, and the sound in the room. They start as last time.'],
       ['Room temperature and Night light', 'Optional: the room\'s temperature and whether a night light was on.'],
       ['+ Add a note', 'A note on this sleep, with 🩺 Ask the doctor and ⭐ Milestone.'],
@@ -61,6 +61,7 @@ export default {
       ['End a sleep', ['On Today, tap the Sleep button (it says Sleeping).', 'Tap 🌤️ Baby woke up at the bottom.']],
       ['The baby fell asleep a while ago', ['Tap Sleep, tap it again, then a Time chip under Fell asleep earlier?']],
       ['Tapped Sleep by mistake', ['Tap the Sleep button again to open the Card.', 'Tap Cancel this sleep at the bottom, then Yes, cancel.']],
+      ['Change when night starts', ['Open Sleep settings (⋮ on a Sleep page, or Settings → Features → Sleep).', 'Under How it works, pick Night is from and Night ends at. Both phones and the whole app follow.']],
     ],
     know: ['The other phone sees the sleep running.', 'Tap a picked Chip again to clear it.', 'The long-press 😴 icon shortcut does the same as the Sleep button.'],
   },

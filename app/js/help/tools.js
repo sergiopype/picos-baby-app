@@ -1,5 +1,5 @@
 // Help text: tools and reports. Shape and rules: see ../help.js. Element names = the app map Legend.
-const checked = 'version 77 · Dec 14';
+const checked = 'version 88 · Dec 17';
 export default {
   stock: { title: 'How Milk stock works', checked,
     what: 'Every bag of pumped milk at room temperature, in the fridge and in the freezer, oldest first, with its use-by time. With Colostrum on, colostrum has its own tab.',
@@ -59,17 +59,17 @@ export default {
     how: [
       ['Check last night', ['Tap Today\'s strip or the day before.']],
     ],
-    know: ['Today is left out of the numbers.', 'The longest sleep counts on the day it ends, so a night counts for the morning after.'],
+    know: ['Today is left out of the numbers.', 'The longest sleep counts on the day it ends, so a night counts for the morning after.', 'Night and day sleep use the night hours from Sleep settings (Night is from … to …).'],
   },
   nights: { title: 'How Night shifts works', checked,
     what: 'How often the night was interrupted, counted as a team, so you can share the load.',
     parts: [
-      ['Period', '10 PM to 6 AM, over the last 7 nights.'],
+      ['Period', 'The night hours from Sleep settings (Night is from … to …, 8 PM to 7 AM to start), over the last 7 nights.'],
       ['Team line', 'How many times you were up this week, together.'],
       ['Each night', 'Wake-ups per night for each parent, times you were up together, and each parent\'s longest sleep.'],
     ],
     how: [],
-    know: ['Counted from when the app is used between 10 PM and 6 AM, around a feed, diaper or sleep. Getting up without touching the phone can\'t be seen.'],
+    know: ['Counted from when the app is used in the night hours, around a feed, diaper or sleep. Getting up without touching the phone can\'t be seen.'],
   },
   pedreport: { title: 'How the Pediatrician report works', checked,
     what: 'A summary to bring to a check-up: feeds, sleep, diapers, growth, health records and questions.',

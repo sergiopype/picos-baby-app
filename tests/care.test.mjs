@@ -74,13 +74,13 @@ await toHome(A);
 
 // Settings → tap the name: the feature's page, with how often. Change Bath to every 4 days.
 await toSettings(A); await A.click('[data-featpage="bath"]');
-check(await A.isVisible('h1:has-text("Bath")') && await A.isVisible('[data-gap="bath:2"].on'), 'Tapping "Bath" opens its page, set to every 2 days');
-await A.click('[data-gap="bath:4"]');
-check(await A.isVisible('[data-gap="bath:4"].on'), 'Picked every 4 days');
+check(await A.isVisible('h1:has-text("Bath")') && await A.isVisible('[data-opt="bath|gap|2"].on'), 'Tapping "Bath" opens its page, set to every 2 days');
+await A.click('[data-opt="bath|gap|4"]');
+check(await A.isVisible('[data-opt="bath|gap|4"].on'), 'Picked every 4 days');
 await A.screenshot({ path: shots + '/care-settings.png' });
 await A.goBack(); await sleep(300);
 check(await A.isVisible('.panel.features'), 'Back from the feature page returns to Settings');
-await A.click('[data-featpage="sleep"]');
+await A.click('[data-featpage="contacts"]');
 check(await A.isVisible('text=Nothing else to set here yet'), 'Other features have a page too (nothing else to set yet)');
 await A.goBack(); await sleep(300);
 await toHome(A);

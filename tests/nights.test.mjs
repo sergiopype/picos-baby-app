@@ -20,6 +20,7 @@ const toHome = async p => { while (!(await p.isVisible('.tabbar'))) { await p.go
 await A.goto(URL0);
 const unit = await A.evaluate(async () => {
   const N = await import('./js/features/nights.js'), L = await import('./js/logic.js');
+  L.setNight(22, 6); // this maths was written for a 10 PM – 6 AM night (the setting: tests/nightsetting.test.mjs)
   const ns = new Date(2026, 11, 4, 22).getTime(), M = L.MIN, H = L.HOUR, key = N.nightKey(ns);
   const at = (h, m = 0) => ns + h * H + m * M;
   const marks = (by, ...mins) => ({ night: key, by, t: Object.fromEntries(mins.map(m => [m, true])) });
@@ -52,10 +53,16 @@ check(unit.noOne && unit.noOne.people['Ana Rita'].used === false && unit.noOne.p
 
 // Two phones at 2 AM.
 const night = new Date(2026, 11, 5, 2, 0).getTime();
-await A.clock.setFixedTime(night); // Ana Rita's phone keeps the real clock (a frozen clock stalls its sync); her 2 AM is given directly
+// Set up in the afternoon (nothing noted), then pick 10 PM – 6 AM on Sleep settings (these nights were written for it;
+// both phones get it), then it's 2 AM on Sergio's phone.
+await A.clock.setFixedTime(new Date(2026, 11, 4, 15, 0).getTime());
 await A.reload();
 await A.fill('#su-name', 'Test baby'); await A.click('[data-setup="Sergio"]');
 await A.locator('.now').waitFor();
+await A.evaluate(async () => { const o = await import('./js/opts.js'); o.setOpt('sleep', 'nightFrom', 22); o.setOpt('sleep', 'nightTo', 6); });
+await sleep(800);
+await A.clock.setFixedTime(night); // Ana Rita's phone keeps the real clock (a frozen clock stalls its sync); her 2 AM is given directly
+await A.reload(); await A.locator('.now').waitFor();
 await toSettings(A);
 if (!(await A.isVisible('#invite'))) { await A.click('.topbar [data-nav="home"]'); await A.click('[data-nav="set-family"]'); }
 const link = (await A.textContent('#invite')).trim();
@@ -63,6 +70,7 @@ if (!(await A.isVisible('[data-feat]'))) { await A.click('.topbar [data-nav="hom
 check(await A.locator('[data-feat="nights"][aria-checked="true"]').count() === 1, 'Night shifts is in Settings → Features, on by default');
 await B.goto(link.replace('localhost:5173/', 'localhost:5173/?emu=1')); await B.click('[data-setup="Ana Rita"]'); await B.locator('.now').waitFor();
 await toHome(A);
+check(await until(() => B.evaluate(async () => (await import('./js/logic.js')).NIGHT.from === 22)), 'Night is from 10 PM, set on one phone, reaches the other');
 // Ana Rita gets up for a diaper at 2 AM (her app in use, a record); Sergio only scrolls his.
 await B.evaluate(async t => {
   const N = await import('./js/features/nights.js'), db = await import('./js/db.js'), c = await import('./js/core.js');

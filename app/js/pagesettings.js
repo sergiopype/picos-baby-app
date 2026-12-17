@@ -10,6 +10,7 @@
 import { S, esc, render } from './core.js';
 import { FEATURES, isOn } from './features.js';
 import { INFO_SVG } from './help.js';
+import { featureSettings, optionsHtml } from './opts.js';
 
 const fold = new Set(); // open folds on this page (forgotten when the app reloads)
 const PAGES = {
@@ -37,12 +38,12 @@ const sw = f => `<button class="switch ${isOn(f.id) ? 'on' : ''}" role="switch" 
 
 // One fold per feature: emoji, name, a short line, ▾ (only while on) and its switch.
 function foldRow(f, key) {
-  const on = isOn(f.id), open = on && fold.has(f.id), set = f.settings?.() || '';
+  const on = isOn(f.id), open = on && fold.has(f.id), set = featureSettings(f);
   let line = on ? 'On · both phones' : 'Off';
   if (on && key === 'care') { const g = set.match(/class="chip on"[^>]*>([^<]+)</)?.[1]; if (g) line = g === 'Daily' ? 'Daily' : `Every ${g}`; }
   return `<div class="panel pfold" data-fold="${f.id}"><div class="pf-row"><span class="pf-e">${f.emoji}</span><span class="pf-m"><b>${esc(f.name)}</b><small>${esc(line)}</small></span>
     ${on ? `<button class="ar-exp ${open ? 'open' : ''}" data-pgfold="${f.id}" aria-expanded="${open}" aria-label="${esc(f.name)} settings">▾</button>` : ''}${sw(f)}</div>
-    ${open ? `<div class="pf-body">${set.replace(/<div class="panel">/g, '<div class="pf-part">') || ''}${set ? '' : '<p class="fine" style="margin:0">Nothing else to set here yet.</p>'}</div>` : ''}</div>`;
+    ${open ? `<div class="pf-body">${set.replace(/<div class="panel( [^"]*)?">/g, '<div class="pf-part$1">') || ''}${set ? '' : '<p class="fine" style="margin:0">Nothing else to set here yet.</p>'}</div>` : ''}</div>`;
 }
 
 export function renderPageSettings(app, id, ctx) {
@@ -51,7 +52,7 @@ export function renderPageSettings(app, id, ctx) {
     ? p.folds(ctx).map(fid => FEATURES.find(f => f.id === fid)).filter(Boolean).map(f => foldRow(f, key)).join('')
       + (key === 'feed' ? '<p class="fine ar-note">The Feed button covers both. Switching one off changes both phones; its records are kept.</p>' : '')
     : `<div class="panel"><p style="margin:0 0 6px"><b>${esc(p.what)}</b></p><p class="fine" style="margin:0">Always part of the app (no On switch). Hide it on this phone in ${esc(p.hide)}.</p></div>
-       <div class="panel"><p class="fine" style="margin:0">Nothing else to set here yet.</p></div>`;
+       ${optionsHtml(key) || '<div class="panel"><p class="fine" style="margin:0">Nothing else to set here yet.</p></div>'}`;
   app.innerHTML = `<div class="screen page-set" style="padding-bottom:40px">${top(p, p.help)}${body}<button class="btn wide allset" data-nav="settings">⚙️ Settings</button></div>`;
 }
 

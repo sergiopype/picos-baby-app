@@ -312,10 +312,8 @@ export function buyHint(list = S.entries || [], now = Date.now()) {
 }
 
 // ---------- Settings ----------
-export const settingsHtml = () => `<div class="panel"><h3>Diaper used line</h3>
-  <p>One line at the top of the Diaper card with the brand and size in use, to compare brands on Reports.</p>
-  <div class="seg"><button class="chip ${lineOn() ? 'on' : ''}" data-dtline="1">Show</button><button class="chip ${lineOn() ? '' : 'on'}" data-dtline="2">Hide</button></div>
-  <p class="fine" style="margin:6px 0 0">Shared by both phones. Hiding it keeps the types you saved.</p></div>`;
+// "Diaper used line" (Show · Hide, both phones) is on the Diaper settings page (diaper.js options).
+export const setLine = on => setGoal('dtLine', on ? 1 : 2);
 
 // ---------- Wiring (used by diaper.js) ----------
 export const sheets = { dtypes: { body: pickerBody }, dtnew: { body: newBody, keep: keepNew }, dtform: { body: formBody, keep: keepNew } };
@@ -344,7 +342,6 @@ export function tap(ds) {
   if (ds.dtout) { keepNew(); S.sheet.draft.hidden = !S.sheet.draft.hidden; drawSheet(); return true; }
   if (ds.dtbrand) { keepNew(); S.sheet.draft.brand = ds.dtbrand; drawSheet(); return true; }
   if (ds.dtsize) { keepNew(); S.sheet.draft.size = ds.dtsize; drawSheet(); return true; }
-  if (ds.dtline) { setGoal('dtLine', +ds.dtline); render(); return true; }
   return false;
 }
 export const watch = () => db.watchCol('diapertypes', ({ list }) => { S.dtypes = list; if (S.sheet?.kind === 'dtypes') drawSheet(); else if (!S.sheet) render(); });

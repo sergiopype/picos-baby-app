@@ -14,7 +14,9 @@
 //   today(ctx)                     its lines in the Today box of the handoff summary
 //   card(ctx)                      its card in Daily checks on Today, under the handoff summary
 //   care(ctx)                      its cell in the Baby care row on Today (Bath, Massage, Nails)
-//   settings()                     its own settings (HTML) on its page: Settings → tap the feature's name
+//   options                        its settings, drawn by the shared pattern (opts.js: Simple·Detailed, Show,
+//                                  How it works, Extras); made with defineOptions(id, [...])
+//   settings()                     anything else on its settings page (HTML), under the options
 //   health(ctx)                    its card on the Health tab (the tab only shows when one is on)
 //   soon(ctx)                      its lines under "Coming up" on Today (Vaccines due soon)
 //   report(ctx)                    its card at the top of the Reports tab (Stats & Trends)
@@ -39,6 +41,7 @@
 
 import * as db from './db.js';
 import { S, store } from './core.js';
+import { syncNight } from './opts.js';
 import breast from './features/breast.js';
 import bottle from './features/bottle.js';
 import pumping from './features/pumping.js';
@@ -79,6 +82,7 @@ export const GROUPS = ['Activities', 'Baby care', 'Health', 'Reports', 'Tools'];
 // and read it first in isOn() below. Nothing else needs to change.
 const saved = (() => { try { return JSON.parse(store.get('features') || 'null'); } catch { return null; } })();
 S.features = saved || { on: {} };
+syncNight(); // the night hours (Sleep settings) before anything draws
 
 export function isOn(id) {
   const f = FEATURES.find(x => x.id === id);
@@ -112,8 +116,9 @@ export function setGoal(id, n) {
 
 // Called when the other phone (or this one) changes a switch.
 export function gotFeatures(doc) {
-  S.features = { on: { ...(doc?.on || {}) }, gap: { ...(doc?.gap || {}) }, goal: { ...(doc?.goal || {}) } };
+  S.features = { on: { ...(doc?.on || {}) }, gap: { ...(doc?.gap || {}) }, goal: { ...(doc?.goal || {}) }, opt: { ...(doc?.opt || {}) } };
   store.set('features', JSON.stringify(S.features));
+  syncNight();
 }
 
 // ---------- Lookups ----------

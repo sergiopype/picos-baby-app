@@ -144,10 +144,20 @@ export function lastDays(list, n = 7, now = Date.now()) {
 export const SLEEP_TEMP_DEFAULT = 23; // °C, every new sleep starts here
 export const SLEEP_FIELDS = ['cover', 'location', 'sound', 'nightLight', 'period', 'tempC'];
 
-// Day is 7 AM to 7 PM by the phone's clock, night is the rest.
+// ---------- One night for the whole app ----------
+// "Night is from … to …" (Sleep settings, both phones; opts.js keeps it in step). Used by Sleep (day or night),
+// Daily rhythm, Night shifts, Last 24 hours and the night look. Default 8 PM to 7 AM.
+export const NIGHT_DEFAULT = { from: 20, to: 7 };
+export const NIGHT = { ...NIGHT_DEFAULT };
+export function setNight(from, to) { NIGHT.from = +from; NIGHT.to = +to; }
+export const isNightHour = h => (NIGHT.from > NIGHT.to ? h >= NIGHT.from || h < NIGHT.to : h >= NIGHT.from && h < NIGHT.to);
+export const nightHours = () => (24 - NIGHT.from + NIGHT.to) % 24 || 24;
+export const hourText = h => (h % 12 || 12) + (h < 12 ? ' AM' : ' PM');
+export const nightText = () => `${hourText(NIGHT.from)} – ${hourText(NIGHT.to)}`;
+
+// Day or night by the phone's clock and the night hours above.
 export function dayOrNight(t = Date.now()) {
-  const h = new Date(t).getHours();
-  return h >= 7 && h < 19 ? 'day' : 'night';
+  return isNightHour(new Date(t).getHours()) ? 'night' : 'day';
 }
 
 // Starting values for a new sleep: cover, place, sound and night light repeat the last sleep
@@ -400,10 +410,10 @@ export function coloStock(stock, now = Date.now()) {
 }
 
 // Last 24 hours: the records (newest first) in groups. Running ones go in "now" on top. More than 12 records:
-// by part of the day, morning 6–12, afternoon 12–18, evening 18–22 ('this morning', 'yesterday evening'…) and
-// night 22–6 as ONE group across midnight ('tonight', 'lastnight', 'nightbefore'). 12 or fewer: 'today' and
+// by part of the day, morning until 12, afternoon 12–18, evening 18 until night ('this morning', 'yesterday evening'…)
+// and the night (L.NIGHT, default 8 PM – 7 AM) as ONE group across midnight ('tonight', 'lastnight', 'nightbefore'). 12 or fewer: 'today' and
 // 'yesterday' only, so a short list doesn't break into tiny cards. Returns [{ key, part, items }].
-export const partOfDay = t => { const h = new Date(t).getHours(); return h >= 22 || h < 6 ? 'night' : h < 12 ? 'morning' : h < 18 ? 'afternoon' : 'evening'; };
+export const partOfDay = t => { const h = new Date(t).getHours(); return isNightHour(h) ? 'night' : h < 12 ? 'morning' : h < 18 ? 'afternoon' : 'evening'; };
 export function l24Groups(list, now = Date.now(), isRunning = () => false) {
   const today = startOfDay(now), few = list.filter(e => !isRunning(e)).length <= 12, groups = [];
   for (const e of list) {
@@ -413,7 +423,7 @@ export function l24Groups(list, now = Date.now(), isRunning = () => false) {
       const d = startOfDay(e.start), yest = d < today;
       part = partOfDay(e.start);
       if (few) { key = yest ? 'yesterday' : 'today'; part = null; }
-      else if (part === 'night') { const morning = new Date(e.start).getHours() < 6 ? d : nextDay(d); key = morning === today ? 'lastnight' : morning > today ? 'tonight' : 'nightbefore'; }
+      else if (part === 'night') { const morning = new Date(e.start).getHours() < 12 ? d : nextDay(d); key = morning === today ? 'lastnight' : morning > today ? 'tonight' : 'nightbefore'; }
       else key = `${yest ? 'yesterday' : 'this'} ${part}`;
     }
     let g = groups.find(x => x.key === key);

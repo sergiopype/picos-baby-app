@@ -18,6 +18,7 @@ import * as db from '../db.js';
 import { fab, hrow, qbtn, listRow, inDay, today, dateText } from './kit.js';
 import { S, $, esc, store, clock, toast, logEntry, closeSheet, drawSheet, openSheet, render, initials } from '../core.js';
 import { isOn } from '../features.js';
+import { defineOptions } from '../opts.js';
 import { items as cabItems, medById, status as medStatus, stockLine, useOf, addMedicine, supFor } from './cabinet.js';
 import { matchMedicine } from './allergies.js';
 
@@ -265,6 +266,10 @@ function linkOld() {
 
 export default {
   id: 'supplement', name: 'Supplement', emoji: '💊', group: 'Health', defaultOn: true,
+  options: defineOptions('supplement', [
+    { id: 'today', part: 'show', kind: 'tick', label: 'Give card on Today', get: onToday, set: v => store.set('supToday', v ? 'on' : 'off'),
+      note: 'Off: give from the Supplements page or Health. Nothing is lost.' },
+  ]),
   about: 'Daily vitamins and drops (e.g. Vitamin D): one tap to give, so nobody doubles a dose.',
   owns: e => e.type === 'supplement',
   filter: ['supplement', '💊 Supplement', 50],

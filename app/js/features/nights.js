@@ -22,18 +22,18 @@ import { S, esc, dur, render, PEOPLE, all, navRow, whoTag } from '../core.js';
 import { pageTop } from './kit.js';
 import { isOn } from '../features.js';
 
-export const NIGHT_START = 22, NIGHT_HOURS = 8; // 10 PM → 6 AM
+// The night hours come from "Night is from … to …" on the Sleep settings page (L.NIGHT, default 8 PM → 7 AM).
 export const GAP = 15 * L.MIN; // activity closer than this is one wake-up; a record this close makes it count
 const PING_EVERY = 2 * L.MIN;
 
-// The night a moment belongs to: 10 PM on the evening before (after midnight) or the same evening.
+// The night a moment belongs to: its start on the evening before (after midnight) or the same evening.
 export function nightStartOf(t) {
   const d = new Date(t);
   if (d.getHours() < 12) d.setDate(d.getDate() - 1);
-  d.setHours(NIGHT_START, 0, 0, 0);
+  d.setHours(L.NIGHT.from, 0, 0, 0);
   return d.getTime();
 }
-export const inNight = t => t >= nightStartOf(t) && t < nightStartOf(t) + NIGHT_HOURS * L.HOUR;
+export const inNight = t => t >= nightStartOf(t) && t < nightStartOf(t) + L.nightHours() * L.HOUR;
 export const nightKey = ns => new Date(ns).toLocaleDateString('en-CA'); // "2026-12-04" = the night of the 4th → 5th
 
 // ---------- Recording (this phone, only while it's being used) ----------
@@ -65,7 +65,7 @@ function listen() {
 // ---------- The numbers ----------
 // docs: awake records ({ night, by, t }); list: records (any type). Returns null when the night shows nothing.
 export function nightSummary(docs, list, ns, people = PEOPLE, now = Date.now()) {
-  const key = nightKey(ns), end = Math.min(ns + NIGHT_HOURS * L.HOUR, now);
+  const key = nightKey(ns), end = Math.min(ns + L.nightHours() * L.HOUR, now);
   const inside = t => t != null && t >= ns && t < end;
   const recs = list.filter(e => !e.deleted && e.type !== 'pumpsession');
   // When baby things happened: each record's logging time, and its finish for timed ones (Woke up, Stop feed).
@@ -104,7 +104,7 @@ export function nightSummary(docs, list, ns, people = PEOPLE, now = Date.now()) 
 const dayName = ns => new Date(ns).toLocaleDateString([], { weekday: 'short', day: 'numeric' });
 export function lastNights(docs, list, now = Date.now(), n = 7) {
   let last = nightStartOf(now - 12 * L.HOUR);
-  if (now < last + NIGHT_HOURS * L.HOUR) last -= L.DAY; // tonight isn't over yet
+  if (now < last + L.nightHours() * L.HOUR) last -= L.DAY; // tonight isn't over yet
   return Array.from({ length: n }, (_, i) => { const ns = last - i * L.DAY; return { ns, s: nightSummary(docs, list, ns, PEOPLE, now) }; });
 }
 const times = n => `${n} time${n === 1 ? '' : 's'}`;
@@ -130,7 +130,7 @@ function body(list, now) {
   <p class="fine">Counted from when the app is used between 10 PM and 6 AM, around a feed, diaper or sleep. Getting up without touching the phone can't be seen.</p>`;
 }
 function renderPage(app) {
-  app.innerHTML = `<div class="screen" style="padding-bottom:40px">${pageTop('Night shifts', '10 PM – 6 AM, last 7 nights')}${body(L.visible(all()), Date.now())}</div>`;
+  app.innerHTML = `<div class="screen" style="padding-bottom:40px">${pageTop('Night shifts', `${L.nightText()}, last 7 nights`)}${body(L.visible(all()), Date.now())}</div>`;
 }
 // The row's note: last night in a few words.
 function row({ list, now }) {
@@ -144,7 +144,7 @@ export default {
   about: 'A page under Reports: how often the baby got you up, and how often together, last 7 nights. No taps: it notices when the app is used at night.',
   reportrow: row,
   views: { nights: renderPage },
-  settings: () => `<p class="fine">Between 10 PM and 6 AM, each phone notes the minutes its app is open and being touched. Nothing runs in the background.
+  settings: () => `<p class="fine">Between ${L.nightText().replace(' – ', ' and ')} (Night is from … to … on the Sleep settings), each phone notes the minutes its app is open and being touched. Nothing runs in the background.
     A wake-up counts when a feed, diaper, sleep or other record was logged within 15 minutes. If you get up without touching your phone, it can't know.
     These notes stay in your private database and are not copied to Notion.</p>`,
   watch: () => [db.watchAwake(nightKey(nightStartOf(Date.now() - 8 * L.DAY)), ({ list }) => { S.awake = list; if (S.view === 'reports' || S.view === 'nights') render(); }), listen()],

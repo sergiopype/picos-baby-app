@@ -1,0 +1,128 @@
+// Feature settings, one shared pattern (Sergio, Dec 17: "Thread Settings").
+//
+// Every settings page is drawn from data, in the same order:
+//   Simple · Detailed   this phone: Simple hides the extra lines on the cards (the "show" ticks marked def: 'd')
+//   Show                this phone: what the cards and lines show
+//   How it works        both phones: rules that change how logging works
+//   Extras              both phones: optional helpers, off until switched on
+//
+// A feature lists its settings in `options`, made with defineOptions(featureId, [...]):
+//   { id, part: 'show' | 'rule' | 'extra', label, note, kind, def, scope, choices, get, set, when, html }
+//   kind    'tick' (a tick box), 'switch' (an on/off switch), 'chips' (one of choices: [[value, label], ...]),
+//           'note' (a line of text), 'html' (its own HTML: html() returns it, e.g. a list you can add to)
+//   def     the value nobody has picked yet. For a 'show' tick, 'd' = on in Detailed, off in Simple.
+//   scope   'P' this phone (stored on the phone) or 'B' both phones (the family's features doc, field "opt").
+//           Default: 'P' for show, 'B' for rule and extra.
+//   get/set for settings that were stored somewhere else before this pattern (Baby care "How often"…).
+//   when    () => false hides the row (e.g. only while a feature is on).
+// Read a value anywhere with opt(featureId, id).
+//
+// Rules for every setting (from the plan): none adds a tap when logging, none compares the parents, safety lines
+// can't be hidden, and alerts wait for Reminders.
+import * as db from './db.js';
+import * as L from './logic.js';
+import { S, store, esc, render } from './core.js';
+
+const REG = {};
+export function defineOptions(fid, list) { REG[fid] = list; return list; }
+export const optionsOf = fid => REG[fid] || [];
+const spec = (fid, id) => optionsOf(fid).find(o => o.id === id);
+const choicesOf = o => (typeof o.choices === 'function' ? o.choices() : o.choices);
+const scopeOf = o => o.scope || (o.part === 'show' ? 'P' : 'B');
+
+// Simple · Detailed, per phone and per feature. Detailed = everything shows, like before this pattern.
+export const mode = fid => store.get(`optmode.${fid}`) || 'detailed';
+export const simple = fid => mode(fid) === 'simple';
+export function setMode(fid, m) {
+  store.set(`optmode.${fid}`, m);
+  for (const o of optionsOf(fid)) if (o.def === 'd') store.set(`opt.${fid}.${o.id}`, ''); // back to what the mode says
+}
+
+function stored(fid, o) {
+  if (scopeOf(o) === 'P') {
+    const raw = store.get(`opt.${fid}.${o.id}`);
+    if (raw == null || raw === '') return undefined;
+    try { return JSON.parse(raw); } catch { return undefined; }
+  }
+  return S.features?.opt?.[fid]?.[o.id];
+}
+const defOf = (fid, o) => (o.def === 'd' ? !simple(fid) : typeof o.def === 'function' ? o.def() : o.def);
+
+// The value of one setting (its default until someone picks).
+export function opt(fid, id) {
+  const o = spec(fid, id);
+  if (!o) return undefined;
+  if (o.get) return o.get();
+  const v = stored(fid, o);
+  return v === undefined ? defOf(fid, o) : v;
+}
+
+export function setOpt(fid, id, v) {
+  const o = spec(fid, id);
+  if (!o) return;
+  if (o.set) { o.set(v); return; }
+  if (scopeOf(o) === 'P') { store.set(`opt.${fid}.${id}`, JSON.stringify(v)); return; }
+  const all = S.features?.opt || {};
+  S.features = { ...S.features, opt: { ...all, [fid]: { ...(all[fid] || {}), [id]: v } } };
+  store.set('features', JSON.stringify(S.features));
+  db.saveFeatures({ opt: { [fid]: { [id]: v } } });
+  syncNight();
+}
+
+// ---------- One night for the whole app ----------
+// "Night is from … to …" lives on the Sleep settings page and is used by Sleep (day or night), Daily rhythm,
+// Night shifts, Last 24 hours and the night look. logic.js keeps the hours (L.NIGHT).
+export function syncNight() {
+  const o = S.features?.opt?.sleep || {};
+  L.setNight(o.nightFrom ?? L.NIGHT_DEFAULT.from, o.nightTo ?? L.NIGHT_DEFAULT.to);
+}
+
+// ---------- Drawing ----------
+const PARTS = [['show', 'Show', 'P'], ['rule', 'How it works', 'B'], ['extra', 'Extras', 'B']];
+const SCOPE = { P: 'This phone', B: 'Both phones' };
+
+function rowHtml(fid, o, partScope) {
+  if (o.when && !o.when()) return '';
+  const v = opt(fid, o.id), tag = scopeOf(o) !== partScope ? ` <span class="opt-sc">${SCOPE[scopeOf(o)]}</span>` : '';
+  const note = o.note ? `<small>${typeof o.note === 'function' ? o.note() : esc(o.note)}</small>` : '';
+  const label = `<span class="opt-l"><b>${esc(o.label)}</b>${tag}${note}</span>`;
+  if (o.kind === 'note') return `<p class="fine opt-note">${typeof o.label === 'function' ? o.label() : esc(o.label)}</p>`;
+  if (o.kind === 'html') return o.html();
+  if (o.kind === 'chips') {
+    return `<div class="opt-row opt-ch">${label}<div class="gap-opts">${choicesOf(o).map(([cv, cl]) => {
+      const on = String(cv) === String(v);
+      return `<button class="chip ${on ? 'on' : ''}" aria-pressed="${on}" data-opt="${esc(`${fid}|${o.id}|${cv}`)}">${esc(cl)}</button>`;
+    }).join('')}</div></div>`;
+  }
+  if (o.kind === 'switch') return `<div class="opt-row">${label}<button class="switch ${v ? 'on' : ''}" role="switch" aria-checked="${!!v}" aria-label="${esc(o.label)}" data-opt="${esc(`${fid}|${o.id}|!`)}"><span></span></button></div>`;
+  return `<div class="opt-row">${label}<button class="opt-tick ${v ? 'on' : ''}" role="checkbox" aria-checked="${!!v}" aria-label="${esc(o.label)}" data-opt="${esc(`${fid}|${o.id}|!`)}"></button></div>`;
+}
+
+// The whole settings HTML of one feature (or one Arrange block), '' when it has none.
+export function optionsHtml(fid) {
+  const list = optionsOf(fid);
+  if (!list.length) return '';
+  const seg = list.some(o => o.def === 'd') ? `<div class="panel opt-mode"><div class="opt-seg" role="group" aria-label="Simple or Detailed">
+      ${['simple', 'detailed'].map(m => `<button class="${mode(fid) === m ? 'on' : ''}" aria-pressed="${mode(fid) === m}" data-optmode="${fid}|${m}">${m === 'simple' ? 'Simple' : 'Detailed'}</button>`).join('')}</div>
+      <p class="fine">This phone. Simple hides the extra lines; Detailed shows them all.</p></div>` : '';
+  return seg + PARTS.map(([part, title, sc]) => {
+    const rows = list.filter(o => o.part === part).map(o => rowHtml(fid, o, sc)).join('');
+    return rows ? `<div class="panel opt-sec"><div class="opt-h"><h3>${title}</h3><span class="opt-sc">${SCOPE[sc]}</span></div>${rows}</div>` : '';
+  }).join('');
+}
+
+// Taps on the settings rows. Returns true when handled.
+export function optTap(ds) {
+  if (ds.optmode) { const [fid, m] = ds.optmode.split('|'); setMode(fid, m); render(); return true; }
+  if (!ds.opt) return false;
+  const [fid, id, raw] = ds.opt.split('|'), o = spec(fid, id);
+  if (!o) return true;
+  if (raw === '!') setOpt(fid, id, !opt(fid, id));
+  else { const c = choicesOf(o).find(([cv]) => String(cv) === raw); if (c) setOpt(fid, id, c[0]); }
+  o.after?.();
+  render();
+  return true;
+}
+
+// A feature's settings page body: its options, then anything else it draws itself (settings()).
+export const featureSettings = f => optionsHtml(f.id) + (f.settings?.() || '');
