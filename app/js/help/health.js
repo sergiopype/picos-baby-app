@@ -1,5 +1,5 @@
 // Help text: the Health features. Shape and rules: see ../help.js. Element names = the app map Legend.
-const checked = 'version 91 · Dec 17';
+const checked = 'version 92 · Dec 17';
 const ask = '🩺 Ask the doctor';
 export default {
   supplements: { title: 'How Supplements works', checked,
@@ -47,6 +47,7 @@ export default {
   visits: { title: 'How Doctor visits works', checked,
     what: 'Upcoming appointments and past visits in one place, with the questions to ask and the vaccines due.',
     parts: [
+      ['Doctor visits settings', 'Usual doctor (a new visit starts with them, or Ask each time). Extras: Bring the report (📄 Pediatrician report since the last visit on an upcoming visit, on), Visit types (your own types and a filter on this page, off) and Add to phone calendar (📅 on an upcoming visit: a file your calendar opens, with a reminder the day before; off).'],
       ['Questions bar', `"🩺 N questions waiting": notes ticked ${ask} that aren't on a visit yet. Tap Open to see them.`],
       ['Next visit', 'The next appointment as a big Card with a day countdown: date, time, place, doctor, and Planned or Confirmed. Inside, top to bottom: 💉 Vaccines, 🩺 Questions, 📝 Notes. It is a summary only: everything is added and ticked inside the visit (Open).'],
       ['Questions to ask', 'Inside the open visit. ＋ Add brings waiting questions or a new one you write; ✕ takes one off. A question that came from a record shows its emoji (😴 Sleep, 🧷 Diaper…); one you wrote says Written.'],
@@ -76,6 +77,7 @@ export default {
   vaccines: { title: 'How Vaccines works', checked,
     what: 'Your own list of vaccines with their due dates, so nothing is missed.',
     parts: [
+      ['Vaccines settings', 'Suggestions from: UAE schedule or None. Show "due soon" from: 2 weeks or 1 month before. Extras: After-vaccine watch (48 h "Watch for fever" on Coming up with 🌡️ Temp, on) and Medicine after vaccine (shows what the doctor prescribed on that visit, off).'],
       ['Progress', 'At the top: how many are given so far (6 of 9), a green bar, and the next one due.'],
       ['To give', 'The vaccines still to give, by due date, with the age tag and how far off they are (in 8 weeks). Overdue ones have an amber edge. The green ✓ Mark given records it; Edit changes the name or due date.'],
       ['Given', 'Folded at the bottom: tap Given to open or close the list (this phone remembers). Each one has a green ✓ and the date. Edit given fixes the date or place; Edit changes the vaccine.'],
@@ -90,6 +92,7 @@ export default {
   illness: { title: 'How Illness works', checked,
     what: 'When the baby is unwell, this keeps every temperature and medicine in one place. Either parent can see what was given and when, and you can show it to the doctor.',
     parts: [
+      ['Illness settings', 'Fever from: 37.8, 38.0 or 38.3 °C (amber from there; under 3 months the card always says call the doctor at 38.0 °C). Usual thermometer: picked first on a new temperature. Check temperature every: the start for a new illness (4 h). Extras: Your own symptom chips (off).'],
       ['Top bar', '← goes back. ⋮ opens Illness settings, where this help lives.'],
       ['Illness card', 'The illness happening now: its name, the day it started and its symptom Chips. The big number is the day count. Tap the top of the Card to change the name, symptoms, Started and Ended, notes or 🩺 Ask the doctor.'],
       ['Temperature', 'The last reading, when it was taken and where (armpit, ear…). 38 °C or more turns amber.'],
@@ -148,6 +151,7 @@ export default {
   milestones: { title: 'How Milestones works', checked,
     what: 'The baby\'s firsts, with the age they happened, and what usually comes next.',
     parts: [
+      ['Milestones settings', 'Where it lives (own tab or inside Health, this phone) and What to look for next (on). Born early? Yes, with the due date: what to look for and the growth lines use the corrected age until 2 years. Never shows early or late.'],
       ['Record row', 'Each first (⭐) with the date and the baby\'s age then. Tap one to edit it.'],
       ['Coming up next', 'What most babies do around now (☆). Tap ＋ on one when it happens.'],
       ['What to look for', 'All 53 milestones from birth to 3 years, to read ahead.'],

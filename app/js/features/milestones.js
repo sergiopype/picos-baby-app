@@ -15,6 +15,7 @@ import * as db from '../db.js';
 import * as L from '../logic.js';
 import { S, $, esc, toast, closeSheet, drawSheet, openSheet, render, logEntry, navRow, store, hooks, mileTitle, noteFold } from '../core.js';
 import { today, startFor, dayOf, dateText, agoText, allOf, healthRow, pageTop, delBtn } from './kit.js';
+import { defineOptions, opt } from '../opts.js';
 
 // [key, title, usual age in months, what to look for]. Based on the CDC "Learn the signs. Act early." milestones
 // (2022, the age by which most babies, 75%, do it), plus a few family firsts. Every baby has their own pace.
@@ -117,7 +118,17 @@ export function ageAt(t, birth = S.baby?.birth) {
 }
 // "at 6 weeks", or "before birth".
 export const ageLabel = (t, birth) => { const a = ageAt(t, birth); return a === 'before birth' || !a ? a : `at ${a}`; };
-const ageMonths = (now = Date.now(), birth = S.baby?.birth) => birth ? (now - new Date(`${birth}T00:00`)) / (30.44 * L.DAY) : 0;
+// Born early (Milestones settings → How it works, both phones): with the due date, "what to look for" and growth use
+// the corrected age (age from the due date) until 2 years, as pediatricians do for babies born before 37 weeks.
+export function devBirth(now = Date.now(), birth = S.baby?.birth) {
+  const due = opt('milestones', 'early') === 'yes' ? opt('milestones', 'due') : '';
+  if (!birth || !due || due <= birth) return birth;
+  const two = new Date(`${birth}T00:00`); two.setFullYear(two.getFullYear() + 2);
+  return now < two.getTime() ? due : birth;
+}
+// "corrected 4 weeks" for a day, or '' when not born early.
+export const correctedAt = (t, birth = S.baby?.birth) => { const d = devBirth(t, birth); return d && d !== birth ? ageAt(t, d) : ''; };
+const ageMonths = (now = Date.now(), birth = S.baby?.birth) => { const b = devBirth(now, birth); return b ? (now - new Date(`${b}T00:00`)) / (30.44 * L.DAY) : 0; };
 const STAGES = [[2, '2 months'], [4, '4 months'], [6, '6 months'], [9, '9 months'], [12, '1 year'], [15, '15 months'], [18, '18 months'], [24, '2 years'], [30, '30 months'], [36, '3 years']];
 // What to look for: every suggestion by age, to read ahead. Done ones show ⭐ with the age it happened.
 function renderGuide(app) {
@@ -159,7 +170,8 @@ function renderPage(app) {
         <span class="role">${esc(dateText(m.start))}</span></div>
         ${ageAt(m.start) || m.fromType ? `<div class="when">${[ageAt(m.start) ? esc(ageLabel(m.start)) : '', fromText(m)].filter(Boolean).join(' · ')}</div>` : ''}${m.note ? `<div class="note">${esc(m.note)}</div>` : ''}</button>`).join('')
       || '<div class="empty">No milestones yet. When the baby does something for the first time, add it here.</div>'}
-    ${next.length ? `<div class="section-label">Coming up next</div><div class="list">${next.map(([k, t, mo]) =>
+    ${correctedAt(Date.now()) ? `<p class="fine mile-corr">Corrected age ${esc(correctedAt(Date.now()))} (born early): what to look for follows it until 2 years.</p>` : ''}
+    ${next.length && opt('milestones', 'next') ? `<div class="section-label">Coming up next</div><div class="list">${next.map(([k, t, mo]) =>
       `<button class="li" data-milesug="${k}"><span class="ic">☆</span><span class="m"><b>${esc(t)}</b><small>Usually ${usual(mo)}</small></span><span class="chev">+</span></button>`).join('')}</div>` : ''}
     <div class="list" style="margin-top:10px">${navRow('mileguide', '📖', 'What to look for', `All ${SUGGESTIONS.length} milestones, birth to 3 years, to read ahead`)}</div>
     <p class="fine">Ages are when most babies do it (CDC); every baby has their own pace. If something worries you, ask your pediatrician. The Milestone report on Reports lists them all with the age, to share or print.</p>
@@ -226,6 +238,15 @@ export default {
   openRecord: e => (openMile(e), true),
   health: card,
   reportrow: reportRow,
+  options: defineOptions('milestones', [
+    { id: 'where', part: 'show', kind: 'chips', label: 'Where it lives', choices: [['tab', 'Own tab'], ['health', 'Inside Health']],
+      get: () => (store.get('mileTab') === 'health' ? 'health' : 'tab'), set: v => store.set('mileTab', v), note: 'This phone. The tab order is in ✨ Personalize.' },
+    { id: 'next', part: 'show', kind: 'tick', label: 'What to look for next', def: true, note: '"Coming up next" under your timeline. Off: just your milestones.' },
+    { id: 'early', part: 'rule', kind: 'chips', label: 'Born early?', def: 'no', choices: [['no', 'No'], ['yes', 'Yes, use corrected age']],
+      note: 'For a baby born before 37 weeks: what to look for and the growth lines use the age from the due date, until 2 years.' },
+    { id: 'due', part: 'rule', kind: 'date', label: 'Due date', sub: true, when: () => opt('milestones', 'early') === 'yes' },
+    { id: 'rule', part: 'rule', kind: 'note', label: 'Never shows "early" or "late": every baby has their own pace.' },
+  ]),
   watch: () => db.watchType('milestone', ({ list }) => { S.milestones = list; render(); }),
   views: { milestones: renderPage, milereport: renderReport, mileguide: renderGuide },
   sheets: { mile: { body, keep } },

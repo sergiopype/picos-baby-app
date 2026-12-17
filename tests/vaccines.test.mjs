@@ -141,7 +141,7 @@ await A.click('[data-act="filters"]');
 
 // Health: the next vaccines on top (like the mockup), and the row says what's next.
 await toHome(A); await A.click('[data-tab="health"]');
-check(await until(async () => (await A.locator('.reminds .remind').count()) === 1 && (await text(A, '.reminds .remind')).includes('2-month vaccines')), 'Health tab: "2-month vaccines" card on top');
+check(await until(async () => (await A.locator('.reminds .remind:not(.watch)').count()) === 1 && (await text(A, '.reminds .remind:not(.watch)')).includes('2-month vaccines')), 'Health tab: "2-month vaccines" card on top');
 check(await visible(A, '.vacline .badge.soon'), 'Vaccines row has the "soon" badge');
 check(/^2 given · next in \d+ days$/.test(await text(A, '.vacline small')), `Health row: "${await text(A, '.vacline small')}"`);
 
