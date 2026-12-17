@@ -4,6 +4,7 @@
 import * as L from '../logic.js';
 import * as DT from './dtypes.js';
 import { defineOptions, opt, setOpt } from '../opts.js';
+import { hoWhen } from '../blocks.js';
 import { S, esc, ago, agoLong, whoTag, logEntry, closeSheet, drawSheet, openSheet, timeChips, noteBlock, readNote, readAsk, readMile, sheetStart, all, toast, render } from '../core.js';
 
 export const COLORS = { Yellow: '#e8c547', Green: '#6b8e3a', Brown: '#8a5a2b', Black: '#222', Red: '#c0392b', White: '#f4f4f4' };
@@ -58,7 +59,7 @@ function diaperTile({ list }) {
   const diaper = L.lastDiaper(list);
   // One line in the handoff card: "Last diaper 40m ago · Wet" · who changed it.
   return { order: 20, html: `<div class="tile diaper hrow"><span class="hdot"></span>
-    <span class="htext">Last diaper <b>${diaper ? agoLong(diaper.start) : '–'}</b> <span class="m">· ${diaper ? esc(describe(diaper).what) : 'none yet'}</span></span>${whoTag(diaper?.by)}</div>` };
+    <span class="htext">Last diaper <b>${diaper ? hoWhen(diaper.start) : '–'}</b> <span class="m">· ${diaper ? esc(describe(diaper).what) : 'none yet'}</span></span>${whoTag(diaper?.by)}</div>` };
 }
 
 function diaperButton({ list }) {
@@ -97,7 +98,10 @@ export default {
   button: diaperButton,
   // Diaper settings → Wet diaper check (an Extra, on): "4 of 6 wet" in the first weeks.
   today: ({ totals: t }) => { const g = opt('diaper', 'wetcheck') ? wetGoal(S.baby?.birth) : null;
-    return { order: 40, html: `<b>${t.wet}/${t.dirty}</b><span>wet / dirty${g ? ` · ${Math.min(t.wet, 99)} of ${g}+ wet` : ''}</span>` }; },
+    // Handoff settings → Today's totals: Wet and Dirty can each be unticked.
+    const w = opt('handoff', 't_wet') !== false, d = opt('handoff', 't_dirty') !== false, wg = g ? ` · ${Math.min(t.wet, 99)} of ${g}+ wet` : '';
+    if (!w && !d) return '';
+    return { order: 40, html: w && d ? `<b>${t.wet}/${t.dirty}</b><span>wet / dirty${wg}</span>` : w ? `<b>${t.wet}</b><span>wet${wg}</span>` : `<b>${t.dirty}</b><span>dirty</span>` }; },
   card: clothCard,
   sheets: { diaper: { body: diaperBody }, ...DT.sheets },
   actions: { diaper: () => openSheet('diaper'), ...DT.actions,

@@ -21,6 +21,7 @@ import * as L from '../logic.js';
 import { S, esc, dur, render, PEOPLE, all, navRow, whoTag } from '../core.js';
 import { pageTop } from './kit.js';
 import { isOn } from '../features.js';
+import { defineOptions, opt } from '../opts.js';
 
 // The night hours come from "Night is from … to …" on the Sleep settings page (L.NIGHT, default 8 PM → 7 AM).
 export const GAP = 15 * L.MIN; // activity closer than this is one wake-up; a record this close makes it count
@@ -39,7 +40,7 @@ export const nightKey = ns => new Date(ns).toLocaleDateString('en-CA'); // "2026
 // ---------- Recording (this phone, only while it's being used) ----------
 let lastPing = 0;
 export function ping(now = Date.now()) {
-  if (!S.fid || !S.me || !isOn('nights') || document.visibilityState !== 'visible' || !inNight(now)) return false;
+  if (!S.fid || !S.me || !isOn('nights') || opt('nights', 'note') === false || document.visibilityState !== 'visible' || !inNight(now)) return false;
   if (now - lastPing < PING_EVERY) return false;
   lastPing = now;
   const ns = nightStartOf(now), key = nightKey(ns), minute = Math.floor((now - ns) / L.MIN);
@@ -121,7 +122,7 @@ function body(list, now) {
   const up = nights.reduce((a, n) => a + (n.s?.up || 0), 0), together = nights.reduce((a, n) => a + (n.s?.together || 0), 0);
   return `<div class="panel nights">
     <div class="nt-last"><div class="nt-h">${head}</div>
-      ${t ? `<details class="nt-each"><summary>Each of you</summary>${PEOPLE.map(each).join('')}</details>` : ''}</div>
+      ${t && opt('nights', 'show') === 'who' ? `<details class="nt-each"><summary>Each of you</summary>${PEOPLE.map(each).join('')}</details>` : ''}</div>
     <table class="nt-tab"><thead><tr><th></th><th>Up</th><th>Together</th></tr></thead><tbody>
       ${rest.map(n => `<tr><td class="m">${esc(dayName(n.ns))}</td>${n.s ? `<td>${n.s.up}</td><td>${n.s.together}</td>` : '<td class="m">–</td><td class="m">–</td>'}</tr>`).join('')}
     </tbody></table>
@@ -139,8 +140,17 @@ function row({ list, now }) {
   return { order: 30, html: navRow('nights', '🌙', 'Night shifts', note) };
 }
 
+// Settings (feature settings pattern): Show = "Note night use on this phone" (per phone, on; off = this phone
+// never saves awake marks). How it works = Show "Together only" (default) or "Who was up" (adds "Each of you"),
+// shared, so both parents choose it together.
+const options = defineOptions('nights', [
+  { id: 'note', part: 'show', kind: 'tick', label: 'Note night use on this phone', def: true, note: 'Off = this phone never notes it' },
+  { id: 'show', part: 'rule', kind: 'chips', label: 'Show', def: 'together', note: 'Both of you choose this together',
+    choices: [['together', 'Together only'], ['who', 'Who was up']] },
+]);
+
 export default {
-  id: 'nights', name: 'Night shifts', emoji: '🌙', group: 'Reports', defaultOn: true,
+  id: 'nights', options, name: 'Night shifts', emoji: '🌙', group: 'Reports', defaultOn: true,
   about: 'A page under Reports: how often the baby got you up, and how often together, last 7 nights. No taps: it notices when the app is used at night.',
   reportrow: row,
   views: { nights: renderPage },

@@ -22,6 +22,8 @@ import { S, $, esc, toast, render, store, openSheet, closeSheet, drawSheet } fro
 import { isOn } from '../features.js';
 import * as DT from './dtypes.js';
 import { status as medStatus, expiryText, supTag, addMedicine, editMedicine } from './cabinet.js';
+import { setups as supSetups, ended as supEnded, daysLeft } from './supplement.js';
+import { defineOptions, opt } from '../opts.js';
 
 export const CATS = [['Diapers', '🧷'], ['Feeding', '🍼'], ['Bath and care', '🛁'], ['Clothes', '👕'], ['Toys', '🧸'], ['Home', '🏠']];
 const SUP = 'Supplements', MED = 'Medicine cabinet', OTHER = 'Other';
@@ -81,6 +83,31 @@ function addLinked(link, name, cat) {
   const old = live().find(x => x.link === link);
   if (old) db.saveItem('supplies', old.id, { bought: false, boughtAt: null, addedAt: Date.now(), name });
   else db.saveItem('supplies', db.newItemId('supplies'), { name, cat, link, bought: false, boughtAt: null, addedAt: Date.now(), deleted: false });
+}
+// "Add by itself when low" (Extras, on): a supplement with 3 days or less left in its bottle ("Drops left" on) and an
+// expired medicine go on To buy without a tap, once: bought after the bottle started (or after the medicine expired)
+// means it's done. A new item gets a fixed id from its link, so both phones adding it at once make one item.
+const LOW_DAYS = 3;
+let lowAt = 0;
+export function autoLow(now = Date.now()) {
+  if (!S.fid || opt('supplies', 'auto') === false || !isOn('supplies') || now - lowAt < 60e3 || !S.supplies) return [];
+  lowAt = now;
+  const want = [];
+  if (isOn('supplement')) for (const sp of supSetups().filter(x => !x.paused && !supEnded(x))) {
+    const d = daysLeft(sp); if (d != null && d <= LOW_DAYS) want.push([`sup:${sp.id}`, sp.name, MED, sp.bottleFrom || sp.createdAt || 0]);
+  }
+  if (isOn('cabinet')) for (const m of meds()) if (medStatus(m, now) === 'expired') {
+    const [y, mo] = (m.expiry || '').split('-').map(Number); want.push([`med:${m.id}`, m.name, MED, y ? new Date(y, mo, 1).getTime() : 0]);
+  }
+  const added = [];
+  for (const [link, name, cat, since] of want) {
+    const old = (S.supplies || []).find(x => x.link === link && !x.deleted);
+    if (old && (!old.bought || (old.boughtAt || 0) >= since)) continue;
+    if (old) db.saveItem('supplies', old.id, { bought: false, boughtAt: null, addedAt: now, name });
+    else db.saveItem('supplies', `low_${link.replace(/\W+/g, '_')}`, { name, cat, link, bought: false, boughtAt: null, addedAt: now, deleted: false, auto: true });
+    added.push(name);
+  }
+  return added;
 }
 function offList(x, label) {
   db.saveItem('supplies', x.id, { bought: true, boughtAt: Date.now() });
@@ -161,8 +188,9 @@ function page(app) {
     <div class="section-label">To buy</div>
     ${want.length ? `<div class="list sup-list">${want.map(x => { const c = shownCat(x), n = nameOf(x);
       return `<div class="li sup-row"><button class="sup-tick" data-supbuy="${x.id}" aria-label="Got ${esc(n)}"></button>
-        <span class="m"><b>${esc(n)}</b>${diaperHint(n)}<span class="sup-cat">${icon(c)} ${esc(c)}</span></span><button class="sup-x" data-suprm="${x.id}" aria-label="Take ${esc(n)} off the list">✕</button></div>`; }).join('')}</div>`
+        <span class="m"><b>${esc(n)}</b>${diaperHint(n)}<span class="sup-cat">${icon(c)} ${esc(c)}${shopOf(x)}</span></span><button class="sup-x" data-suprm="${x.id}" aria-label="Take ${esc(n)} off the list">✕</button></div>`; }).join('')}</div>`
       : `<div class="empty">All stocked up. ＋ anything below that's running low.</div>`}
+    ${boughtRows(all)}
     ${fs.length ? `<div class="section-label">Your items</div>
       ${fs.map(f => { const o = open.includes(f.cat), info = sub(String(f.n), f.listed && `${f.listed} on the list`, f.soon && `${f.soon} expire${f.soon === 1 ? 's' : ''} soon`);
         return `<button class="sup-fold ${o ? 'open' : ''}" data-supfold="${esc(f.cat)}" aria-expanded="${o}"><span class="ic">${icon(f.cat)}</span><b>${esc(f.cat)}</b><small>${info}</small><span class="ar">${o ? '▾' : '▸'}</span></button>
@@ -172,11 +200,23 @@ function page(app) {
   </div>`;
 }
 
+// "Bought items: Keep at bottom" (this phone): what was bought in the last 3 days stays under To buy, ticked and faded.
+function boughtRows(all) {
+  if (opt('supplies', 'bought') !== 'bottom') return '';
+  const got = all.filter(x => x.bought && x.boughtAt > Date.now() - 3 * 864e5).sort((a, b) => b.boughtAt - a.boughtAt).slice(0, 12);
+  return got.length ? `<div class="list sup-list sup-got">${got.map(x => `<div class="li sup-row got"><span class="sup-tick on" aria-hidden="true">✓</span>
+    <span class="m"><b>${esc(nameOf(x))}</b><span class="sup-cat">bought</span></span><button class="sup-x" data-supback="${x.id}" aria-label="Back on the list">＋</button></div>`).join('')}</div>` : '';
+}
+// "Where to buy" (Extras, off): a shop per item, typed on Edit item, shown under its name.
+const shopOn = () => !!opt('supplies', 'shop');
+const shopOf = x => (shopOn() && x.shop ? ` · 🏪 ${esc(x.shop)}` : '');
+
 // ---------- Edit item ----------
 function itemBody() {
   const d = S.sheet.draft;
   return `<div class="sheet-title"><h2>Edit item</h2><button class="iconbtn" data-act="supitemback" aria-label="Back">✕</button></div>
     <label class="field"><span>Name</span><input id="sup-name" value="${esc(d.name)}" autocomplete="off"></label>
+    ${shopOn() ? `<label class="field"><span>Where to buy</span><input id="sup-shop" value="${esc(d.shop || '')}" placeholder="e.g. the pharmacy downstairs" autocomplete="off"></label>` : ''}
     <div class="section-label">Category</div>${catChips(d.cat, 'data-supicat')}
     <button class="btn primary wide sup-save" data-act="supitemsave">Save</button>
     <button class="dt-del dellink" data-act="supitemdel">Delete this item</button>`;
@@ -185,6 +225,7 @@ function keepItem() {
   const d = S.sheet?.draft;
   if (!d) return;
   if ($('#sup-name')) d.name = $('#sup-name').value;
+  if ($('#sup-shop')) d.shop = $('#sup-shop').value;
   if ($('#sup-cat')) S.supCatDraft = $('#sup-cat').value;
 }
 function saveItem() {
@@ -198,8 +239,8 @@ function saveItem() {
   S.supNewCat = false; S.supCatDraft = '';
   closeSheet();
   if (!x) return;
-  const before = { name: x.name, cat: x.cat || '' };
-  db.saveItem('supplies', x.id, { name, cat });
+  const before = { name: x.name, cat: x.cat || '', shop: x.shop || '' };
+  db.saveItem('supplies', x.id, { name, cat, ...(shopOn() ? { shop: tidy(d.shop || '') } : {}) });
   if (cat !== catOf(x)) { const o = opened(); if (!o.includes(cat)) setOpened([...o, cat]); }
   toast(`${name} saved`, [{ label: 'Undo', fn: () => db.saveItem('supplies', x.id, before) }]);
 }
@@ -223,11 +264,22 @@ window.addEventListener('popstate', () => {
 });
 document.addEventListener('click', ev => { const t = ev.target.closest('[data-nav], [data-tab]'); if (t && !(t.dataset.nav === 'home' && S.view === 'supplies')) S.supReturn = null; }, true);
 
+const options = defineOptions('supplies', [
+  { id: 'bought', part: 'show', kind: 'chips', label: 'Bought items', def: 'hide', choices: [['hide', 'Hide'], ['bottom', 'Keep at bottom']],
+    note: 'Keep at bottom: bought in the last 3 days stays under To buy, with ＋ to put it back' },
+  { id: 'auto', part: 'extra', kind: 'switch', label: 'Add by itself when low', def: true,
+    note: `A supplement with ${LOW_DAYS} days or less left ("Drops left" on) and an expired medicine go on To buy` },
+  { id: 'shop', part: 'extra', kind: 'switch', label: 'Where to buy', def: false, note: 'A shop per item, on Edit item' },
+]);
+
 export default {
-  id: 'supplies', name: 'Supplies list', emoji: '🛒', group: 'Tools', defaultOn: true,
+  id: 'supplies', options,
+  card: () => { autoLow(); return ''; }, name: 'Supplies list', emoji: '🛒', group: 'Tools', defaultOn: true,
   about: 'A shared list of things to restock: diapers, wipes, cloths, bottles. Tick them off when bought.',
   nav: { view: 'supplies', icon: '🛒', label: 'Supplies list' },
-  watch: () => db.watchCol('supplies', ({ list }) => { S.supplies = list; if (S.view === 'supplies' && !S.sheet) render(); }),
+  // The low check runs when the list loads and every 5 minutes after (supplements and medicines change on the other pages).
+  watch: () => { const t = setInterval(() => autoLow(), 5 * 60e3);
+    return [db.watchCol('supplies', ({ list }) => { S.supplies = list; autoLow(); if (S.view === 'supplies' && !S.sheet) render(); }), () => clearInterval(t)]; },
   views: { supplies: page },
   sheets: { supitem: { body: itemBody, keep: keepItem } },
   actions: {
@@ -263,7 +315,7 @@ export default {
     }
     if (ds.supitem) {
       const x = live().find(y => y.id === ds.supitem);
-      if (x) { S.supNewCat = false; S.supCatDraft = ''; openSheet('supitem', { draft: { id: x.id, name: x.name, cat: catOf(x) } }); }
+      if (x) { S.supNewCat = false; S.supCatDraft = ''; openSheet('supitem', { draft: { id: x.id, name: x.name, cat: catOf(x), shop: x.shop || '' } }); }
       return true;
     }
     const id = ds.supbuy || ds.suprm || ds.supback || ds.supoff;

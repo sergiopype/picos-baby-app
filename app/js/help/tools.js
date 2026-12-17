@@ -1,5 +1,5 @@
 // Help text: tools and reports. Shape and rules: see ../help.js. Element names = the app map Legend.
-const checked = 'version 91 · Dec 17';
+const checked = 'version 93 · Dec 17';
 export default {
   stock: { title: 'How Milk stock works', checked,
     what: 'Every bag of pumped milk at room temperature, in the fridge and in the freezer, oldest first, with its use-by time. With Colostrum on, colostrum has its own tab.',
@@ -10,6 +10,8 @@ export default {
       ['Bag Card', 'Where it is and its limit, 🌡️ Hot room or outside (over 25 °C), Milk left, + Add note, and the move button (❄️ Move to fridge, 💧 Defrost · move to fridge, Use now).'],
       ['Discard and Delete', 'Discard = the milk was thrown away (it stays in the history). Delete · logged by mistake = the bag never existed.'],
       ['Guidance line', 'The storage limits: room 4 hours (1 hour if hot), fridge 4 days, freezer 6 months, defrosted 24 hours and never back in the freezer.'],
+      ['🎯 Stash goal', 'Only with Stash goal on (Milk stock settings → Extras): "2.1 of 3 days\' worth", from the fridge and freezer and the breast milk drunk from bottles over the last 7 days.'],
+      ['Milk stock settings', 'Show (this phone): Daily check card on Today (how much milk, expired or use-soon bags; only when there are bags). How it works (both phones): Usual bag size (60, 90 or 120 ml: + Add bag on the Pump card fills each bag up to it), Warn before expiry (On or Off; expired bags are always red). Extras: Stash goal with 1, 3, 5 or 7 days.'],
     ],
     how: [
       ['Move a bag to the fridge', ['Tap the bag.', 'Tap ❄️ Move to fridge.']],
@@ -43,7 +45,8 @@ export default {
       ['🧷 Diapers', 'Also the diaper types from the Diaper card. ＋ adds "Diapers · brand size" to To buy. Tap a type for Edit diaper type.'],
       ['🧴 Medicine cabinet', 'Every medicine at home, read from the Medicine cabinet when it is on, with its expiry (amber when soon). The ones given as supplements carry "💊 1× a day", so nothing shows twice. ＋ adds it to To buy; tap one to open its own Card. A medicine you type here with this category (a prescription, say) sits in this Fold too.'],
       ['Got it on a medicine', 'Ticking a medicine bought offers one more button on the Pop-up: Add to cabinet (a typed one: Add medicine with its name filled in) or New expiry (one from the cabinet: its Card, for the new box\'s date).'],
-      ['Edit item', 'Name and Category, Save (with Undo), or Delete this item.'],
+      ['Edit item', 'Name and Category (and Where to buy, with that Extra on), Save (with Undo), or Delete this item.'],
+      ['Supplies settings', 'Show (this phone): Bought items Hide, or Keep at bottom (what was bought in the last 3 days stays under To buy, faded, with ＋). Extras (both phones): Add by itself when low (on: a supplement with 3 days or less left, with Drops left on, and an expired medicine go on To buy once, without a tap), Where to buy (a shop per item, shown under its name).'],
       ['Edit diaper type', 'Brand, Line, Size and the Outgrown switch. Save fixes the type everywhere: the changes already logged, Reports and Notion. Delete this type asks first; its changes stay but lose the brand. Undo puts it all back.'],
     ],
     how: [
@@ -59,6 +62,7 @@ export default {
       ['Last 7 days and Last 30 days', 'The period to show.'],
       ['Day strips', 'One 24-hour strip per day: sleep and feeds in colour. Tap a day to see its records.'],
       ['Per day', 'Averages over the full days: longest sleep, night and day sleep, time between feeds. Arrows compare with the period before.'],
+      ['Daily rhythm settings', 'Show (this phone): what the strips draw: Feeds, Sleep, Diapers and Pumping (pumps are small marks in the middle). Night hours come from Sleep settings.'],
     ],
     how: [
       ['Check last night', ['Tap Today\'s strip or the day before.']],
@@ -70,7 +74,9 @@ export default {
     parts: [
       ['Period', 'The night hours from Sleep settings (Night is from … to …, 8 PM to 7 AM to start), over the last 7 nights.'],
       ['Team line', 'How many times you were up this week, together.'],
-      ['Each night', 'Wake-ups per night for each parent, times you were up together, and each parent\'s longest sleep.'],
+      ['Each night', 'Wake-ups per night and the times you were up together.'],
+      ['Each of you', 'Only with Show → Who was up (Night shifts settings, chosen together for both phones): each parent\'s wake-ups and longest sleep, folded. Together only (the start) leaves it out.'],
+      ['Night shifts settings', 'Show (this phone): Note night use on this phone (off = this phone never notes it). How it works (both phones): Show Together only or Who was up.'],
     ],
     how: [],
     know: ['Counted from when the app is used in the night hours, around a feed, diaper or sleep. Getting up without touching the phone can\'t be seen.'],
@@ -82,6 +88,7 @@ export default {
       ['Report', 'The baby\'s age and every switched-on feature with records: averages per day, latest growth, allergies, illnesses, medicines, vaccines and questions to ask.'],
       ['Share as text', 'Sends it as a message (WhatsApp, email…).'],
       ['Print or PDF', 'Opens the phone\'s print screen, where you can also save a PDF.'],
+      ['Pediatrician report settings', 'Both phones: Usual period (7 days, 30 days or Since last visit, the start; with no visit yet it opens on 7 days) and the sections to include: Feeds, Sleep, Diapers, Growth, Illness and medicines, Allergies, Questions to ask.'],
     ],
     how: [
       ['Before a check-up', ['Pick Since last visit.', 'Tap Share as text and send it to yourself or the clinic.']],

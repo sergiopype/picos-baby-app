@@ -32,6 +32,7 @@ import { ownItems } from './features/care.js';
 import { opt } from './opts.js';
 import { INFO_SVG } from './help.js';
 import { rowSettings } from './pagesettings.js';
+import { hhandShown } from './blocks.js';
 
 export const MAX_BUTTONS = 4;
 const read = k => { try { const v = JSON.parse(store.get(k) || 'null'); return Array.isArray(v) ? v : null; } catch { return null; } };
@@ -196,7 +197,7 @@ export function healthBlocks(ctx, parts) {
 }
 // Overdue vaccines (order 51) only show here when Coming up isn't on the page: no reading the same thing twice.
 export function healthHandoff(ctx, soonShown = false) {
-  const rows = collectItems('hand', ctx).filter(x => !(soonShown && x.id === 'vaccines' && x.order === 51)).map(x => x.html).join('');
+  const rows = collectItems('hand', ctx).filter(hhandShown).filter(x => !(soonShown && x.id === 'vaccines' && x.order === 51)).map(x => x.html).join('');
   return `<div class="section-label">Health handoff <span class="sl-hint">tap for the last 24 h ›</span></div>
     <div class="now handoff hhand" data-l24="health" role="button" tabindex="0" aria-label="Open the last 24 hours, health only">${rows || '<div class="hh-empty">✓ Nothing new in health in the last 24 hours</div>'}</div>`;
 }

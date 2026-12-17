@@ -9,12 +9,13 @@ import * as db from '../db.js';
 import * as L from '../logic.js';
 import {
   S, $, store, esc, dur, agoLong, clock, clockTimer, side, navRow, buzz, toast, logEntry, closeSheet, drawSheet, openSheet,
-  noteBlock, readNote, readAsk, all, alertBox, PLACE, CONTAINER, pastFab, pastBanner, timeChips, sheetStart, cancelLink, cancelRecords,
+  noteBlock, readNote, readAsk, all, alertBox, whoTag, PLACE, CONTAINER, pastFab, pastBanner, timeChips, sheetStart, cancelLink, cancelRecords,
 } from '../core.js';
 import { feedEdit } from './bottle.js';
 import { coloActive, doneRecord } from './colostrum.js';
 import { defineOptions, opt } from '../opts.js';
 import { pageTop } from './kit.js';
+import { hoWhen } from '../blocks.js';
 
 // Settings (opts.js). Usual place and container stay this phone's (they follow the last bags saved).
 // "Total only": the Pump page has one amount (Left + Right), saved as one record, kind 'both'.
@@ -353,6 +354,16 @@ function trendPage(app) {
     <div class="panel pumptrend">${bars}<p class="fine">Today is still going. Supply changes from day to day; the trend over a week says more than one day.</p></div></div>`;
 }
 
+// Handoff row (Handoff settings → Last pump, on in Detailed): "Last pump 2h ago · 120 ml" · who pumped.
+// Left and Right of one session (same start) add up.
+function pumpTile({ list }) {
+  const p = L.lastPump(list);
+  if (!p || coloActive()) return '';
+  const ml = list.filter(e => e.type === 'pump' && !e.deleted && e.start === p.start).reduce((a, e) => a + (e.ml || 0), 0);
+  return { order: 40, html: `<div class="tile pump hrow"><span class="hdot"></span>
+    <span class="htext">Last pump <b>${hoWhen(p.start)}</b> <span class="m">· ${vol(ml)}</span></span>${whoTag(p.by)}</div>` };
+}
+
 function pumpButton({ list, now }) {
   const lastP = L.lastPump(list), ps = L.openPumpSession(list);
   if (coloActive()) return ''; // Colostrum sits in Pump's place until colostrum is gone (colostrum.js)
@@ -399,6 +410,7 @@ export default {
     return t.pumpMl || goal ? { order: 30, html: `<b>${volNum(t.pumpMl)}</b><span>${volUnit()} pumped${goal}</span>` } : ''; },
   options,
   card: washCard,
+  tile: pumpTile,
   reportrow: trendRow,
   views: { pumptrend: trendPage },
   sheets: { pump: { body: () => pumpBody() }, pumped: { body: () => pumpedBody() } },
@@ -441,8 +453,10 @@ export default {
     if (ds.pcont) { const [k, i, v] = ds.pcont.split(':'); sh.sides[k].bags[+i].container = v; }
     if (ds.addbag) {
       const sd = sh.sides[ds.addbag], used = sd.bags.reduce((a, b) => a + (b.ml || 0), 0);
-      const prev = sd.bags.at(-1);
-      sd.bags.push({ ml: Math.max(0, sd.ml - used), place: prev.place, container: prev.container });
+      const prev = sd.bags.at(-1), size = +opt('milkstock', 'bag') || 90; // Milk stock › Usual bag size
+      // The bag before keeps up to the usual size; the rest goes in the new one.
+      const cut = prev.ml > size ? prev.ml - size : 0; if (cut) prev.ml = size;
+      sd.bags.push({ ml: Math.max(0, sd.ml - used + cut), place: prev.place, container: prev.container });
     }
     if (ds.rmbag) {
       const [k, i] = ds.rmbag.split(':'), sd = sh.sides[k];

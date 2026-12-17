@@ -12,6 +12,8 @@
 import * as L from '../logic.js';
 import { S, esc, pad, shortDate, render } from '../core.js';
 import { isOn } from '../features.js';
+import { defineOptions, opt } from '../opts.js';
+import { vol, volNum, volUnit } from '../units.js';
 
 // [id, button, unit under the title, colour, value of a day, how to show it]
 const hm = ms => { const m = Math.round(ms / L.MIN); return `${Math.floor(m / 60)}h ${pad(m % 60)}m`; };
@@ -24,23 +26,38 @@ export const METRICS = [
     val: t => t.sleepMs, bar: hmShort, avg: hm, word: 'sleep' },
   { id: 'wet', label: 'Wet diapers', unit: 'wet diapers per day', color: 'var(--diaper)', on: () => isOn('diaper'),
     val: t => t.wet, bar: v => String(v), avg: v => one(v), word: 'wet diapers' },
+  { id: 'dirty', label: 'Dirty', unit: 'dirty diapers per day', color: 'var(--diaper)', on: () => isOn('diaper'),
+    val: t => t.dirty, bar: v => String(v), avg: v => one(v), word: 'dirty diapers' },
+  { id: 'pump', label: 'Pumped', unit: 'pumped per day', color: 'var(--pump)', on: () => isOn('pumping'),
+    val: t => t.pumpMl, bar: v => String(Math.round(volNum(v))), avg: v => vol(v), word: 'pumped', money: true },
+  { id: 'drunk', label: 'Bottles', unit: 'drunk from bottles per day', color: 'var(--feed)', on: () => isOn('bottle'),
+    val: t => t.bottleMl, bar: v => String(Math.round(volNum(v))), avg: v => vol(v), word: 'from bottles', money: true },
+  { id: 'tummy', label: 'Tummy', unit: 'tummy minutes per day', color: 'var(--ok)', on: () => isOn('tummy'),
+    val: t => t.tummyMin || 0, bar: v => String(v), avg: v => one(v), word: 'tummy min' },
 ];
+// Stats settings: which rows show (this phone; Feeds, Sleep and Wet on, the rest in Detailed) and Days (this phone):
+// Rolling 7 (the last 7 days with today) or This week (Monday to today).
+const shownMetric = m => m.on() && opt('stats', `m_${m.id}`) !== false;
+// Tummy minutes a day: added to each day's totals here (Stats only).
+const tummyMin = (list, from, to, now) => Math.round(list.filter(e => e.type === 'tummy' && !e.deleted).reduce((a, e) => a + Math.max(0, Math.min(e.end ?? now, to, now) - Math.max(e.start, from)), 0) / L.MIN);
 
 // The numbers behind the card (kept apart from the HTML so they can be tested).
 // days: the last 7 (oldest first). full: finished days since the first record. avg / yesterday / before per metric.
-export function weekStats(list, now = Date.now()) {
-  const days = L.lastDays(list, 7, now);
+export function weekStats(list, now = Date.now(), week = opt('stats', 'days') === 'week') {
+  const n = week ? ((new Date(now).getDay() + 6) % 7) + 1 : 7; // This week: Monday = 1 day
+  const days = L.lastDays(list, n, now);
+  for (const d of days) d.totals.tummyMin = tummyMin(list, d.start, L.nextDay(d.start), now);
   const first = list.reduce((m, e) => Math.min(m, e.start), Infinity);
   const firstDay = first === Infinity ? Infinity : L.startOfDay(first);
   const full = days.filter(d => !d.today && d.start >= firstDay);
   const out = { days, full: full.length, m: {} };
   for (const m of METRICS) {
     const vals = full.map(d => m.val(d.totals));
-    const y = days[5], b = days[4];
+    const y = days.at(-2), b = days.at(-3);
     out.m[m.id] = {
       avg: vals.length ? vals.reduce((a, x) => a + x, 0) / vals.length : null,
-      yesterday: y.start >= firstDay ? m.val(y.totals) : null,
-      before: b.start >= firstDay ? m.val(b.totals) : null,
+      yesterday: y && y.start >= firstDay ? m.val(y.totals) : null,
+      before: b && b.start >= firstDay ? m.val(b.totals) : null,
     };
   }
   return out;
@@ -49,7 +66,7 @@ export function weekStats(list, now = Date.now()) {
 const dayName = t => new Date(t).toLocaleDateString([], { weekday: 'short' });
 
 function card({ list, now }) {
-  const shown = METRICS.filter(m => m.on());
+  const shown = METRICS.filter(shownMetric);
   if (!shown.length) return '';
   const m = shown.find(x => x.id === S.statsMetric) || shown[0];
   const st = weekStats(list, now), max = Math.max(1, ...st.days.map(d => m.val(d.totals)));
@@ -63,10 +80,10 @@ function card({ list, now }) {
   const avgs = shown.map(x => {
     const a = st.m[x.id], arrow = a.yesterday == null || a.before == null || a.yesterday === a.before ? '' : a.yesterday > a.before ? ' ↑' : ' ↓';
     return `<div class="st-avg ${x.id === m.id ? 'on' : ''}"><b>${a.avg == null ? '–' : esc(x.avg(a.avg))}</b><small>${esc(x.word)} a day</small>
-      ${a.yesterday == null ? '' : `<em>yesterday ${esc(x.id === 'sleep' ? hmShort(a.yesterday) : String(a.yesterday))}${arrow}</em>`}</div>`;
+      ${a.yesterday == null ? '' : `<em>yesterday ${esc(x.id === 'sleep' ? hmShort(a.yesterday) : x.money ? vol(a.yesterday) : String(a.yesterday))}${arrow}</em>`}</div>`;
   }).join('');
   return `<div class="panel stats" style="--c:${m.color}">
-    <div class="st-head"><span class="st-title">Last 7 days</span><span class="st-unit">${esc(m.unit)}</span></div>
+    <div class="st-head"><span class="st-title">${opt('stats', 'days') === 'week' ? 'This week' : 'Last 7 days'}</span><span class="st-unit">${esc(m.unit)}</span></div>
     ${shown.length > 1 ? `<div class="seg st-pick">${shown.map(x => `<button class="chip ${x.id === m.id ? 'on' : ''}" data-smetric="${x.id}">${esc(x.label)}</button>`).join('')}</div>` : ''}
     <div class="st-bars">${bars}</div>
     <div class="st-avgs">${avgs}</div>
@@ -78,6 +95,11 @@ export default {
   id: 'stats', name: 'Stats & Trends', emoji: '📈', group: 'Reports', defaultOn: true,
   about: 'Last 7 days at the top of Reports: feeds, sleep and wet diapers per day.',
   report: card,
+  options: defineOptions('stats', [
+    ...METRICS.map(m => ({ id: `m_${m.id}`, part: 'show', kind: 'tick', label: m.unit.replace(' per day', '').replace(/^./, c => c.toUpperCase()), def: ['feeds', 'sleep', 'wet'].includes(m.id) ? true : 'd', when: m.on })),
+    { id: 'days', part: 'show', kind: 'chips', label: 'Days', def: 'rolling', choices: [['rolling', 'Rolling 7'], ['week', 'This week']],
+      note: 'Rolling 7: the last 7 days with today. This week: Monday to today.' },
+  ]),
   tap(ds) {
     if (ds.smetric) { S.statsMetric = ds.smetric; render(); return true; }
     if (ds.sday) {

@@ -1,16 +1,18 @@
 // Help text: the tabs and the record lists. Shape and rules: see ../help.js. Element names = the app map Legend.
-const checked = 'version 88 · Dec 17', arrangeChecked = 'version 88 · Dec 17';
+const checked = 'version 93 · Dec 17', arrangeChecked = 'version 93 · Dec 17';
 export default {
   today: { title: 'How Today works', checked: arrangeChecked,
     what: 'Your home screen for the shift: what happened last, what\'s due, and one tap to log a feed, diaper, sleep or pump.',
     parts: [
       ['Top bar', 'The baby\'s name and age. The Sync line says whether both phones are up to date (🔄 = still waiting to sync). 👁 opens Arrange Today.'],
-      ['Handoff card', 'Last feed, last diaper and sleeping or awake time, each with a Who tag for the parent who logged it. Tap it for the Last 24 hours page.'],
-      ['Today\'s totals', 'Feeds, bottle and pumped ml, wet and dirty diapers and total sleep since midnight.'],
+      ['Handoff card', 'Last feed, last diaper and sleeping or awake time, then (Detailed) last pump and last solids, each with a Who tag for the parent who logged it. Tap it for the Last 24 hours page.'],
+      ['Today\'s totals', 'Feeds, bottle and pumped ml, wet and dirty diapers and total sleep since midnight (or over the last 24 hours: the label then says Last 24 h).'],
+      ['Handoff settings', 'Arrange Today → Handoff (this phone): which rows show, Times as 2 h ago, Clock or Both, which totals show, and Totals count Since midnight or Last 24 h.'],
       ['Illness card', 'Only while the baby is ill: the day count, the last temperature and when it was taken, one line per Treatment medicine ("can be given now" in amber, or "next at"), with Temp and Medicine buttons. It sits right under the Handoff card.'],
       ['Baby care tiles', 'Bath, Massage, Nails and the others you switched on. One tap logs it now; each says when it was last done, and turns amber when it\'s due.'],
       ['Daily checks', 'Cards for Supplements, Tummy time, Play and Solid food, with what\'s left for today. Give and Log play take one tap. All the cards are the same size.'],
       ['Coming up card', 'Vaccines and doctor visits due soon or overdue. Tap one to open it. Today\'s visit stays here all day, until you mark it done or midnight comes.'],
+      ['Coming up settings', 'Arrange Today → Coming up (this phone): How far ahead for visits (7, 14 or 30 days; vaccines use their own Due soon from), Vaccines and Visits ticks, and two more rows to tick: Care due (Baby care due today) and Supplies low (how many things are on To buy).'],
       ['Big buttons row', 'Feed, Diaper, Sleep, Pump (up to 4): each opens its Card. The small line shows how long ago the last one was.'],
       ['Tab bar', 'Moves between Today, Health, Milestones, Milk stock and More. Change the order, or switch tabs off, in Settings → ✨ Personalize (just for this phone).'],
       ['Arrange Today (👁)', 'ⓘ beside the title opens this help. Big buttons: a Switch each, up to 4. Blocks: a Switch each; off = greyed in place, "Not on Today". Baby care and Play have ▾ beside the Switch: tap it to tick what shows (Baby care tiles, Play activities on the Play page). Tap any name (with ›) for its settings page: Feed has Breast and Bottle, Baby care has one fold per activity with How often. Then View (Tiles or List), Text size and ⚙️ Settings.'],
@@ -28,6 +30,7 @@ export default {
     parts: [
       ['Top bar', '👁 opens Arrange Health: ⓘ beside the title opens this help; drag ≡ to change the order, a Switch per block (off = greyed in place, "Not on Health"), Tiles or List, Text size and ⚙️ Settings.'],
       ['Health handoff', 'The last 24 hours and what\'s due: supplements given, temperatures, medicines, visits and vaccines, in tinted rows like the Handoff on Today. Rows hide when there\'s nothing to show. Tap the card to see the last 24 hours of health records.'],
+      ['Health handoff settings', 'Arrange Health → Health handoff (this phone): tick which rows show: Supplements, Temperature, Medicines, Growth (Detailed), Visits.'],
       ['Coming up card', 'Vaccines and doctor visits due soon or overdue. Tap one to open it.'],
       ['Health records', 'One tile (or Row) per health feature: Supplements, Growth, Doctor visits, Vaccines, Illness, Medicine cabinet, Allergies / Reactions, Milestones. Each shows its latest status; tap it to open its page.'],
       ['Quick buttons', 'Some tiles have a button for the most common step: Give, ＋ Measure, ＋ Visit, 🌡️ Temp.'],
@@ -62,6 +65,7 @@ export default {
       ['Day title', 'Records are grouped by day. Future ones (a booked visit) stay on top.'],
       ['Record row', 'What happened and the time. Tap it to open its edit Card, where you can change or delete it. Press and hold to select several.'],
       ['Who tag', 'The initial of the parent who logged it. 📝 means it has a note.'],
+      ['Activity settings', 'Arrange More → Activity (this phone): Opens on All, Feed, Diaper or Sleep, so the Filter starts there.'],
     ],
     how: [
       ['Fix a wrong time', ['Tap the Record row.', 'Change Started or Ended with the Date and time picker, then Save.']],
@@ -91,7 +95,8 @@ export default {
     what: 'Use the data to adjust routines: trends for feeds, sleep and diapers, and reports to share with the pediatrician.',
     parts: [
       ['Top bar', '← goes back to More.'],
-      ['Last 7 days card', 'A bar per day for Feeds, Sleep or Wet diapers (tap the buttons above to switch). Today is lighter because it isn\'t over. Tap a bar to see that day\'s records.'],
+      ['Last 7 days card', 'A bar per day for Feeds, Sleep or Wet diapers, and in Detailed also Dirty, Pumped, Bottles and Tummy minutes (tap the buttons above to switch). Today is lighter because it isn\'t over. Tap a bar to see that day\'s records.'],
+      ['Stats settings', 'Show (this phone): which buttons the card has, and Days: Rolling 7 (Last 7 days) or This week (Monday to today).'],
       ['Daily rhythm', 'When the baby sleeps and feeds across each day, over 7 or 30 days.'],
       ['Pediatrician report', 'A summary for check-ups, to share as text or print.'],
       ['Growth graphs', 'Weight, length and head size by age.'],

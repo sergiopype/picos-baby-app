@@ -14,6 +14,7 @@ import * as L from '../logic.js';
 import { S, esc, toast, render, all, dur, navRow } from '../core.js';
 import { dateText, chips, pageTop } from './kit.js';
 import { isOn } from '../features.js';
+import { defineOptions, opt } from '../opts.js';
 import { allergies } from './allergies.js';
 import { measurements, summary as growthSummary, changeLine } from './growth.js';
 import { plan as vacPlan, doses as vacDoses } from './vaccines.js';
@@ -60,14 +61,15 @@ export function dailyAverages(list, from, now = Date.now()) {
 }
 
 // ---------- The report, as sections of lines (drawn as a page and as text) ----------
-export function build(kind = S.pedPeriod || '7', now = Date.now()) {
+export function build(kind = S.pedPeriod || opt('pedreport', 'period'), now = Date.now()) {
+  const sec = k => opt('pedreport', `sec_${k}`) !== false;
   const p = periodOf(kind, now), list = everything(), inP = e => e.start >= p.from && e.start <= now;
   const sections = [], add = (icon, title, lines, cls = '') => { if (lines.length) sections.push({ icon, title, lines, cls }); };
   const name = S.baby?.name || 'Baby', age = S.baby?.birth ? ageAt(now) : '';
 
-  if (isOn('allergies')) add('⚠️', 'Allergies / Reactions', allergies().map(a => `${a.name}${a.reaction ? `: ${a.reaction}` : ''}${a.serious ? ' (serious)' : ''}`), 'warn');
+  if (isOn('allergies') && sec('allergies')) add('⚠️', 'Allergies / Reactions', allergies().map(a => `${a.name}${a.reaction ? `: ${a.reaction}` : ''}${a.serious ? ' (serious)' : ''}`), 'warn');
 
-  if (isOn('growth')) {
+  if (isOn('growth') && sec('growth')) {
     const ms = measurements(list);
     if (ms.length) add('📏', 'Growth', [`${growthSummary(ms[0])} on ${dateText(ms[0].start)}${ageAt(ms[0].start) ? ` (at ${ageAt(ms[0].start)})` : ''}`, changeLine(ms)].filter(Boolean));
   }
@@ -76,9 +78,9 @@ export function build(kind = S.pedPeriod || '7', now = Date.now()) {
   if (avg) {
     const per = avg.days ? `a day, over ${avg.days} full day${avg.days === 1 ? '' : 's'}` : 'today so far';
     add('🍼', 'Feeding, sleep and diapers', [
-      feedOn && `Feeds: ${avg.feeds} ${per}${avg.bottleMl ? ` · bottle ${vol(avg.bottleMl)}` : ''}${avg.breastMin ? ` · breast ${avg.breastMin} min` : ''}`,
-      isOn('sleep') && `Sleep: ${dur(avg.sleepMs)} ${per}`,
-      isOn('diaper') && `Diapers: ${avg.wet} wet · ${avg.dirty} dirty ${per}`,
+      feedOn && sec('feeds') && `Feeds: ${avg.feeds} ${per}${avg.bottleMl ? ` · bottle ${vol(avg.bottleMl)}` : ''}${avg.breastMin ? ` · breast ${avg.breastMin} min` : ''}`,
+      isOn('sleep') && sec('sleep') && `Sleep: ${dur(avg.sleepMs)} ${per}`,
+      isOn('diaper') && sec('diapers') && `Diapers: ${avg.wet} wet · ${avg.dirty} dirty ${per}`,
     ].filter(Boolean));
   }
 
@@ -108,7 +110,7 @@ export function build(kind = S.pedPeriod || '7', now = Date.now()) {
     add('💉', 'Vaccines', [...given, next && `Next: ${next.name}, due ${dateText(next.due)}`].filter(Boolean));
   }
 
-  if (isOn('illness')) {
+  if (isOn('illness') && sec('illness')) {
     const recs = illRecs(list).filter(inP), lines = [];
     for (const i of illnesses().filter(i => !i.endDay || new Date(`${i.endDay}T23:59`).getTime() >= p.from)) {
       const r = recs.filter(e => e.illnessId === i.id), temps = r.filter(e => e.kind === 'temp').map(e => e.tempC);
@@ -129,7 +131,7 @@ export function build(kind = S.pedPeriod || '7', now = Date.now()) {
       next && `Next appointment: ${dateText(next.at)}${next.time ? ` at ${next.time}` : ''}`].filter(Boolean));
   }
   const qs = asks();
-  if (qs.length) add('❓', 'To ask the doctor', qs.map(e => `${askText(e)} (${askLine(e)}${visitOf(e) ? ` · for ${visitOf(e).title}` : ''})`));
+  if (qs.length && sec('asks')) add('❓', 'To ask the doctor', qs.map(e => `${askText(e)} (${askLine(e)}${visitOf(e) ? ` · for ${visitOf(e).title}` : ''})`));
 
   return { title: `${name} · Pediatrician report`, sub: [S.baby?.birth ? `Born ${dateText(new Date(`${S.baby.birth}T12:00`).getTime())}` : '', age ? `${age} old` : ''].filter(Boolean).join(' · '),
     period: p.label, sections, from: p.from };
@@ -141,7 +143,7 @@ export function reportText(r = build()) {
 
 // ---------- The page ----------
 function renderPage(app) {
-  const hasVisit = isOn('visits') && visits().length > 0, kind = S.pedPeriod === 'visit' && !hasVisit ? '7' : S.pedPeriod || '7';
+  const hasVisit = isOn('visits') && visits().length > 0, want = S.pedPeriod || opt('pedreport', 'period'), kind = want === 'visit' && !hasVisit ? '7' : want;
   const r = build(kind);
   ensureLoaded(r.from);
   const periods = [['7', 'Last 7 days'], ['30', 'Last 30 days'], ...(hasVisit ? [['visit', 'Since last visit']] : [])];
@@ -156,8 +158,19 @@ function renderPage(app) {
   </div>`;
 }
 
+// Settings (both phones): the usual period the page opens on (Since last visit, falling back to 7 days when there's
+// no visit yet) and which sections go in. Solids, supplements, vaccines, milestones and visits always show when on.
+const SECS = [['feeds', 'Feeds'], ['sleep', 'Sleep'], ['diapers', 'Diapers'], ['growth', 'Growth'], ['illness', 'Illness and medicines'],
+  ['allergies', 'Allergies'], ['asks', 'Questions to ask']];
+const options = defineOptions('pedreport', [
+  { id: 'period', part: 'rule', kind: 'chips', label: 'Usual period', def: 'visit', choices: [['7', '7 days'], ['30', '30 days'], ['visit', 'Since last visit']],
+    note: 'With no visit yet, it opens on 7 days' },
+  { id: 'secnote', part: 'rule', kind: 'note', label: 'Sections to include:' },
+  ...SECS.map(([k, l]) => ({ id: `sec_${k}`, part: 'rule', kind: 'tick', label: l, def: true })),
+]);
+
 export default {
-  id: 'pedreport', name: 'Pediatrician report', emoji: '🩺', group: 'Reports', defaultOn: true,
+  id: 'pedreport', options, name: 'Pediatrician report', emoji: '🩺', group: 'Reports', defaultOn: true,
   about: 'One page for the doctor: last 7 or 30 days or since the last visit, to share or print.',
   reportrow: () => ({ order: 10, html: navRow('pedreport', '🩺', 'Pediatrician report', 'For check-ups · share or print') }),
   views: { pedreport: renderPage },

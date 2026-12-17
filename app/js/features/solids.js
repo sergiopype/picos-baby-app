@@ -21,12 +21,13 @@
 
 import * as db from '../db.js';
 import * as L from '../logic.js';
-import { S, $, esc, toast, closeSheet, drawSheet, openSheet, render, logEntry, agoLong, timeChips, sheetStart, toInput, fromInput, askDocBox, readMile, mileState, hooks } from '../core.js';
+import { S, $, esc, toast, closeSheet, drawSheet, openSheet, render, logEntry, agoLong, timeChips, sheetStart, toInput, fromInput, askDocBox, readMile, mileState, hooks, whoTag } from '../core.js';
 import { chips, pageTop, delBtn, dateText, allOf, qbtn, listRow } from './kit.js';
 import { isOn } from '../features.js';
 import { matchMedicine } from './allergies.js';
 import { ageAt } from './milestones.js';
 import { defineOptions, opt } from '../opts.js';
+import { hoWhen } from '../blocks.js';
 
 export const AMOUNTS = [['taste', 'Taste'], ['spoons', 'Few spoons'], ['half', 'Half'], ['most', 'Most'], ['all', 'All']];
 // Solid food settings → Style: purée = spoons, baby-led = how much of what was offered, both = all of them.
@@ -60,6 +61,14 @@ const tidy = s => { const t = (s || '').trim().replace(/\s+/g, ' '); return t ? 
 export const meals = (list = S.entries) => allOf('solid', list, S.solids || []);
 
 // Every food ever logged: [{ name, first, times, lastLiked, reactions: [{ at, what }] }], newest first-tried on top.
+// Handoff row (Handoff settings → Solids, on in Detailed): "Last solids 3h ago · banana, rice" · who.
+function solidTile({ list }) {
+  const m = meals(list).find(x => x.start <= Date.now());
+  if (!m) return '';
+  return { order: 45, html: `<div class="tile solid hrow"><span class="hdot"></span>
+    <span class="htext">Last solids <b>${hoWhen(m.start)}</b> <span class="m">· ${esc((m.foods || []).map(f => f.name).join(', ') || 'a meal')}</span></span>${whoTag(m.by)}</div>` };
+}
+
 export function foods(ms = meals()) {
   const by = new Map();
   for (const m of [...ms].sort((a, b) => a.start - b.start)) {
@@ -239,6 +248,7 @@ export default {
   openRecord: e => (openMeal(e), true),
   button,
   card,
+  tile: solidTile,
   // Arrange views: the List-view row on Today (＋ Meal opens the meal card).
   cardRow: ({ list, now }) => { const t = todays(list, now), n = foods(meals(list)).length;
     return { order: 28, html: listRow('solids', '🥣', 'Solids', `${t.length ? `${t.length} meal${t.length === 1 ? '' : 's'} today` : 'No meal yet today'} · ${n} food${n === 1 ? '' : 's'} tried`, qbtn('＋ Meal', 'data-act="solid"')) }; },

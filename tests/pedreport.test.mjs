@@ -62,7 +62,9 @@ check(JSON.stringify(rows) === '["Daily rhythm","Pediatrician report","Growth gr
 await A.click('[data-nav="pedreport"]');
 check(await until(async () => (await text(A, '.ped-doc h2')) === 'Test baby · Pediatrician report'), 'Title: "<name> · Pediatrician report"');
 check((await text(A, '.ped-doc > p')).includes('7 weeks old'), `Born … · 7 weeks old (${await text(A, '.ped-doc > p')})`);
-check((await text(A, '.ped-period')).startsWith('Last 7 days'), 'Opens on Last 7 days');
+check((await text(A, '.ped-period')).startsWith('Since the last visit'), 'Opens on Since last visit (Pediatrician report settings → Usual period)');
+await A.click('[data-pedperiod="7"]'); await sleep(300);
+check((await text(A, '.ped-period')).startsWith('Last 7 days'), 'Last 7 days chip');
 
 // Sections.
 const order = await A.locator('.ped-sec h3').allTextContents();
