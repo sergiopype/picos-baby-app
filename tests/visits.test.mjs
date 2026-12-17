@@ -47,6 +47,8 @@ await A.click('.li:has-text("Doctor visits")');
 check(await A.isVisible('text=No visits yet') && await A.isVisible('text=Nothing booked.'), 'Its page starts empty: Past and Upcoming folds');
 await A.click('[data-act="addvisit"]');
 check(await A.isVisible('#sheet h2:has-text("Add visit")') && (await A.inputValue('#vi-doctor')) === 'Dr. Example', 'Add visit: the pediatrician from Contacts is filled in');
+check((await A.inputValue('#vi-date')) === '' && await visible(A, '.vi-aim'), 'Add visit opens with no date, and Aim for');
+await A.click('[data-vtoday]'); await sleep(150);
 check(!(await visible(A, '#vi-conf')), 'Visit today: no Confirmed tick');
 await A.fill('#vi-title', '1-month check-up'); await A.fill('#vi-loc', 'City Clinic'); await A.fill('#vi-note', 'Gaining well. Vitamin D daily.');
 check(await A.isChecked('#vi-done'), 'Visit today with no time: "Already happened" is ticked by itself');
@@ -55,7 +57,7 @@ check((await text(A, '#toast')).includes('1-month check-up saved'), '"1-month ch
 check(await until(async () => (await A.locator('.vx.hero').count()) === 0 && (await text(A, '[data-vxfold="past"]')).includes('1 visit')), 'It goes straight to Past (not "upcoming" before noon)');
 
 // A visit today that is still to come: untick "Already happened". It is the Next visit Card all day.
-await A.click('[data-act="addvisit"]');
+await A.click('[data-act="addvisit"]'); await A.click('[data-vtoday]'); await sleep(150);
 await A.uncheck('#vi-done'); await A.fill('#vi-title', 'Sick check'); await A.fill('#vi-loc', 'City Clinic');
 await A.click('[data-act="savevisit"]');
 check(await until(async () => (await A.locator('.vx.hero').count()) === 1 && (await text(A, '.vx.hero')).includes('Sick check') && (await text(A, '.vx.hero')).includes('City Clinic · Dr. Example')), "Today's visit is the Next visit Card, with doctor and location");

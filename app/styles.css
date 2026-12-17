@@ -1804,3 +1804,24 @@ button.opt-h.opt-fold { width: 100%; text-align: left; padding: 0; min-height: 4
 .opt-size .gap-opts, .opt-fz .gap-opts { display: flex; flex-wrap: wrap; }
 .opt-size .gap-opts .chip, .opt-fz .gap-opts .chip { padding: 10px 14px; white-space: nowrap; }
 [data-optin="milkstock|prefix"] { text-transform: uppercase; }
+
+/* Doctor visits to book (Dec 17): no date yet, Aim for, Today chip, Clear date */
+.vi-dlab { display: flex !important; align-items: center; justify-content: space-between; gap: 6px; }
+.vi-today { border: 1.5px solid var(--line); background: var(--card); border-radius: var(--r-pill); font: 800 var(--fs-sm) var(--font-body); padding: 3px 10px; color: var(--text); }
+.vi-hint { font-size: var(--fs-sm); color: var(--muted); margin: -2px 0 12px; line-height: 1.35; }
+.vi-clear { display: inline-block; background: none; border: 0; padding: 0; margin: -2px 0 12px; font: 700 var(--fs-small) var(--font-body); color: var(--sleep); text-decoration: underline; }
+.vi-aim { background: var(--card); border: 1px solid var(--line); border-radius: var(--r-xl); padding: 10px 12px; margin: 0 0 14px; }
+.vi-aim .flabel { margin-top: 0; }
+.vi-seg { display: flex; background: var(--card-2); border-radius: var(--r-pill); padding: 3px; margin: 6px 0 10px; }
+.vi-seg button { flex: 1; border: 0; background: none; border-radius: var(--r-pill); padding: 8px 6px; font: 800 var(--fs-small) var(--font-body); color: var(--muted); }
+.vi-seg button.on { background: var(--card); color: var(--text); box-shadow: 0 1px 3px rgb(0 0 0 / .12); }
+.vi-aimline { font-size: var(--fs-small); font-weight: 700; margin-top: 8px; color: color-mix(in srgb, var(--sleep) 75%, var(--text)); }
+.vi-aimline small { display: block; font-weight: 500; color: var(--muted); margin-top: 2px; }
+.vi-aimother { display: flex; gap: 8px; margin-top: 8px; }
+.vi-aimother input, .vi-aimother select { height: 44px; border: 1.5px solid var(--line); border-radius: var(--r-l); background: var(--card); padding: 0 10px; font: 600 var(--fs-text) var(--font-body); color: var(--text); }
+.vi-aimother input[type="number"] { width: 80px; text-align: center; }
+.vpill.tb { background: color-mix(in srgb, var(--muted) 16%, var(--card)); color: var(--text); }
+.vpill.soon { background: color-mix(in srgb, var(--warn) 24%, var(--card)); color: var(--text); }
+.vx-h .m > small.vx-aim { color: var(--text); font-weight: 700; }
+.vx-h .m > small.vx-aim.soon { color: color-mix(in srgb, var(--warn) 80%, var(--text)); }
+.vx-tb .vx-h .vpill { flex: none; }

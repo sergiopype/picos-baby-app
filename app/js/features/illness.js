@@ -56,6 +56,7 @@ export function recordsOf(id, list) {
 // that day, up to today (so visits logged before Dec 16 link by date too).
 export function linkOf(v) {
   if (v.illnessId != null) return illnesses().some(i => i.id === v.illnessId) ? v.illnessId : '';
+  if (v.start == null) return ''; // a visit still to book (no date) links only when picked (or booked from the illness)
   if (dayOf(v.start) > today()) return ''; // an appointment still to come links only when picked (or booked from the illness)
   if (v.kind !== 'sick') return ''; // a check-up, vaccines or other visit links only when picked on the visit
   return illnesses().find(i => inDays(i, v.start))?.id || '';
@@ -271,13 +272,13 @@ function activeCard(ill, now) {
 // while it's going, changeable on the visit). What the doctor said (visit notes), what they prescribed; tap = the visit.
 // ＋ Book opens a new appointment card, already a Sick visit for this illness (Doctor visits handles it).
 const shortDate = t => new Date(t).toLocaleDateString([], { month: 'short', day: 'numeric' });
-const visitsOf = ill => allOf('visit', S.entries, S.visits || []).filter(v => linkOf(v) === ill.id).sort((a, b) => a.start - b.start);
+const visitsOf = ill => allOf('visit', S.entries, S.visits || []).filter(v => linkOf(v) === ill.id).sort((a, b) => (a.start ?? Infinity) - (b.start ?? Infinity));
 const rxChip = id => { const v = (S.visits || []).find(x => x.id === id); return v ? `<span class="tp-tag">🩺 ${esc(shortDate(v.start))}</span>` : ''; };
 function visitsPart(ill) {
   if (!isOn('visits')) return '';
   const vs = visitsOf(ill), now = Date.now();
   return vpart('🩺', 'Doctor visits', `<button class="vx-link" data-act="illbook">＋ Book</button>`, vs.length ? vs.map(v => {
-    const rx = (v.rx || []).filter(r => r && r.name).map(r => r.name), when = `${dayOf(v.start) === dayOf(now) ? 'Today' : dateText(v.start, false)}${v.time ? ` ${clock(v.start)}` : ''}`;
+    const rx = (v.rx || []).filter(r => r && r.name).map(r => r.name), when = v.start == null ? 'To book' : `${dayOf(v.start) === dayOf(now) ? 'Today' : dateText(v.start, false)}${v.time ? ` ${clock(v.start)}` : ''}`;
     return `<button class="ill-visit" data-visit="${v.id}"><span class="ic">${v.kind === 'sick' ? '🤒' : '🩺'}</span><span class="m"><b>${esc(v.title || 'Doctor visit')}</b>
       <small>${esc([v.start > now && !v.done ? `${when} · coming up` : when, v.doctor].filter(Boolean).join(' · '))}</small>
       ${v.note ? `<span class="said">“${esc(v.note)}”</span>` : ''}${rx.length ? `<small>💊 Prescribed: ${esc(rx.join(', '))}</small>` : ''}</span><span class="chev">›</span></button>`; }).join('')

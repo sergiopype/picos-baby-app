@@ -190,7 +190,7 @@ await hideToast(A);
 await hideToast(A);
 await A.click('.vx.hero [data-act="illbook"]');
 check(await A.isVisible('#sheet h2:has-text("Add visit")') && await visible(A, '[data-vkind="sick"].on') && await visible(A, '[data-vill].on:has-text("Cold")'), '＋ Book: Add visit, Sick visit, For illness: Cold');
-await A.fill('#vi-title', 'Sick visit: cold'); await A.click('[data-act="savevisit"]');
+await A.click('[data-vtoday]'); await sleep(150); await A.fill('#vi-title', 'Sick visit: cold'); await A.click('[data-act="savevisit"]');
 check(await until(async () => (await text(A, '.vx.hero')).includes('Sick visit: cold')), 'The visit shows under 🩺 Doctor visits');
 await hideToast(A);
 await A.click('.ill-visit:has-text("Sick visit: cold")');

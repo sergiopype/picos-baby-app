@@ -1,5 +1,5 @@
 // Help text: the Health features. Shape and rules: see ../help.js. Element names = the app map Legend.
-const checked = 'version 92 · Dec 17';
+const checked = 'version 95 · Dec 17';
 const ask = '🩺 Ask the doctor';
 export default {
   supplements: { title: 'How Supplements works', checked,
@@ -60,17 +60,22 @@ export default {
       ['Save and Cancel', 'While a past visit is unlocked: Save keeps your changes and locks it again; Cancel (throw away changes) puts back everything changed since ✏️ Edit visit. Closing it with changes asks Save or Discard; the phone\'s Back button keeps them.'],
       ['Open and ✓ Visit done', 'At the bottom of the Next visit Card: Open (add questions and vaccines; on the visit day, tick Asked and Given). On the visit day ✓ Visit done sits beside it and moves the visit to Past. Not marked? It moves to Past at midnight.'],
       ['Open visit', 'Tap a visit to open it. Tap the card at the top to change its details (date, time, kind, title, doctor, location) or delete it. Upcoming and today\'s visits save as you go; past ones need ✏️ Edit visit first.'],
+      ['To book', 'Visits planned with no date yet (under Next visit, open by default, folds like Later). Soonest aim first; one with no aim goes last. Each shows 🎯 its aim, the place, and how many vaccines and questions are on it. The To book label turns amber with "book soon" when the aim is less than 3 weeks away. Visits to book stay off Today, Activity, Last 24 hours, Reports and Notion until they have a date.'],
+      ['📅 Set date', 'At the bottom of a visit to book. Opens the details with the date picker: pick the day (and time), tick Confirmed if the clinic confirmed, Save. It moves to Next visit or Later as Planned, with its questions, vaccines and notes.'],
       ['Later', 'Appointments after the next one.'],
       ['Past visits', 'Earlier visits, filed by month, with their notes. Tap one to fold it open, then Open.'],
-      ['Add visit Card', 'Date, Time, kind Chips (Check-up, Sick visit, Vaccines, Other), Title, Doctor, Location and Visit notes. For a visit today: Already happened (on when there\'s no time or the time has passed).'],
+      ['Add visit Card', 'Date (starts empty) with a Today Chip beside it, Time, kind Chips (Check-up, Sick visit, Vaccines, Other), Title, Doctor, Location and Notes. Save with no date and the visit goes under To book. For a visit today: Already happened (on when there\'s no time or the time has passed). For a date to come: Confirmed (otherwise Planned).'],
+      ['Aim for', 'Only while there is no date, optional: Baby\'s age (6 weeks to 12 months, or Other… with weeks or months), Month (this month and the next 5, or Later…), or Not sure. An age shows the day it falls on ("At 2 months · around Thu Feb 5"). A new check-up or vaccines visit picks the age of the next vaccines on your list by itself. Setting a date replaces the aim.'],
+      ['Clear date', 'In a visit\'s details, under the date: "Clear date (back to To book)" if a booking falls through. The visit keeps its questions, vaccines and notes.'],
     ],
     how: [
-      ['Book a check-up', ['Tap ＋.', 'Pick the date and time, Check-up, a Title, then Save. Tick Confirmed once the clinic confirms.']],
+      ['Plan a visit before it\'s booked', ['Tap ＋ and leave the date empty.', 'Pick Check-up (or another type), a Title and an Aim for (e.g. 2 months), then Save: it goes under To book.', 'Open it to pick vaccines and questions, or add notes.']],
+      ['Book it once you have a date', ['Open the visit under To book.', 'Tap 📅 Set date, pick the day and time, then Save. Tick Confirmed once the clinic confirms.']],
       ['Prepare questions', ['Tick 🩺 Ask the doctor on any note in the app.', 'Tap Open on the visit, then ＋ Add and choose them, or write a new one. Or use For… on the questions list.']],
       ['On the visit day', ['Tap Open on the Next visit Card.', 'Tick Asked? on each question (and write the answer), and Given? on each vaccine.', 'Tap ✓ Visit done.']],
       ['Note a prescription', ['Open the visit, then 💊 Prescribed ＋ Add.', 'Tap ＋ Add on the ones at home, or type the name of one you need to buy.', 'Tap 💊 Give it to set its dose and how long.']],
       ['Add what the doctor said later', ['Open the past visit (Doctor visits, or Activity).', 'Tap ✏️ Edit visit.', 'Tap the medicine under 💊 Prescribed, fill in the instructions, Done.', 'Add notes or answers if you remember more, then Save.']],
-      ['Log a visit that already happened', ['Tap ＋, leave the date as today (or pick the day).', 'Save: with no time it goes straight to Past.']],
+      ['Log a visit that already happened', ['Tap ＋, then Today beside Date (or pick the day).', 'Save: with no time it goes straight to Past.']],
     ],
     know: ['The next visit shows under Coming up on Today from 14 days before. On the day it stays there until you tap ✓ Visit done, or until midnight.', 'Questions not ticked Asked go back to the waiting list when the visit is done.', 'Vaccines ticked Given are recorded with the visit\'s date and place.', 'Delete is the red text: tap it, then Tap again to delete. The Pop-up has Undo.'],
   },

@@ -136,6 +136,9 @@ export function makeTestData(now = Date.now()) {
   const next = entry('visit', at(70, 10, 0), { id: 'demo-visit-d70', kind: 'checkup', title: 'Weight check and allergy follow-up', doctor: DOC, location: 'Test Clinic',
     time: '10:00', confirmed: true, vacIds: [], note: '', by: AR, createdAt: at(61, 11) });
   out.entries.push(next); // booked in the future, so entry() leaves it out: add it anyway
+  // To book: planned with no date yet (start = null), aimed at 4 months
+  entry('visit', null, { id: 'demo-visit-tb4', kind: 'checkup', title: '4-month check-up and vaccines', doctor: DOC, location: 'Test Clinic', time: '',
+    confirmed: false, done: false, aim: 'm4', vacIds: [], end: null, by: SG, createdAt: at(62, 20) });
 
   // Vaccines given (birth ones in hospital, the 2-month ones at the visit)
   for (const [k, d, h] of [['bcg', 0, 15], ['hepb1', 0, 16], ['rsv', 1, 11]]) entry('vaccine', at(d, h), { vacId: vacId(k), name: VAC.find(v => v[0] === k)[1], place: 'clinic', note: 'Test Hospital', by: SG, createdAt: at(d, h, 20) });
