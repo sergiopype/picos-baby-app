@@ -6,16 +6,34 @@ import { tempNum, tempIn, tempUnit } from '../units.js';
 import * as db from '../db.js';
 import * as L from '../logic.js';
 import { openPicker } from '../picker.js';
-import { defineOptions } from '../opts.js';
-import { S, $, dur, ago, clock, clockTimer, whoTag, buzz, toast, logEntry, closeSheet, drawSheet, openSheet, openEdit, noteBlock, readNote, readAsk, readMile, hooks, all, pastFab, cancelLink, cancelRecords } from '../core.js';
+import { defineOptions, opt } from '../opts.js';
+import { listOption, shownItems, nameOf } from '../ownlist.js';
+import { S, $, esc, dur, ago, clock, clockTimer, whoTag, buzz, toast, logEntry, closeSheet, drawSheet, openSheet, openEdit, noteBlock, readNote, readAsk, readMile, hooks, all, pastFab, cancelLink, cancelRecords } from '../core.js';
 
-// Sleep options: [stored value, label]. Labels also go to Notion as-is.
+// The app's own sleep options: [stored value, label, emoji]. Labels also go to Notion as-is. Parents add their own,
+// rename, hide and order them on Sleep settings (ownlist.js: Places, Covers, Sounds); an own one is stored by name.
 export const SLEEP_OPTS = {
-  cover: [['swaddle', 'Swaddle'], ['sleeping_bag', 'Sleeping bag'], ['blanket', 'Blanket']],
-  location: [['bassinet', 'Bedside bassinet'], ['crib', 'Crib'], ['cot', 'Cot'], ['other', 'Other']],
-  sound: [['silence', 'Silence'], ['white_noise', 'White noise'], ['music', 'Music']],
+  cover: [['swaddle', 'Swaddle', '🌯'], ['sleeping_bag', 'Sleeping bag', '🛌'], ['blanket', 'Blanket', '🧣']],
+  location: [['bassinet', 'Bedside bassinet', '🧺'], ['crib', 'Crib', '🛏️'], ['cot', 'Cot', '🛏️'], ['other', 'Other', '✏️']],
+  sound: [['silence', 'Silence', '🤫'], ['white_noise', 'White noise', '🌊'], ['music', 'Music', '🎵']],
 };
-export const optLabel = (field, v) => (SLEEP_OPTS[field]?.find(o => o[0] === v) || [])[1] || '';
+const builtins = f => SLEEP_OPTS[f].map(([v, l, e]) => ({ v, l, e }));
+export const optLabel = (field, v) => nameOf('sleep', field, v);
+// Which details the Sleep card asks for (both phones, so both of you log the same). Proposed defaults: Place only.
+const DETAILS = [['location', 'Place', true], ['cover', 'Cover', false], ['sound', 'Sound', false], ['nightLight', 'Night light', false], ['tempC', 'Room temperature', false]];
+export const detailOn = f => opt('sleep', `d_${f}`);
+
+// Wake windows by age (months): how long babies are usually awake between sleeps. From 3 months only (before
+// that the pattern is mostly noise). A hint on the Sleep button, never an alarm.
+const WAKE = [[3, 75, 120], [5, 120, 180], [7, 150, 210], [10, 150, 240], [14, 180, 300]];
+export function wakeWindow(birth, now = Date.now()) {
+  if (!birth) return null;
+  const months = (now - new Date(birth).getTime()) / (30.44 * L.DAY);
+  if (months < 3) return null;
+  const w = WAKE.find(([m]) => months < m + 2) || WAKE.at(-1);
+  return [w[1], w[2]];
+}
+const hrs = m => (m % 60 ? `${Math.floor(m / 60)} h ${m % 60}` : `${m / 60} h`);
 
 // "Baby woke up" in the Sleep card: stops the running sleep and saves it (pop-up with Undo and Edit).
 function stopSleep() {
@@ -46,33 +64,46 @@ function openSleep() {
   if (!running) {
     // One tap starts the timer, no card: the Sleep button shows it counting. Tap it again for the details.
     const now = Date.now();
-    logEntry({ type: 'sleep', ...L.sleepDefaults(list), start: now }, { toastText: `Asleep from ${clock(now)}`, extra: () => [] });
+    logEntry({ type: 'sleep', ...startValues(list, now), start: now }, { toastText: `Asleep from ${clock(now)}`, extra: () => [] });
     return;
   }
   // Tap while asleep: open the card with the running sleep's details. "Baby woke up" in the card ends it.
   const d = {}; for (const k of L.SLEEP_FIELDS) d[k] = running[k] ?? null;
   openSheet('sleep', { runningId: running.id, sleepStart: running.start, d, showNote: !!(running.note || running.askDoc), note: running.note || '', askDoc: !!running.askDoc });
 }
+// A new sleep's details: as last time (most nights look the same), the first one in the list when there's no
+// last time, nothing for a detail switched off in Sleep settings.
+export function startValues(list, now = Date.now()) {
+  const d = L.sleepDefaults(list, now);
+  for (const f of ['cover', 'location', 'sound']) { if (!detailOn(f)) d[f] = null; else if (d[f] == null) d[f] = shownItems('sleep', f)[0]?.v ?? null; }
+  if (!detailOn('nightLight')) d.nightLight = null;
+  if (!detailOn('tempC')) d.tempC = null;
+  return d;
+}
 // Keep typed values when the card redraws after a tap.
 function keepSleepInputs() {
   if (S.sheet.d) S.sheet.d.tempC = readTemp();
   if (S.sheet.showNote) S.sheet.note = readNote();
 }
+// The details asked for (Sleep settings → Details to log). A detail that's off still shows on a record that has it.
 export function sleepDetails(d) {
-  const chips = f => `<div class="seg">${SLEEP_OPTS[f].map(([v, l]) => `<button class="chip ${d[f] === v ? 'on' : ''}" data-sl="${f}:${v}">${l}</button>`).join('')}</div>`;
+  const on = f => detailOn(f) || (f === 'nightLight' ? !!d[f] : f === 'tempC' ? false : d[f] != null);
+  const chips = f => { const items = shownItems('sleep', f), own = d[f] != null && !items.some(x => x.v === d[f]) ? [{ v: d[f], l: optLabel(f, d[f]), e: '' }] : [];
+    return `<div class="seg wrap">${[...items, ...own].map(x => `<button class="chip ${d[f] === x.v ? 'on' : ''}" data-sl="${esc(`${f}:${x.v}`)}">${x.e ? `${x.e} ` : ''}${esc(x.l)}</button>`).join('')}</div>`; };
+  const temp = on('tempC') || (S.sheet?.kind === 'edit' && d.tempC != null);
   return `<div class="daynight">
       <button class="dn ${d.period === 'day' ? 'on' : ''}" data-sl="period:day"><span class="emoji">☀️</span>Day</button>
       <button class="dn ${d.period === 'night' ? 'on' : ''}" data-sl="period:night"><span class="emoji">🌙</span>Night</button></div>
-    <div class="section-label">Cover</div>${chips('cover')}
-    <div class="section-label">Where</div>${chips('location')}
-    <div class="section-label">Sound</div>${chips('sound')}
-    <div class="lt-row">
-      <label class="field"><span>Room temperature</span><div class="temp-row"><input type="number" inputmode="decimal" step="0.5" id="sl-temp" value="${d.tempC == null ? '' : tempNum(d.tempC)}"><b>${tempUnit()}</b></div></label>
-      <label class="check"><input type="checkbox" id="sl-light" ${d.nightLight ? 'checked' : ''}><span>💡 Night light</span></label></div>`;
+    ${on('location') ? `<div class="section-label">Where</div>${chips('location')}` : ''}
+    ${on('cover') ? `<div class="section-label">Cover</div>${chips('cover')}` : ''}
+    ${on('sound') ? `<div class="section-label">Sound</div>${chips('sound')}` : ''}
+    ${temp || on('nightLight') ? `<div class="lt-row">
+      ${temp ? `<label class="field"><span>Room temperature</span><div class="temp-row"><input type="number" inputmode="decimal" step="0.5" id="sl-temp" value="${d.tempC == null ? '' : tempNum(d.tempC)}"><b>${tempUnit()}</b></div></label>` : ''}
+      ${on('nightLight') ? `<label class="check"><input type="checkbox" id="sl-light" ${d.nightLight ? 'checked' : ''}><span>💡 Night light</span></label>` : ''}</div>` : ''}`;
 }
 export function readTemp() {
   const v = $('#sl-temp')?.value;
-  if (v == null) return S.sheet?.d?.tempC ?? L.SLEEP_TEMP_DEFAULT;
+  if (v == null) return S.sheet?.d?.tempC ?? (detailOn('tempC') ? L.SLEEP_TEMP_DEFAULT : null);
   const n = parseFloat(String(v).replace(',', '.'));
   return Number.isFinite(n) ? Math.round(tempIn(n) * 10) / 10 : null;
 }
@@ -98,17 +129,22 @@ function sleepTile({ list, now }) {
   // One line in the handoff card: "Asleep since 13:55 · 37 min" or "Awake for 1h 10m · since 12:45".
   const last = list.find(e => e.type === 'sleep');
   const text = !sl ? 'Sleep <b>–</b> <span class="m">· none yet</span>'
-    : sl.asleep ? `Asleep <b>since ${clock(sl.since)}</b> <span class="m">· ${ago(sl.since)}</span>`
+    : sl.asleep ? `Asleep <b>since ${clock(sl.since)}</b> <span class="m">· ${opt('sleep', 'asleepFor') ? `<span data-timer="${sl.since}">${clockTimer(now - sl.since)}</span>` : ago(sl.since)}</span>`
     : `Awake <b>for ${ago(sl.since)}</b> <span class="m">· since ${clock(sl.since)}</span>`;
   return { order: 30, html: `<div class="tile sleep hrow ${sl?.asleep ? 'running' : ''}"><span class="hdot"></span>
     <span class="htext">${text}</span>${whoTag(last?.by)}</div>` };
 }
 
+// Sleep settings → Wake window hint (an Extra).
+function wakeLine(sl) {
+  const w = sl && !sl.asleep && opt('sleep', 'wake') ? wakeWindow(S.baby?.birth) : null;
+  return w ? `<span class="feed-hint">usually ${hrs(w[0])}–${hrs(w[1])}</span>` : '';
+}
 function sleepButton({ list, now }) {
   const sl = L.sleepState(list, now);
   return { order: 30, html: sl?.asleep
     ? `<button class="act sleep running" data-act="sleep"><span class="emoji">😴</span>Sleeping<span class="hint" data-timer="${sl.since}">${clockTimer(now - sl.since)}</span></button>`
-    : `<button class="act sleep" data-act="sleep"><span class="emoji">😴</span>Sleep<span class="hint">${sl ? `awake ${ago(sl.since)}` : 'start'}</span></button>` };
+    : `<button class="act sleep" data-act="sleep"><span class="emoji">😴</span>Sleep<span class="hint">${sl ? `awake ${ago(sl.since)}` : 'start'}</span>${wakeLine(sl)}</button>` };
 }
 
 // Settings (opts.js). "Night is from … to …" is one setting for the whole app (both phones): Sleep's day or night,
@@ -117,6 +153,14 @@ const options = defineOptions('sleep', [
   { id: 'nightFrom', part: 'rule', kind: 'chips', label: 'Night is from', def: L.NIGHT_DEFAULT.from, choices: [19, 20, 21, 22].map(h => [h, L.hourText(h)]),
     note: 'One night for the whole app: a new sleep is Day or Night by it, and Daily rhythm, Night shifts, Last 24 hours and the night look use it too.' },
   { id: 'nightTo', part: 'rule', kind: 'chips', label: 'Night ends at', def: L.NIGHT_DEFAULT.to, choices: [5, 6, 7, 8].map(h => [h, L.hourText(h)]) },
+  { id: 'asleepFor', part: 'show', kind: 'tick', label: '"Asleep for" on Today', def: true, note: 'While the baby sleeps, the handoff line counts the time live.' },
+  { id: 'dnote', part: 'rule', kind: 'note', label: 'Details to log (both of you log the same):' },
+  ...DETAILS.map(([f, l, def]) => ({ id: `d_${f}`, part: 'rule', kind: 'tick', label: l, def })),
+  listOption('sleep', 'location', { title: 'Places', emoji: '🛏️', builtins: builtins('location'), extra: { addWord: 'a place' } }),
+  listOption('sleep', 'cover', { title: 'Covers', emoji: '🌯', builtins: builtins('cover'), extra: { addWord: 'a cover' } }),
+  listOption('sleep', 'sound', { title: 'Sounds', emoji: '🎵', builtins: builtins('sound'), extra: { addWord: 'a sound' } }),
+  { id: 'wake', part: 'extra', kind: 'switch', label: 'Wake window hint', def: false,
+    note: 'From 3 months: "awake 1 h 10 · usually 1 h 15 to 2 h" on the Sleep button, by age. A hint, never an alarm.' },
 ]);
 
 export default {
@@ -149,7 +193,7 @@ export default {
       drawSheet(); return true;
     }
     if (ds.sl) {
-      const [f, v] = ds.sl.split(':');
+      const cut = ds.sl.indexOf(':'), f = ds.sl.slice(0, cut), v = ds.sl.slice(cut + 1); // an own name may hold ':'
       const edit = S.sheet.kind === 'edit';
       if (edit) readEditInputs(); else keepSleepInputs();
       const d = edit ? S.sheet.draft : S.sheet.d;

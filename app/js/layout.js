@@ -27,7 +27,7 @@ import { S, esc, store, toast, render, navRow } from './core.js';
 import { FEATURES, isOn, active, collectItems } from './features.js';
 import { textSizePanel } from './textsize.js';
 import { coloActive } from './features/colostrum.js';
-import { TYPES as PLAY_TYPES } from './features/play.js';
+import { allTypes as playTypes } from './features/play.js';
 import { INFO_SVG } from './help.js';
 import { rowSettings } from './pagesettings.js';
 
@@ -103,7 +103,7 @@ export const GROUPS = { care: 'careHide', play: 'playHide' };
 export const subHidden = blk => read(GROUPS[blk]) || [];
 function groupItems(blk, ctx) { // Baby care: only the tiles Today can show now (Cord goes once the cord has fallen off)
   if (blk === 'care') { const ids = collectItems('care', ctx).map(c => c.id); return active().filter(f => f.care && ids.includes(f.id)).map(f => ({ id: f.id, e: f.emoji, n: f.name })); }
-  if (blk === 'play') return PLAY_TYPES.map(t => ({ id: t.k, e: t.e, n: t.n }));
+  if (blk === 'play') return playTypes().filter(t => !t.h).map(t => ({ id: t.k, e: t.e, n: t.n }));
   return [];
 }
 // Today's Baby care tiles, without the unticked ones.

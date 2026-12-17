@@ -136,6 +136,9 @@ await A.click('[data-act="feed"]'); await A.click('#sheet [data-act="close"]'); 
 check(!(await A.isVisible('#sheet')) && await has(A, 'Last feed'), 'Card: ✕ closes the page and returns home');
 
 // Sleep: one tap starts the timer (no card); tap again opens the card; details save live; Baby woke up in the card stops it
+// Sleep settings → Details to log starts with Place only: tick the rest for this part (both phones).
+await A.evaluate(async () => { const o = await import('./js/opts.js'); for (const f of ['cover', 'sound', 'nightLight', 'tempC']) o.setOpt('sleep', `d_${f}`, true); });
+await sleep(500);
 await A.click('[data-act="sleep"]');
 check(await A.locator('.act.sleep.running:has-text("Sleeping")').waitFor({ timeout: 5000 }).then(() => true, () => false) && await A.locator('#sheet').isHidden(), 'Sleep tap starts the timer, no card; the button says Sleeping');
 check(await has(A, 'Asleep from'), 'Pop-up "Asleep from …" after starting');

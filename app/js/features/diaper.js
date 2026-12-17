@@ -3,8 +3,8 @@
 
 import * as L from '../logic.js';
 import * as DT from './dtypes.js';
-import { defineOptions } from '../opts.js';
-import { S, esc, ago, agoLong, whoTag, logEntry, closeSheet, drawSheet, openSheet, timeChips, noteBlock, readNote, readAsk, readMile, sheetStart } from '../core.js';
+import { defineOptions, opt, setOpt } from '../opts.js';
+import { S, esc, ago, agoLong, whoTag, logEntry, closeSheet, drawSheet, openSheet, timeChips, noteBlock, readNote, readAsk, readMile, sheetStart, all, toast, render } from '../core.js';
 
 export const COLORS = { Yellow: '#e8c547', Green: '#6b8e3a', Brown: '#8a5a2b', Black: '#222', Red: '#c0392b', White: '#f4f4f4' };
 const KIND = { wet: 'Wet', dirty: 'Dirty', both: 'Wet + dirty' };
@@ -13,7 +13,10 @@ const KIND = { wet: 'Wet', dirty: 'Dirty', both: 'Wet + dirty' };
 const FLAGS = [['leak', '💦 Leak'], ['blowout', '💩 Blowout'], ['rash', '🔴 Rash'], ['marks', '〰️ Red marks'], ['accident', '🌬️ Accident']];
 export const FLAG_NAMES = { leak: 'Leak', blowout: 'Blowout', rash: 'Rash', marks: 'Red marks', accident: 'Accident' };
 const flagLabel = f => FLAG_NAMES[f] || f;
-const flagChips = (on, attr) => `<div class="seg dflags">${FLAGS.map(([k, l]) => `<button class="chip ${on.includes(k) ? 'on' : ''}" ${attr}="${k}">${l}</button>`).join('')}</div>`;
+// Diaper settings → Rash cream chip (an Extra) adds 🧴 to the extras.
+const flagList = () => (opt('diaper', 'cream') ? [...FLAGS, ['cream', '🧴 Rash cream']] : FLAGS);
+FLAG_NAMES.cream = 'Rash cream';
+const flagChips = (on, attr) => `<div class="seg dflags">${flagList().map(([k, l]) => `<button class="chip ${on.includes(k) ? 'on' : ''}" ${attr}="${k}">${l}</button>`).join('')}</div>`;
 
 function describe(e) {
   const k = KIND[e.kind] || 'Diaper';
@@ -21,14 +24,27 @@ function describe(e) {
   return { ic: '🧷', what: `${k}${e.color ? ` · ${e.color}` : ''}${fl.length ? ` · ${fl.join(', ')}` : ''}` };
 }
 
+// Pale or white stool is a reason to call the doctor (it can mean a liver problem): picking it ticks 🩺 Ask the
+// doctor by itself. A rule, not a setting.
+export const PALE = 'White';
+// Wet diaper check (an Extra, on): wet diapers to expect a day by day of life (NHS): 1 on day 1 rising to 6+ from day 5.
+// Shown for the first 8 weeks.
+export function wetGoal(birth, now = Date.now()) {
+  if (!birth) return null;
+  const day = Math.floor((L.startOfDay(now) - L.startOfDay(new Date(birth).getTime())) / L.DAY) + 1;
+  return day < 1 || day > 56 ? null : Math.min(6, day <= 4 ? day : 6);
+}
+const colourChips = sh => `<div class="timeline-chips">${Object.entries(COLORS).map(([n, c]) => `<button class="chip ${sh.color === n ? 'on' : ''}" data-color="${n}"><span class="swatch" style="background:${c}"></span>${n === PALE ? 'White / pale' : n}</button>`).join('')}</div>`;
 function diaperBody() {
-  const sh = S.sheet;
+  const sh = S.sheet, ask = opt('diaper', 'colour'), extras = opt('diaper', 'extras') || sh.moreOpen || (sh.flags || []).length;
+  const colour = ask === 'never' ? '' : ask === 'fold' && !sh.colourOpen && !sh.color
+    ? '<button class="notebtn" data-act="dcolour">+ Colour</button>'
+    : `<div class="section-label">Colour (optional, pick before tapping)</div>${colourChips(sh)}${sh.color === PALE ? '<p class="fine pale">🩺 Pale or white poo: it goes on Ask the doctor. Call the doctor today.</p>' : ''}`;
   return `<div class="sheet-title"><h2>Diaper</h2><button class="iconbtn" data-act="close" aria-label="Close">✕</button></div>
-      ${DT.lineHtml(DT.current())}
+      ${opt('diaper', 'cloth') ? '<div class="dt-line cloth"><span class="e">🧺</span><span class="t"><small>Diaper used</small><b>Cloth</b></span></div>' : DT.lineHtml(DT.current())}
       ${timeChips()}
-      <div class="section-label">Colour (optional, pick before tapping)</div>
-      <div class="timeline-chips">${Object.entries(COLORS).map(([n, c]) => `<button class="chip ${sh.color === n ? 'on' : ''}" data-color="${n}"><span class="swatch" style="background:${c}"></span>${n}</button>`).join('')}</div>
-      <div class="section-label">Anything else? (optional)</div>${flagChips(sh.flags ||= [], 'data-dflag')}
+      ${colour}
+      ${extras ? `<div class="section-label">Anything else? (optional)</div>${flagChips(sh.flags ||= [], 'data-dflag')}` : '<button class="notebtn" data-dmore="1">+ More (leak, blowout, rash…)</button>'}
       ${DT.rashNudge(sh)}
       ${noteBlock()}
       <div class="choices three diaper-go" style="--c:var(--diaper)">
@@ -48,6 +64,15 @@ function diaperTile({ list }) {
 function diaperButton({ list }) {
   const diaper = L.lastDiaper(list);
   return { order: 20, html: `<button class="act diaper" data-act="diaper"><span class="emoji">🧷</span>Diaper<span class="hint" ${diaper ? `data-ago="${diaper.start}"` : ''}>${diaper ? agoLong(diaper.start) : ''}</span></button>` };
+}
+
+// Diaper settings → Cloth diapers (an Extra): changes since the last wash, and Washed (both phones).
+function clothCard({ list, now }) {
+  if (!opt('diaper', 'cloth')) return '';
+  const since = opt('diaper', 'washedAt') || 0, n = all().filter(e => e.type === 'diaper' && !e.deleted && e.start > since).length;
+  return { order: 31, html: `<button class="dc clothcard" data-act="clothwash" aria-label="Cloth diapers washed">
+    <span class="dc-e">🧺</span><span class="dc-t">Cloth diapers</span><span class="dc-s">${n} used since the last wash</span>
+    <span class="dc-st ${n >= 12 ? 'tt-left' : 'tt-done'}">Washed</span></button>` };
 }
 
 export default {
@@ -70,12 +95,25 @@ export default {
   }),
   tile: diaperTile,
   button: diaperButton,
-  today: ({ totals: t }) => ({ order: 40, html: `<b>${t.wet}/${t.dirty}</b><span>wet / dirty</span>` }),
+  // Diaper settings → Wet diaper check (an Extra, on): "4 of 6 wet" in the first weeks.
+  today: ({ totals: t }) => { const g = opt('diaper', 'wetcheck') ? wetGoal(S.baby?.birth) : null;
+    return { order: 40, html: `<b>${t.wet}/${t.dirty}</b><span>wet / dirty${g ? ` · ${Math.min(t.wet, 99)} of ${g}+ wet` : ''}</span>` }; },
+  card: clothCard,
   sheets: { diaper: { body: diaperBody }, ...DT.sheets },
-  actions: { diaper: () => openSheet('diaper'), ...DT.actions },
+  actions: { diaper: () => openSheet('diaper'), ...DT.actions,
+    dcolour: () => { if (S.sheet.showNote) S.sheet.note = readNote(); S.sheet.colourOpen = true; drawSheet(); },
+    clothwash: () => { const was = opt('diaper', 'washedAt') || 0; setOpt('diaper', 'washedAt', Date.now()); toast('Cloth diapers washed 🧺', [{ label: 'Undo', fn: () => setOpt('diaper', 'washedAt', was) }]); render(); } },
   report: () => ({ order: 300, html: DT.brandsCard() }),
   reportrow: () => ({ order: 50, html: DT.brandsRow() }),
   options: defineOptions('diaper', [
+    { id: 'extras', part: 'show', kind: 'tick', label: 'Extras chips (Leak, Blowout, Rash…)', def: 'd', note: 'Off: tap "+ More" on the Diaper card to see them.' },
+    { id: 'colour', part: 'rule', kind: 'chips', label: 'Colour for dirty diapers', def: 'always', choices: [['always', 'Always'], ['fold', 'In a fold'], ['never', 'Never']],
+      note: 'Never: one tap saves a dirty diaper. Pale or white poo always ticks 🩺 Ask the doctor.' },
+    { id: 'wetcheck', part: 'extra', kind: 'switch', label: 'Wet diaper check', def: true,
+      note: '"4 of 6+ wet" in Today\'s totals for the first 8 weeks, by day of life (1 on day 1 rising to 6 or more from day 5, NHS). One of the best signs that feeding is going well.' },
+    { id: 'cloth', part: 'extra', kind: 'switch', label: 'Cloth diapers', def: false, note: '"Diaper used" becomes Cloth, and a Daily check card counts the changes since the last wash.' },
+    { id: 'cream', part: 'extra', kind: 'switch', label: 'Rash cream chip', def: false, note: '🧴 Rash cream with the extras, to note when it was put on.' },
+    { id: 'washedAt', part: 'extra', kind: 'html', html: () => '', def: 0 },
     { id: 'line', part: 'rule', kind: 'chips', label: 'Diaper used line', choices: [[true, 'Show'], [false, 'Hide']], get: DT.lineOn, set: DT.setLine,
       note: 'One line at the top of the Diaper card with the brand and size in use, to compare brands on Reports. Hiding it keeps the types you saved.' },
   ]),
@@ -91,7 +129,9 @@ export default {
     if (ds.diaper) {
       const startAt = sheetStart(), note = readNote(), askDoc = readAsk(), mile = readMile(), color = S.sheet.color, flags = S.sheet.flags || [];
       closeSheet();
-      logEntry({ type: 'diaper', kind: ds.diaper, start: startAt, color: ds.diaper === 'wet' ? null : color, note, askDoc, mile, more: { ...(flags.length ? { flags } : {}), ...DT.stamp() } }, { toastText: `${KIND[ds.diaper]} diaper saved`, extra: () => [] });
+      const pale = ds.diaper !== 'wet' && color === PALE, cloth = opt('diaper', 'cloth') ? { dbrand: 'Cloth', dline: '', dsize: '' } : DT.stamp();
+      logEntry({ type: 'diaper', kind: ds.diaper, start: startAt, color: ds.diaper === 'wet' ? null : color, note: pale && !note ? 'Pale or white poo' : note, askDoc: askDoc || pale, mile, more: { ...(flags.length ? { flags } : {}), ...cloth } },
+        { toastText: `${KIND[ds.diaper]} diaper saved${pale ? ' · 🩺 on Ask the doctor' : ''}`, extra: () => [] });
       return true;
     }
     return false;

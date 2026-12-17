@@ -1669,3 +1669,32 @@ button.vx.vx-sum { display: block; width: 100%; padding: 0; text-align: left; fo
 .pumptrend .pt-bar i { display: block; height: 100%; background: var(--pump); border-radius: 999px; }
 .pumptrend b { text-align: right; font-size: var(--fs-small); }
 .formula-det { margin: 6px 0 0; }
+
+/* Your own lists (ownlist.js): a fold per list on a settings page */
+.ol-fold { border: 1px solid var(--line); border-radius: var(--r-m, 10px); margin: 8px 0; background: var(--card); }
+.ol-head { width: 100%; display: flex; align-items: center; gap: 10px; padding: 10px 12px; min-height: 52px; text-align: left; background: none; border: 0; box-shadow: none; }
+.ol-he { font-size: 20px; }
+.ol-ht { flex: 1; } .ol-ht b { display: block; } .ol-ht small { color: var(--muted); font-size: var(--fs-small); }
+.ol-chev { color: var(--muted); font-size: 18px; }
+.ol-body { padding: 0 12px 10px; }
+.ol-row { display: flex; align-items: center; gap: 6px; min-height: 48px; border-top: 1px solid var(--line); }
+.ol-row.hidden .ol-l b, .ol-row.hidden .ol-e { opacity: .45; }
+.ol-e { width: 28px; text-align: center; font-size: 18px; }
+.ol-l { flex: 1; min-width: 0; } .ol-l b { display: block; font-weight: 700; } .ol-l small { color: var(--muted); font-size: var(--fs-sm); margin-right: 6px; }
+.ol-b { min-width: 36px; height: 36px; padding: 0 8px; border-radius: var(--r-s, 8px); border: 1px solid var(--line); background: var(--bg); font-size: var(--fs-small); font-weight: 700; }
+.ol-b:disabled { opacity: .3; }
+.ol-form { display: flex; gap: 6px; align-items: center; width: 100%; padding: 6px 0; flex-wrap: wrap; }
+.ol-form input { height: 40px; border: 1px solid var(--line); border-radius: var(--r-s, 8px); padding: 0 8px; background: var(--bg); font-size: var(--fs-text); }
+.ol-form .ol-emoji { width: 52px; text-align: center; } .ol-form #ol-l { flex: 1; min-width: 120px; }
+.ol-add { width: 100%; min-height: 46px; margin-top: 8px; border: 2px dashed var(--line); border-radius: var(--r-m, 10px); background: none; color: var(--sleep); font-weight: 800; }
+.seg.wrap .chip { flex: 0 1 auto; }
+/* Tummy time ring look */
+.tt-ring { flex: none; width: 34px; height: 34px; border-radius: 50%; background: conic-gradient(var(--ok) var(--p), var(--line) 0); -webkit-mask: radial-gradient(circle, transparent 10px, #000 11px); mask: radial-gradient(circle, transparent 10px, #000 11px); }
+/* Diaper: pale poo note, cloth wash card */
+.fine.pale { color: var(--danger); font-weight: 700; }
+/* Solids: common allergens */
+.allergens .al-row { display: flex; align-items: center; gap: 10px; min-height: 40px; border-top: 1px solid var(--line); }
+.allergens .al-row b { flex: 1; } .allergens .al-row small { color: var(--muted); }
+.allergens .al-row.late small { color: var(--warn); font-weight: 700; }
+/* Play: ideas for this age */
+.play-ideas ul { margin: 6px 0 0; padding-left: 20px; } .play-ideas li { margin: 4px 0; }

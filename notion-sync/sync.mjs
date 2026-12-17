@@ -95,6 +95,8 @@ async function notion(method, path, body, tries = 4) {
 const txt = s => ({ rich_text: s ? [{ text: { content: String(s).slice(0, 2000) } }] : [] });
 const title = s => ({ title: [{ text: { content: s } }] });
 const sel = s => ({ select: s ? { name: s } : null });
+// The parents' own sleep places, covers and sounds are stored by name (Sleep settings); Notion options can't hold commas.
+const own = v => (v ? String(v).replace(/,/g, ' ').slice(0, 100) : null);
 const num = n => ({ number: n ?? null });
 const date = ms => ({ date: ms ? { start: new Date(ms).toISOString() } : null });
 const day = ymd => ({ date: ymd ? { start: ymd } : null }); // a calendar day, "2027-01-05"
@@ -213,7 +215,7 @@ function entryProps(e) {
   // Play (gas relief legs, contrast cards, rattle…) goes to the Baby care table too, Care = "Play".
   if (e.type === 'play') {
     const PLAY = { gas: 'Gas relief legs', contrast: 'Contrast cards', rattle: 'Rattle', ribbons: 'Ribbons', mobile: 'Crib mobile', mirror: 'Mirror play' };
-    return { ds: DS.care, props: { Entry: title(PLAY[e.kind] || 'Play'), Time: date(e.start), Care: sel('Play'), 'Logged by': who(e.by), Notes: txt(e.note) } };
+    return { ds: DS.care, props: { Entry: title(PLAY[e.kind] || (e.kind ? String(e.kind) : 'Play')), Time: date(e.start), Care: sel('Play'), 'Logged by': who(e.by), Notes: txt(e.note) } };
   }
   if (e.type === 'diaper') {
     const kind = { wet: 'Wet', dirty: 'Dirty', both: 'Both' }[e.kind];
@@ -226,8 +228,8 @@ function entryProps(e) {
   }
   return { ds: DS.sleep, props: { Entry: title(`Sleep · ${fmtDur(mins(e))}`), Start: date(e.start), End: date(e.end),
     'Logged by': who(e.by), Notes: txt(e.note),
-    'Day/Night': sel(SLEEP.period[e.period]), Cover: sel(SLEEP.cover[e.cover]), Location: sel(SLEEP.location[e.location]),
-    Sound: sel(SLEEP.sound[e.sound]), 'Night light': { checkbox: !!e.nightLight },
+    'Day/Night': sel(SLEEP.period[e.period]), Cover: sel(SLEEP.cover[e.cover] || own(e.cover)), Location: sel(SLEEP.location[e.location] || own(e.location)),
+    Sound: sel(SLEEP.sound[e.sound] || own(e.sound)), 'Night light': { checkbox: !!e.nightLight },
     'Room temp (°C)': num(typeof e.tempC === 'number' ? e.tempC : null) } };
 }
 

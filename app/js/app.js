@@ -21,6 +21,7 @@ import { installPickers, openPicker } from './picker.js';
 import { testPage, testLine, testActions } from './testbaby.js';
 import { pageOf, renderPageSettings, pageSettingsTap, infoBtn } from './pagesettings.js';
 import { featureSettings, optTap, optChange } from './opts.js';
+import { ownListTap } from './ownlist.js';
 import { helpForFeaturePage } from './help.js';
 import { bigButtons, todayBlocks, healthBlocks, moreBlocks, renderArrange, layoutTap, buttonLeftOut, tabOfPage, careItems, orderIds } from './layout.js';
 import { applyTextSize, textSizePanel, textSizeTap, textSizeName } from './textsize.js';
@@ -736,6 +737,7 @@ document.addEventListener('click', ev => {
   if (ds.me) { S.me = ds.me; store.set('me', ds.me); return render(); }
   if (pageSettingsTap(ds)) return;
   if (optTap(ds)) return;
+  if (ownListTap(ds)) return;
   if (ds.featset) { S.featPage = ds.featset; S.featFrom = S.view; history.pushState({ view: 'feature' }, ''); S.view = 'feature'; window.scrollTo(0, 0); return render(); }
   if (ds.featpage) { S.featFrom = null; S.featPage = ds.featpage; history.pushState({ view: 'feature' }, ''); S.view = 'feature'; window.scrollTo(0, 0); return render(); }
   if (ds.feat) {

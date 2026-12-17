@@ -24,8 +24,8 @@ import {
 } from '../core.js';
 import { isOn, actionFn } from '../features.js';
 import { bottlePanel } from './bottle.js';
-import { sleepDetails, readTemp } from './sleep.js';
-import { TYPES as PLAY_TYPES } from './play.js';
+import { sleepDetails, readTemp, startValues } from './sleep.js';
+import { allTypes as playTypes } from './play.js';
 import { setups as supSetups } from './supplement.js';
 
 const MIN_CHIPS = [5, 10, 15, 20];
@@ -133,7 +133,7 @@ export function openPastSleep() {
       toast('Sleep timer removed', [{ label: 'Undo', fn: () => db.saveEntry(r.id, { deleted: false }) }]);
     }
   }
-  const from = now - L.HOUR, d = L.sleepDefaults(all());
+  const from = now - L.HOUR, d = startValues(all());
   openSheet('pastsleep', { past: true, from, to: now, d: { ...d, period: L.dayOrNight(from) }, moreOpen: false });
 }
 function pastSleepBody() {
@@ -202,7 +202,7 @@ function openPastOf(act) {
 const ONE = {
   tummy: { title: 'Past tummy time', opts: () => [], mins: true },
   care: { title: 'Past baby care', opts: () => CARE.filter(([k]) => isOn(k)).map(([k, e, n]) => [k, `${e} ${n}`]) },
-  play: { title: 'Past play', opts: () => PLAY_TYPES.map(t => [t.k, `${t.e} ${t.n}`]) },
+  play: { title: 'Past play', opts: () => playTypes().filter(t => !t.h).map(t => [t.k, `${t.e} ${t.n}`]) },
   supplement: { title: 'Past supplement', opts: () => supSetups().map(s => [s.id, `💊 ${s.name}${s.dose ? ` · ${s.dose}` : ''}`]) },
 };
 function openPastOne(what) {
@@ -233,7 +233,7 @@ function savePastOne() {
   const t = `${clock(start)}`;
   if (what === 'tummy') return logEntry({ ...common, type: 'tummy', end: start + min * L.MIN }, { toastText: `Past tummy time saved · ${t} · ${min} min`, extra: () => [] });
   if (what === 'care') return logEntry({ ...common, type: 'care', kind: pick, end: start }, { toastText: `${CARE.find(c => c[0] === pick)?.[2] || 'Baby care'} saved · ${t}`, extra: () => [] });
-  if (what === 'play') return logEntry({ ...common, type: 'play', kind: pick, end: start }, { toastText: `${PLAY_TYPES.find(x => x.k === pick)?.n || 'Play'} saved · ${t}`, extra: () => [] });
+  if (what === 'play') return logEntry({ ...common, type: 'play', kind: pick, end: start }, { toastText: `${playTypes().find(x => x.k === pick)?.n || 'Play'} saved · ${t}`, extra: () => [] });
   const s = supSetups().find(x => x.id === pick);
   if (s) logEntry({ ...common, type: 'supplement', supId: s.id, name: s.name, dose: s.dose || '' }, { toastText: `${s.name} saved · given ${t}`, extra: () => [] });
 }
