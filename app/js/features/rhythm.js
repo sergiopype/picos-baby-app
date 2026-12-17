@@ -12,9 +12,12 @@ import * as L from '../logic.js';
 import { S, esc, render, all, shortDate, navRow, pad } from '../core.js';
 import { chips, pageTop } from './kit.js';
 import { isOn } from '../features.js';
+import { defineOptions, opt } from '../opts.js';
 
 // Night hours: "Night is from … to …" on the Sleep settings page (L.NIGHT).
 
+// Rhythm settings → Show on the strip (this phone): Feeds, Sleep on; Diapers, Pumping in Detailed.
+const show = k => opt('rhythm', `s_${k}`) !== false;
 const isFeed = e => e.type === 'feed' && e.kind !== 'pump';
 const overlap = (a0, a1, b0, b1) => Math.max(0, Math.min(a1, b1) - Math.max(a0, b0));
 export const hm = ms => { const m = Math.round(ms / L.MIN); return `${Math.floor(m / 60)}h${pad(m % 60)}`; };
@@ -54,7 +57,8 @@ export function dayOf(list, from, now = Date.now()) {
   const longest = ended.reduce((m, e) => Math.max(m, e.end - e.start), 0);
   const feeds = feedSessions(list).filter(f => f.start >= from && f.start < L.nextDay(from));
   const diapers = list.filter(e => e.type === 'diaper' && e.start >= from && e.start < L.nextDay(from));
-  return { from, len, bars, feeds, diapers, sleepMs, nightMs, dayMs: sleepMs - nightMs, longest, today: now < L.nextDay(from) };
+  const pumps = list.filter(e => e.type === 'pump' && !e.deleted && e.start >= from && e.start < L.nextDay(from));
+  return { from, len, bars, feeds, diapers, pumps, sleepMs, nightMs, dayMs: sleepMs - nightMs, longest, today: now < L.nextDay(from) };
 }
 
 // Averages over the full days (not today, not before the first record) of n days ending today.
@@ -95,9 +99,10 @@ function row(d) {
   return `<button class="rh-row ${d.today ? 'today' : ''}" data-rhday="${d.from}" aria-label="${esc(shortDate(d.from))}: ${esc(hm(d.sleepMs))} sleep, ${d.feeds.length} feeds">
     <span class="rh-d">${d.today ? 'Today' : esc(new Date(d.from).toLocaleDateString([], { weekday: 'short', day: 'numeric' }))}</span>
     <span class="rh-track"><i class="rh-night" style="left:0;width:${at(nightA.getTime())}"></i><i class="rh-night" style="left:${at(nightB.getTime())};right:0"></i>
-      ${d.bars.map(x => `<i class="rh-sleep ${x.running ? 'running' : ''}" style="left:${at(x.a)};width:${pct(Math.max(x.b - x.a, 4 * L.MIN), d.len)}"></i>`).join('')}
-      ${d.feeds.map(f => `<i class="rh-feed" style="left:${at(f.start)}"></i>`).join('')}
-      ${d.diapers.map(e => `<i class="rh-dia" style="left:${at(e.start)}"></i>`).join('')}</span></button>`;
+      ${show('sleep') ? d.bars.map(x => `<i class="rh-sleep ${x.running ? 'running' : ''}" style="left:${at(x.a)};width:${pct(Math.max(x.b - x.a, 4 * L.MIN), d.len)}"></i>`).join('') : ''}
+      ${show('feeds') ? d.feeds.map(f => `<i class="rh-feed" style="left:${at(f.start)}"></i>`).join('') : ''}
+      ${show('diapers') ? d.diapers.map(e => `<i class="rh-dia" style="left:${at(e.start)}"></i>`).join('') : ''}
+      ${show('pumps') ? d.pumps.map(e => `<i class="rh-pump" style="left:${at(e.start)}"></i>`).join('') : ''}</span></button>`;
 }
 function stat(label, now, before, fmt, better) {
   let cmp = '';
@@ -122,7 +127,7 @@ function renderPage(app) {
     <div class="panel rh-chart">
       <div class="rh-axis"><span></span><span class="rh-hours"><i>0</i><i>6</i><i>12</i><i>18</i><i>24</i></span></div>
       ${cur.days.map(row).join('')}
-      <div class="rh-key">${sleepOn ? '<span><i class="k-sleep"></i>Sleep</span>' : ''}${feedOn ? '<span><i class="k-feed"></i>Feed</span>' : ''}${isOn('diaper') ? '<span><i class="k-dia"></i>Diaper</span>' : ''}<span><i class="k-night"></i>Night ${L.nightText()}</span></div>
+      <div class="rh-key">${sleepOn && show('sleep') ? '<span><i class="k-sleep"></i>Sleep</span>' : ''}${feedOn && show('feeds') ? '<span><i class="k-feed"></i>Feed</span>' : ''}${isOn('diaper') && show('diapers') ? '<span><i class="k-dia"></i>Diaper</span>' : ''}${isOn('pumping') && show('pumps') ? '<span><i class="k-pump"></i>Pump</span>' : ''}<span><i class="k-night"></i>Night ${L.nightText()}</span></div>
     </div>
     <div class="section-label">Per day${cur.full ? `, over ${cur.full} full day${cur.full === 1 ? '' : 's'}` : ''}</div>
     <div class="panel rh-stats">
@@ -136,6 +141,10 @@ function renderPage(app) {
 export default {
   id: 'rhythm', name: 'Daily rhythm', emoji: '🕒', group: 'Reports', defaultOn: true,
   about: 'When the baby sleeps and feeds across the day, for 7 or 30 days, with the trends.',
+  options: defineOptions('rhythm', [
+    ...[['feeds', 'Feeds', true], ['sleep', 'Sleep', true], ['diapers', 'Diapers', 'd'], ['pumps', 'Pumping', 'd']].map(([id, label, def]) => ({ id: `s_${id}`, part: 'show', kind: 'tick', label, def })),
+    { id: 'night', part: 'rule', kind: 'note', label: () => `Night is ${L.nightText()}: it comes from Sleep settings, so every page agrees.` },
+  ]),
   reportrow: () => ({ order: 5, html: navRow('rhythm', '🕒', 'Daily rhythm', 'When the baby sleeps and feeds, 7 or 30 days') }),
   views: { rhythm: renderPage },
   tap(ds) {

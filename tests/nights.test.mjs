@@ -103,6 +103,9 @@ const okRow = await until(async () => (await A.locator('.nights').count()) === 1
 const row = okRow ? await text(A, '.nights .nt-last') : '';
 console.log('   last night:', row);
 check(/Last night the baby needed you 1 time · 1 together/.test(row), 'Reports leads with the team: Last night the baby needed you 1 time · 1 together');
+check(await A.locator('.nt-each').count() === 0, 'Night shifts settings → Show Together only (the start): no "Each of you"');
+await A.evaluate(async () => { (await import('./js/opts.js')).setOpt('nights', 'show', 'who'); (await import('./js/core.js')).render(); });
+await until(async () => (await A.locator('.nt-each').count()) === 1);
 check(!(await A.isVisible('.nt-each .nt-p')), 'Each parent is hidden until "Each of you" is opened');
 await A.screenshot({ path: `${shots}/nights-page.png` });
 await A.click('.nt-each summary');

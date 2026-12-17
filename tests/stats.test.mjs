@@ -65,7 +65,7 @@ check((await text(A, '.st-bar.today .st-d')) === 'Today' && await A.locator('.st
 check((await text(A, '.st-unit')) === 'feeds per day', 'Opens on feeds per day');
 await until(async () => !(await A.locator('.st-avg b').allTextContents()).includes('–'));
 const avg = await A.locator('.st-avg b').allTextContents();
-check(avg.length === 3 && avg.every(x => x !== '–'), `Three averages: ${avg.join(' · ')}`);
+check(avg.length >= 3 && avg.slice(0, 3).every(x => x !== '–'), `Feeds, Sleep and Wet averages first (Detailed adds Dirty, Pumped, Bottles, Tummy): ${avg.join(' · ')}`);
 check((await text(A, '.st-avg:nth-child(1)')).includes('yesterday'), `Feeds average shows yesterday: "${await text(A, '.st-avg:nth-child(1)')}"`);
 await until(async () => (await text(A, '.st-bar:nth-child(6) .st-v')) !== '0');
 await sleep(500); await A.screenshot({ path: shots + '/stats-feeds.png' });
@@ -95,12 +95,12 @@ await toSettings(A);
 check(await A.isVisible('[data-feat="stats"][aria-checked="true"]') && await A.isVisible('.panel.features :text("Reports")'), 'Stats & Trends is in Settings under Reports, switched on');
 await A.click('[data-feat="diaper"]');
 for (let i = 0; i < 8 && !(await A.isVisible('.tabbar')); i++) { await A.goBack(); await sleep(300); } await A.click('[data-tab="more"]'); await A.click('[data-nav="reports"]'); await A.locator('.reports-screen').waitFor();
-check(!(await visible(A, '[data-smetric="wet"]')) && await A.locator('.st-avg').count() === 2, 'Diaper off: only Feeds and Sleep');
+check(!(await visible(A, '[data-smetric="wet"]')) && !(await visible(A, '[data-smetric="dirty"]')), 'Diaper off: no Wet or Dirty');
 await toSettings(A); await A.click('[data-feat="diaper"]');
 
 // Its page (tap the name), then switch it off: no card, the list stays.
 await A.click('[data-featpage="stats"]');
-check(await A.isVisible('h1:has-text("Stats & Trends settings")') && await A.isVisible('text=Nothing else to set here yet'), 'Tapping "Stats & Trends" opens its settings page');
+check(await A.isVisible('h1:has-text("Stats & Trends settings")') && await A.locator('.opt-sec').count() > 0, 'Tapping "Stats & Trends" opens its settings page, with its options');
 await A.click('.feat-row.solo [data-feat="stats"]');
 for (let i = 0; i < 8 && !(await A.isVisible('.tabbar')); i++) { await A.goBack(); await sleep(300); }
 await A.click('[data-tab="more"]'); await A.click('[data-nav="reports"]'); await A.locator('.reports-screen').waitFor();

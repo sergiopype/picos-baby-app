@@ -33,6 +33,7 @@ import { symName, illnesses, planOf, linkOf, illsNear } from './illness.js';
 import { reactionText, reactionAsk } from './solids.js';
 import { defineOptions, opt } from '../opts.js';
 import { listOption, shownItems, itemsOf } from '../ownlist.js';
+import { aheadDays } from '../blocks.js';
 import { today, startFor, dayOf, dateText, daysFromNow, relDays, agoText, allOf, chips, healthRow, remindCard, pageTop, delBtn, hrow, qbtn, inDay } from './kit.js';
 
 export const KINDS = [['checkup', 'Check-up'], ['sick', 'Sick visit'], ['vaccines', 'Vaccines'], ['other', 'Other']];
@@ -86,7 +87,7 @@ function soon({ list, now }) {
   // Today's visit stays here all day, until it's marked done (✓ Visit done) or midnight comes.
   const u = upcoming(list, L_startOfDay(now)).find(x => x.at > now || !x.legacy);
   const next = u && { ...u, days: daysFromNow(u.at, now), doctor: u.from.doctor || '' };
-  if (!next || next.days > SOON_DAYS) return '';
+  if (!next || next.days > aheadDays()) return ''; // Coming up settings → How far ahead
   const qs = next.legacy ? [] : asksFor(next.from.id), vac = vacsDue(next.from, list).length, w = waiting().length;
   const nudge = !qs.length && w && next.days <= 3 && next.days >= 0 && (next.from.kind || 'checkup') === 'checkup';
   const sub = `${relDays(next.days)} · ${whenText(next.at, next.time, false)}${next.location ? ` · ${next.location}` : ''}${qs.length ? ` · ${plural(qs.length, 'question')}` : nudge ? ' · pick questions' : ''}${vac ? ` · 💉 ${plural(vac, 'vaccine')} due` : ''}${next.at <= now ? ' · tap to mark done' : ''}`;
@@ -270,7 +271,7 @@ function renderPage(app) {
     ${ps.length ? `${secFold('past', 'Past visits', [plural(ps.length, 'visit'), `last on ${shortDay(ps[0].start)}`])}
       ${isOpen('past') ? months.map(([m, vs]) => `<div class="vx-month">${esc(m)}</div>${vs.map(pastCard).join('')}`).join('') : ''}`
       : '<div class="vx-sec">Past visits</div><div class="empty">No visits yet.</div>'}
-    <p class="fine">Add any visit with its date and time: a future one is upcoming (Planned until you tick Confirmed), a past one is filed by month. The next one shows under "Coming up" on Today from ${SOON_DAYS} days before.</p>
+    <p class="fine">Add any visit with its date and time: a future one is upcoming (Planned until you tick Confirmed), a past one is filed by month. The next one shows under "Coming up" on Today from ${aheadDays()} days before (Coming up settings).</p>
   </div>`;
 }
 

@@ -1732,3 +1732,15 @@ button.vx.vx-sum { display: block; width: 100%; padding: 0; text-align: left; fo
 .vx-report { margin-top: 10px; }
 .btn.vx-cal { margin-top: 8px; }
 .mile-corr { font-weight: 700; }
+
+/* Feature settings PR 6: Daily rhythm pump marks, handoff pump/solids rows, milk stock card and stash goal, supplies. */
+.rh-pump { width: 2px; background: var(--pump); margin-left: -1px; top: 50% !important; }
+.k-pump { background: var(--pump); width: 3px !important; }
+.tile.pump { --c: var(--pump); }
+.tile.solid { --c: var(--ok); }
+.dc.milkcard { text-align: left; }
+.stash { margin: 8px 2px 4px; font-size: var(--fs-small); }
+.stash.ok b { color: var(--ok); }
+.stash .m { color: var(--muted); }
+.sup-got .sup-row.got { opacity: .6; }
+.sup-got .sup-row.got b { text-decoration: line-through; font-weight: 600; }

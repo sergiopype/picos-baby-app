@@ -7,6 +7,7 @@ import * as L from '../logic.js';
 import { S, esc, dur, clock, side, ago, agoLong, clockTimer, feedClock, timeChips, noteBlock, all, whoTag, pastFab, cancelLink } from '../core.js';
 import { isOn } from '../features.js';
 import { opt } from '../opts.js';
+import { hoWhen } from '../blocks.js';
 import { bottleClock, bottlePanel, startBottleButton, runningBottleBody } from './bottle.js';
 import { coloFeedButton, coloFeedPanel, coloFeedSave } from './colostrum.js';
 import { LATCH } from './breast.js';
@@ -33,7 +34,7 @@ export function feedTile({ list, now }) {
     const per = k => Math.round(sess.parts.filter(p => p.kind === k).reduce((n, p) => n + ((p.end ?? p.start) - p.start), 0) / L.MIN);
     const perSide = opt('breast', 'sidemin') && ['left', 'right'].some(per)
       ? [...['left', 'right'].filter(per).map(k => `${side(k)} ${per(k)}`), ...sess.parts.filter(p => !L.isBreast(p)).map(p => p.kind === 'bottle' ? vol(p.ml) : 'Colostrum')].join(' · ') : '';
-    html = row('div', '', '', `Last feed <b>${agoLong(sess.start)}</b> <span class="m">· ${esc(perSide || sides)}${nextTxt ? ` · ${nextTxt}` : ''}</span>`, sess.parts[sess.parts.length - 1].by);
+    html = row('div', '', '', `Last feed <b>${hoWhen(sess.start)}</b> <span class="m">· ${esc(perSide || sides)}${nextTxt ? ` · ${nextTxt}` : ''}</span>`, sess.parts[sess.parts.length - 1].by);
   } else html = row('div', '', '', `Last feed <b>–</b> <span class="m">· ${nextTxt ? `next: ${side(next)}` : 'none yet'}</span>`);
   return { slot: 'feed', order: 10, html };
 }

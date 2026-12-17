@@ -8,14 +8,18 @@ import * as db from '../db.js';
 import * as L from '../logic.js';
 import {
   S, $, esc, dur, clock, shortDate, longDate, untilText, side, toast, closeSheet, drawSheet, openSheet, render,
-  confirmBox, PLACE, PLACE_EMOJI, PLACE_KEEP, CONTAINER, defrostClass,
+  confirmBox, PLACE, PLACE_EMOJI, PLACE_KEEP, CONTAINER, defrostClass, all,
 } from '../core.js';
-import { keepFeedInputs } from './bottle.js';
+import { keepFeedInputs, isOther } from './bottle.js';
 import { isOn } from '../features.js';
+import { defineOptions, opt } from '../opts.js';
 import { coloActive, coloInStock, coloStockHtml, cml, contName, fridgeHours } from './colostrum.js';
 
+// "Warn before expiry" off: bags close to their use-by date look like the others. Expired bags always show red.
+export const milkFlag = p => { const f = L.milkFlag(p); return f === 'soon' && opt('milkstock', 'warn') === 'off' ? 'ok' : f; };
+
 function milkRow(p, attrs, on, extra = '') {
-  const f = L.milkFlag(p), dc = defrostClass(p);
+  const f = milkFlag(p), dc = defrostClass(p);
   return `<button class="milkrow ${on ? 'on' : ''} ${f} ${dc}" ${attrs}>
     <span class="code">${esc(p.code)}</span>
     <span class="mid"><b>${p.left === p.ml ? vol(p.left) : `${volNum(p.left)} of ${vol(p.ml)}`}</b> · ${PLACE[p.place]}${p.hot && p.place === 'room' ? ' 🌡️' : ''}${p.container ? ` · ${CONTAINER[p.container]}` : ''}
@@ -57,8 +61,8 @@ function renderStock(app) {
     ${list.length ? list.map(p => milkRow(p, `data-milk="${p.id}"`, false, `${S.milkPending.has(p.id) ? '<span class="waiting-mark" title="Not synced yet">🔄</span>' : ''}<span class="chev">›</span>`)).join('') : `<div class="empty" style="padding:12px">${empty}</div>`}`;
   app.innerHTML = `<div class="screen" style="padding-bottom:40px">
     <div class="topbar"><button class="iconbtn" data-nav="home" aria-label="Back">←</button><div class="grow"><h1>Milk stock</h1>
-      <div class="sub">${vol(st.fridge + st.freezer)} in ${stock.length} bag${stock.length === 1 ? '' : 's'}${st.expired ? ` · <span class="flag bad">${st.expired} expired</span>` : ''}${st.soon ? ` · <span class="flag soon">${st.soon} use soon</span>` : ''}</div></div></div>
-    ${tabBar}
+      <div class="sub">${vol(st.fridge + st.freezer)} in ${stock.length} bag${stock.length === 1 ? '' : 's'}${st.expired ? ` · <span class="flag bad">${st.expired} expired</span>` : ''}${st.soon && opt('milkstock', 'warn') !== 'off' ? ` · <span class="flag soon">${st.soon} use soon</span>` : ''}</div></div></div>
+    ${tabBar}${stashLine(st)}
     ${room.length ? section('Room temp', room, '') : ''}
     ${section('Fridge', fridge, 'Nothing in the fridge.')}
     ${section('Freezer', frozen, 'Nothing in the freezer.')}
@@ -67,7 +71,7 @@ function renderStock(app) {
 }
 // The bag card: code, place, pumped, side and container, expiry, milk left, note, Defrost, Discard / Save.
 function milkBody() {
-  const sh = S.sheet, p = sh.draft, f = L.milkFlag(p), dc = defrostClass(p);
+  const sh = S.sheet, p = sh.draft, f = milkFlag(p), dc = defrostClass(p);
   if (p.colostrum) return coloBody(sh, p, f);
   const defrostLine = p.place === 'thawed'
     ? `<p class="mk-line defrost-state ${dc}">${dc === 'defrosting'
@@ -151,8 +155,47 @@ function discardMilk() {
   toast(`${p.code} discarded`, [{ label: 'Undo', fn: () => db.saveMilk(p.id, { discarded: false, discardedAt: null }) }]);
 }
 
+// ---------- Settings ----------
+// Average breast milk drunk from bottles a day, over the last 7 full days (0 = no bottles yet).
+export function dailyBottleMl(list = L.visible(all()), now = Date.now()) {
+  const from = L.startOfDay(now) - 7 * L.DAY, to = L.startOfDay(now);
+  const ml = list.filter(e => e.type === 'bottle' && e.start >= from && e.start < to && !isOther(e)).reduce((a, e) => a + (e.ml || 0), 0);
+  return ml / 7;
+}
+// Stash goal (Extra, off): "2.1 of 3 days' worth" from what's in the fridge and freezer and the bottles of the last 7 days.
+function stashLine(st) {
+  if (!opt('milkstock', 'stash')) return '';
+  const per = dailyBottleMl(), goal = +opt('milkstock', 'stashDays') || 3;
+  if (!per) return `<p class="fine stash">🎯 Stash goal: ${goal} days' worth. It shows once bottles of breast milk are logged.</p>`;
+  const days = Math.round((st.fridge + st.freezer) / per * 10) / 10;
+  return `<p class="stash ${days >= goal ? 'ok' : ''}">🎯 <b>${days} of ${goal} days' worth</b> <span class="m">· about ${vol(per)} a day</span></p>`;
+}
+// The daily check card on Today (this phone): what's in stock, with expired or use-soon bags flagged. Only shows with bags.
+function stockCard() {
+  if (opt('milkstock', 'card') === false) return '';
+  const milk = S.milk.filter(p => !p.colostrum), st = L.stockTotals(milk), n = L.stockList(milk).length;
+  if (!n) return '';
+  const soon = opt('milkstock', 'warn') !== 'off' && st.soon;
+  const sub = st.expired ? `<b class="flag bad">${st.expired} expired</b>` : soon ? `<b class="flag soon">${st.soon} use soon</b>` : `${n} bag${n === 1 ? '' : 's'}`;
+  return { order: 27, html: `<button class="dc milkcard" data-nav="stock"><span class="dc-e">🥛</span><span class="dc-t">Milk stock</span>
+    <span class="dc-s">${vol(st.fridge + st.freezer + st.room)} · ${sub}</span></button>` };
+}
+// Usual bag size: "+ Add bag" on the Pump card fills the bag before up to this size and puts the rest in the new one.
+export const bagSize = () => +opt('milkstock', 'bag') || 90;
+
+const options = defineOptions('milkstock', [
+  { id: 'card', part: 'show', kind: 'tick', label: 'Daily check card on Today', def: true, note: 'Only when there are bags' },
+  { id: 'bag', part: 'rule', kind: 'chips', label: 'Usual bag size', def: '90', choices: () => [60, 90, 120].map(n => [String(n), vol(n)]),
+    note: '+ Add bag on the Pump card splits the milk into bags this size' },
+  { id: 'warn', part: 'rule', kind: 'chips', label: 'Warn before expiry', def: 'on', choices: [['on', 'On'], ['off', 'Off']] },
+  { id: 'safe', part: 'rule', kind: 'note', label: 'Expired bags always show red (safety).' },
+  { id: 'stash', part: 'extra', kind: 'switch', label: 'Stash goal', def: false, note: '"2.1 of 3 days\' worth", from the bottles of the last 7 days' },
+  { id: 'stashDays', part: 'extra', kind: 'chips', sub: true, when: () => !!opt('milkstock', 'stash'), label: 'Goal', def: '3',
+    choices: [['1', '1 day'], ['3', '3 days'], ['5', '5 days'], ['7', '7 days']] },
+]);
+
 export default {
-  id: 'milkstock', name: 'Milk stock', emoji: '🥛', group: 'Tools', defaultOn: true,
+  id: 'milkstock', options, card: stockCard, name: 'Milk stock', emoji: '🥛', group: 'Tools', defaultOn: true,
   about: 'The milk bank: bags in the fridge and freezer, use-by dates, defrosting.',
   views: { stock: renderStock },
   sheets: { milk: { body: () => milkBody() } },

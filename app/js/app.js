@@ -25,7 +25,8 @@ import { ownListTap } from './ownlist.js';
 import { helpForFeaturePage } from './help.js';
 import { bigButtons, todayBlocks, healthBlocks, moreBlocks, renderArrange, layoutTap, buttonLeftOut, tabOfPage, careItems, orderIds } from './layout.js';
 import { applyTextSize, textSizePanel, textSizeTap, textSizeName } from './textsize.js';
-import { helpList } from './help.js'; // ❓ How this page works: entry points add themselves after each draw
+import { helpList } from './help.js';
+import { handoffRows, totalsCtx, totalsShown, totalsLabel, soonHtml, activityOpensOn } from './blocks.js'; // ❓ How this page works: entry points add themselves after each draw
 
 // ---------- Day and night look ----------
 // 'auto' (default): light by day, the dim warm night look during the night hours (Sleep settings → Night is from … to …).
@@ -186,16 +187,16 @@ function dock(ctx, withButtons = false) {
 function renderHome(app) {
   const ctx = ctxNow();
   // Each feature's total ("<b>7</b><span>feeds</span>") becomes one small chip.
-  const totals = collect('today', ctx).replace(/<b>([\s\S]*?)<\/b><span>([\s\S]*?)<\/span>/g, '<div class="chip-t"><b>$1</b>$2</div>');
-  const today = `<div class="tile today"><div class="label">Today</div><div class="today-grid">${totals}</div></div>`;
-  const care = careItems(ctx).map(c => c.html).join(''), soon = collect('soon', ctx); // Baby care: only the ticked tiles (Arrange Today ▾)
+  const totals = totalsShown(totalsCtx(ctx)).replace(/<b>([\s\S]*?)<\/b><span>([\s\S]*?)<\/span>/g, '<div class="chip-t"><b>$1</b>$2</div>');
+  const today = `<div class="tile today"><div class="label">${totalsLabel()}</div><div class="today-grid">${totals}</div></div>`;
+  const care = careItems(ctx).map(c => c.html).join(''), soon = soonHtml(ctx); // Baby care: only the ticked tiles (Arrange Today ▾)
   app.innerHTML = `<div class="screen tab-screen">
     <div class="topbar"><div class="grow"><h1>${esc(S.baby?.name || 'Baby')}</h1>
       <div class="sub">${syncBadge()}${S.baby?.birth ? `<span>· ${esc(babyAge(S.baby.birth))}</span>` : ''}</div></div>
       <button class="eyebtn" data-nav="arrange" aria-label="Arrange Today">👁</button></div>
     ${todayBlocks(ctx, {
       handoff: `<div class="section-label">Handoff <span class="sl-hint">tap for the last 24 h ›</span></div>
-        <div class="now handoff" role="button" tabindex="0" aria-label="Open the last 24 hours">${collect('tile', ctx)}${today}</div>`,
+        <div class="now handoff" role="button" tabindex="0" aria-label="Open the last 24 hours">${handoffRows(ctx)}${today}</div>`,
       care: care ? `<div class="section-label">Baby care <span class="sl-hint">tap to log</span></div><div class="weekly">${care}</div>` : '',
       soon: soon ? `<div class="section-label">Coming up</div><div class="reminds">${soon}</div>` : '' })}
   </div>
@@ -205,7 +206,7 @@ function renderHome(app) {
 // Health = records for the doctor: the Health handoff (last 24 h and what's due), Coming up, then each health
 // feature's block, in this phone's order and view (Tiles or List; 👁 → Arrange Health, layout.js).
 function renderHealth(app) {
-  const ctx = ctxNow(), soon = collect('soon', ctx);
+  const ctx = ctxNow(), soon = soonHtml(ctx);
   app.innerHTML = `<div class="screen tab-screen">
     <div class="topbar">${isTab('health') ? '' : '<button class="iconbtn" data-nav="home" aria-label="Back">←</button>'}<div class="grow"><h1>Health</h1><div class="sub">Records for the pediatrician</div></div>
       <button class="eyebtn" data-nav="arrange-health" aria-label="Arrange Health">👁</button></div>
@@ -698,7 +699,7 @@ document.addEventListener('click', ev => {
   if (ds.toast != null) { hideToast(); return toastActions[+ds.toast]?.fn(); }
   if (ds.opennote != null) { if (S.sheet) S.sheet.noteOpen = true; const f = t.nextElementSibling; t.remove(); if (f) { f.hidden = false; f.querySelector('textarea, input')?.focus(); } return; }
   if (ds.setup) return finishSetup(ds.setup);
-  if (ds.nav === 'activity' || (ds.tab === 'reports' && S.view !== 'reports')) S.af = afDefaults(); // filters start fresh every time
+  if (ds.nav === 'activity' || (ds.tab === 'reports' && S.view !== 'reports')) S.af = { ...afDefaults(), types: ds.nav === 'activity' ? activityOpensOn() : [] }; // filters start fresh every time (Activity settings → Opens on)
   if (ds.tab || ds.nav) S.sel = null;
   if (ds.tab) return goTab(ds.tab);
   if (ds.ftype) { S.af.health = false; const ty = S.af.types; S.af.types = ty.includes(ds.ftype) ? ty.filter(x => x !== ds.ftype) : [...ty, ds.ftype]; return render(); }
