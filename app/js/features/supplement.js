@@ -82,12 +82,6 @@ function cardRow(ctx) {
   const sups = active();
   return { order: 25, html: listRow('supplements', '💊', sups.length > 1 ? 'Supplements' : 'Supplement', sups.length ? sups.map(nameOf).join(' · ') : 'Add one, e.g. Vitamin D', quick(ctx)) };
 }
-function gearBody() {
-  return `<div class="sheet-title"><h2>⚙️ Supplement settings</h2><button class="iconbtn" data-act="close" aria-label="Close">✕</button></div>
-    <label class="check"><input type="checkbox" id="sup-today" ${onToday() ? 'checked' : ''}><span>Show the Give card on Today<small class="muted" style="display:block">Off: give from here or from Health. Nothing is lost. This phone only.</small></span></label>
-    <p class="fine">More settings for supplements will live here.</p>
-    <button class="btn wide closebtn" data-act="close">Done</button>`;
-}
 // A small card in Daily checks: 💊, "Supplement" (tap it to manage), then each supplement with its
 // dose, its status and a Give button (a green ✓ once today's doses are given; tap it to fix the last one).
 function cardHtml({ list, now }) {
@@ -173,8 +167,7 @@ function renderPage(app) {
   const list = setups();
   const times = s => (s.times || []).filter(Boolean);
   app.innerHTML = `<div class="screen" style="padding-bottom:40px">
-    <div class="topbar"><button class="iconbtn" data-nav="home" aria-label="Back">←</button><div class="grow"><h1>Supplements</h1></div>
-      <button class="iconbtn" data-act="supgear" aria-label="Supplement settings">⚙️</button></div>${fab('addsup')}
+    <div class="topbar"><button class="iconbtn" data-nav="home" aria-label="Back">←</button><div class="grow"><h1>Supplements</h1></div></div>${fab('addsup')}
     ${list.map(s => `<div class="contact ${s.paused || ended(s) ? 'paused' : ''}"><div class="head"><span class="name">${esc(nameOf(s))}</span><span class="role">${esc(roleOf(s))}</span></div>
       <div class="when">${s.dose ? `${esc(s.dose)}` : 'No dose set'}${times(s).length ? ` · due ${times(s).join(', ')}` : ''}</div>${stockHtml(s)}
       <div class="actions"><button data-sup="${s.id}">Edit</button></div></div>`).join('')
@@ -314,7 +307,7 @@ export default {
   views: { supplements: renderPage },
   health: healthRow,
   hand, quick, cardRow,
-  sheets: { supsetup: { body: setupBody, keep: keepSetup }, suppick: { body: pickBody }, supgear: { body: gearBody }, supgive: { body: giveBody } },
+  sheets: { supsetup: { body: setupBody, keep: keepSetup }, suppick: { body: pickBody }, supgive: { body: giveBody } },
   actions: {
     addsup: () => newSupplement(),
     supsetupback: () => { S.sheet = S.sheet.back; drawSheet(); },
@@ -324,7 +317,6 @@ export default {
     supsugg: () => { keepSetup(); Object.assign(S.sheet.draft, { name: 'Vitamin D', dose: '400 IU', perDay: 1 }); drawSheet(); },
     supsuggmed: () => { const here = S.sheet; addMedicine({ name: 'Vitamin D', form: 'drops', strength: '400 IU', usedFor: 'vitamins' }, { ...here, onMed: (id, name) => { pickMed(here, id, name); if (S.sheet?.draft && !S.sheet.draft.dose) { S.sheet.draft.dose = '400 IU'; drawSheet(); } } }); },
     supnewmed: () => { const here = S.sheet; addMedicine({ usedFor: 'vitamins' }, { ...here, onMed: (id, name) => pickMed(here, id, name) }); },
-    supgear: () => openSheet('supgear', {}),
     supgive: () => openSheet('supgive', { picks: [] }),
     supconfirm: () => {
       const ids = S.sheet.picks || []; closeSheet();
@@ -341,8 +333,7 @@ export default {
     },
   },
   change(ev) {
-    if (ev.target.dataset?.givepick) { const p = new Set(S.sheet.picks || []), id = ev.target.dataset.givepick; ev.target.checked ? p.add(id) : p.delete(id); S.sheet.picks = [...p]; drawSheet(); return true; }
-    if (ev.target.id !== 'sup-today') return false; store.set('supToday', ev.target.checked ? 'on' : 'off'); render(); return true; },
+    if (ev.target.dataset?.givepick) { const p = new Set(S.sheet.picks || []), id = ev.target.dataset.givepick; ev.target.checked ? p.add(id) : p.delete(id); S.sheet.picks = [...p]; drawSheet(); return true; } return false; },
   tap(ds) {
     if (ds.give) { give(ds.give); return true; }
     if (ds.supbuy) { const x = S.supplements.find(y => y.id === ds.supbuy); if (x) { addToBuy(nameOf(x), 'Medicine cabinet', `sup:${x.id}`); toast(`${nameOf(x)} on the To buy list`, []); render(); } return true; }

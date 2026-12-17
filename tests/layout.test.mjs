@@ -35,7 +35,7 @@ const visible = sel => A.locator(sel).count().then(n => n > 0);
 
 // Solid food on: 5 buttons available but only 4 show, and a pop-up offers Arrange.
 await A.evaluate(async () => { const { setOn } = await import('./js/features.js'); setOn('tummy', true); });
-await A.click('.gearbtn, [data-tab="more"]').catch(() => {});
+await A.click('[data-tab="more"]').catch(() => {});
 await A.evaluate(async () => { const { S, hooks } = await import('./js/core.js'); history.pushState({ view: 'set-features' }, ''); S.view = 'set-features'; hooks.render(); });
 await sleep(200);
 await A.click('[data-feat="solid"]'); await sleep(200);
@@ -68,7 +68,7 @@ check(!(await visible('.section-label:has-text("Hidden from")')), 'No "Hidden fr
 await A.click('[data-blkon="handoff"]'); await sleep(200);
 check(await visible('.ar-row.off[data-id="handoff"]'), 'The Handoff can be switched off too');
 await home(); await sleep(200); check(!(await visible('#app .now.handoff')), 'Handoff hidden on Today');
-await A.click('#app .eyebtn'); await sleep(300); await A.click('[data-blkon="handoff"]'); await sleep(200);
+await A.click('#app .dotsbtn'); await sleep(300); await A.click('[data-blkon="handoff"]'); await sleep(200);
 check(!(await visible('.ar-row.off[data-id="handoff"]')), 'Switching the Handoff back on');
 
 await A.click('.ar-done'); await sleep(300); await home(); await sleep(200);
@@ -76,10 +76,10 @@ const o = await order();
 check(o.startsWith('Daily') && o.indexOf('Tummy') < o.indexOf('Handoff'), `Today follows the new order (${o})`);
 check(!(await visible('#app .weekly')), 'Baby care hidden on Today');
 check((await btns()) === 'feed,diaper,sleep,solid', `Big buttons: Feed, Diaper, Sleep, Solids (${await btns()})`);
-check(await visible('#app .topbar .eyebtn[data-nav="arrange"]'), 'Today has 👁 at the top right (opens Arrange Today)');
+check(await visible('#app .topbar .dotsbtn[data-nav="arrange"]'), 'Today has ⋮ at the top right (opens Arrange Today)');
 
 // Dec 16: every row opens a settings page (features: their own; Feed, Baby care, Handoff, Coming up: pagesettings.js).
-await A.click('#app .eyebtn'); await sleep(300);
+await A.click('#app .dotsbtn'); await sleep(300);
 for (const [id, h1] of [['p:feed', 'Feed settings'], ['diaper', 'Diaper settings'], ['p:handoff', 'Handoff settings'], ['p:care', 'Baby care settings'], ['p:soon', 'Coming up settings']]) {
   await A.click(`.arrange-screen [data-featset="${id}"]`); await sleep(300);
   check(await visible(`h1:has-text("${h1}")`) && await visible('#app .topbar .ar-info[data-help]'), `Arrange Today row → ${h1} (with ⓘ)`);
@@ -100,7 +100,7 @@ for (const [id, h1] of [['p:feed', 'Feed settings'], ['diaper', 'Diaper settings
 await A.click('.ar-done'); await sleep(300); await home(); await sleep(200);
 
 // Baby care ▾ ticks: what shows inside the block, on this phone.
-await A.click('#app .eyebtn'); await sleep(300); await A.click('[data-blkon="care"]'); await sleep(200);
+await A.click('#app .dotsbtn'); await sleep(300); await A.click('[data-blkon="care"]'); await sleep(200);
 check(!(await visible('.ar-sub')), 'Ticks closed until ▾ is tapped');
 await A.click('[data-grpopen="care"]'); await sleep(200);
 const careTicks = await A.locator('.ar-sub [data-grptick^="care:"]').count();
@@ -109,7 +109,7 @@ await A.click('[data-grptick="care:massage"]'); await sleep(200);
 check(await visible(`.ar-grp[data-id="care"] small:has-text("${careTicks - 1} of ${careTicks} on Today")`), 'Unticking Massage: "N-1 of N on Today"');
 await A.click('.ar-done'); await sleep(300); await home(); await sleep(200);
 check(await visible('#app .weekly [data-care="bath"]') && !(await visible('#app .weekly [data-care="massage"]')), 'Today: Baby care without Massage');
-await A.click('#app .eyebtn'); await sleep(300);
+await A.click('#app .dotsbtn'); await sleep(300);
 
 // Reset
 
@@ -127,11 +127,11 @@ check(await visible('.li[data-nav="arrange"]:has-text("Arrange Today")'), 'Setti
 await A.evaluate(async () => { const db = await import('./js/db.js'); db.saveSupplement('su1', { name: 'Vitamin D', perDay: 1, deleted: false, createdAt: Date.now() }); });
 await sleep(800);
 await A.evaluate(async () => { const { S, hooks } = await import('./js/core.js'); S.view = S.tab = 'health'; S.stack = []; hooks.render(); }); await sleep(300);
-check(await visible('#app .topbar .eyebtn[data-nav="arrange-health"]'), 'Health has 👁 (Arrange Health)');
+check(await visible('#app .topbar .dotsbtn[data-nav="arrange-health"]'), 'Health has ⋮ (Arrange Health)');
 check(await visible('#app .hhand') && (await A.textContent('#app .hhand')).includes('Vitamin D'), 'Health handoff shows the supplement still due');
 check(await visible('#app .daily.two .htile[data-nav="supplements"]'), 'Health in Tiles view by default');
 check(await visible('#app .htile .act-r[data-give]'), 'A tile keeps its quick Give button');
-await A.click('#app .eyebtn'); await sleep(300);
+await A.click('#app .dotsbtn'); await sleep(300);
 check(await visible('h1:has-text("Arrange Health")'), '👁 opens Arrange Health');
 const secs = await A.evaluate(() => [...document.querySelectorAll('.arrange-screen .section-label')].map(x => x.textContent.trim()));
 check(secs.indexOf('View') > secs.indexOf('Blocks on Health') && secs.indexOf('View') < secs.indexOf('Text size'), `View sits after the blocks (${secs.join(' | ')})`);
@@ -152,7 +152,7 @@ check(await visible('#app .list .lrow[data-nav="supplements"] .act-r[data-give]'
 await A.click('#app .lrow[data-nav="supplements"] .m'); await sleep(300);
 check(await A.evaluate(async () => (await import('./js/core.js')).S.view) === 'supplements', 'Tapping a list row opens its page');
 await A.evaluate(async () => { const { S, hooks } = await import('./js/core.js'); S.view = S.tab = 'more'; S.stack = []; hooks.render(); }); await sleep(300);
-check(await visible('#app .topbar .eyebtn[data-nav="arrange-more"]') && await visible('#app .topbar .gearbtn'), 'More has 👁 next to ⚙️');
+check(await visible('#app .topbar .dotsbtn[data-nav="arrange-more"]') && await visible('#app .more-set [data-nav="settings"]'), 'More has ⋮ (Arrange More) and a ⚙️ Settings row');
 check(await visible('#app .lrow[data-nav="activity"]') && await visible('#app .li.later'), 'More in List view, Later rows at the bottom');
 await A.evaluate(() => localStorage.setItem('picos.todayView', 'list'));
 await A.evaluate(async () => { const { S, hooks } = await import('./js/core.js'); S.view = S.tab = 'home'; S.stack = []; hooks.render(); }); await sleep(300);

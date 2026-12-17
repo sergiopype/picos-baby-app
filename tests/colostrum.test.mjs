@@ -34,7 +34,7 @@ const entries = () => A.evaluate(async () => (await import('./js/core.js')).all(
 await A.goto(URL0); await A.fill('#su-name', 'Test baby'); await A.click('[data-setup="Sergio"]'); await A.locator('.now').waitFor();
 
 check(!(await visible('.bar [data-act="colo"]')) && await visible('.bar [data-act="pump"]'), 'Off by default: Pump in its place');
-await A.click('[data-tab="more"]'); await sleep(200); await A.click('.topbar .gearbtn[data-nav="settings"]'); await sleep(200); await A.click('[data-nav="set-features"]'); await sleep(300);
+await A.click('[data-tab="more"]'); await sleep(200); await A.click('.more-set [data-nav="settings"]'); await sleep(200); await A.click('[data-nav="set-features"]'); await sleep(300);
 check(await visible('#app :text("Colostrum")'), 'Settings → Features lists Colostrum');
 await A.evaluate(async () => (await import('./js/features.js')).setOn('colostrum', true));
 await A.click('[data-tab="home"]').catch(() => {}); await A.evaluate(async () => { const c = await import('./js/core.js'); c.S.view = 'home'; c.render(); }); await sleep(400);

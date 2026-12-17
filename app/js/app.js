@@ -26,6 +26,7 @@ import { helpForFeaturePage } from './help.js';
 import { bigButtons, todayBlocks, healthBlocks, moreBlocks, renderArrange, layoutTap, buttonLeftOut, tabOfPage, careItems, orderIds } from './layout.js';
 import { applyTextSize, textSizePanel, textSizeTap, textSizeName } from './textsize.js';
 import { helpList } from './help.js';
+import { decorate } from './corner.js'; // ⋮ in the top right corner of every page, tab and card
 import { handoffRows, totalsCtx, totalsShown, totalsLabel, soonHtml, activityOpensOn } from './blocks.js'; // ❓ How this page works: entry points add themselves after each draw
 
 // ---------- Day and night look ----------
@@ -100,7 +101,7 @@ function feedReopen() {
   if (!feedCheck || !S.me || !S.entries) return;
   feedCheck = false;
   const of = L.openFeed(all());
-  if (of && !S.sheet && of.parts.some(e => e.by === S.me)) actionFn('feed')?.();
+  if (of && !S.sheet && !parked && of.parts.some(e => e.by === S.me)) actionFn('feed')?.();
 }
 function runShortcut() {
   if (!shortcut) return;
@@ -136,19 +137,9 @@ const ctxNow = () => { const list = shownRecords(all()), now = Date.now(); retur
 // A tab only shows when something is in it (Health needs a switched-on health feature).
 const tabShown = id => id !== 'health' || !!collect('health', ctxNow());
 
-hooks.render = function renderApp() { if (S.dragging) return; renderView(); addGear(); }; // not while a row is being dragged (Arrange Today)
-// Top right corner: on a feature's own page (or a tab or page that belongs to one), ⋮ opens that feature's
-// settings ("Illness settings"). More keeps the ⚙️ gear to the full Settings. Today, Health, Last 24 hours,
-// Activity and Reports have a clean corner (Sergio, 2026-12-10).
-const gearFor = view => (view === 'more' ? 'settings' : viewDef(view)?.feature.id || '');
-function addGear() {
-  if (!S.fid || !S.me || S.view === 'settings' || S.view === 'feature' || S.view.startsWith('set-')) return;
-  const top = document.querySelector('#app .topbar'), g = gearFor(S.view);
-  if (!top || !g || top.querySelector('.gearbtn')) return;
-  top.insertAdjacentHTML('beforeend', g === 'settings'
-    ? '<button class="gearbtn" data-nav="settings" aria-label="Settings">⚙️</button>'
-    : `<button class="gearbtn dots" data-featset="${g}" aria-label="${esc(FEATURES.find(f => f.id === g)?.name || '')} settings">⋮</button>`);
-}
+hooks.render = function renderApp() { if (S.dragging) return; renderView(); decorate(); }; // not while a row is being dragged (Arrange Today)
+// Top right corner: ⋮ on every page, tab and card (corner.js, Sergio 2026-12-17). It opens the settings of what you
+// are looking at, with the ⓘ help beside the settings title.
 function renderView() {
   const app = $('#app');
   document.documentElement.classList.remove('home-fixed');
@@ -192,8 +183,7 @@ function renderHome(app) {
   const care = careItems(ctx).map(c => c.html).join(''), soon = soonHtml(ctx); // Baby care: only the ticked tiles (Arrange Today ▾)
   app.innerHTML = `<div class="screen tab-screen">
     <div class="topbar"><div class="grow"><h1>${esc(S.baby?.name || 'Baby')}</h1>
-      <div class="sub">${syncBadge()}${S.baby?.birth ? `<span>· ${esc(babyAge(S.baby.birth))}</span>` : ''}</div></div>
-      <button class="eyebtn" data-nav="arrange" aria-label="Arrange Today">👁</button></div>
+      <div class="sub">${syncBadge()}${S.baby?.birth ? `<span>· ${esc(babyAge(S.baby.birth))}</span>` : ''}</div></div></div>
     ${todayBlocks(ctx, {
       handoff: `<div class="section-label">Handoff <span class="sl-hint">tap for the last 24 h ›</span></div>
         <div class="now handoff" role="button" tabindex="0" aria-label="Open the last 24 hours">${handoffRows(ctx)}${today}</div>`,
@@ -208,8 +198,7 @@ function renderHome(app) {
 function renderHealth(app) {
   const ctx = ctxNow(), soon = soonHtml(ctx);
   app.innerHTML = `<div class="screen tab-screen">
-    <div class="topbar">${isTab('health') ? '' : '<button class="iconbtn" data-nav="home" aria-label="Back">←</button>'}<div class="grow"><h1>Health</h1><div class="sub">Records for the pediatrician</div></div>
-      <button class="eyebtn" data-nav="arrange-health" aria-label="Arrange Health">👁</button></div>
+    <div class="topbar">${isTab('health') ? '' : '<button class="iconbtn" data-nav="home" aria-label="Back">←</button>'}<div class="grow"><h1>Health</h1><div class="sub">Records for the pediatrician</div></div></div>
     ${healthBlocks(ctx, { soon: soon ? `<div class="section-label">Coming up</div><div class="reminds">${soon}</div>` : '' })}
   </div>
   ${dock(ctx)}`;
@@ -227,13 +216,13 @@ function renderReports(app) {
 }
 
 // More = the pages that aren't used every day: Activity, Reports, features' own pages (Contacts…), in this
-// phone's order and view (👁 → Arrange More, layout.js); the coming-later rows stay last. ⚙️ opens Settings.
+// phone's order and view (⋮ → Arrange More, layout.js); the coming-later rows, then ⚙️ Settings, stay last.
 function renderMore(app) {
   const later = (ic, t, d) => `<div class="li later"><span class="ic">${ic}</span><span class="m"><b>${t}</b><small>${d}</small></span><span class="soon-tag">Later</span></div>`;
   app.innerHTML = `<div class="screen tab-screen">
-    <div class="topbar"><div class="grow"><h1>More</h1><div class="sub">Extra features, records and reports</div></div>
-      <button class="eyebtn" data-nav="arrange-more" aria-label="Arrange More">👁</button></div>
+    <div class="topbar"><div class="grow"><h1>More</h1><div class="sub">Extra features, records and reports</div></div></div>
     ${offTabRows()}${moreBlocks(ctxNow(), later('🔔', 'Reminders', 'Feeds, supplements, vaccines') + later('📔', 'Baby journal', 'Notes and photos of the days'))}
+    <div class="list more-set">${navRow('settings', '⚙️', 'Settings', 'Features on or off, each feature, look, family')}</div>
   </div>
   ${dock(ctxNow())}`;
 }
@@ -739,6 +728,7 @@ document.addEventListener('click', ev => {
   if (pageSettingsTap(ds)) return;
   if (optTap(ds)) return;
   if (ownListTap(ds)) return;
+  if (ds.cardset) { parkCard(); S.featPage = ds.cardset; S.featFrom = S.view; history.pushState({ view: 'feature' }, ''); S.view = 'feature'; window.scrollTo(0, 0); return render(); }
   if (ds.featset) { S.featPage = ds.featset; S.featFrom = S.view; history.pushState({ view: 'feature' }, ''); S.view = 'feature'; window.scrollTo(0, 0); return render(); }
   if (ds.featpage) { S.featFrom = null; S.featPage = ds.featpage; history.pushState({ view: 'feature' }, ''); S.view = 'feature'; window.scrollTo(0, 0); return render(); }
   if (ds.feat) {
@@ -820,8 +810,28 @@ async function loadOlder() {
 
 // Tabs: Today is the bottom of the back stack. Going from Today to another tab adds one step (so
 // Android back returns to Today); moving between the other tabs replaces it.
+// A card's ⋮ (corner.js): its settings open on top of the card. The card is only hidden (what's typed stays in
+// it, a running timer keeps running), and ← brings it back as it was. A card whose feature was just switched off
+// closes instead.
+let parked = null;
+function parkCard() {
+  if (!S.sheet) return;
+  parked = S.sheet; S.sheet = null;
+  $('#sheet').hidden = true; document.documentElement.classList.remove('sheet-open');
+}
+function unparkCard() {
+  if (!parked) return;
+  const sh = parked, f = sh.kind === 'edit' ? ownerOf(sh.draft || {}) : FEATURES.find(x => x.sheets?.[sh.kind]);
+  parked = null;
+  if (f && f.toggle !== false && !isOn(f.id) && !(f.id === 'breast' && isOn('bottle')) && !(f.id === 'bottle' && isOn('breast'))) { hooks.onSheetClose(sh); S.ignorePop = true; return history.back(); }
+  S.sheet = sh;
+  if (sheetDef(sh.kind)?.keep) { sheetDef(sh.kind).keep(); drawSheet(); } // settings just changed may change the card
+  $('#sheet').hidden = false; document.documentElement.classList.add('sheet-open');
+}
+function dropParked() { if (parked) { hooks.onSheetClose(parked); parked = null; } }
+
 function goTab(id) {
-  S.stack = [];
+  S.stack = []; dropParked();
   if (id === S.view) { window.scrollTo(0, 0); return; }
   if (id === 'home') return history.back();
   if (S.view === 'home') history.pushState({ view: id }, ''); else history.replaceState({ view: id }, '');
@@ -832,10 +842,10 @@ function goTab(id) {
 window.addEventListener('popstate', () => {
   if (S.ignorePop) { S.ignorePop = false; return; }
   if (S.sheet) return closeSheet(true);
-  if (S.view === 'feature') { // a feature's settings go back to where they were opened from: its page, or Settings → Features
+  if (S.view === 'feature') { // a feature's settings go back to where they were opened from: its page, a card, or Settings → Features
     const from = S.featFrom; S.featFrom = null;
-    S.view = from && (isTab(from) || tabOfPage(from) || (viewDef(from) && isOn(viewDef(from).feature.id))) ? from : from ? S.tab : 'set-features';
-    window.scrollTo(0, 0); return render();
+    S.view = from && !(viewDef(from) && !isOn(viewDef(from).feature.id)) ? from : from ? S.tab : 'set-features';
+    window.scrollTo(0, 0); render(); return unparkCard();
   }
   if (!isTab(S.view)) { S.view = S.stack?.pop() || S.tab; window.scrollTo(0, 0); return render(); } // S.stack: the pages this one was opened from (Reports → Daily rhythm → Activity)
   if (S.view !== 'home') { S.view = S.tab = 'home'; render(); }

@@ -1,10 +1,10 @@
 // Help text: the tabs and the record lists. Shape and rules: see ../help.js. Element names = the app map Legend.
-const checked = 'version 93 · Dec 17', arrangeChecked = 'version 93 · Dec 17';
+const checked = 'version 96 · Dec 18', arrangeChecked = 'version 96 · Dec 18';
 export default {
   today: { title: 'How Today works', checked: arrangeChecked,
     what: 'Your home screen for the shift: what happened last, what\'s due, and one tap to log a feed, diaper, sleep or pump.',
     parts: [
-      ['Top bar', 'The baby\'s name and age. The Sync line says whether both phones are up to date (🔄 = still waiting to sync). 👁 opens Arrange Today.'],
+      ['Top bar', 'The baby\'s name and age. The Sync line says whether both phones are up to date (🔄 = still waiting to sync). ⋮ (top right, like every page and card) opens Arrange Today, with ⓘ for this help.'],
       ['Handoff card', 'Last feed, last diaper and sleeping or awake time, then (Detailed) last pump and last solids, each with a Who tag for the parent who logged it. Tap it for the Last 24 hours page.'],
       ['Today\'s totals', 'Feeds, bottle and pumped ml, wet and dirty diapers and total sleep since midnight (or over the last 24 hours: the label then says Last 24 h).'],
       ['Handoff settings', 'Arrange Today → Handoff (this phone): which rows show, Times as 2 h ago, Clock or Both, which totals show, and Totals count Since midnight or Last 24 h.'],
@@ -15,20 +15,20 @@ export default {
       ['Coming up settings', 'Arrange Today → Coming up (this phone): How far ahead for visits (7, 14 or 30 days; vaccines use their own Due soon from), Vaccines and Visits ticks, and two more rows to tick: Care due (Baby care due today) and Supplies low (how many things are on To buy).'],
       ['Big buttons row', 'Feed, Diaper, Sleep, Pump (up to 4): each opens its Card. The small line shows how long ago the last one was.'],
       ['Tab bar', 'Moves between Today, Health, Milestones, Milk stock and More. Change the order, or switch tabs off, in Settings → ✨ Personalize (just for this phone).'],
-      ['Arrange Today (👁)', 'ⓘ beside the title opens this help. Big buttons: a Switch each, up to 4. Blocks: a Switch each; off = greyed in place, "Not on Today". Baby care and Play have ▾ beside the Switch: tap it to tick what shows (Baby care tiles, Play activities on the Play page). Tap any name (with ›) for its settings page: Feed has Breast and Bottle, Baby care has one fold per activity with How often. Then View (Tiles or List), Text size and ⚙️ Settings.'],
+      ['Arrange Today (⋮)', 'ⓘ beside the title opens this help. Big buttons: a Switch each, up to 4. Blocks: a Switch each; off = greyed in place, "Not on Today". Baby care and Play have ▾ beside the Switch: tap it to tick what shows (Baby care tiles, Play activities on the Play page). Tap any name (with ›) for its settings page: Feed has Breast and Bottle, Baby care has one fold per activity with How often. Then View (Tiles or List), Text size and ⚙️ Settings.'],
     ],
     how: [
       ['Log a feed', ['Tap Feed.', 'Tap Left or Right to start the timer, or Bottle to pick the milk.']],
       ['See what happened overnight', ['Tap the Handoff card.', 'The Last 24 hours page lists every record; tap one to fix it.']],
-      ['Hide, move or resize things', ['Tap 👁.', 'Drag ≡ to move a block, switch a block off to hide it, pick Tiles or List and the text size.', 'Tap Done.']],
-      ['Show only some Baby care tiles', ['Tap 👁.', 'Tap ▾ next to Baby care.', 'Untick what you don\'t need on Today (at least one stays), then Done.']],
+      ['Hide, move or resize things', ['Tap ⋮.', 'Drag ≡ to move a block, switch a block off to hide it, pick Tiles or List and the text size.', 'Tap Done.']],
+      ['Show only some Baby care tiles', ['Tap ⋮.', 'Tap ▾ next to Baby care.', 'Untick what you don\'t need on Today (at least one stays), then Done.']],
     ],
     know: ['Everything you log shows on both phones.', 'Arrange is per phone: each parent can set up Today their own way. Unticked or switched-off things keep their records.', 'The night look (dim and warm) turns on by itself in the night hours (Sleep settings → Night is from … to …, 8 PM to 7 AM to start); change the look in Settings → Appearance.'],
   },
   health: { title: 'How Health works', checked: arrangeChecked,
     what: 'Everything for the pediatrician in one tab: what happened in the last 24 hours, what\'s due, and every health record.',
     parts: [
-      ['Top bar', '👁 opens Arrange Health: ⓘ beside the title opens this help; drag ≡ to change the order, a Switch per block (off = greyed in place, "Not on Health"), Tiles or List, Text size and ⚙️ Settings.'],
+      ['Top bar', '⋮ opens Arrange Health: ⓘ beside the title opens this help; drag ≡ to change the order, a Switch per block (off = greyed in place, "Not on Health"), Tiles or List, Text size and ⚙️ Settings.'],
       ['Health handoff', 'The last 24 hours and what\'s due: supplements given, temperatures, medicines, visits and vaccines, in tinted rows like the Handoff on Today. Rows hide when there\'s nothing to show. Tap the card to see the last 24 hours of health records.'],
       ['Health handoff settings', 'Arrange Health → Health handoff (this phone): tick which rows show: Supplements, Temperature, Medicines, Growth (Detailed), Visits.'],
       ['Coming up card', 'Vaccines and doctor visits due soon or overdue. Tap one to open it.'],
@@ -37,14 +37,15 @@ export default {
     ],
     how: [
       ['Add a doctor visit', ['Tap ＋ Visit on the Doctor visits tile.', 'Fill in the date and title, then Save.']],
-      ['Change what Health shows', ['Tap 👁.', 'Drag ≡ to move, switch a block off to hide it, Tiles or List for the look.', 'Tap Done.']],
+      ['Change what Health shows', ['Tap ⋮.', 'Drag ≡ to move, switch a block off to hide it, Tiles or List for the look.', 'Tap Done.']],
     ],
     know: ['The tab only shows when at least one health feature is switched on.', 'Hiding a tile only hides it on your phone; the records stay.'],
   },
   more: { title: 'How More works', checked: arrangeChecked,
     what: 'Extra features, the full record list, reports and settings.',
     parts: [
-      ['Top bar', '👁 opens Arrange More (ⓘ help, drag ≡ to change the order, a Switch per row, Tiles or List, Text size, ⚙️ Settings). ⚙️ opens Settings.'],
+      ['Top bar', '⋮ opens Arrange More (ⓘ help, drag ≡ to change the order, a Switch per row, Tiles or List, Text size, ⚙️ Settings).'],
+      ['⚙️ Settings', 'The last Row: all settings (features on or off, each feature, look, family).'],
       ['Activity', 'Every record from both phones, with a filter.'],
       ['Reports', 'Stats, Daily rhythm, Night shifts, Growth graphs, the Pediatrician report and the Milestone report.'],
       ['Feature rows', 'Contacts, Supplies list and other features that live here. Tap one to open it.'],
@@ -53,14 +54,14 @@ export default {
     ],
     how: [
       ['Find a record from last week', ['Tap Activity.', 'Tap Filter and pick the days or types.']],
-      ['Switch a feature on or off', ['Tap ⚙️ → Features.', 'Tap the Switch next to it. It changes both phones; records are kept.']],
+      ['Switch a feature on or off', ['Tap ⚙️ Settings (the last Row) → Features.', 'Tap the Switch next to it. It changes both phones; records are kept.']],
     ],
     know: ['Every settings page has the same parts: Simple or Detailed (this phone), Show (this phone), How it works (both phones) and Extras (both phones, off until you switch them on).', 'Arrange More is per phone.', 'Settings → ✨ Personalize has the tab bar (order and switches), the Arrange pages, the look, text size, units and clock, all for this phone only.'],
   },
   activity: { title: 'How Activity works', checked,
     what: 'Every record from both phones in one list, newest first. Use it to check or fix anything that was logged.',
     parts: [
-      ['Top bar', '← goes back. Under the title: how many records, and the Sync line (🔄 = still waiting to sync).'],
+      ['Top bar', '← goes back. Under the title: how many records, and the Sync line (🔄 = still waiting to sync). ⋮ opens Activity settings, with ⓘ for this help.'],
       ['Filter', 'Opens Chips to show only some types (Feed, Diaper, Sleep…), a time (Today, Last 24 h, 7 days), one parent, and Newest or Oldest first. A dot on Filter means one is on.'],
       ['Day title', 'Records are grouped by day. Future ones (a booked visit) stay on top.'],
       ['Record row', 'What happened and the time. Tap it to open its edit Card, where you can change or delete it. Press and hold to select several.'],
@@ -74,10 +75,10 @@ export default {
     ],
     know: ['Deleting here deletes it on both phones and in the Notion copy.', 'Records of a switched-off feature are hidden, not deleted.', 'Pull down at the top to go back.'],
   },
-  last24: { title: 'How Last 24 hours works', checked: 'version 74 · Dec 13',
+  last24: { title: 'How Last 24 hours works', checked: 'version 96 · Dec 18',
     what: 'What happened since this time yesterday, so a parent starting a shift can catch up in a few seconds.',
     parts: [
-      ['Top bar', '← goes back to where you came from (Today or Health). Under the title: how many records, since when, and the Sync line.'],
+      ['Top bar', '← goes back to where you came from (Today or Health). Under the title: how many records, since when, and the Sync line. ⋮ opens Handoff settings, with ⓘ for help.'],
       ['Filter', 'Show only some types or one parent.'],
       ['Counts strip', 'At the top: feeds (and minutes of breastfeeding), ml bottle, ml pumped, wet / dirty diapers and sleep for the whole 24 hours. Under it: the longest sleep and when the last feed was.'],
       ['Parts of the day', 'Records sit in white cards: Now (anything still running), This evening, This afternoon, This morning, Last night (the night hours from Sleep settings, 8 PM to 7 AM to start, one card across midnight) and the same for yesterday. With 12 records or fewer they are grouped only by Today and Yesterday.'],
@@ -94,7 +95,7 @@ export default {
   reports: { title: 'How Reports works', checked,
     what: 'Use the data to adjust routines: trends for feeds, sleep and diapers, and reports to share with the pediatrician.',
     parts: [
-      ['Top bar', '← goes back to More.'],
+      ['Top bar', '← goes back to More. ⋮ opens Reports settings, with ⓘ for this help.'],
       ['Last 7 days card', 'A bar per day for Feeds, Sleep or Wet diapers, and in Detailed also Dirty, Pumped, Bottles and Tummy minutes (tap the buttons above to switch). Today is lighter because it isn\'t over. Tap a bar to see that day\'s records.'],
       ['Stats settings', 'Show (this phone): which buttons the card has, and Days: Rolling 7 (Last 7 days) or This week (Monday to today).'],
       ['Daily rhythm', 'When the baby sleeps and feeds across each day, over 7 or 30 days.'],
