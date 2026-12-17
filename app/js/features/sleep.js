@@ -6,6 +6,7 @@ import { tempNum, tempIn, tempUnit } from '../units.js';
 import * as db from '../db.js';
 import * as L from '../logic.js';
 import { openPicker } from '../picker.js';
+import { defineOptions } from '../opts.js';
 import { S, $, dur, ago, clock, clockTimer, whoTag, buzz, toast, logEntry, closeSheet, drawSheet, openSheet, openEdit, noteBlock, readNote, readAsk, readMile, hooks, all, pastFab, cancelLink, cancelRecords } from '../core.js';
 
 // Sleep options: [stored value, label]. Labels also go to Notion as-is.
@@ -110,7 +111,16 @@ function sleepButton({ list, now }) {
     : `<button class="act sleep" data-act="sleep"><span class="emoji">😴</span>Sleep<span class="hint">${sl ? `awake ${ago(sl.since)}` : 'start'}</span></button>` };
 }
 
+// Settings (opts.js). "Night is from … to …" is one setting for the whole app (both phones): Sleep's day or night,
+// Daily rhythm, Night shifts, the Last 24 hours groups and the night look all use it (L.NIGHT).
+const options = defineOptions('sleep', [
+  { id: 'nightFrom', part: 'rule', kind: 'chips', label: 'Night is from', def: L.NIGHT_DEFAULT.from, choices: [19, 20, 21, 22].map(h => [h, L.hourText(h)]),
+    note: 'One night for the whole app: a new sleep is Day or Night by it, and Daily rhythm, Night shifts, Last 24 hours and the night look use it too.' },
+  { id: 'nightTo', part: 'rule', kind: 'chips', label: 'Night ends at', def: L.NIGHT_DEFAULT.to, choices: [5, 6, 7, 8].map(h => [h, L.hourText(h)]) },
+]);
+
 export default {
+  options,
   id: 'sleep', name: 'Sleep', emoji: '😴', group: 'Activities', defaultOn: true,
   about: 'Sleep timer with day or night, cover, place, sound, night light and room temperature.',
   owns: e => e.type === 'sleep',

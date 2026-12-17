@@ -25,6 +25,7 @@ import {
   timeChips, sheetStart, noteBlock, readNote, readAsk, readMile, hooks, all, side, PLACE, returnMilk, alertBox,
 } from '../core.js';
 import { isOn, goalOf, setGoal } from '../features.js';
+import { defineOptions } from '../opts.js';
 
 export const COLO_CONT = { syringe: ['💉', 'Syringe'], collector: ['🫙', 'Collector'], other: ['✏️', 'Other'] };
 export const cml = n => `${L.r1(n)} ml`;
@@ -300,15 +301,20 @@ function edit(d) {
 }
 
 // ---------- Settings ----------
+// The fridge time is shared (features doc, goal.colostrum) and also goes onto every container in the fridge now;
+// the usual container is this phone's (store coloContainer).
+const options = defineOptions('colostrum', [
+  { id: 'fridge', part: 'rule', kind: 'chips', label: 'Keep in the fridge for', get: fridgeHours,
+    set: h => { setGoal('colostrum', h); for (const p of coloInStock()) if (p.place === 'fridge' || p.place === 'room') db.saveMilk(p.id, { fridgeHours: h }); },
+    choices: () => L.COLO_RULES.fridgeChoices.map(n => [n, hoursText(n)]),
+    note: () => `Hospitals differ (48 h to 5 days): use what yours says. Every container in the fridge now changes too. Room: ${L.MILK_RULES.roomHours} h (${L.MILK_RULES.hotHours} h if hot). Freezer: ${L.MILK_RULES.freezerMonths} months. Once thawed: ${L.MILK_RULES.thawedHours} h.` },
+  { id: 'container', part: 'rule', scope: 'P', kind: 'chips', label: 'Usually collected in', get: () => store.get('coloContainer') || 'syringe', set: v => store.set('coloContainer', v),
+    choices: Object.entries(COLO_CONT).map(([v, [e, l]]) => [v, `${e} ${l}`]), note: 'What the card picks first.' },
+]);
+
 function settings() {
-  const h = fridgeHours(), cont = store.get('coloContainer') || 'syringe', done = doneRecord();
-  return `<div class="panel"><h3>Keep in the fridge for</h3>
-      <div class="gap-opts">${L.COLO_RULES.fridgeChoices.map(n => `<button class="chip ${h === n ? 'on' : ''}" data-cofridge="${n}">${hoursText(n)}</button>`).join('')}</div>
-      <p class="fine">Hospitals differ (48 h to 5 days): use what yours says. Both phones, and every container in the fridge now. Room: ${L.MILK_RULES.roomHours} h (${L.MILK_RULES.hotHours} h if hot). Freezer: ${L.MILK_RULES.freezerMonths} months. Once thawed: ${L.MILK_RULES.thawedHours} h.</p></div>
-    <div class="panel"><h3>Usually collected in</h3>
-      <div class="gap-opts">${Object.entries(COLO_CONT).map(([v, [e, l]]) => `<button class="chip ${cont === v ? 'on' : ''}" data-codef="${v}">${e} ${l}</button>`).join('')}</div>
-      <p class="fine">What the card picks first, on this phone.</p></div>
-    <div class="panel"><h3>Good to know</h3>
+  const done = doneRecord();
+  return `<div class="panel"><h3>Good to know</h3>
       <p>🩺 Check with your midwife or doctor before you start (usually from 36 to 37 weeks).</p>
       <p>✋ Hand expressing only, 5 to 10 minutes, 2 to 5 times a day.</p>
       <p>😮‍💨 Cramps or tightening? Stop and rest.</p></div>
@@ -325,6 +331,7 @@ export default {
   describe,
   edit,
   button,
+  options,
   settings,
   watch: () => db.watchType('colostrum', ({ list }) => { S.colo = list; render(); }),
   sheets: { colo: { body: () => coloBody(), keep: () => keepOther() }, colosaved: { body: () => savedBody() } },
@@ -343,12 +350,6 @@ export default {
     savecolofeed: () => saveColoFeed(),
   },
   tap(ds) {
-    if (ds.cofridge) {
-      const h = +ds.cofridge; setGoal('colostrum', h);
-      for (const p of coloInStock()) if (p.place === 'fridge' || p.place === 'room') db.saveMilk(p.id, { fridgeHours: h });
-      render(); return true;
-    }
-    if (ds.codef) { store.set('coloContainer', ds.codef); render(); return true; }
     if (ds.cpick || ds.cgiven || ds.ctook || ds.ctstep) {
       const sh = S.sheet; if (!sh) return true; if (sh.showNote) sh.note = readNote();
       if (ds.cpick) sh.cpicks = sh.cpicks?.includes(ds.cpick) ? sh.cpicks.filter(x => x !== ds.cpick) : [...(sh.cpicks || []), ds.cpick];

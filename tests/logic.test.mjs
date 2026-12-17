@@ -61,6 +61,7 @@ check(L.maxSeq([{ type: 'pump', kind: 'left', seq: 4 }, { type: 'pump', kind: 'l
 
 // Last 24 hours groups: parts of the day, night as one group across midnight, running on top, short lists by day
 {
+  L.setNight(22, 6); // written for a 10 PM – 6 AM night
   const now = at(20), rec = (h, m = 0, d = 0, x = {}) => ({ start: at(h, m, d), ...x });
   const many = [rec(19, 30), rec(18, 10), rec(15), rec(9), rec(4), rec(1), rec(23, 30, -1), rec(22, 10, -1), rec(21, 0, -1), rec(14, 0, 0), rec(13, 0, 0), rec(12, 0, 0), rec(11, 0, 0), rec(10, 0, 0, { end: null, run: true })]
     .sort((a, b) => b.start - a.start);
@@ -72,6 +73,18 @@ check(L.maxSeq([{ type: 'pump', kind: 'left', seq: 4 }, { type: 'pump', kind: 'l
   check(late[0].key === 'tonight', 'After 10 PM: Tonight');
   const few = L.l24Groups([rec(19), rec(9), rec(23, 0, -1)], now);
   check(few.map(x => x.key).join() === 'today,yesterday', '12 or fewer: Today and Yesterday only');
+  L.setNight(L.NIGHT_DEFAULT.from, L.NIGHT_DEFAULT.to);
+}
+
+// One night for the whole app (Sleep settings → Night is from … to …): default 8 PM – 7 AM
+{
+  const h = H => new Date(2026, 11, 5, H, 30).getTime();
+  check(L.NIGHT.from === 20 && L.NIGHT.to === 7 && L.nightText() === '8 PM – 7 AM' && L.nightHours() === 11, `Default night 8 PM – 7 AM (${L.nightText()})`);
+  check(L.dayOrNight(h(19)) === 'day' && L.dayOrNight(h(20)) === 'night' && L.dayOrNight(h(6)) === 'night' && L.dayOrNight(h(7)) === 'day', 'A sleep at 8:30 PM or 6:30 AM is Night, 7:30 AM and 7:30 PM Day');
+  check(L.partOfDay(h(21)) === 'night' && L.partOfDay(h(19)) === 'evening' && L.partOfDay(h(7)) === 'morning', 'Last 24 hours: night from 8 PM, evening before it');
+  L.setNight(22, 6);
+  check(L.dayOrNight(h(21)) === 'day' && L.dayOrNight(h(22)) === 'night' && L.nightHours() === 8 && L.nightText() === '10 PM – 6 AM', 'Picking 10 PM – 6 AM moves every rule');
+  L.setNight(L.NIGHT_DEFAULT.from, L.NIGHT_DEFAULT.to);
 }
 
 console.log(fails ? `\n${fails} FAILED` : '\nALL LOGIC TESTS PASSED'); process.exit(fails ? 1 : 0);

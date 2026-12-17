@@ -1,4 +1,5 @@
-// Day and night look on a simulated phone: Auto (light by day, dim warm night look 10 PM to 6 AM),
+// Day and night look on a simulated phone: Auto (light by day, dim warm night look in the night hours: Sleep settings,
+// default 8 PM to 7 AM),
 // Match phone, Always light, Always night, the old "always dark" setting carrying over, and the picker.
 // Run: emulator + `node scripts/serve.mjs` must be running.
 import { chromium, devices } from 'playwright';
@@ -31,7 +32,7 @@ check(await look(p) === 'light', 'Auto, 2 PM: light');
 await ctx.close();
 const base = { ...saved }; delete base['picos.look']; delete base['picos.theme'];
 
-for (const [time, want] of [['2026-12-05T21:59:00', 'light'], ['2026-12-05T22:00:00', 'dark'], ['2026-12-06T03:00:00', 'dark'], ['2026-12-06T05:59:00', 'dark'], ['2026-12-06T06:00:00', 'light']]) {
+for (const [time, want] of [['2026-12-05T19:59:00', 'light'], ['2026-12-05T20:00:00', 'dark'], ['2026-12-06T03:00:00', 'dark'], ['2026-12-06T06:59:00', 'dark'], ['2026-12-06T07:00:00', 'light']]) {
   ({ ctx, p } = await open(time, 'light', base)); await p.locator('.now').waitFor();
   check(await look(p) === want, `Auto by default, ${time.slice(11, 16)}: ${want === 'dark' ? 'night look' : 'light'}`);
   if (time.endsWith('03:00:00')) {
@@ -40,15 +41,15 @@ for (const [time, want] of [['2026-12-05T21:59:00', 'light'], ['2026-12-05T22:00
     await p.click('[data-tab="health"]'); await sleep(300); await p.screenshot({ path: shots + '/night-health.png' });
     await p.click('[data-tab="home"]'); await p.click('[data-act="feed"]'); await sleep(400); await p.screenshot({ path: shots + '/night-feed-card.png' });
   }
-  if (time.endsWith('14:00:00') || time.endsWith('21:59:00')) await p.screenshot({ path: shots + '/day-today.png' });
+  if (time.endsWith('14:00:00') || time.endsWith('19:59:00')) await p.screenshot({ path: shots + '/day-today.png' });
   await ctx.close();
 }
 
-// Switches by itself while the app stays open (9:59 PM → 10:01 PM).
-({ ctx, p } = await open('2026-12-05T21:59:00', 'light', base)); await p.locator('.now').waitFor();
-check(await look(p) === 'light', 'Open at 9:59 PM: light');
+// Switches by itself while the app stays open (7:59 PM → 8:01 PM).
+({ ctx, p } = await open('2026-12-05T19:59:00', 'light', base)); await p.locator('.now').waitFor();
+check(await look(p) === 'light', 'Open at 7:59 PM: light');
 await ctx.clock.fastForward('02:01');
-check(await look(p) === 'dark', 'Still open at 10:01 PM: switched to the night look by itself');
+check(await look(p) === 'dark', 'Still open at 8:01 PM: switched to the night look by itself');
 await ctx.close();
 
 // Match phone follows the phone's own setting, day or night.
@@ -86,6 +87,19 @@ await p.reload(); await sleep(500);
 check(await look(p) === 'dark' && await p.evaluate(() => localStorage.getItem('picos.look')) === 'auto', 'Choice kept after reopening, no flash');
 await ctx.close();
 
+// Night is from 10 PM to 6 AM (Sleep settings, both phones): the look follows, already before the page draws.
+{
+  ({ ctx, p } = await open('2026-12-05T14:00:00', 'light', base)); await p.locator('.now').waitFor();
+  const feats = await p.evaluate(async () => { const o = await import('./js/opts.js'); o.setOpt('sleep', 'nightFrom', 22); o.setOpt('sleep', 'nightTo', 6);
+    await new Promise(r => setTimeout(r, 1500)); return localStorage.getItem('picos.features'); });
+  await ctx.close();
+  const f = JSON.parse(feats);
+  for (const [time, want] of [['2026-12-05T21:30:00', 'light'], ['2026-12-05T22:00:00', 'dark'], ['2026-12-06T06:30:00', 'light']]) {
+    ({ ctx, p } = await open(time, 'light', { ...base, 'picos.features': JSON.stringify(f) })); await p.locator('.now').waitFor();
+    check(await look(p) === want, `Night 10 PM – 6 AM, ${time.slice(11, 16)}: ${want === 'dark' ? 'night look' : 'light'}`);
+    await ctx.close();
+  }
+}
 await browser.close();
 console.log(fails ? `\n${fails} FAILED` : '\nALL PASSED');
 process.exit(fails ? 1 : 0);

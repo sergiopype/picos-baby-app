@@ -13,6 +13,7 @@ import * as db from '../db.js';
 import { S, esc, clockTimer, dur, toast, logEntry, render, hooks } from '../core.js';
 import { qbtn, listRow } from './kit.js';
 import { goalOf, setGoal } from '../features.js';
+import { defineOptions } from '../opts.js';
 
 export const GOAL_OPTIONS = [5, 10, 15, 20, 30, 45, 60];
 
@@ -57,16 +58,14 @@ function toggle(list) {
   logEntry({ type: 'tummy', start: Date.now(), end: null }, { toastText: 'Tummy time started', extra: () => [] });
 }
 
-function settings() {
-  const own = S.features?.goal?.tummy || 0, age = ageGoal(S.baby?.birth);
-  return `<div class="panel"><h3>Daily goal</h3>
-    <p>The Tummy time card on Today counts the minutes and says how many are left.</p>
-    <div class="gap-opts"><button class="chip ${own ? '' : 'on'}" data-tgoal="0">By age (${age} min now)</button>
-      ${GOAL_OPTIONS.map(n => `<button class="chip ${own === n ? 'on' : ''}" data-tgoal="${n}">${n} min</button>`).join('')}</div>
-    <p class="fine">By age: 10 min a day in the first month (start from day one with 2–3 short sessions of 3–5 minutes, AAP),
-      20 min at 1–2 months, then 30 min (WHO: at least 30 minutes a day before crawling). Many babies build up to about an hour by 3–4 months.
-      Always awake and watched.</p></div>`;
-}
+// Settings (shared pattern, opts.js): the daily goal, stored where it always was (features doc, goal.tummy).
+const options = defineOptions('tummy', [
+  { id: 'goal', part: 'rule', kind: 'chips', label: 'Daily goal', get: () => S.features?.goal?.tummy || 0, set: v => setGoal('tummy', v),
+    choices: () => [[0, `By age (${ageGoal(S.baby?.birth)} min now)`], ...GOAL_OPTIONS.map(n => [n, `${n} min`])],
+    note: `The Tummy time card on Today counts the minutes and says how many are left. By age: 10 min a day in the first month
+      (2–3 short sessions of 3–5 minutes, AAP), 20 min at 1–2 months, then 30 min (WHO: at least 30 minutes a day before crawling).
+      Always awake and watched.` },
+]);
 
 export default {
   id: 'tummy', name: 'Tummy Time', emoji: '🧸', group: 'Activities', defaultOn: true,
@@ -79,10 +78,6 @@ export default {
   // Arrange views: the List-view row on Today (▶ Start / ⏹ Stop acts straight away).
   cardRow: ({ list, now }) => { const run = running(list), mins = minutesToday(list, now), goal = goalNow(now), left = Math.max(0, goal - mins);
     return { order: 27, html: listRow('', '🧸', 'Tummy time', run ? 'On tummy now' : `${mins} of ${goal} min${left ? ` · ${left} min left` : ' · ✓ done'}`, qbtn(run ? '⏹ Stop' : '▶ Start', 'data-act="tummy"', run ? 'go' : '')) }; },
-  settings,
+  options,
   actions: { tummy: list => toggle(list) },
-  tap(ds) {
-    if (ds.tgoal != null) { setGoal('tummy', +ds.tgoal); render(); return true; }
-    return false;
-  },
 };

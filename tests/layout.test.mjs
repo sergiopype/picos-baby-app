@@ -88,10 +88,10 @@ for (const [id, h1] of [['p:feed', 'Feed settings'], ['diaper', 'Diaper settings
     check(await visible('.pfold[data-fold="bath"]') && !(await visible('.pf-body')), 'Baby care settings: one fold per activity, closed');
     check(await visible('.pfold[data-fold="bath"] small:has-text("Every 2 days")'), 'Closed fold says how often');
     await A.click('[data-pgfold="bath"]'); await sleep(200);
-    check(await visible('.pfold[data-fold="bath"] .pf-body [data-gap="bath:3"]'), '▾ opens Bath: How often');
-    await A.click('[data-gap="bath:3"]'); await sleep(400);
+    check(await visible('.pfold[data-fold="bath"] .pf-body [data-opt="bath|gap|3"]'), '▾ opens Bath: How often');
+    await A.click('[data-opt="bath|gap|3"]'); await sleep(400);
     check(await visible('.pfold[data-fold="bath"] small:has-text("Every 3 days")'), 'Picking 3 days updates the line');
-    await A.click('[data-gap="bath:2"]'); await sleep(300);
+    await A.click('[data-opt="bath|gap|2"]'); await sleep(300);
   }
   if (id === 'p:handoff') check(!(await visible('#app [data-feat]')), 'Handoff settings: no On switch');
   await A.goBack(); await sleep(300);

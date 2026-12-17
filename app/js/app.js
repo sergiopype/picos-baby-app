@@ -20,13 +20,14 @@ import { units, imperial, vol, volNum, volUnit, volIn } from './units.js';
 import { installPickers, openPicker } from './picker.js';
 import { testPage, testLine, testActions } from './testbaby.js';
 import { pageOf, renderPageSettings, pageSettingsTap, infoBtn } from './pagesettings.js';
+import { featureSettings, optTap } from './opts.js';
 import { helpForFeaturePage } from './help.js';
 import { bigButtons, todayBlocks, healthBlocks, moreBlocks, renderArrange, layoutTap, buttonLeftOut, tabOfPage, careItems, orderIds } from './layout.js';
 import { applyTextSize, textSizePanel, textSizeTap, textSizeName } from './textsize.js';
 import { helpList } from './help.js'; // ❓ How this page works: entry points add themselves after each draw
 
 // ---------- Day and night look ----------
-// 'auto' (default): light by day, the dim warm night look from 10 PM to 6 AM (the Nights window).
+// 'auto' (default): light by day, the dim warm night look during the night hours (Sleep settings → Night is from … to …).
 // 'phone': follow the phone's own light/dark setting. 'light' / 'night': always that look.
 // Stored per phone. The old 'theme' setting only carries over "always dark".
 export const LOOKS = [['auto', 'Auto'], ['phone', 'Match phone'], ['light', 'Always light'], ['night', 'Always night']];
@@ -38,7 +39,7 @@ export function isNightLook(pick = lookPick(), d = new Date(), phoneDark = match
   if (pick === 'night') return true;
   if (pick === 'light') return false;
   if (pick === 'phone') return phoneDark;
-  return h >= 22 || h < 6;
+  return L.isNightHour(h);
 }
 function applyTheme() {
   const dark = isNightLook();
@@ -563,7 +564,7 @@ function renderFeaturePage(app) {
       <div class="sub">${esc(f.group)}</div></div>${infoBtn(helpForFeaturePage())}</div>
     <div class="panel"><div class="feat-row solo"><span class="feat-text"><b>${isOn(f.id) ? 'On' : 'Off'}</b><small>${esc(f.about || '')}</small></span>
       <button class="switch ${isOn(f.id) ? 'on' : ''}" role="switch" aria-checked="${isOn(f.id)}" aria-label="${esc(f.name)} on or off" data-feat="${f.id}"><span></span></button></div></div>
-    ${f.settings?.() || '<div class="panel"><p class="fine" style="margin:0">Nothing else to set here yet.</p></div>'}
+    ${featureSettings(f) || '<div class="panel"><p class="fine" style="margin:0">Nothing else to set here yet.</p></div>'}
     <button class="btn wide allset" data-nav="settings">⚙️ Settings</button>
   </div>`;
 }
@@ -734,6 +735,7 @@ document.addEventListener('click', ev => {
   if (ds.look) { store.set('look', ds.look); applyTheme(); return render(); }
   if (ds.me) { S.me = ds.me; store.set('me', ds.me); return render(); }
   if (pageSettingsTap(ds)) return;
+  if (optTap(ds)) return;
   if (ds.featset) { S.featPage = ds.featset; S.featFrom = S.view; history.pushState({ view: 'feature' }, ''); S.view = 'feature'; window.scrollTo(0, 0); return render(); }
   if (ds.featpage) { S.featFrom = null; S.featPage = ds.featpage; history.pushState({ view: 'feature' }, ''); S.view = 'feature'; window.scrollTo(0, 0); return render(); }
   if (ds.feat) {

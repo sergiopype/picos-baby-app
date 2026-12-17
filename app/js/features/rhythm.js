@@ -13,7 +13,7 @@ import { S, esc, render, all, shortDate, navRow, pad } from '../core.js';
 import { chips, pageTop } from './kit.js';
 import { isOn } from '../features.js';
 
-export const NIGHT_FROM = 19, NIGHT_TO = 7; // night = 19:00 to 07:00
+// Night hours: "Night is from … to …" on the Sleep settings page (L.NIGHT).
 const SESSION_GAP = 20 * L.MIN; // feeds closer than this are one feed (as in the rest of the app)
 
 const isFeed = e => e.type === 'feed' && e.kind !== 'pump';
@@ -32,12 +32,12 @@ export function feedSessions(list) {
   return out;
 }
 
-// Night time (ms) inside [a, b): the parts from 19:00 to 07:00.
+// Night time (ms) inside [a, b): the parts inside the night hours.
 export function nightPart(a, b) {
   let ms = 0;
   for (let d = L.startOfDay(a) - L.DAY; d < b; d = L.nextDay(d)) {
-    const n0 = new Date(d); n0.setHours(NIGHT_FROM, 0, 0, 0);
-    const n1 = new Date(L.nextDay(d)); n1.setHours(NIGHT_TO, 0, 0, 0);
+    const n0 = new Date(d); n0.setHours(L.NIGHT.from, 0, 0, 0);
+    const n1 = new Date(L.nextDay(d)); n1.setHours(L.NIGHT.to, 0, 0, 0);
     ms += overlap(a, b, n0.getTime(), n1.getTime());
   }
   return ms;
@@ -91,8 +91,8 @@ async function ensureLoaded(from) {
 const pct = (ms, len) => `${(ms / len * 100).toFixed(2)}%`;
 function row(d) {
   const at = t => pct(t - d.from, d.len);
-  const nightA = new Date(d.from); nightA.setHours(NIGHT_TO, 0, 0, 0);
-  const nightB = new Date(d.from); nightB.setHours(NIGHT_FROM, 0, 0, 0);
+  const nightA = new Date(d.from); nightA.setHours(L.NIGHT.to, 0, 0, 0);
+  const nightB = new Date(d.from); nightB.setHours(L.NIGHT.from, 0, 0, 0);
   return `<button class="rh-row ${d.today ? 'today' : ''}" data-rhday="${d.from}" aria-label="${esc(shortDate(d.from))}: ${esc(hm(d.sleepMs))} sleep, ${d.feeds.length} feeds">
     <span class="rh-d">${d.today ? 'Today' : esc(new Date(d.from).toLocaleDateString([], { weekday: 'short', day: 'numeric' }))}</span>
     <span class="rh-track"><i class="rh-night" style="left:0;width:${at(nightA.getTime())}"></i><i class="rh-night" style="left:${at(nightB.getTime())};right:0"></i>
@@ -123,7 +123,7 @@ function renderPage(app) {
     <div class="panel rh-chart">
       <div class="rh-axis"><span></span><span class="rh-hours"><i>0</i><i>6</i><i>12</i><i>18</i><i>24</i></span></div>
       ${cur.days.map(row).join('')}
-      <div class="rh-key">${sleepOn ? '<span><i class="k-sleep"></i>Sleep</span>' : ''}${feedOn ? '<span><i class="k-feed"></i>Feed</span>' : ''}${isOn('diaper') ? '<span><i class="k-dia"></i>Diaper</span>' : ''}<span><i class="k-night"></i>Night 19–7</span></div>
+      <div class="rh-key">${sleepOn ? '<span><i class="k-sleep"></i>Sleep</span>' : ''}${feedOn ? '<span><i class="k-feed"></i>Feed</span>' : ''}${isOn('diaper') ? '<span><i class="k-dia"></i>Diaper</span>' : ''}<span><i class="k-night"></i>Night ${L.nightText()}</span></div>
     </div>
     <div class="section-label">Per day${cur.full ? `, over ${cur.full} full day${cur.full === 1 ? '' : 's'}` : ''}</div>
     <div class="panel rh-stats">

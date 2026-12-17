@@ -21,6 +21,7 @@ const stat = label => text(A, `.rh-stat:has(small:text-is("${label}"))`);
 await A.goto(URL0);
 const unit = await A.evaluate(async () => {
   const R = await import('./js/features/rhythm.js'), L = await import('./js/logic.js');
+  L.setNight(19, 7); // this maths was written for a 7 PM – 7 AM night (the setting: tests/nightsetting.test.mjs)
   const d0 = new Date(2026, 11, 1).getTime(), H = L.HOUR, M = L.MIN, now = d0 + 3 * L.DAY;
   const list = [
     { type: 'feed', kind: 'left', start: d0 + 8 * H, end: d0 + 8 * H + 10 * M }, { type: 'feed', kind: 'right', start: d0 + 8 * H + 15 * M, end: d0 + 8 * H + 25 * M },

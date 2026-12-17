@@ -10,7 +10,10 @@
       var t = null, old = null; try { t = localStorage.getItem('picos.look'); old = localStorage.getItem('picos.theme'); } catch (e) {}
       if (!t) t = old === 'dark' ? 'night' : 'auto';
       var h = new Date().getHours(), phoneDark = window.matchMedia && matchMedia('(prefers-color-scheme: dark)').matches;
-      var dark = t === 'night' || (t === 'phone' && phoneDark) || (t === 'auto' && (h >= 22 || h < 6));
+      // Night hours: Sleep settings → Night is from … to … (both phones; default 8 PM to 7 AM, same as js/logic.js).
+      var nf = 20, nt = 7; try { var o = (JSON.parse(localStorage.getItem('picos.features') || '{}').opt || {}).sleep || {}; if (o.nightFrom != null) nf = +o.nightFrom; if (o.nightTo != null) nt = +o.nightTo; } catch (e) {}
+      var night = nf > nt ? (h >= nf || h < nt) : (h >= nf && h < nt);
+      var dark = t === 'night' || (t === 'phone' && phoneDark) || (t === 'auto' && night);
       document.documentElement.dataset.theme = dark ? 'dark' : 'light';
       if (dark) document.querySelector('meta[name="theme-color"]').setAttribute('content', '#120d0a');
     })();

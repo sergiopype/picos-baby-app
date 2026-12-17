@@ -75,8 +75,8 @@ await A.click('#sheet [data-act="close"]');
 
 // Settings page: set 10 min → done in green.
 await toSettings(A); await A.click('[data-featpage="tummy"]');
-check(await A.isVisible('[data-tgoal="0"].on') && (await text(A, '[data-tgoal="0"]')).includes('20 min now'), 'Its page: "By age (20 min now)" picked');
-await A.click('[data-tgoal="10"]');
+check(await A.isVisible('[data-opt="tummy|goal|0"].on') && (await text(A, '[data-opt="tummy|goal|0"]')).includes('20 min now'), 'Its page: "By age (20 min now)" picked');
+await A.click('[data-opt="tummy|goal|10"]');
 await A.screenshot({ path: shots + '/tummy-settings.png' });
 await A.goBack(); await sleep(300); await toHome(A);
 check(await until(async () => visible(A, '.tummycard.done')) && (await text(A, '.tummycard .dc-st')) === '✓ Done', 'Goal 10 min: card is green, "✓ Done"');

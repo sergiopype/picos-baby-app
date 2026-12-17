@@ -17,6 +17,7 @@ import * as L from '../logic.js';
 import * as db from '../db.js';
 import { S, esc, logEntry, render } from '../core.js';
 import { gapOf, setGap } from '../features.js';
+import { defineOptions } from '../opts.js';
 
 // Every care record ever (from the all-time listener), plus the live week (newest first).
 export function careRecords(list = [], kind) {
@@ -51,21 +52,18 @@ function make({ id, name, emoji, gap, about, order, past, ends }) {
     filter: ['care', '🛁 Baby care', 70],
     edit: () => ({ title: `Edit ${name.toLowerCase()}`, hasEnd: false, beforeSave(x) { x.end = x.start; } }),
     care: cell,
-    // Its settings page (Settings → tap the name): how often.
-    settings: () => {
-      const g = gapOf(id, gap), opts = [1, 2, 3, 4, 5, 7, 10, 14];
-      return `<div class="panel"><h3>How often</h3>
-        <p>The ${esc(name)} cell on Today turns amber and says "due" once it's been this many days.</p>
-        <div class="gap-opts">${opts.map(n => `<button class="chip ${g === n ? 'on' : ''}" data-gap="${id}:${n}">${n === 1 ? 'Daily' : `${n} days`}</button>`).join('')}</div>
-        <p class="fine">Suggested: every ${gap === 1 ? 'day' : `${gap} days`}. ${esc(about)}</p></div>`;
-    },
+    // Its settings (Settings → tap the name, or its fold on the Baby care settings page): how often.
+    options: defineOptions(id, [
+      { id: 'gap', part: 'rule', kind: 'chips', label: 'How often', get: () => gapOf(id, gap), set: v => setGap(id, v),
+        choices: [1, 2, 3, 4, 5, 7, 10, 14].map(n => [n, n === 1 ? 'Daily' : `${n} days`]),
+        note: `The ${name} cell on Today turns amber and says "due" once it's been this long. Suggested: every ${gap === 1 ? 'day' : `${gap} days`}. ${about}` },
+    ]),
     tap(ds) {
       if (ds.care === id) {
         logEntry({ type: 'care', kind: id, start: Date.now(), end: Date.now() }, { toastText: `${name} logged`,
           extra: () => ends ? [{ label: ends.label, fn: () => logEntry({ type: 'care', kind: ends.kind, start: Date.now(), end: Date.now() }, { toastText: ends.toast, extra: () => [] }) }] : [] });
         return true;
       }
-      if (ds.gap?.startsWith(`${id}:`)) { setGap(id, +ds.gap.split(':')[1]); render(); return true; }
       return false;
     },
   };

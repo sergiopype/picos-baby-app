@@ -17,6 +17,7 @@ import * as db from '../db.js';
 import { fab, hrow, qbtn, inDay } from './kit.js';
 import { S, $, esc, toast, logEntry, closeSheet, drawSheet, openSheet, render, toInput, fromInput, navRow, store, whoTag } from '../core.js';
 import { setGoal } from '../features.js';
+import { defineOptions } from '../opts.js';
 
 export const PLACES = [['clinic', 'Clinic'], ['home', 'Home']];
 const placeName = p => PLACES.find(x => x[0] === p)?.[1] || '';
@@ -286,10 +287,10 @@ export default {
   // Arrange views: a handoff row when measured in the last 24 h, and the quick ＋ Measure button.
   hand: ({ list, now }) => { const m = measurements(list)[0]; return m && inDay(m.start, now) ? { order: 30, html: hrow('var(--sleep)', `📏 <b>${esc(summary(m))}</b> <span class="m">· measured today</span>`, m.by) } : ''; },
   quick: () => qbtn('＋ Measure', 'data-act="addgrowth"'),
-  settings: () => `<div class="panel"><h3>Remind me to measure</h3>
-    <p>A soft line under Growth on the Health tab when it's been a while. No pop-ups, nothing on Today.</p>
-    <div class="timeline-chips wrap">${NUDGE.map(([v, l]) => `<button class="chip ${nudgeMode() === v ? 'on' : ''}" data-gnudge="${v}">${l}</button>`).join('')}</div>
-    <p class="fine">By age: every 2 weeks under 6 months, then monthly. No scale at home? Pick "Only after check-ups": it asks for the numbers after a doctor visit. Shared by both phones.</p></div>`, // its line on the Health tab (first, like the mockup)
+  options: defineOptions('growth', [
+    { id: 'nudge', part: 'rule', kind: 'chips', label: 'Remind me to measure', choices: NUDGE, get: nudgeMode, set: v => setGoal('growNudge', v),
+      note: 'A soft line under Growth on the Health tab when it\'s been a while. No pop-ups, nothing on Today. By age: every 2 weeks under 6 months, then monthly. No scale at home? Pick "Only after check-ups": it asks for the numbers after a doctor visit.' },
+  ]), // its line on the Health tab (first, like the mockup)
   watch: () => db.watchGrowth(({ list }) => { S.growth = list; render(); }),
   views: { growth: renderPage, growthcharts: renderCharts },
   reportrow: ({ list }) => { const n = measurements(list).length; return { order: 15, html: navRow('growthcharts', '📈', 'Growth graphs', n ? 'Weight, length and head, by age' : 'Add measurements on the Growth page') }; },
@@ -299,7 +300,6 @@ export default {
     savegrowth: () => saveAdd(),
   },
   tap(ds) {
-    if (ds.gnudge != null) { setGoal('growNudge', +ds.gnudge); render(); return true; }
     if (ds.gnot) { const mode = nudgeMode(); store.set('growHide', String(Date.now() + (mode === -1 ? 30 : everyDays(mode, Date.now())) * L.DAY)); render(); return true; }
     if (ds.gplace) { keepAdd(); S.sheet.draft.place = ds.gplace; drawSheet(); return true; }
     if (ds.gedit) {

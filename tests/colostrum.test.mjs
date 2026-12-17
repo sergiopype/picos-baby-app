@@ -140,8 +140,8 @@ check(await visible('.stock-tabs [data-stocktab="milk"].on'), 'After it\'s gone,
 
 // Settings: fridge hours, Bring back
 await A.evaluate(async () => { const c = await import('./js/core.js'); c.S.featPage = 'colostrum'; c.S.view = 'feature'; c.render(); }); await sleep(300);
-check(await visible('#app [data-cofridge="120"]') && await visible('#app :text("Good to know")') && await visible('#app [data-act="coloback"]'), 'Colostrum settings: Keep in the fridge for, Good to know, Bring the Colostrum button back');
-await A.click('#app [data-cofridge="120"]'); await sleep(400);
+check(await visible('#app [data-opt="colostrum|fridge|120"]') && await visible('#app :text("Good to know")') && await visible('#app [data-act="coloback"]'), 'Colostrum settings: Keep in the fridge for, Good to know, Bring the Colostrum button back');
+await A.click('#app [data-opt="colostrum|fridge|120"]'); await sleep(400);
 check(await A.evaluate(async () => (await import('./js/features.js')).goalOf('colostrum', 48)) === 120, 'Fridge time is shared (5 days)');
 await A.click('#app [data-act="coloback"]'); await sleep(500);
 await A.evaluate(async () => { const c = await import('./js/core.js'); c.S.view = 'home'; c.render(); }); await sleep(300);
