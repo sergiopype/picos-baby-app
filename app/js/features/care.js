@@ -15,9 +15,10 @@
 
 import * as L from '../logic.js';
 import * as db from '../db.js';
-import { S, esc, logEntry, render } from '../core.js';
+import { S, esc, logEntry, render, openSheet, closeSheet, drawSheet, toast } from '../core.js';
 import { gapOf, setGap } from '../features.js';
-import { defineOptions } from '../opts.js';
+import { defineOptions, opt, setOpt } from '../opts.js';
+import { delBtn } from './kit.js';
 
 // Every care record ever (from the all-time listener), plus the live week (newest first).
 export function careRecords(list = [], kind) {
@@ -38,12 +39,17 @@ export function careStatus(last, gap, now = Date.now()) {
   return { text: d === 1 ? 'yesterday' : `${d} days ago`, due: d >= gap };
 }
 
+// Time of day tag (Baby care settings → Extras, off): "due this evening" instead of just "due".
+const TOD = { morning: 'this morning', evening: 'this evening' };
+export const dueWord = tod => (opt('care', 'tod') && TOD[tod] ? TOD[tod] : 'due');
+const tile = (id, emoji, name, st, tod) => `<button class="wk care-${esc(id)} ${st.due ? 'due' : ''} ${st.done ? 'done' : ''}" data-care="${esc(id)}" aria-label="Log ${esc(name.toLowerCase())} now">
+      <span class="wk-e">${esc(emoji)}</span><b>${esc(name)}</b><small>${esc(st.text)}${st.due ? ` · ${dueWord(tod)}` : ''}</small></button>`;
+
 function make({ id, name, emoji, gap, about, order, past, ends }) {
   const cell = ({ list, now }) => {
     if (ends && careRecords(list, ends.kind)[0]) return ''; // e.g. the cord fell off: the cell is gone for good
     const last = careRecords(list, id)[0], st = careStatus(last, gapOf(id, gap), now);
-    return { order, html: `<button class="wk care-${id} ${st.due ? 'due' : ''} ${st.done ? 'done' : ''}" data-care="${id}" aria-label="Log ${esc(name.toLowerCase())} now">
-      <span class="wk-e">${emoji}</span><b>${esc(name)}</b><small>${esc(st.text)}${st.due ? ' · due' : ''}</small></button>` };
+    return { order, html: tile(id, emoji, name, st, opt(id, 'tod')) };
   };
   return {
     id, name, emoji, group: 'Baby care', defaultOn: true, about,
@@ -57,6 +63,8 @@ function make({ id, name, emoji, gap, about, order, past, ends }) {
       { id: 'gap', part: 'rule', kind: 'chips', label: 'How often', get: () => gapOf(id, gap), set: v => setGap(id, v),
         choices: [1, 2, 3, 4, 5, 7, 10, 14].map(n => [n, n === 1 ? 'Daily' : `${n} days`]),
         note: `The ${name} cell on Today turns amber and says "due" once it's been this long. Suggested: every ${gap === 1 ? 'day' : `${gap} days`}. ${about}` },
+      { id: 'tod', part: 'rule', kind: 'chips', label: 'Time of day', def: 'any', when: () => !!opt('care', 'tod'),
+        choices: [['any', 'Any'], ['morning', 'Morning'], ['evening', 'Evening']], note: 'When due, the tile says "this morning" or "this evening".' },
     ]),
     tap(ds) {
       if (ds.care === id) {
@@ -87,3 +95,121 @@ export const earnose = make({ id: 'earnose', name: 'Ear & nose', emoji: '👂', 
 export const cord = make({ id: 'cord', name: 'Cord', emoji: '🩹', gap: 1, order: 60, past: 'Cord care',
   about: 'Keep it clean and dry; it usually falls off in 1 to 3 weeks.',
   ends: { kind: 'cordoff', label: 'Cord fell off', toast: 'Cord fell off 🎉', past: 'Cord fell off' } });
+
+// ---------- Your own care items (Sergio, Dec 17: special treatments) ----------
+// Baby care settings → Extras → Your own care items: name, emoji, How often (Twice a day, Daily, every N days, or
+// When needed = never amber), an optional how-to line, and Show on Today. Stored once for both phones in the
+// features doc (opt.care.own = [{ id, n, e, often, how, show }]). Each time is a record type 'care',
+// kind 'own:<id>', with its name saved on it (name), so Activity and Notion keep the name even if it's renamed or removed.
+export const OFTEN = [['twice', 'Twice a day'], [1, 'Daily'], [2, '2 days'], [3, '3 days'], [7, 'Weekly'], ['need', 'When needed']];
+export const ownItems = () => (Array.isArray(opt('care', 'own')) ? opt('care', 'own') : []);
+const saveOwn = items => setOpt('care', 'own', items);
+const ownById = id => ownItems().find(x => x.id === id);
+const kindOf = x => `own:${x.id}`;
+
+// What an own tile says. Twice a day: "1 of 2 today", due once the morning has gone (none yet) or the evening has
+// come (only one). When needed: never due.
+export function ownStatus(x, list, now = Date.now()) {
+  const recs = careRecords(list, kindOf(x)), last = recs[0];
+  if (x.often === 'twice') {
+    const n = recs.filter(e => e.start >= L.startOfDay(now)).length, h = new Date(now).getHours();
+    if (n >= 2) return { text: 'today ✓✓', due: false, done: true };
+    return { text: n ? '1 of 2 today' : last ? 'not yet today' : 'not yet', due: n === 0 ? h >= 12 : h >= 18 };
+  }
+  const st = careStatus(last, x.often === 'need' ? Infinity : +x.often || 1, now);
+  return x.often === 'need' ? { ...st, due: false } : st;
+}
+
+function ownCells({ list, now }) {
+  const items = ownItems().filter(x => x.show !== false).map((x, i) => ({ slot: kindOf(x), order: 100 + i, html: tile(kindOf(x), x.e || '✨', x.n, ownStatus(x, list, now), x.tod) }));
+  const t = teethTile(list); if (t) items.push(t);
+  return items.length ? { items } : '';
+}
+
+// The list on the Baby care settings page, with "＋ Add a care item" below.
+function ownListHtml() {
+  const items = ownItems();
+  const oftenText = o => (OFTEN.find(([v]) => String(v) === String(o)) || [, ''])[1];
+  return `<div class="opt-row opt-own"><span class="opt-l"><b>Your own care items</b><small>For special treatments: same tile on Today, same How often.</small></span></div>
+    ${items.map(x => `<button class="li own-care" data-ownedit="${esc(x.id)}"><span class="ic">${esc(x.e || '✨')}</span><span class="m"><b>${esc(x.n)}</b>
+      <small>${esc(oftenText(x.often))}${x.show === false ? ' · not on Today' : ''}${x.how ? ` · ${esc(x.how)}` : ''}</small></span><span class="chev">›</span></button>`).join('')}
+    <button class="ol-add" data-act="ownadd">＋ Add a care item</button>`;
+}
+
+function ownBody() {
+  const d = S.sheet.draft, chip = (v, l) => `<button class="chip ${String(d.often) === String(v) ? 'on' : ''}" data-ownoften="${v}">${l}</button>`;
+  return `<div class="sheet-title"><h2>${d.isNew ? 'Add a care item' : 'Edit care item'}</h2><button class="iconbtn" data-act="close" aria-label="Close">✕</button></div>
+    <div class="own-name"><label class="field own-e"><span>Emoji</span><input id="oc-e" maxlength="4" value="${esc(d.e || '')}" placeholder="✨"></label>
+      <label class="field"><span>Name</span><input id="oc-n" value="${esc(d.n || '')}" placeholder="e.g. Oil hair, Clean gums" autocomplete="off"></label></div>
+    <div class="section-label">How often</div><div class="gap-opts">${OFTEN.map(([v, l]) => chip(v, l)).join('')}</div>
+    <p class="fine">${d.often === 'need' ? 'When needed: never turns amber, just says when it was last done.' : 'The tile turns amber with "due" once it\'s time.'}</p>
+    <label class="field"><span>How to (optional)</span><input id="oc-how" value="${esc(d.how || '')}" placeholder="e.g. A few drops, massage in gently"></label>
+    <div class="opt-row"><span class="opt-l"><b>Show on Today</b><small>A tile in the Baby care block, like Bath.</small></span>
+      <button class="opt-tick ${d.show !== false ? 'on' : ''}" role="checkbox" aria-checked="${d.show !== false}" aria-label="Show on Today" data-act="ownshow"></button></div>
+    <button class="btn primary wide" data-act="ownsave">Save</button>
+    ${d.isNew ? '' : `<div style="text-align:center;margin-top:8px">${delBtn('owndel', S.sheet.confirmDelete, 'Remove')}</div>
+      <p class="fine" style="text-align:center">Removing keeps the times already logged.</p>`}`;
+}
+const keepOwn = () => { const d = S.sheet?.draft; if (!d) return; for (const [k, id] of [['e', 'oc-e'], ['n', 'oc-n'], ['how', 'oc-how']]) { const el = document.getElementById(id); if (el) d[k] = el.value; } };
+
+export const careown = {
+  id: 'careown', name: 'Your own care', emoji: '✨', group: 'Baby care', toggle: false,
+  about: 'Your own care items (Baby care settings → Extras).',
+  owns: e => e.type === 'care' && String(e.kind || '').startsWith('own:'),
+  describe: e => { const x = ownById(String(e.kind).slice(4)); return { ic: x?.e || '✨', what: x?.n || e.name || 'Care' }; },
+  filter: ['care', '🛁 Baby care', 70],
+  edit: () => ({ title: 'Edit care', hasEnd: false, beforeSave(x) { x.end = x.start; } }),
+  care: ownCells,
+  sheets: { careown: { body: ownBody, keep: keepOwn } },
+  actions: {
+    ownadd: () => openSheet('careown', { draft: { id: db.newId().slice(0, 8), isNew: true, often: 1, show: true }, confirmDelete: false }),
+    ownshow: () => { keepOwn(); S.sheet.draft.show = S.sheet.draft.show === false; drawSheet(); },
+    ownsave: () => {
+      keepOwn(); const d = S.sheet.draft, n = String(d.n || '').trim().replace(/\s+/g, ' ');
+      if (!n) { toast('Type a name first', []); return; }
+      const x = { id: d.id, n, e: String(d.e || '').trim(), often: d.often, how: String(d.how || '').trim(), show: d.show !== false, ...(d.tod ? { tod: d.tod } : {}) };
+      const items = ownItems().filter(y => y.id !== x.id), i = ownItems().findIndex(y => y.id === x.id);
+      i >= 0 ? items.splice(i, 0, x) : items.push(x);
+      saveOwn(items); closeSheet(); toast(`${x.e ? `${x.e} ` : ''}${n} saved`, []); render();
+    },
+    owndel: () => {
+      if (!S.sheet.confirmDelete) { keepOwn(); S.sheet.confirmDelete = true; drawSheet(); return; }
+      const id = S.sheet.draft.id, was = ownItems(); saveOwn(was.filter(y => y.id !== id)); closeSheet();
+      toast('Removed · its times are kept', [{ label: 'Undo', fn: () => saveOwn(was) }]); render();
+    },
+    teethadd: () => { addTeeth(); toast('🦷 Brush teeth added · twice a day', []); render(); },
+  },
+  tap(ds) {
+    if (ds.ownedit) { const x = ownById(ds.ownedit); if (x) openSheet('careown', { draft: { ...x }, confirmDelete: false }); return true; }
+    if (ds.ownoften) { keepOwn(); const v = ds.ownoften; S.sheet.draft.often = /^\d+$/.test(v) ? +v : v; drawSheet(); return true; }
+    if (ds.care?.startsWith('own:')) {
+      const x = ownById(ds.care.slice(4)); if (!x) return true;
+      logEntry({ type: 'care', kind: ds.care, start: Date.now(), end: Date.now(), more: { name: x.n } }, { toastText: `${x.n} logged`, extra: () => [] });
+      return true;
+    }
+    return false;
+  },
+};
+
+// Brush teeth suggestion (Extras, on): once ⭐ First tooth is saved, a Daily check card offers a Teeth item
+// (twice a day, a smear of fluoride toothpaste: AAP). Shown until added or "No thanks".
+const hasTooth = list => (list || []).concat(S.milestones || []).some(e => e.type === 'milestone' && !e.deleted && (e.key === 'tooth' || /tooth|teeth/i.test(e.title || '')));
+function addTeeth() {
+  if (!ownItems().some(x => /teeth|tooth/i.test(x.n))) saveOwn([...ownItems(), { id: db.newId().slice(0, 8), n: 'Brush teeth', e: '🪥', often: 'twice', how: 'A rice-grain smear of fluoride toothpaste', show: true }]);
+  setOpt('care', 'teethDone', true);
+}
+function teethTile(list) {
+  if (!opt('care', 'teeth') || opt('care', 'teethDone') || !hasTooth(list) || ownItems().some(x => /teeth|tooth/i.test(x.n))) return null;
+  return { slot: 'teeth', order: 200, html: `<button class="wk due teeth-sug" data-act="teethadd" aria-label="Add Brush teeth to Baby care">
+    <span class="wk-e">🦷</span><b>First tooth!</b><small>Tap to add Brush teeth</small></button>` };
+}
+
+// The Baby care settings page (Arrange → Baby care): Show, then Extras with your own items.
+defineOptions('care', [
+  { id: 'when', part: 'show', kind: 'chips', label: 'On Today', def: 'always', choices: [['always', 'Always'], ['due', 'Only when due']],
+    note: 'Only when due keeps the Baby care block empty until something needs doing.' },
+  { id: 'own', part: 'extra', kind: 'html', def: [], html: ownListHtml },
+  { id: 'teeth', part: 'extra', kind: 'switch', label: 'Suggest teeth care', def: true, note: 'When ⭐ First tooth is saved, a 🦷 tile in Baby care offers a Brush teeth item (twice a day). Switch off for no thanks.' },
+  { id: 'teethDone', part: 'extra', kind: 'html', def: false, html: () => '' },
+  { id: 'tod', part: 'extra', kind: 'switch', label: 'Time of day tag', def: false, note: 'Each item gets Any · Morning · Evening; a due tile says "this evening".' },
+]);

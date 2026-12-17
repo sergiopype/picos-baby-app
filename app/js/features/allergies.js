@@ -11,6 +11,7 @@ import * as db from '../db.js';
 import { S, $, esc, toast, closeSheet, drawSheet, openSheet, render, askDocBox, readMile, mileState, hooks, noteFold } from '../core.js';
 import { chips, healthRow, pageTop, delBtn, dateText } from './kit.js';
 import { isOn } from '../features.js';
+import { defineOptions, opt } from '../opts.js';
 
 export const KINDS = [['food', 'Food'], ['medicine', 'Medicine'], ['other', 'Other']];
 const kindName = k => KINDS.find(x => x[0] === k)?.[1] || '';
@@ -21,7 +22,10 @@ export const allergies = () => (isOn('allergies') ? S.allergies : []).filter(a =
 // The ones to show next to medicines: medicine allergies only (a serious food allergy is noise there; Sergio, Dec 14).
 export const forMedicines = () => allergies().filter(a => a.kind === 'medicine');
 // An allergy whose name matches a medicine name ("Amoxicillin" and "amoxicillin syrup"), or null.
+// Allergies settings → Warn when picked again (both phones): Off = no ⚠️ when a matching food or medicine is picked
+// (the cabinet's medicine-allergy banner and this page stay).
 export function matchMedicine(name) {
+  if (opt('allergies', 'warn') === 'off') return null;
   const n = (name || '').trim().toLowerCase();
   if (n.length < 3) return null;
   return allergies().find(a => { const x = a.name.trim().toLowerCase(); return x.length >= 3 && (n.includes(x) || x.includes(n)); }) || null;
@@ -88,6 +92,10 @@ export default {
   id: 'allergies', name: 'Allergies / Reactions', emoji: '⚠️', group: 'Health', defaultOn: true,
   about: 'What the baby is allergic or reacts to and how serious it is. A Solids meal with a reaction adds its food here by itself.',
   health: card,
+  options: defineOptions('allergies', [
+    { id: 'warn', part: 'rule', kind: 'chips', label: 'Warn when picked again', def: 'on', choices: [['on', 'In Solids and the cabinet'], ['off', 'Off']],
+      note: 'A ⚠️ line when a food or medicine with the same name is picked in Solids, Supplements, Illness or the cabinet.' },
+  ]),
   watch: () => db.watchCol('allergies', ({ list }) => { S.allergies = list; render(); }),
   views: { allergies: renderPage },
   sheets: { allergy: { body, keep } },

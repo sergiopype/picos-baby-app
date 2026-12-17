@@ -16,7 +16,7 @@ const fold = new Set(); // open folds on this page (forgotten when the app reloa
 const PAGES = {
   feed: { emoji: '🍼', name: 'Feed', group: 'Activities', help: 'feed', folds: () => ['breast', 'bottle'] },
   care: { emoji: '🛁', name: 'Baby care', group: 'Baby care', help: 'care',
-    folds: ctx => FEATURES.filter(f => f.care && (!isOn(f.id) || f.care(ctx))).map(f => f.id) }, // a cell that is gone for good (Cord) isn't listed
+    folds: ctx => FEATURES.filter(f => f.care && f.toggle !== false && (!isOn(f.id) || f.care(ctx))).map(f => f.id) }, // a cell that is gone for good (Cord) isn't listed
   handoff: { emoji: '🔁', name: 'Handoff', group: 'Today', help: 'today', what: "Last feed, diaper and sleep, and Today's totals.", hide: 'Arrange Today' },
   soon: { emoji: '⏰', name: 'Coming up', group: 'Today and Health', help: 'today', what: 'Vaccines due and the next doctor visit, with its questions.', hide: 'Arrange Today or Arrange Health' },
   hhand: { emoji: '🔁', name: 'Health handoff', group: 'Health', help: 'health', what: "The last 24 hours in health and what's due.", hide: 'Arrange Health' },
@@ -51,6 +51,7 @@ export function renderPageSettings(app, id, ctx) {
   const body = p.folds
     ? p.folds(ctx).map(fid => FEATURES.find(f => f.id === fid)).filter(Boolean).map(f => foldRow(f, key)).join('')
       + (key === 'feed' ? '<p class="fine ar-note">The Feed button covers both. Switching one off changes both phones; its records are kept.</p>' : '')
+      + (key === 'care' ? optionsHtml('care') : '')
     : `<div class="panel"><p style="margin:0 0 6px"><b>${esc(p.what)}</b></p><p class="fine" style="margin:0">Always part of the app (no On switch). Hide it on this phone in ${esc(p.hide)}.</p></div>
        ${optionsHtml(key) || '<div class="panel"><p class="fine" style="margin:0">Nothing else to set here yet.</p></div>'}`;
   app.innerHTML = `<div class="screen page-set" style="padding-bottom:40px">${top(p, p.help)}${body}<button class="btn wide allset" data-nav="settings">⚙️ Settings</button></div>`;

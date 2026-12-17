@@ -17,7 +17,8 @@ import * as db from '../db.js';
 import { fab, hrow, qbtn, inDay } from './kit.js';
 import { S, $, esc, toast, logEntry, closeSheet, drawSheet, openSheet, render, toInput, fromInput, navRow, store, whoTag } from '../core.js';
 import { setGoal } from '../features.js';
-import { defineOptions } from '../opts.js';
+import { defineOptions, opt } from '../opts.js';
+import { whoAt } from '../who.js';
 
 export const PLACES = [['clinic', 'Clinic'], ['home', 'Home']];
 const placeName = p => PLACES.find(x => x[0] === p)?.[1] || '';
@@ -112,7 +113,7 @@ function card({ list, now }) {
   }
   const m = ms[0];
   return `<button class="li growline" data-nav="growth"><span class="ic">📏</span><span class="m"><b>Growth</b>
-      <small class="gr-main">${esc(summary(m))} · ${esc(daysAgo(m.start, now))}</small><small class="gr-change">${esc(changeLine(ms))}</small></span><span class="chev">›</span></button>`;
+      <small class="gr-main">${esc(summary(m))} · ${esc(daysAgo(m.start, now))}</small><small class="gr-change">${esc(changeLine(ms))}</small>${birthBack(list, now) ? `<small class="gr-birth">${esc(birthBack(list, now))}</small>` : ''}</span><span class="chev">›</span></button>`;
 }
 
 // ---------- The gentle nudge to measure (Health tab only) ----------
@@ -161,6 +162,7 @@ function renderPage(app) {
   const ms = measurements(S.entries);
   app.innerHTML = `<div class="screen rp-growth" style="padding-bottom:40px">
     <div class="topbar"><button class="iconbtn" data-nav="home" aria-label="Back">←</button><div class="grow"><h1>Growth</h1></div></div>${fab('addgrowth')}
+    ${birthBack(S.entries) ? `<div class="panel gr-birthp">⚖️ ${esc(birthBack(S.entries))}</div>` : ''}
     ${ms.map((m, i) => grCard(ms, i)).join('')
       || `<div class="empty">No measurements yet. After a check-up, add what the doctor read out.</div>`}
     <p class="fine">Newest first. Each change is since the measurement before it: green ▲ up, amber ▼ down. Tap one to fix or delete it. Graphs are on Reports → Growth graphs.</p>
@@ -178,17 +180,28 @@ const birthT = () => (S.baby?.birth ? new Date(`${S.baby.birth}T00:00`).getTime(
 const axisAge = t => { const b = birthT(); if (b == null) return new Date(t).toLocaleDateString([], { day: 'numeric', month: 'short' });
   const d = Math.round((t - b) / L.DAY); return d < 0 ? 'before birth' : d < 14 ? `${d} d` : d < 91 ? `${Math.floor(d / 7)} wk` : `${Math.floor(d / 30.44)} mo`; };
 const nice = v => Number(v.toFixed(v < 10 ? 1 : 0));
-function graph(pts, conv, unit) {
+// WHO percentile lines (Growth settings → Extras, off): thin 3rd, 50th and 97th lines behind your own line, for the
+// sex picked there. Only with a birth date and up to 2 years.
+function whoLines(f, x0, x1) {
+  const b = birthT(), sex = opt('growth', 'sex');
+  if (!opt('growth', 'who') || b == null || !['b', 'g'].includes(sex)) return null;
+  const mo = t => (t - b) / (30.4375 * L.DAY), steps = 16;
+  const lines = [3, 50, 97].map(p => Array.from({ length: steps + 1 }, (_, i) => { const t = x0 + (x1 - x0) * i / steps, v = whoAt(f, sex, mo(t), p); return v == null ? null : { t, v }; }).filter(Boolean));
+  return lines.every(l => l.length >= 2) ? lines : null;
+}
+function graph(pts, conv, unit, f) {
   const W = 320, H = 150, P = { l: 34, r: 12, t: 12, b: 24 };
-  const xs = pts.map(p => p.t), ys = pts.map(p => conv(p.v));
+  const xs = pts.map(p => p.t), x0 = Math.min(...xs), x1 = Math.max(...xs), who = x1 > x0 ? whoLines(f, x0, x1) : null;
+  const ys = [...pts.map(p => conv(p.v)), ...(who ? who.flat().map(p => conv(p.v)) : [])];
   let y0 = Math.min(...ys), y1 = Math.max(...ys); const pad = Math.max((y1 - y0) * 0.15, y1 * 0.02); y0 -= pad; y1 += pad;
-  const x0 = Math.min(...xs), x1 = Math.max(...xs), X = t => P.l + (x1 === x0 ? 0.5 : (t - x0) / (x1 - x0)) * (W - P.l - P.r);
+  const X = t => P.l + (x1 === x0 ? 0.5 : (t - x0) / (x1 - x0)) * (W - P.l - P.r);
   const Y = v => P.t + (1 - (v - y0) / (y1 - y0)) * (H - P.t - P.b);
   const grid = [0, 0.5, 1].map(f => { const v = y0 + f * (y1 - y0); return `<line x1="${P.l}" x2="${W - P.r}" y1="${Y(v)}" y2="${Y(v)}" class="gg-grid"/><text x="${P.l - 6}" y="${Y(v) + 4}" class="gg-y">${nice(v)}</text>`; }).join('');
   const path = pts.map((p, i) => `${i ? 'L' : 'M'}${X(p.t).toFixed(1)},${Y(conv(p.v)).toFixed(1)}`).join('');
+  const whoP = who ? who.map((l, i) => `<path d="${l.map((p, j) => `${j ? 'L' : 'M'}${X(p.t).toFixed(1)},${Y(conv(p.v)).toFixed(1)}`).join('')}" class="gg-who ${i === 1 ? 'mid' : ''}"/>`).join('') : '';
   const dots = pts.map(p => `<circle cx="${X(p.t).toFixed(1)}" cy="${Y(conv(p.v)).toFixed(1)}" r="4" class="gg-dot"/>`).join('');
   const xl = `<text x="${P.l}" y="${H - 6}" class="gg-x">${esc(axisAge(x0))}</text>${x1 > x0 ? `<text x="${W - P.r}" y="${H - 6}" class="gg-x" text-anchor="end">${esc(axisAge(x1))}</text>` : ''}`;
-  return `<svg viewBox="0 0 ${W} ${H}" class="gg-svg" role="img" aria-label="${esc(unit)} over time">${grid}<path d="${path}" class="gg-line"/>${dots}${xl}</svg>`;
+  return `<svg viewBox="0 0 ${W} ${H}" class="gg-svg" role="img" aria-label="${esc(unit)} over time">${grid}${whoP}<path d="${path}" class="gg-line"/>${dots}${xl}</svg>`;
 }
 function renderCharts(app) {
   const ms = measurements(S.entries).slice().reverse(); // oldest first
@@ -196,14 +209,31 @@ function renderCharts(app) {
     const pts = ms.filter(m => m[f] != null).map(m => ({ t: m.start, v: m[f] }));
     const last = pts[pts.length - 1];
     return `<div class="panel gg"><div class="gg-head"><b>${label}</b>${last ? `<span>${esc(fmt(last.v))} · ${esc(axisAge(last.t))}</span>` : ''}</div>
-      ${pts.length >= 2 ? graph(pts, conv, unit()) : `<p class="fine" style="margin:6px 0 0">${pts.length ? 'One measurement so far: the graph starts with the second.' : 'No measurements yet.'}</p>`}</div>`;
+      ${pts.length >= 2 ? graph(pts, conv, unit(), f) : `<p class="fine" style="margin:6px 0 0">${pts.length ? 'One measurement so far: the graph starts with the second.' : 'No measurements yet.'}</p>`}</div>`;
   };
   app.innerHTML = `<div class="screen" style="padding-bottom:40px">${pageTopG('Growth graphs', `${ms.length} measurement${ms.length === 1 ? '' : 's'}${birthT() ? ' · by age' : ''}`)}
-    ${FIELDS.map(block).join('')}
+    ${FIELDS.filter(([f]) => measured(f) || ms.some(m => m[f] != null)).map(block).join('')}
+    ${opt('growth', 'who') ? `<p class="fine">${['b', 'g'].includes(opt('growth', 'sex')) && birthT() ? 'Thin lines: WHO 3rd, 50th and 97th percentiles. Every baby follows their own line; the doctor reads these.' : 'WHO lines need the birth date and Boy or Girl in Growth settings.'}</p>` : ''}
     <p class="fine">Each dot is one measurement from the Growth page. ${birthT() ? 'Along the bottom: the baby\'s age.' : 'Add the birth date in Settings to see the baby\'s age along the bottom.'}</p>
   </div>`;
 }
 const pageTopG = (t, sub) => `<div class="topbar"><button class="iconbtn" data-nav="home" aria-label="Back">←</button><div class="grow"><h1>${esc(t)}</h1><div class="sub">${esc(sub)}</div></div></div>`;
+
+// Growth settings → What you measure (both phones): hides the boxes and graphs you never fill.
+const MEASURE = { w: ['weightG'], wl: ['weightG', 'lengthCm'], all: ['weightG', 'lengthCm', 'headCm'] };
+export const measured = f => (MEASURE[opt('growth', 'measure')] || MEASURE.all).includes(f);
+
+// Back to birth weight (Extras, on): in the first 3 weeks, "312 g to go to birth weight" until the baby is back.
+// Birth weight = a measurement in the first 2 days of life (the first one, usually from the hospital).
+export function birthBack(list, now = Date.now()) {
+  const b = birthT(); if (!opt('growth', 'birthw') || b == null || now - b > 21 * L.DAY) return '';
+  const ws = measurements(list).filter(m => m.weightG != null).slice().reverse(), first = ws[0];
+  if (!first || first.start - b > 2 * L.DAY) return '';
+  const last = ws[ws.length - 1], gap = first.weightG - last.weightG;
+  if (ws.length < 2) return 'Birth weight saved · most babies are back to it by day 10 to 14';
+  return gap > 0 ? `${weightTxt(gap)} to go to birth weight` : '✓ Back to birth weight';
+}
+const weightTxt = g => (imperial() ? `${Math.round(g / 28.3495)} oz` : `${Math.round(g)} g`);
 
 // ---------- Add a measurement ----------
 // Labels and examples for the boxes, in this phone's units.
@@ -220,8 +250,8 @@ function addBody() {
   return `<div class="sheet-title"><h2>Add measurement</h2><button class="iconbtn" data-act="close" aria-label="Close">✕</button></div>
     <label class="field"><span>Date</span><input type="date" id="gr-date" value="${esc(d.date)}" max="${today()}"></label>
     <label class="field"><span>Weight (${U().w})</span><input id="gr-weight" inputmode="${U().wMode}" value="${esc(d.weight)}" placeholder="e.g. ${U().wEg}" autocomplete="off"></label>
-    <label class="field"><span>Length (${U().l})</span><input id="gr-length" inputmode="decimal" value="${esc(d.length)}" placeholder="e.g. ${U().lEg}" autocomplete="off"></label>
-    <label class="field"><span>Head size (${U().l})</span><input id="gr-head" inputmode="decimal" value="${esc(d.head)}" placeholder="e.g. ${U().hEg}" autocomplete="off"></label>
+    ${measured('lengthCm') ? `<label class="field"><span>Length (${U().l})</span><input id="gr-length" inputmode="decimal" value="${esc(d.length)}" placeholder="e.g. ${U().lEg}" autocomplete="off"></label>` : ''}
+    ${measured('headCm') ? `<label class="field"><span>Head size (${U().l})</span><input id="gr-head" inputmode="decimal" value="${esc(d.head)}" placeholder="e.g. ${U().hEg}" autocomplete="off"></label>` : ''}
     <div class="section-label">Measured at</div>
     <div class="timeline-chips">${PLACES.map(([k, l]) => `<button class="chip ${d.place === k ? 'on' : ''}" data-gplace="${k}">${l}</button>`).join('')}</div>
     <p class="fine" style="margin:4px 0 12px">Fill in only what was measured. You can add a note afterwards.</p>
@@ -232,7 +262,7 @@ function addBody() {
 function keepAdd() {
   const d = S.sheet?.draft;
   if (!d || !$('#gr-weight')) return;
-  d.date = $('#gr-date').value; d.weight = $('#gr-weight').value; d.length = $('#gr-length').value; d.head = $('#gr-head').value;
+  d.date = $('#gr-date').value; d.weight = $('#gr-weight').value; d.length = $('#gr-length')?.value ?? d.length; d.head = $('#gr-head')?.value ?? d.head;
 }
 
 // A measurement from today gets the time now; one from an earlier day gets 12:00 that day.
@@ -270,8 +300,8 @@ export default {
     title: 'Edit growth',
     hasEnd: false,
     extra: `<label class="field"><span>Weight (${U().w})</span><input id="ed-weight" inputmode="${U().wMode}" value="${wBox(d.weightG)}" autocomplete="off"></label>
-      <label class="field"><span>Length (${U().l})</span><input id="ed-length" inputmode="decimal" value="${lBox(d.lengthCm)}" autocomplete="off"></label>
-      <label class="field"><span>Head size (${U().l})</span><input id="ed-head" inputmode="decimal" value="${lBox(d.headCm)}" autocomplete="off"></label>
+      ${measured('lengthCm') || d.lengthCm != null ? `<label class="field"><span>Length (${U().l})</span><input id="ed-length" inputmode="decimal" value="${lBox(d.lengthCm)}" autocomplete="off"></label>` : ''}
+      ${measured('headCm') || d.headCm != null ? `<label class="field"><span>Head size (${U().l})</span><input id="ed-head" inputmode="decimal" value="${lBox(d.headCm)}" autocomplete="off"></label>` : ''}
       <label class="field"><span>Measured at</span><select id="ed-place">${PLACES.map(([k, l]) => `<option value="${k}" ${d.place === k ? 'selected' : ''}>${l}</option>`).join('')}</select></label>`,
     keys: ['weightG', 'lengthCm', 'headCm', 'place'],
     beforeSave(x) {
@@ -290,6 +320,14 @@ export default {
   options: defineOptions('growth', [
     { id: 'nudge', part: 'rule', kind: 'chips', label: 'Remind me to measure', choices: NUDGE, get: nudgeMode, set: v => setGoal('growNudge', v),
       note: 'A soft line under Growth on the Health tab when it\'s been a while. No pop-ups, nothing on Today. By age: every 2 weeks under 6 months, then monthly. No scale at home? Pick "Only after check-ups": it asks for the numbers after a doctor visit.' },
+    { id: 'measure', part: 'rule', kind: 'chips', label: 'What you measure', def: 'all', choices: [['w', 'Weight'], ['wl', 'Weight + length'], ['all', 'All three']],
+      note: 'Hides the boxes and graphs you never fill. Numbers already saved still show.' },
+    { id: 'birthw', part: 'extra', kind: 'switch', label: 'Back to birth weight', def: true,
+      note: 'First 3 weeks: "312 g to go to birth weight" from the first weight (day 1 or 2). Most babies are back by day 10 to 14.' },
+    { id: 'who', part: 'extra', kind: 'switch', label: 'WHO percentile lines', def: false,
+      note: 'Thin 3rd, 50th and 97th lines on the growth graphs, up to 2 years. Every baby follows their own curve: a guide for talking with the doctor, not a score.' },
+    { id: 'sex', part: 'extra', kind: 'chips', label: 'Lines for', def: '', sub: true, when: () => !!opt('growth', 'who'), choices: [['b', 'Boy'], ['g', 'Girl']],
+      note: 'WHO lines differ for boys and girls.' },
   ]), // its line on the Health tab (first, like the mockup)
   watch: () => db.watchGrowth(({ list }) => { S.growth = list; render(); }),
   views: { growth: renderPage, growthcharts: renderCharts },

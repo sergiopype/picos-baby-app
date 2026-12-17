@@ -28,6 +28,8 @@ import { FEATURES, isOn, active, collectItems } from './features.js';
 import { textSizePanel } from './textsize.js';
 import { coloActive } from './features/colostrum.js';
 import { allTypes as playTypes } from './features/play.js';
+import { ownItems } from './features/care.js';
+import { opt } from './opts.js';
 import { INFO_SVG } from './help.js';
 import { rowSettings } from './pagesettings.js';
 
@@ -102,12 +104,16 @@ function grouper(view, label) {
 export const GROUPS = { care: 'careHide', play: 'playHide' };
 export const subHidden = blk => read(GROUPS[blk]) || [];
 function groupItems(blk, ctx) { // Baby care: only the tiles Today can show now (Cord goes once the cord has fallen off)
-  if (blk === 'care') { const ids = collectItems('care', ctx).map(c => c.id); return active().filter(f => f.care && ids.includes(f.id)).map(f => ({ id: f.id, e: f.emoji, n: f.name })); }
+  if (blk === 'care') { const ids = collectItems('care', ctx).map(c => c.id);
+    return [...active().filter(f => f.care && f.toggle !== false && ids.includes(f.id)).map(f => ({ id: f.id, e: f.emoji, n: f.name })),
+      ...ownItems().filter(x => ids.includes(`own:${x.id}`)).map(x => ({ id: `own:${x.id}`, e: x.e || '✨', n: x.n }))]; }
   if (blk === 'play') return playTypes().filter(t => !t.h).map(t => ({ id: t.k, e: t.e, n: t.n }));
   return [];
 }
 // Today's Baby care tiles, without the unticked ones.
-export function careItems(ctx) { const off = subHidden('care'); return collectItems('care', ctx).filter(c => !off.includes(c.id)); }
+// Baby care settings → On Today: Only when due (this phone) keeps just the amber tiles (and the 🦷 suggestion).
+export function careItems(ctx) { const off = subHidden('care'), dueOnly = opt('care', 'when') === 'due';
+  return collectItems('care', ctx).filter(c => !off.includes(c.id) && (!dueOnly || /class="wk [^"]*\bdue\b/.test(c.html))); }
 
 // ---------- Big buttons (Today) ----------
 const BTN = { feed: ['🍼', 'Feed'], pumping: ['🫙', 'Pump'], solid: ['🥣', 'Solids'] };

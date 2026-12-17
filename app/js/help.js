@@ -31,7 +31,7 @@ export const VIEW_HELP = { home: 'today', arrange: 'today', 'arrange-health': 'h
 export const SHEET_HELP = { growthadd: 'growth', visit: 'visits', vacadd: 'vaccines', ill: 'illness', med: 'cabinet', allergy: 'allergies',
   dtypes: 'diaper', dtform: 'supplies', supitem: 'supplies', supsetup: 'supplements', suppick: 'supplements', rxpick: 'visits', mile: 'milestones', milk: 'stock', contact: 'contacts', solid: 'solids' };
 export const FEATURE_HELP = { breast: 'feed', bottle: 'feed', pumping: 'pump', milkstock: 'stock', supplement: 'supplements', solid: 'solids',
-  bath: 'care', massage: 'care', nails: 'care', face: 'care', earnose: 'care', cord: 'care', stats: 'reports' };
+  bath: 'care', massage: 'care', nails: 'care', face: 'care', earnose: 'care', cord: 'care', careown: 'care', stats: 'reports' };
 // Pages without a ⋮ or 👁 in their corner get a small ⓘ instead.
 const CORNER = ['activity', 'last24', 'reports'];
 

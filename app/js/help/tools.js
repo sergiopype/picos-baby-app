@@ -1,5 +1,5 @@
 // Help text: tools and reports. Shape and rules: see ../help.js. Element names = the app map Legend.
-const checked = 'version 88 · Dec 17';
+const checked = 'version 91 · Dec 17';
 export default {
   stock: { title: 'How Milk stock works', checked,
     what: 'Every bag of pumped milk at room temperature, in the fridge and in the freezer, oldest first, with its use-by time. With Colostrum on, colostrum has its own tab.',
@@ -22,9 +22,13 @@ export default {
     what: 'Important numbers in one place: pediatrician, hospital, nurse line, family.',
     parts: [
       ['Contact rows', 'Name, role and location. Tap a Row for the details with Call and 📍 Map.'],
-      ['New contact Card', 'Name, Role, Phone, Email, 📍 Location and a note. 📇 From phone contacts fills it in where the phone allows.'],
+      ['New contact Card', 'Name, Role, Phone, Email, 📍 Location, 📌 Pin it and a note. 📇 From phone contacts fills it in where the phone allows.'],
+      ['🚨 Emergency', 'At the top: the emergency numbers for your country (UAE: 998 ambulance, 999 police, 997 fire), one tap to call. Contacts settings → Extras picks the country or hides it.'],
+      ['📌 Pinned contacts', 'Up to 3 contacts with 📌 Pin it become one-tap Call buttons on Health (or Today, or nowhere: Contacts settings, this phone).'],
+      ['Opening hours', 'Contacts settings → Opening hours line (off): Opens and Closes on the Card, and "Open now · closes 8 PM" on the list.'],
     ],
     how: [
+      ['Pin the pediatrician', ['Tap the contact, then Edit.', 'Tick 📌 Pin it, Save.']],
       ['Add the pediatrician', ['Tap ＋.', 'Type the name or pick from phone contacts, set Role to Pediatrician, Save.']],
     ],
     know: ['Both phones share the same list.', 'Doctors here can be picked on Doctor visits.'],
