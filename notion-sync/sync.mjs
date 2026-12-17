@@ -208,7 +208,7 @@ function entryProps(e) {
       Place: sel({ clinic: 'Clinic', home: 'Home' }[e.place]), 'Logged by': who(e.by), Notes: txt(e.note) } };
   }
   if (e.type === 'care') {
-    const care = { bath: 'Bath', massage: 'Massage', nails: 'Nails', face: 'Face', earnose: 'Ear and nose', cord: 'Cord care', cordoff: 'Cord fell off' }[e.kind];
+    const care = { bath: 'Bath', massage: 'Massage', nails: 'Nails', face: 'Face', earnose: 'Ear and nose', cord: 'Cord care', cordoff: 'Cord fell off' }[e.kind] || (String(e.kind || '').startsWith('own:') ? own(e.name || 'Own care') : undefined); // your own care items keep their name
     return { ds: DS.care, props: { Entry: title(care === 'Nails' ? 'Nails trimmed' : care === 'Face' ? 'Face cleaned' : care || 'Baby care'), Time: date(e.start), Care: sel(care),
       'Logged by': who(e.by), Notes: txt(e.note) } };
   }

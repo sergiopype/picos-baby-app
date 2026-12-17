@@ -1698,3 +1698,28 @@ button.vx.vx-sum { display: block; width: 100%; padding: 0; text-align: left; fo
 .allergens .al-row.late small { color: var(--warn); font-weight: 700; }
 /* Play: ideas for this age */
 .play-ideas ul { margin: 6px 0 0; padding-left: 20px; } .play-ideas li { margin: 4px 0; }
+
+/* PR 4 settings: Baby care own items, Growth, Cabinet, Contacts */
+.li.own-care { border: 1px solid var(--line); border-radius: var(--r-m, 10px); margin: 6px 0; background: var(--card); }
+.own-name { display: grid; grid-template-columns: 76px 1fr; gap: 8px; }
+.own-name .own-e input { text-align: center; }
+.wk.teeth-sug { border-style: dashed; }
+.gr-birth { display: block; color: var(--ok); font-weight: 700; }
+.gr-birthp { font-weight: 700; }
+.gg-who { fill: none; stroke: var(--muted); stroke-width: 1; stroke-dasharray: 3 3; opacity: .55; }
+.gg-who.mid { stroke-dasharray: none; opacity: .4; }
+.med-buyrow { margin: -6px 0 10px 12px; font-size: var(--fs-small); color: var(--muted); }
+.med-opened, .c-hours { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.pins { display: flex; gap: 8px; margin: 4px 0 10px; }
+.pin-call { flex: 1; min-width: 0; display: flex; flex-direction: column; align-items: flex-start; gap: 1px; padding: 10px 12px; border-radius: var(--r-m, 10px); background: var(--card); border: 1px solid var(--line); color: var(--text); text-decoration: none; }
+.pin-call b { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
+.pin-call small { color: var(--muted); font-size: var(--fs-sm); }
+.sos { border: 2px solid var(--danger); }
+.sos-h { font-weight: 800; color: var(--danger); margin-bottom: 8px; }
+.sos-row { display: flex; gap: 8px; flex-wrap: wrap; }
+.sos-btn { flex: 1; min-width: 90px; display: flex; flex-direction: column; align-items: center; padding: 8px 4px; border-radius: var(--r-m, 10px); background: var(--bg); color: var(--text); text-decoration: none; }
+.sos-btn b { font-family: var(--font-num); font-size: var(--fs-title-s); color: var(--danger); }
+.sos-btn small { color: var(--muted); font-size: var(--fs-sm); text-align: center; }
+.cc-open { display: block; font-size: var(--fs-sm); color: var(--warn); font-weight: 700; }
+.cc-open.on { color: var(--ok); }
+.chip.sup-sugg { margin: 4px 0; }

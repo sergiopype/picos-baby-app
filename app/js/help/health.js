@@ -1,5 +1,5 @@
 // Help text: the Health features. Shape and rules: see ../help.js. Element names = the app map Legend.
-const checked = 'version 87 · Dec 16';
+const checked = 'version 91 · Dec 17';
 const ask = '🩺 Ask the doctor';
 export default {
   supplements: { title: 'How Supplements works', checked,
@@ -11,6 +11,7 @@ export default {
       ['New supplement Card', 'The medicine on top (Change picks another), then Dose, How often (once, 2 or 3 times a day), an optional Due time (Due at) and an optional Until day.'],
       ['Until', 'For a course (e.g. 7 days of a prescription): after that day it stops by itself, like paused, and keeps its history.'],
       ['Paused', 'A paused supplement leaves Today but keeps its history.'],
+      ['Supplement settings', 'Who gave it (initials, this phone, on). Extras: Suggestions when adding (☀️ Vitamin D 400 IU a day, one tap) and Drops left ("About 12 days left" from the doses in a bottle, ＋ To buy when low, New bottle to start counting again).'],
     ],
     how: [
       ['Give today\'s dose', ['On Today, tap Give.', 'With several supplements, tick the ones you gave.']],
@@ -25,6 +26,7 @@ export default {
       ['Round + button', 'Opens Add measurement.'],
       ['Record card', 'One per measurement, newest first. On top: the date and the baby\'s age then, Clinic or Home, and who added it (S or AR). The weight is the big number with its change since the one before as a chip: green ▲ = up, amber ▼ = down, and the grams a day under it. Length and head sit in two small boxes with their own chips. The newest one is outlined in blue. Tap one to fix or delete it.'],
       ['Add measurement Card', 'Date, Weight (kg), Length (cm), Head size (cm) and Measured at (Clinic or Home). Fill in only what was measured.'],
+      ['Growth settings', 'What you measure (Weight, Weight + length, All three) hides the boxes and graphs you never fill. Extras: Back to birth weight ("312 g to go" in the first 3 weeks, on) and WHO percentile lines (off; pick Boy or Girl).'],
     ],
     how: [
       ['Add today\'s weight', ['Tap ＋ (or ＋ Measure on Health).', 'Type the weight, pick Clinic or Home, Save.']],
@@ -123,6 +125,7 @@ export default {
       ['🩺 Doctor\'s instructions', 'Under a medicine a doctor prescribed: the newest instructions and the visit they came from (e.g. 2.5 ml · every 6 h · 5 days · 2-month vaccines · Dec 14). They come from the visit\'s 💊 Prescribed, so there is nothing to type here.'],
       ['What the doctors said', 'At the top of a prescribed medicine\'s Card: every visit that prescribed it, newest first. Tap a line to open that visit.'],
       ['Allergy banner', 'At the top: the baby\'s medicine allergies, from Allergies / Reactions.'],
+      ['Medicine cabinet settings', 'Warn before expiry: 1, 2 or 3 months. Extras: Expired → Supplies ("＋ Add to Supplies to rebuy" under an expired one, on) and Opened on date (Opened on + Use within months on the Card; counts like an expiry, off).'],
     ],
     how: [
       ['Add a medicine', ['Tap ＋.', 'Type the name and what it contains (it\'s on the box), pick the form, Used for and expiry month, Save.']],
@@ -135,6 +138,7 @@ export default {
     parts: [
       ['Record card', 'One per allergy: an icon and tag for Food, Medicine or Other, a red Serious tag when serious, what happens as small chips, Since and the note. Serious ones have a red edge. Tap one to edit it.'],
       ['Add allergy or reaction Card', 'Allergic or reacts to, the type Chips, What happens, Mild or Serious, Since (optional), and + Add a note (opens the note with 🩺 Ask the doctor and ⭐ Milestone).'],
+      ['Warn when picked again', 'Allergies settings: a ⚠️ line when a food or medicine with the same name is picked in Solids, Supplements, Illness or the cabinet. On at first.'],
     ],
     how: [
       ['Add an allergy', ['Tap ＋.', 'Type what the baby reacts to and what happens, pick Mild or Serious, Save.']],

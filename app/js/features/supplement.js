@@ -18,12 +18,13 @@ import * as db from '../db.js';
 import { fab, hrow, qbtn, listRow, inDay, today, dateText } from './kit.js';
 import { S, $, esc, store, clock, toast, logEntry, closeSheet, drawSheet, openSheet, render, initials } from '../core.js';
 import { isOn } from '../features.js';
-import { defineOptions } from '../opts.js';
+import { defineOptions, opt } from '../opts.js';
+import { addToBuy } from './supplies.js';
 import { items as cabItems, medById, status as medStatus, stockLine, useOf, addMedicine, supFor } from './cabinet.js';
 import { matchMedicine } from './allergies.js';
 
 const TIMES = [1, 2, 3];
-const short = by => initials(by);
+const short = by => (opt('supplement', 'who') ? initials(by) : ''); // Supplement settings → Who gave it (this phone, on)
 
 // Set-up rows that are live (not deleted), in the order they were added.
 export const setups = () => S.supplements.filter(s => !s.deleted).sort((a, b) => (a.createdAt || 0) - (b.createdAt || 0));
@@ -46,9 +47,9 @@ export function statusText(s, doses) {
   const n = doses.length, want = perDay(s), due = (s.times || []).filter(Boolean);
   if (!n) return `not given today${due[0] ? ` · due ${due[0]}` : ''}`;
   const last = doses[0];
-  if (want === 1) return `given ${clock(last.start)}${last.by ? ` by ${initials(last.by)}` : ''}`;
+  if (want === 1) return `given ${clock(last.start)}${last.by && short(last.by) ? ` by ${short(last.by)}` : ''}`;
   if (n < want) return `${n} of ${want} today${due[n] ? ` · next ${due[n]}` : ''}`;
-  return `${n} of ${want} today · last ${clock(last.start)} ${short(last.by)}`;
+  return `${n} of ${want} today · last ${clock(last.start)}${short(last.by) ? ` ${short(last.by)}` : ''}`;
 }
 
 // First of the daily checks on Today (order 25, before Milk stock).
@@ -137,7 +138,24 @@ function give(id) {
 // ---------- Manage page ----------
 // Each one: its schedule, then its stock line from the cabinet ("🧴 Drops · 400 IU · expires Mar 2027"); an expired
 // bottle turns that line amber with "＋ To buy" (only here: Today's Give card doesn't change).
+// Drops left (Supplement settings → Extras, off): "About 12 days left" from the doses in a bottle (set on the
+// supplement) minus the doses given since it was opened; 5 days or less = amber with "＋ To buy".
+export function daysLeft(s, list = S.entries) {
+  if (!opt('supplement', 'left') || !(+s.bottleDoses > 0)) return null;
+  const from = s.bottleFrom || s.createdAt || 0;
+  const given = list.filter(e => e.type === 'supplement' && e.supId === s.id && !e.deleted && e.start >= from).length;
+  return Math.max(0, Math.floor((+s.bottleDoses - given) / perDay(s)));
+}
+function leftHtml(s) {
+  const d = daysLeft(s); if (d == null) return '';
+  const low = d <= 5, listed = (S.supplies || []).some(x => !x.deleted && !x.bought && x.link === `sup:${s.id}`);
+  return `<div class="sup-stock ${low ? 'warn' : ''}">🧴 ${d ? `About ${d} day${d === 1 ? '' : 's'} left` : 'Bottle probably empty'}${low && isOn('supplies') ? ` · ${listed ? 'on the To buy list' : `<button class="sup-buy" data-supbuy="${s.id}">＋ To buy</button>`}` : ''}
+    <button class="sup-buy" data-supnewbottle="${s.id}">New bottle</button></div>`;
+}
 function stockHtml(s) {
+  return leftHtml(s) + cabStock(s);
+}
+function cabStock(s) {
   if (!cabOn()) return '';
   const m = medById(s.medId);
   if (!m) return s.medId ? '<div class="sup-stock">🧴 Not in the cabinet any more</div>' : '';
@@ -176,6 +194,7 @@ function pickBody() {
       return `<button class="li sup-pick ${off ? 'off' : ''}" ${off ? 'disabled' : `data-suppick="${m.id}"`}><span class="m"><b>${warn ? '⚠️ ' : ''}${esc(m.name)}</b>
         <small class="${medStatus(m) === 'expired' ? 'sup-warn' : ''}">${esc(off ? 'Already a supplement' : stockLine(m) || 'In the cabinet')}</small></span>${off ? '' : '<span class="chev">›</span>'}</button>`; }).join('')
       || '<div class="empty">The cabinet is empty. Add the medicine first.</div>'}
+      ${opt('supplement', 'suggest') && !list.some(m => /vitamin\s*d/i.test(m.name)) ? `<button class="li sup-pick sup-sugg" data-act="supsuggmed"><span class="m"><b>☀️ Vitamin D drops</b><small>Suggested: 400 IU once a day for breastfed babies (AAP)</small></span><span class="chev">＋</span></button>` : ''}
       <button class="li sup-pick sup-newmed" data-act="supnewmed"><span class="m"><b>＋ New medicine</b></span></button></div>
     <p class="fine">＋ New medicine adds it to the Medicine cabinet, then comes back here.</p>`;
 }
@@ -191,11 +210,14 @@ function setupBody() {
   return `<div class="sheet-title"><h2>${d.isNew ? 'New supplement' : 'Edit supplement'}</h2><button class="iconbtn" data-act="${S.sheet.back ? 'supsetupback' : 'close'}" aria-label="Close">✕</button></div>
     ${top}
     ${allergy ? `<div class="allergy-banner"><b>⚠️ Allergy: ${esc(allergy.name)}</b>${allergy.reaction ? `<span>${esc(allergy.reaction)}</span>` : ''}</div>` : ''}
+    ${d.isNew && opt('supplement', 'suggest') && !(m?.name || d.name) && !cabOn() ? `<button class="chip sup-sugg" data-act="supsugg">☀️ Vitamin D · 400 IU once a day</button>
+      <p class="fine">Suggested for breastfed babies from the first days (AAP). Check with the doctor.</p>` : ''}
     <label class="field"><span>Dose</span><input id="sp-dose" value="${esc(d.dose)}" placeholder="e.g. 1 drop, 400 IU" autocomplete="off"></label>
     <div class="section-label">How often</div>
     <div class="timeline-chips">${TIMES.map(k => `<button class="chip ${n === k ? 'on' : ''}" data-sp-per="${k}">${k === 1 ? 'Once a day' : `${k} times a day`}</button>`).join('')}</div>
     <div class="section-label">Due time (optional)</div>
     <div class="sp-times">${Array.from({ length: n }, (_, i) => `<label class="field"><span>${n === 1 ? 'Due at' : `Dose ${i + 1}`}</span><input type="time" id="sp-t${i}" value="${esc(d.times?.[i] || '')}"></label>`).join('')}</div>
+    ${opt('supplement', 'left') ? `<label class="field"><span>Doses in a bottle (optional)</span><input id="sp-bottle" type="number" inputmode="numeric" min="0" value="${esc(d.bottleDoses || '')}" placeholder="e.g. 50"><small class="muted">For "About 12 days left". Counts from when it's saved or New bottle.</small></label>` : ''}
     <label class="field"><span>Until (optional)</span><input type="date" id="sp-until" value="${esc(d.until || '')}"><small class="muted">For a course: it stops by itself after this day.</small></label>
     ${d.isNew ? '' : `<label class="check"><input type="checkbox" id="sp-paused" ${d.paused ? 'checked' : ''}> Paused (hide from home, keep history)</label>`}
     <button class="btn primary wide" data-act="savesup">Save</button>
@@ -210,6 +232,7 @@ function keepSetup() {
   d.dose = $('#sp-dose').value;
   d.times = Array.from({ length: perDay(d) }, (_, i) => $(`#sp-t${i}`)?.value ?? d.times?.[i] ?? '');
   d.until = $('#sp-until')?.value || '';
+  if ($('#sp-bottle')) d.bottleDoses = $('#sp-bottle').value;
   if ($('#sp-paused')) d.paused = $('#sp-paused').checked;
 }
 
@@ -219,6 +242,7 @@ function saveSetup() {
   if (cabOn() && d.isNew && !d.medId) return toast('Pick a medicine first', []);
   const fields = { name: (m?.name || d.name || '').trim(), medId: d.medId || '', dose: (d.dose || '').trim(), perDay: n, until: d.until || '',
     times: Array.from({ length: n }, (_, i) => d.times?.[i] || '').map(t => t.trim()), paused: !!d.paused, deleted: false };
+  if (d.bottleDoses !== undefined) { const b = Math.max(0, Math.round(+d.bottleDoses || 0)); fields.bottleDoses = b || null; if (b && !d.bottleFrom) fields.bottleFrom = Date.now(); }
   if (!fields.name) return toast('Add a name first', []);
   if (d.isNew) Object.assign(fields, { createdAt: Date.now(), by: S.me });
   db.saveSupplement(d.id, fields);
@@ -269,6 +293,10 @@ export default {
   options: defineOptions('supplement', [
     { id: 'today', part: 'show', kind: 'tick', label: 'Give card on Today', get: onToday, set: v => store.set('supToday', v ? 'on' : 'off'),
       note: 'Off: give from the Supplements page or Health. Nothing is lost.' },
+    { id: 'who', part: 'show', kind: 'tick', label: 'Who gave it (initials)', def: true, note: '"given 08:12 by S". It\'s what stops a double dose.' },
+    { id: 'tnote', part: 'rule', kind: 'note', label: 'Each supplement keeps its own dose, times a day, due time and Until: tap it on the Supplements page.' },
+    { id: 'suggest', part: 'extra', kind: 'switch', label: 'Suggestions when adding', def: true, note: 'Vitamin D 400 IU a day (AAP, for breastfed babies) as a one-tap suggestion.' },
+    { id: 'left', part: 'extra', kind: 'switch', label: 'Drops left', def: false, note: '"About 12 days left" from the doses in a bottle; 5 days or less offers ＋ To buy.' },
   ]),
   about: 'Daily vitamins and drops (e.g. Vitamin D): one tap to give, so nobody doubles a dose.',
   owns: e => e.type === 'supplement',
@@ -293,6 +321,8 @@ export default {
     suppickback: () => { S.sheet = S.sheet.back; drawSheet(); },
     // Change on the set-up card: pick another medicine, and come back to the same card.
     supchange: () => { keepSetup(); const back = S.sheet; S.sheet = { kind: 'suppick', back, cur: back.draft.medId }; drawSheet(); },
+    supsugg: () => { keepSetup(); Object.assign(S.sheet.draft, { name: 'Vitamin D', dose: '400 IU', perDay: 1 }); drawSheet(); },
+    supsuggmed: () => { const here = S.sheet; addMedicine({ name: 'Vitamin D', form: 'drops', strength: '400 IU', usedFor: 'vitamins' }, { ...here, onMed: (id, name) => { pickMed(here, id, name); if (S.sheet?.draft && !S.sheet.draft.dose) { S.sheet.draft.dose = '400 IU'; drawSheet(); } } }); },
     supnewmed: () => { const here = S.sheet; addMedicine({ usedFor: 'vitamins' }, { ...here, onMed: (id, name) => pickMed(here, id, name) }); },
     supgear: () => openSheet('supgear', {}),
     supgive: () => openSheet('supgive', { picks: [] }),
@@ -315,6 +345,9 @@ export default {
     if (ev.target.id !== 'sup-today') return false; store.set('supToday', ev.target.checked ? 'on' : 'off'); render(); return true; },
   tap(ds) {
     if (ds.give) { give(ds.give); return true; }
+    if (ds.supbuy) { const x = S.supplements.find(y => y.id === ds.supbuy); if (x) { addToBuy(nameOf(x), 'Medicine cabinet', `sup:${x.id}`); toast(`${nameOf(x)} on the To buy list`, []); render(); } return true; }
+    if (ds.supnewbottle) { const was = S.supplements.find(y => y.id === ds.supnewbottle)?.bottleFrom || null; db.saveSupplement(ds.supnewbottle, { bottleFrom: Date.now() });
+      toast('New bottle · counting from now', [{ label: 'Undo', fn: () => db.saveSupplement(ds.supnewbottle, { bottleFrom: was }) }]); return true; }
     if (ds.spPer) { keepSetup(); S.sheet.draft.perDay = +ds.spPer; drawSheet(); return true; }
     if (ds.sup) {
       const s = S.supplements.find(x => x.id === ds.sup);

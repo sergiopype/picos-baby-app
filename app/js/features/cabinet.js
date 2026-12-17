@@ -16,12 +16,15 @@ import * as db from '../db.js';
 import { S, $, esc, toast, closeSheet, drawSheet, openSheet, render, noteFold, store } from '../core.js';
 import { chips, healthRow, pageTop, delBtn, hrow, today } from './kit.js';
 import { banner as allergyBanner, matchMedicine } from './allergies.js';
+import { defineOptions, opt } from '../opts.js';
+import { isOn } from '../features.js';
+import { addToBuy } from './supplies.js';
 
 export const FORMS = [['syrup', 'Syrup'], ['drops', 'Drops'], ['suppository', 'Suppository'], ['cream', 'Cream'], ['spray', 'Spray'], ['tablet', 'Tablet'], ['other', 'Other']];
 export const USES = [['fever', 'Fever & pain', '🌡️'], ['cold', 'Cold & nose', '🤧'], ['tummy', 'Tummy', '🍼'], ['skin', 'Skin', '🧴'], ['vitamins', 'Vitamins', '💊'], ['other', 'Other', '📦']];
 export const formName = f => FORMS.find(x => x[0] === f)?.[1] || '';
 export const useOf = m => (USES.some(u => u[0] === m.usedFor) ? m.usedFor : 'other');
-const SOON_MONTHS = 2;
+const soonMonths = () => +opt('cabinet', 'warn') || 2; // Medicine cabinet settings → Warn before expiry (both phones)
 
 export const items = () => S.medicines.filter(m => !m.deleted)
   .sort((a, b) => (a.expiry || '9999').localeCompare(b.expiry || '9999') || a.name.localeCompare(b.name));
@@ -46,11 +49,23 @@ export function monthsLeft(expiry, now = Date.now()) {
 const monthName = (expiry, year = false) => { const [y, m] = expiry.split('-').map(Number); return new Date(y, m - 1, 1).toLocaleDateString([], { month: 'long', ...(year ? { year: 'numeric' } : {}) }); };
 export const shortExpiry = expiry => { const [y, m] = expiry.split('-').map(Number); return new Date(y, m - 1, 1).toLocaleDateString([], { month: 'short', year: 'numeric' }); };
 // status: 'expired' | 'soon' (this month or the next 2) | 'ok' | 'nodate'
+// Opened on (Extras, off): syrups and drops often keep only a few months once opened. The use-by from the opening
+// date counts like an expiry when it comes first.
+export function openedUntil(m) {
+  if (!opt('cabinet', 'opened') || !m.openedOn || !(+m.useMonths > 0)) return null;
+  const d = new Date(`${m.openedOn}T12:00`); d.setMonth(d.getMonth() + +m.useMonths); return d.getTime();
+}
+const dayText = t => new Date(t).toLocaleDateString([], { day: 'numeric', month: 'short' });
 export function status(m, now = Date.now()) {
-  const n = monthsLeft(m.expiry, now);
-  return n == null ? 'nodate' : n < 0 ? 'expired' : n <= SOON_MONTHS ? 'soon' : 'ok';
+  const n = monthsLeft(m.expiry, now), ou = openedUntil(m);
+  const byDate = n == null ? 'nodate' : n < 0 ? 'expired' : n <= soonMonths() ? 'soon' : 'ok';
+  if (ou == null) return byDate;
+  const byOpen = ou < now ? 'expired' : ou < now + 31 * 864e5 ? 'soon' : 'ok', rank = { expired: 0, soon: 1, ok: 2, nodate: 3 };
+  return rank[byOpen] < rank[byDate] ? byOpen : byDate;
 }
 export function expiryText(m, now = Date.now()) {
+  const ou = openedUntil(m), n = monthsLeft(m.expiry, now);
+  if (ou != null && (n == null || ou < new Date(m.expiry + '-01T12:00').getTime())) return ou < now ? `Opened too long (use by ${dayText(ou)})` : `Use by ${dayText(ou)} (opened ${dayText(new Date(`${m.openedOn}T12:00`).getTime())})`;
   const s = status(m, now);
   if (s === 'nodate') return 'No expiry date';
   if (s === 'expired') return `Expired ${monthName(m.expiry, true)}`;
@@ -106,6 +121,11 @@ function medRow(m, now) {
   const st = status(m, now), when = expiryText(m, now);
   const exp = st === 'expired' ? `<span class="tg warn when">${esc(when)}</span>` : st === 'soon' ? `<span class="tg soonw when">${esc(when)}</span>` : st === 'nodate' ? '' : `<span class="tg when">${esc(when)}</span>`;
   const tags = [m.strength, formName(m.form)].filter(Boolean).map(x => `<span class="tg pc">${esc(x)}</span>`).join('');
+  const listed = (S.supplies || []).some(x => !x.deleted && !x.bought && x.link === `med:${m.id}`);
+  const buy = st === 'expired' && opt('cabinet', 'rebuy') && isOn('supplies') ? `<div class="med-buyrow">${listed ? '🛒 On the To buy list' : `<button class="sup-buy" data-medbuy="${m.id}">＋ Add to Supplies to rebuy</button>`}</div>` : '';
+  return `${medRowInner(m, st, exp, tags)}${buy}`;
+}
+function medRowInner(m, st, exp, tags) {
   return `<button class="mr med-row ${st}" data-med="${m.id}"><span class="ictile">${FORM_IC[m.form] || '📦'}</span><div class="m">
     <b class="n name">${matchMedicine(m.name) ? '⚠️ ' : ''}${esc(m.name)}</b>${m.contains ? `<div class="ct">${esc(m.contains)}</div>` : ''}
     <div class="tags">${tags}${supTag(m)}${exp}</div>${drLine(m)}${m.note ? `<div class="nt">${esc(m.note)}</div>` : ''}</div></button>`;
@@ -147,6 +167,8 @@ function body() {
     <div class="flabel">Form</div>${chips(FORMS, d.form, 'mform')}
     <div class="flabel">Used for</div>${chips(USES.map(u => [u[0], u[1]]), d.usedFor, 'muse')}
     <label class="field"><span>Expires (month)</span><input type="month" id="md-exp" value="${esc(d.expiry)}"></label>
+    ${opt('cabinet', 'opened') ? `<div class="med-opened"><label class="field"><span>Opened on</span><input type="date" id="md-open" value="${esc(d.openedOn || '')}"></label>
+      <label class="field"><span>Use within (months)</span><input type="number" id="md-usem" inputmode="numeric" min="0" value="${esc(d.useMonths || '')}" placeholder="from the label, e.g. 6"></label></div>` : ''}
     ${noteFold(`<label class="field"><span>Description (optional)</span><textarea id="md-note" placeholder="e.g. opened 1 Dec, keep in the fridge">${esc(d.note)}</textarea></label>`, !!d.note, '+ Add a description')}
     <button class="btn primary wide" data-act="savemed">Save</button>
     ${d.isNew ? '' : delBtn('delmed', S.sheet.confirmDelete, 'Remove')}
@@ -156,6 +178,7 @@ function keep() {
   const d = S.sheet?.draft;
   if (!d || !$('#md-name')) return;
   d.name = $('#md-name').value; d.contains = $('#md-contains').value; d.strength = $('#md-strength').value; d.expiry = $('#md-exp').value; d.note = $('#md-note').value;
+  if ($('#md-open')) { d.openedOn = $('#md-open').value; d.useMonths = $('#md-usem').value; }
 }
 // Where the card goes after Save: back to the card it was opened from (Illness medicine, Pick from the cabinet,
 // a visit), with the new medicine's id handed over; otherwise it closes.
@@ -164,6 +187,7 @@ function save() {
   const d = S.sheet.draft;
   const fields = { name: d.name.trim(), contains: (d.contains || '').trim(), strength: d.strength.trim(), form: d.form || '', usedFor: d.usedFor || '',
     expiry: d.expiry || '', note: d.note.trim(), deleted: false };
+  if (d.openedOn !== undefined) Object.assign(fields, { openedOn: d.openedOn || '', useMonths: Math.max(0, Math.round(+d.useMonths || 0)) || null });
   if (!fields.name) return toast('Add a name first', []);
   if (d.isNew) Object.assign(fields, { createdAt: Date.now(), by: S.me });
   db.saveItem('medicines', d.id, fields);
@@ -194,6 +218,13 @@ export default {
   id: 'cabinet', name: 'Medicine cabinet', emoji: '🧴', group: 'Health', defaultOn: true,
   about: 'The medicines and vitamins you keep at home for the baby, and when they expire. Supplements and visits pick from it.',
   health: card,
+  options: defineOptions('cabinet', [
+    { id: 'warn', part: 'rule', kind: 'chips', label: 'Warn before expiry', def: 2, choices: [[1, '1 month'], [2, '2 months'], [3, '3 months']],
+      note: 'Amber on the cabinet and on Health from this long before the expiry month.' },
+    { id: 'rebuy', part: 'extra', kind: 'switch', label: 'Expired → Supplies', def: true, note: 'An expired medicine offers "＋ Add to Supplies to rebuy" (with the Supplies list on).' },
+    { id: 'opened', part: 'extra', kind: 'switch', label: 'Opened on date', def: false,
+      note: 'For syrups and drops: "opened 3 Dec · use within 6 months" from the label. Counts like an expiry when it comes first.' },
+  ]),
   // Arrange views: a Health handoff row while something in the cabinet has expired.
   hand: ({ now }) => { const n = items().filter(m => status(m, now) === 'expired').length; return n ? { order: 60, html: hrow('var(--warn)', `🧴 <b>${n} medicine${n === 1 ? '' : 's'} expired</b>`) } : ''; },
   watch: () => db.watchCol('medicines', ({ list }) => { S.medicines = list; S.medicinesLoaded = true; render(); }),
@@ -218,6 +249,7 @@ export default {
     if (ds.medgroup) { const sh = shutGroups(), k = ds.medgroup; store.set('medShut', (sh.includes(k) ? sh.filter(x => x !== k) : [...sh, k]).join(',')); render(); return true; }
     if (ds.mform) { keep(); S.sheet.draft.form = ds.mform; drawSheet(); return true; }
     if (ds.muse) { keep(); S.sheet.draft.usedFor = S.sheet.draft.usedFor === ds.muse ? '' : ds.muse; drawSheet(); return true; }
+    if (ds.medbuy) { const m = S.medicines.find(x => x.id === ds.medbuy); if (m) { addToBuy(m.name, 'Medicine cabinet', `med:${m.id}`); toast(`${m.name} on the To buy list`, []); render(); } return true; }
     if (ds.med) { editMedicine(ds.med); return true; }
     return false;
   },

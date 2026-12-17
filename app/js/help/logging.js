@@ -1,5 +1,5 @@
 // Help text: the cards and features you log with. Shape and rules: see ../help.js. Element names = the app map Legend.
-const checked = 'version 90 · Dec 17';
+const checked = 'version 91 · Dec 17';
 export default {
   feed: { title: 'How the Feed card works', checked,
     what: 'Log a breast or bottle feed with a timer. The card remembers which side is next.',
@@ -166,9 +166,14 @@ export default {
       ['One tap', 'Tap a tile to log it now. The Pop-up has Undo and Note (the note opens the edit Card, where you can change the time).'],
       ['Due', 'A tile turns amber with "due" once its gap has passed.'],
       ['Every how many days', 'In each one\'s settings (⋮ or Settings → Features): the gap, shared by both phones.'],
+      ['On Today', 'Baby care settings (this phone): Always, or Only when due (the block stays empty until something needs doing).'],
+      ['Your own care items', 'Baby care settings → Extras → ＋ Add a care item: name, emoji, How often (Twice a day, Daily, 2 or 3 days, Weekly, or When needed, which never turns amber), an optional how-to line and Show on Today. Both phones; tap one to edit or remove it (its times are kept).'],
+      ['🦷 First tooth', 'Once ⭐ First tooth is saved, a 🦷 tile offers Brush teeth (twice a day). Turn off Suggest teeth care to say no thanks.'],
+      ['Time of day tag', 'Baby care settings → Extras (off): each item gets Any, Morning or Evening, and a due tile says "this evening".'],
     ],
     how: [
       ['Log a bath from yesterday', ['Tap Bath, then Note on the Pop-up.', 'Change Started to yesterday and Save.']],
+      ['Add a special treatment', ['Open Baby care settings (⋮ on Today\'s Baby care, or Arrange → Baby care).', 'Under Extras, tap ＋ Add a care item, fill it in, Save.']],
     ],
     know: ['Defaults follow AAP guidance: bath about every 2 days, nails every 3, massage daily.'],
   },
