@@ -27,6 +27,7 @@ import {
 import { isOn, goalOf, setGoal } from '../features.js';
 import { defineOptions, opt, setOpt } from '../opts.js';
 import { addToBuy } from './supplies.js';
+import { stockRow, stockBand } from '../stockrows.js';
 
 export const COLO_CONT = { syringe: ['💉', 'Syringe'], collector: ['🫙', 'Collector'], other: ['✏️', 'Other'] };
 export const cml = n => `${L.r1(n)} ml`;
@@ -219,31 +220,22 @@ function showNotice() {
 }
 
 // ---------- Milk stock › Colostrum ----------
-export function coloRow(p, extra = '') {
-  const f = L.milkFlag(p), dc = p.place === 'thawed' ? 'defrosted' : '';
-  return `<button class="milkrow colorow ${f} ${dc}" data-milk="${p.id}">
-    <span class="code">${esc(p.code)}</span>
-    <span class="mid"><b>${p.left === p.ml ? cml(p.left) : `${L.r1(p.left)} of ${cml(p.ml)}`}</b> · ${contIcon(p)} ${esc(contName(p))}${p.hot && p.place === 'room' ? ' 🌡️' : ''}
-      <small>first drop ${shortDate(p.pumpedAt)}, ${clock(p.pumpedAt)} · ${f === 'expired' ? '<b>Expired · check before using</b>' : untilWord(p)}</small></span>${extra}</button>`;
-}
 function untilWord(p) {
   const left = L.milkExpiry(p) - Date.now(), h = Math.round(left / L.HOUR);
   const filling = p.place === 'fridge' && Date.now() - p.pumpedAt < L.COLO_RULES.topUpHours * L.HOUR ? 'filling today · ' : '';
   return filling + ( left < 2 * L.DAY ? `use within ${Math.max(1, h)} h` : left < 60 * L.DAY ? `use within ${Math.round(left / L.DAY)} d` : `use within ${Math.round(left / (30.44 * L.DAY))} months`);
 }
+// Same bands and rows as the Milk tab (stockrows.js): one decimal, the container, "Collected <date, time>".
 export function coloStockHtml() {
-  const stock = coloInStock(), sum = L.coloSummary(stock, coloRecords());
+  const stock = coloInStock();
   const by = place => stock.filter(p => (place === 'fridge' ? p.place === 'fridge' || p.place === 'thawed' : p.place === place)).sort((a, b) => a.pumpedAt - b.pumpedAt);
-  const sec = (emoji, name, list, keep) => list.length || name !== 'Room temp' ? `<div class="day">${emoji} ${name} · ${cml(list.reduce((a, p) => a + p.left, 0))}<span class="keep">${keep}</span></div>
-    ${list.length ? list.map(p => coloRow(p, `${S.milkPending.has(p.id) ? '<span class="waiting-mark" title="Not synced yet">🔄</span>' : ''}<span class="chev">›</span>`)).join('') : `<div class="empty" style="padding:12px">Nothing in the ${name.toLowerCase()}.</div>`}` : '';
-  const kinds = Object.entries(sum.kinds).map(([k, n]) => `<span>${COLO_CONT[k]?.[0] || '✏️'} ${n} ${(COLO_CONT[k]?.[1] || 'Other').toLowerCase()}${n > 1 && k !== 'other' ? 's' : ''}</span>`).join('');
-  return `<div class="colo-sum card-box"><div class="cs-grid"><div><b>${sum.count}</b><small>container${sum.count === 1 ? '' : 's'}</small></div>
-      <div><b>${L.r1(sum.totalMl)}</b><small>ml so far</small></div><div><b>${sum.oldest ? shortDate(sum.oldest).replace(/^\w+,? /, '') : '–'}</b><small>oldest</small></div></div>
-      ${kinds ? `<div class="cs-kinds">${kinds}</div>` : ''}</div>
-    ${sec('🏠', 'Room temp', by('room'), `${L.MILK_RULES.roomHours} h`)}
-    ${sec('❄️', 'Fridge', by('fridge'), hoursText(fridgeHours()))}
-    ${sec('🧊', 'Freezer', by('freezer'), `${L.MILK_RULES.freezerMonths} months`)}
-    <p class="fine" style="margin-top:18px">Oldest first. Room temperature: ${L.MILK_RULES.roomHours} hours from the first drop (${L.MILK_RULES.hotHours} hour if hot). Fridge: ${hoursText(fridgeHours())} from the first drop (Colostrum settings; use what your hospital says). Freezer: ${L.MILK_RULES.freezerMonths} months. Defrosted: ready at once, use within ${L.MILK_RULES.thawedHours} hours, and it can't go back in the freezer. Give it in the Feed card (🍯 Colostrum).</p>`;
+  const row = p => stockRow(p, `${S.milkPending.has(p.id) ? '<span class="waiting-mark" title="Not synced yet">🔄</span>' : ''}<span class="chev">›</span>`);
+  const band = (key, list, keep) => stockBand(key, list, cml(list.reduce((a, p) => a + p.left, 0)), { noun: ['container', 'containers'], empty: `Nothing in the ${key}.`, extraLine: `keeps ${keep}`, row });
+  const room = by('room');
+  return `${room.length ? band('room', room, `${L.MILK_RULES.roomHours} h`) : ''}
+    ${band('fridge', by('fridge'), hoursText(fridgeHours()))}
+    ${band('freezer', by('freezer'), `${L.MILK_RULES.freezerMonths} months`)}
+    <p class="fine" style="margin-top:18px">Oldest first. Tap Fridge or Freezer to fold or open it. Room temperature: ${L.MILK_RULES.roomHours} hours from the first drop (${L.MILK_RULES.hotHours} hour if hot). Fridge: ${hoursText(fridgeHours())} from the first drop (Colostrum settings; use what your hospital says). Freezer: ${L.MILK_RULES.freezerMonths} months. Defrosted: ready at once, use within ${L.MILK_RULES.thawedHours} hours, and it can't go back in the freezer. Give it in the Feed card (🍯 Colostrum).</p>`;
 }
 
 // ---------- Feed card: give colostrum ----------

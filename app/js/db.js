@@ -90,8 +90,8 @@ export function topUpMilk(id, deltaMl) {
 // both phones log the same breast while one of them has no signal.
 export async function nextPumpSeq(side, known = 0) {
   const ref = doc(col('meta'), 'milk');
-  // Colostrum (cleft, cright, cboth) counts on its own: CL-001, CR-001, CLR-001.
-  const field = { left: 'L', right: 'R', both: 'LR', cleft: 'CL', cright: 'CR', cboth: 'CLR' }[side] || 'R';
+  // Colostrum (cleft, cright, cboth) counts on its own: CL-001, CR-001, CLR-001. 'all' = Bag codes without the side (059).
+  const field = { left: 'L', right: 'R', both: 'LR', cleft: 'CL', cright: 'CR', cboth: 'CLR', all: 'N' }[side] || 'R';
   const local = () => Math.max(known, lastCounter[field] || 0) + 1;
   if (!navigator.onLine) return { seq: local(), offline: true };
   const tx = runTransaction(db, async t => {

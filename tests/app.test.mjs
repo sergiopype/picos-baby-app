@@ -210,7 +210,7 @@ await A.click('[data-act="close"]');
 
 // Pump and milk stock
 // Milk stock is a tab, not a Daily checks card: totals per place are the section headers on its page.
-const stockText = async p => (await p.locator('.day').allTextContents()).join(' · ').replace(/\s+/g, ' ').trim();
+const stockText = p => p.locator('.sband').evaluateAll(els => els.map(b => `${b.querySelector('.nm b').textContent} · ${b.querySelector('.ml').firstChild.textContent.trim()}`).join(' · ')); // the Room temp / Fridge / Freezer bands
 const waitStock = async (p, txt) => { await p.click('[data-tab="stock"]'); let l = ''; for (let i = 0; i < 25; i++) { l = await stockText(p); if (l.includes(txt)) break; await sleep(300); } await toHome(p); return l; };
 check(await A.locator('.stockline').count() === 0 && !(await A.textContent('.daily')).includes('Milk stock'), 'Today: no Milk stock card in Daily checks');
 check((await waitStock(A, 'Fridge · 0 ml')).includes('Fridge · 0 ml'), 'Milk stock tab starts empty');
@@ -377,7 +377,8 @@ await toHome(A);
 
 // Milk stock screen: thaw and discard
 await A.click('[data-tab="stock"]');
-check(await has(A, 'Milk stock') && await A.isVisible('.day:has-text("Room temp")') && await A.isVisible('.milkrow:has-text("L-001-C")'), 'Stock screen lists bags by place');
+if (!(await A.isVisible('.milkrow:has-text("L-001-C")'))) await A.click('.sband.fz'); // the Freezer band starts folded
+check(await has(A, 'Milk stock') && await A.isVisible('.sband:has-text("Room temp")') && await A.isVisible('.milkrow:has-text("L-001-C")'), 'Stock screen lists bags by place');
 await A.screenshot({ path: shots + '/11-stock.png' });
 await A.click('.milkrow:has-text("L-001-C")');
 { const order = await A.evaluate(() => ['.mk-place', '.mk-pumped', '.mk-side', '.expiry', '#mk-left', '.notebtn', '[data-act="defrost"]', '[data-act="discard"]']
@@ -387,7 +388,7 @@ check(await A.isVisible('.mk-place:has-text("🧊 Freezer (use within 6 months)"
 await A.click('[data-act="mknote"]'); check(await A.isVisible('#mk-note'), '+ Add note opens the note box');
 await A.screenshot({ path: shots + '/14-bag-card.png' });
 await A.click('[data-act="defrost"]');
-check(await A.locator('.milkrow.defrosting:has-text("L-001-C"):has-text("Defrosted"):has-text("ready in")').waitFor({ timeout: 8000 }).then(() => true, () => false), 'Defrosted bag moves to the fridge list, grey with "ready in"');
+check(await A.locator('.milkrow.defrosting:has-text("L-001-C"):has-text("Defrosting · ready in")').waitFor({ timeout: 8000 }).then(() => true, () => false), 'Defrosted bag moves to the fridge list, grey with "ready in"');
 await toHome(A);
 await A.click('[data-act="feed"]'); await A.click('.bottle-btn');
 check(await A.isVisible('.section-label:has-text("Defrosting")') && await A.locator('[data-pick]:has-text("L-001-C")').count() === 0 && await A.isVisible('[data-usenow]:has-text("L-001-C")'), 'Bottle list shows the defrosting bag, not pickable');

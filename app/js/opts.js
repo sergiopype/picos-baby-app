@@ -25,8 +25,10 @@ import * as db from './db.js';
 import * as L from './logic.js';
 import { S, store, esc, render } from './core.js';
 
-const REG = {};
-export function defineOptions(fid, list) { REG[fid] = list; return list; }
+const REG = {}, SECS = {};
+// sections (optional): the page's own order, [{ key, title, scope, fold }]; each option then goes in by `sec` (or its part).
+// fold: true = the section opens and closes from its title (closed until opened on this phone).
+export function defineOptions(fid, list, sections) { REG[fid] = list; if (sections) SECS[fid] = sections; return list; }
 export const optionsOf = fid => REG[fid] || [];
 const spec = (fid, id) => optionsOf(fid).find(o => o.id === id);
 const choicesOf = o => (typeof o.choices === 'function' ? o.choices() : o.choices);
@@ -113,15 +115,22 @@ export function optionsHtml(fid) {
   const seg = list.some(o => o.def === 'd') ? `<div class="panel opt-mode"><div class="opt-seg" role="group" aria-label="Simple or Detailed">
       ${['simple', 'detailed'].map(m => `<button class="${mode(fid) === m ? 'on' : ''}" aria-pressed="${mode(fid) === m}" data-optmode="${fid}|${m}">${m === 'simple' ? 'Simple' : 'Detailed'}</button>`).join('')}</div>
       <p class="fine">This phone. Simple hides the extra lines; Detailed shows them all.</p></div>` : '';
-  return seg + PARTS.map(([part, title, sc]) => {
-    const rows = list.filter(o => o.part === part).map(o => rowHtml(fid, o, sc)).join('');
-    return rows ? `<div class="panel opt-sec"><div class="opt-h"><h3>${title}</h3><span class="opt-sc">${SCOPE[sc]}</span></div>${rows}</div>` : '';
+  const secs = SECS[fid] || PARTS.map(([key, title, scope]) => ({ key, title, scope }));
+  return seg + secs.map(({ key, title, scope: sc, fold }) => {
+    const open = !fold || store.get(`optfold.${fid}.${key}`) === '1';
+    const rows = list.filter(o => (o.sec || o.part) === key).map(o => rowHtml(fid, o, sc)).join('');
+    if (!rows) return '';
+    const head = fold
+      ? `<button class="opt-h opt-fold" data-optfold="${fid}|${key}" aria-expanded="${open}"><h3>${title}</h3><span class="opt-sc">${SCOPE[sc]}</span><span class="opt-chev">${open ? '▴' : '▾'}</span></button>`
+      : `<div class="opt-h"><h3>${title}</h3><span class="opt-sc">${SCOPE[sc]}</span></div>`;
+    return `<div class="panel opt-sec opt-${key}">${head}${open ? rows : ''}</div>`;
   }).join('');
 }
 
 // Taps on the settings rows. Returns true when handled.
 export function optTap(ds) {
   if (ds.optmode) { const [fid, m] = ds.optmode.split('|'); setMode(fid, m); render(); return true; }
+  if (ds.optfold) { const k = `optfold.${ds.optfold.replace('|', '.')}`; store.set(k, store.get(k) === '1' ? '' : '1'); render(); return true; }
   if (!ds.opt) return false;
   const [fid, id, raw] = ds.opt.split('|'), o = spec(fid, id);
   if (!o) return true;

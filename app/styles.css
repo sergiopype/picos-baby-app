@@ -1744,3 +1744,63 @@ button.vx.vx-sum { display: block; width: 100%; padding: 0; text-align: left; fo
 .stash .m { color: var(--muted); }
 .sup-got .sup-row.got { opacity: .6; }
 .sup-got .sup-row.got b { text-decoration: line-through; font-weight: 600; }
+
+/* ---------- Milk stock refresh (Dec 17, Sergio: option 1 "Amount first") ----------
+   Bands: Fridge = the Colostrum button grey with dark text; Freezer = very light icy blue (not the defrosted blue).
+   Rows: fridge off-white (no green), freezer a lighter icy blue; amber / red borders for use soon / expired (always shown). */
+:root { --st-fr-band: var(--card-2); --st-fr-text: var(--text); --st-fr-row: #fbfbfc; --st-fz-band: #e1ebf3; --st-fz-text: #2b5b85; --st-fz-row: #f2f7fb;
+  --tod-morning: #b38600; --tod-afternoon: #d9731a; --tod-evening: #2b5b85; --st-soon-line: #e7b765; }
+[data-theme="dark"] { --st-fr-row: #1c1916; --st-fz-band: #1b2630; --st-fz-text: #8fb0cc; --st-fz-row: #161c21;
+  --tod-morning: #c9a34a; --tod-afternoon: #c98a55; --tod-evening: #7f9fbf; --st-soon-line: #8a6a3a; }
+.sband { display: flex; align-items: center; gap: 10px; width: 100%; text-align: left; border-radius: var(--r-xl); padding: 10px 12px; margin: 16px 0 8px; min-height: 58px; }
+.sband .ic { font-size: 26px; line-height: 1; }
+.sband .nm { display: flex; flex-direction: column; min-width: 0; }
+.sband .nm b { font-weight: 800; font-size: var(--fs-text); }
+.sband .nm small { font-size: var(--fs-label); font-weight: 700; opacity: .85; }
+.sband .ml { margin-left: auto; text-align: right; font: 800 var(--fs-big)/1 var(--font-num); white-space: nowrap; }
+.sband .ml small { display: block; font: 700 var(--fs-sm) var(--font-body); margin-top: 3px; opacity: .85; }
+.sband .fold { font-size: var(--fs-text); opacity: .7; margin-left: 2px; }
+.sband.fr, .sband.rm { background: var(--st-fr-band); color: var(--st-fr-text); }
+.sband.fz { background: var(--st-fz-band); color: var(--st-fz-text); }
+.sband .b-soon { color: var(--warn); }
+.sband .b-bad { color: var(--danger); }
+.milkrow.srow { gap: 10px; padding: 9px 10px; border-width: 2px; margin-bottom: 7px; min-height: 64px; }
+.milkrow.srow.fr, .milkrow.srow.rm { background: var(--st-fr-row); }
+.milkrow.srow.fz { background: var(--st-fz-row); }
+.milkrow.srow.df.defrosted { background: var(--defrost); }
+.milkrow.srow.df.defrosting { background: var(--defrosting); }
+.milkrow.srow.soon { border-color: var(--st-soon-line); }
+.milkrow.srow.expired { border-color: var(--danger); }
+.srow .amt { min-width: 62px; text-align: center; font: 800 var(--fs-title)/1 var(--font-num); align-self: center; }
+.srow .amt small { display: block; font: 600 var(--fs-sm) var(--font-body); color: var(--muted); margin-top: 3px; }
+.srow .mid { flex: 1; min-width: 0; display: flex; flex-direction: column; font-size: var(--fs-label); line-height: 1.4; }
+.srow .mid > span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.srow .top1 { display: flex; justify-content: space-between; gap: 8px; }
+.srow .top1 .ut { min-width: 0; overflow: hidden; text-overflow: ellipsis; font-weight: 700; font-size: var(--fs-body); }
+.srow .code { min-width: 0; flex: none; font: 800 var(--fs-label)/1.4 ui-monospace, "Roboto Mono", monospace; color: var(--muted); letter-spacing: .02em; white-space: nowrap; }
+.srow .l2, .srow .l3 { color: var(--muted); }
+.srow .l3.note { font-style: italic; }
+.srow .ut.soon { color: var(--warn); }
+.srow .ut.expired { color: var(--danger); font-weight: 800; }
+.srow .ut.defrost { color: #2a6fa8; }
+[data-theme="dark"] .srow .ut.defrost { color: #7fb0dc; }
+.srow.fz .ut:not(.soon):not(.expired):not(.defrost) { color: var(--st-fz-text); }
+.srow .by { font-weight: 700; }
+.milkrow.srow.compact { min-height: 48px; display: grid; grid-template-columns: auto auto 1fr auto auto; align-items: center; }
+.srow.compact .amt1 { font-weight: 800; white-space: nowrap; }
+.srow.compact .amt1 small { color: var(--muted); font-weight: 600; font-size: var(--fs-sm); }
+.srow.compact .ut { text-align: right; font-size: var(--fs-label); font-weight: 700; white-space: nowrap; }
+.tod { font-weight: 700; }
+.tod-morning { color: var(--tod-morning); }
+.tod-afternoon { color: var(--tod-afternoon); }
+.tod-evening { color: var(--tod-evening); }
+.code-prev { margin: 6px 0 4px; padding: 10px 12px; border-radius: var(--r-m); background: var(--card-2); }
+.code-prev b { display: block; font: 800 var(--fs-title-s)/1.2 ui-monospace, "Roboto Mono", monospace; }
+.code-prev small { color: var(--muted); font-size: var(--fs-sm); }
+.opt-tick.locked { opacity: .5; }
+button.opt-h.opt-fold { width: 100%; text-align: left; padding: 0; min-height: 40px; background: none; }
+.opt-fold .opt-chev { margin-left: 6px; color: var(--muted); }
+.opt-fold h3 { flex: 1; }
+.opt-size .gap-opts, .opt-fz .gap-opts { display: flex; flex-wrap: wrap; }
+.opt-size .gap-opts .chip, .opt-fz .gap-opts .chip { padding: 10px 14px; white-space: nowrap; }
+[data-optin="milkstock|prefix"] { text-transform: uppercase; }

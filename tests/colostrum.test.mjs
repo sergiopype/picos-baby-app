@@ -93,8 +93,8 @@ check((await A.locator('.bar [data-act="colo"] .hint').textContent()).includes('
 // Milk stock: tabs and the summary
 await A.click('[data-tab="stock"]'); await sleep(400);
 check(await visible('.stock-tabs [data-stocktab="colostrum"].on') && await visible('.stock-tabs [data-stocktab="milk"]'), 'Milk stock: Colostrum | Milk tabs, opens on Colostrum');
-const s = await A.locator('.colo-sum').innerText();
-check(/4\s*containers/.test(s) && /\b1\s*ml so far/.test(s) && s.includes('2 syringes') && s.includes('1 collector') && s.includes('1 other'), 'Summary: 4 containers, 1 ml so far, by kind');
+const s = await A.locator('.topbar .sub').innerText();
+check(/ml in 4 containers/.test(s) && !(await visible('.colo-sum')), `Top bar: "… ml in 4 containers", no summary box (${s})`);
 await A.click('.colorow:has-text("CL-001-B")'); await sleep(300);
 check(await visible('#sheet [data-tofreezer]') && await visible('#sheet :text("first drop")'), 'Container card: first drop and Move to freezer');
 await A.click('#sheet [data-tofreezer]'); await sleep(500);
