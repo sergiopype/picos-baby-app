@@ -14,7 +14,6 @@ import { chips, pageTop } from './kit.js';
 import { isOn } from '../features.js';
 
 // Night hours: "Night is from … to …" on the Sleep settings page (L.NIGHT).
-const SESSION_GAP = 20 * L.MIN; // feeds closer than this are one feed (as in the rest of the app)
 
 const isFeed = e => e.type === 'feed' && e.kind !== 'pump';
 const overlap = (a0, a1, b0, b1) => Math.max(0, Math.min(a1, b1) - Math.max(a0, b0));
@@ -26,7 +25,7 @@ export function feedSessions(list) {
   const out = [];
   for (const f of list.filter(isFeed).sort((a, b) => a.start - b.start)) {
     const last = out[out.length - 1];
-    if (last && f.start - last.end <= SESSION_GAP) last.end = Math.max(last.end, f.end ?? f.start);
+    if (last && f.start - last.end <= L.FEED.gap) last.end = Math.max(last.end, f.end ?? f.start);
     else out.push({ start: f.start, end: f.end ?? f.start });
   }
   return out;

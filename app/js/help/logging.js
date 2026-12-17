@@ -1,5 +1,5 @@
 // Help text: the cards and features you log with. Shape and rules: see ../help.js. Element names = the app map Legend.
-const checked = 'version 88 · Dec 17';
+const checked = 'version 89 · Dec 17';
 export default {
   feed: { title: 'How the Feed card works', checked,
     what: 'Log a breast or bottle feed with a timer. The card remembers which side is next.',
@@ -13,14 +13,16 @@ export default {
       ['✕ and ⏹ Stop feeding', '✕ closes the Card and keeps the feed running. ⏹ Stop feeding ends it and saves it.'],
       ['Cancel this feed', 'The red link at the very bottom, only while a feed is running. For a feed started by mistake: it asks first (Keep it or Yes, cancel), then deletes the feed so nothing is saved. A bottle\'s milk goes back to its bag. The Pop-up has Undo.'],
       ['+ Past record', 'The round button at the bottom right: log a feed that already happened, without a timer (see How Past record works).'],
+      ['Feed settings', 'Breast: Which side is next and Minutes per side (this phone), Timer or Just tap the side, Feeds close together (Count as one or Keep separate), and Extras: Feed again around, Switch-sides nudge, Latch and comfort chips. Bottle: the Left over question (this phone), Bottle usually, Timer or Just the amount, Usual amount, and Extras: Formula use-by line (on), Formula details, Daily total target.'],
     ],
     how: [
+      ['Stop timing breast feeds', ['Open Feed settings (Settings → Features → Breast feeding).', 'Under How it works, pick Just tap the side. Left or Right now logs the feed at once.']],
       ['Feed from both sides', ['Tap Left.', 'When you switch, tap Right. The Left time is kept.', 'Tap ⏹ Stop feeding when done.']],
       ['Log a feed that already happened', ['Tap + Past record at the bottom right.', 'Pick when it started, tick the sides with their minutes (or a bottle), then Save past feed.']],
       ['Tapped Feed by mistake', ['Open the Feed card.', 'Tap Cancel this feed at the bottom, then Yes, cancel.']],
       ['Give a bottle', ['Tap Bottle.', 'Pick Breast milk and tick the bags, or Formula, and set the ml.', 'Tap ▶ Start bottle feeding. When done, say how much was left over.']],
     ],
-    know: ['The other phone sees the running timer straight away.', 'Next side is worked out from the last breast feed.', 'Milk taken from a bag comes off Milk stock by itself.'],
+    know: ['The other phone sees the running timer straight away.', 'Next side is worked out from the last breast feed.', 'Milk taken from a bag comes off Milk stock by itself.', 'Feeds close together: with Count as one, a feed starting within 30 minutes of the last one is the same feed in the totals.', 'Formula: use within 2 hours of making it and 1 hour once the baby starts (CDC).'],
   },
   diaper: { title: 'How the Diaper card works', checked,
     what: 'Log a diaper change in one tap: wet, dirty or both.',
@@ -75,6 +77,7 @@ export default {
       ['+ Past record', 'On the Pump page: log a session that already happened, with a Started time on top and no timer.'],
       ['Save', 'Keeps the session and makes the bags; the codes to write on the bags show after saving.'],
       ['Cancel this pump', 'The red link under Save, for a session started by mistake. It asks first (Keep it or Yes, cancel), then deletes the session so nothing is saved and no bags are made. The Pop-up has Undo.'],
+      ['Pumping settings', 'Usually goes to and Usually in (this phone), Amounts: Left and right or Total only, and Extras: Pump again around, Pumps per day target, Pump output trend (a row on Reports), Wash parts check (a Daily check card on Today).'],
     ],
     how: [
       ['Pump and store in the fridge', ['Tap Pump, pump, then tap Pump again.', 'Set the ml for each side.', 'Tap Add storage details, pick Fridge, then Save. Write the codes on the bags.']],
@@ -93,7 +96,7 @@ export default {
       ['Save and Cancel', 'Save stores it in Milk stock › Colostrum. Write on the containers: the codes to write (CL = Left, CR = Right, CLR = combined; last letter A room, B fridge, C freezer) with the first-drop time.'],
       ['Milk coming in?', 'From day 5 after birth the Card asks: colostrum usually turns into milk between day 2 and 5.'],
       ['✅ Colostrum is gone', 'When there\'s only breast milk: one tap and a Yes. The Colostrum button becomes Pump on both phones and each phone shows a notice once. The colostrum left stays in Milk stock.'],
-      ['Colostrum settings', 'Keep in the fridge for (24 h, 48 h, 3 days or 5 days, as your hospital says), Usually collected in, Good to know, and Bring the Colostrum button back.'],
+      ['Colostrum settings', 'Keep in the fridge for (24 h, 48 h, 3 days or 5 days, as your hospital says), Usually collected in, Extras (Hospital bag reminder from a date, Sessions a day hint), Good to know, and Bring the Colostrum button back.'],
     ],
     how: [
       ['Log this morning\'s colostrum', ['Tap Colostrum.', 'Set Left and Right.', 'Tap Add storage details: it goes into today\'s syringe, or start a new one.', 'Save, then write the code on a new container.']],

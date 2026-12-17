@@ -3,9 +3,41 @@
 
 import * as db from '../db.js';
 import * as L from '../logic.js';
-import { S, side, dur, buzz, toast, logEntry, closeSheet, sheetStart, readNote, readAsk, readMile, clock, all, cancelRecords } from '../core.js';
+import { S, side, dur, buzz, toast, logEntry, closeSheet, drawSheet, sheetStart, readNote, readAsk, readMile, clock, all, cancelRecords } from '../core.js';
 import { feedTile, feedButton, feedsToday } from './feeding.js';
 import { feedEdit, feedSheet } from './bottle.js';
+import { defineOptions, opt } from '../opts.js';
+
+// Settings (opts.js). "Just tap the side" logs a finished feed with its side and no timer (manual: the time
+// isn't noted). The cluster rule lives in logic.js (L.FEED). Latch chips sit inside "+ Add a note".
+export const options = defineOptions('breast', [
+  { id: 'next', part: 'show', kind: 'tick', label: 'Which side is next', def: true, note: 'On the handoff line and the Feed card.' },
+  { id: 'sidemin', part: 'show', kind: 'tick', label: 'Minutes per side', def: 'd', note: '"Left 12 · Right 8" on the handoff line. Off: just the sides.' },
+  { id: 'mode', part: 'rule', kind: 'chips', label: 'Breastfeeding', def: 'timer', choices: [['timer', 'Timer'], ['tap', 'Just tap the side']],
+    note: 'Just tap the side: Left or Right logs the feed and the side at once, no timer. Many parents stop timing after week 2.' },
+  { id: 'cluster', part: 'rule', kind: 'chips', label: 'Feeds close together', def: 'one', choices: [['one', 'Count as one'], ['separate', 'Keep separate']],
+    note: 'Count as one: a feed that starts within 30 min of the last one ending is the same feed in Today\'s totals and the stats (cluster feeding stays honest).' },
+  { id: 'again', part: 'extra', kind: 'switch', label: '"Feed again around" hint', def: false,
+    note: 'A quiet "next ~14:40" on the Feed button. A hint, never an alarm: newborns feed 8 to 12 times a day, on demand.' },
+  { id: 'againGap', part: 'extra', sub: true, kind: 'chips', label: 'From', def: 0, when: () => opt('breast', 'again'),
+    choices: [[0, 'Your last 3 days'], [120, '2 h'], [150, '2 h 30'], [180, '3 h']] },
+  { id: 'nudge', part: 'extra', kind: 'switch', label: 'Switch-sides nudge', def: false, note: 'The running side pulses softly and says "Switch sides?" after a while.' },
+  { id: 'nudgeMin', part: 'extra', sub: true, kind: 'chips', label: 'After', def: 15, when: () => opt('breast', 'nudge'),
+    choices: [[10, '10 min'], [15, '15 min'], [20, '20 min']] },
+  { id: 'latch', part: 'extra', kind: 'switch', label: 'Latch and comfort chips', def: false,
+    note: 'Good · Shallow · Sore inside "+ Add a note" on the Feed card. Sore two days in a row ticks 🩺 Ask the doctor by itself.' },
+]);
+
+export const LATCH = [['good', '👍 Good'], ['shallow', '😕 Shallow'], ['sore', '😣 Sore']];
+// Sore today after a sore feed yesterday → 🩺 Ask the doctor.
+export function soreTwoDays(list, now = Date.now()) {
+  const y = L.startOfDay(now) - L.DAY;
+  return list.some(e => L.isBreast(e) && e.latch === 'sore' && e.start >= y && e.start < y + L.DAY);
+}
+const latchFields = sh => {
+  if (!opt('breast', 'latch') || !sh?.latch) return {};
+  return { latch: sh.latch, ...(sh.latch === 'sore' && soreTwoDays(all()) ? { askDoc: true } : {}) };
+};
 
 // "Stop feeding" on the Feed card: ends the side that's running and closes the feed (every part loses open).
 // The note typed on the card goes on the feed's first part.
@@ -15,6 +47,7 @@ function stopFeeding() {
   const now = Date.now(), note = S.sheet?.showNote ? readNote() : '', was = of.running;
   for (const e of of.parts) db.saveEntry(e.id, { open: false, ...(e.end == null ? { end: now } : {}) });
   if (note && !of.parts[0].note) db.saveEntry(of.parts[0].id, { note });
+  const lf = latchFields(S.sheet); if (lf.latch) db.saveEntry(of.parts[0].id, lf);
   closeSheet(); buzz();
   const sides = [of.left && `Left ${dur(of.left)}`, of.right && `Right ${dur(of.right)}`].filter(Boolean).join(' + ');
   toast(`${sides || 'Feed'} saved`, [{ label: 'Undo', fn: () => { for (const e of of.parts) db.saveEntry(e.id, { open: true }); if (was) db.saveEntry(was.id, { end: null }); } }]);
@@ -47,7 +80,9 @@ export default {
   },
   // Left / Right on the Feed card. The card stays open while the baby feeds: tapping the other side
   // switches (the first one stops), tapping the side that's running pauses it, tapping it again carries on.
+  options,
   tap(ds) {
+    if (ds.latch) { if (S.sheet?.showNote) S.sheet.note = readNote(); S.sheet.latch = S.sheet.latch === ds.latch ? null : ds.latch; drawSheet(); return true; }
     if (!ds.feed) return false;
     const k = ds.feed, of = L.openFeed(all());
     if (S.sheet?.showNote) S.sheet.note = readNote();
@@ -60,6 +95,12 @@ export default {
     }
     const startAt = sheetStart(), note = readNote(), askDoc = readAsk(), mile = readMile();
     const backdated = Date.now() - startAt > L.MIN;
+    if (opt('breast', 'mode') === 'tap') { // Just tap the side: a finished feed, no timer
+      const lf = latchFields(S.sheet); closeSheet();
+      logEntry({ type: 'feed', kind: k, start: startAt, end: startAt, manual: true, note, askDoc: askDoc || lf.askDoc, mile, more: lf.latch ? { latch: lf.latch } : undefined },
+        { toastText: `${side(k)} breast logged${backdated ? ` at ${clock(startAt)}` : ''}`, extra: () => [] });
+      return true;
+    }
     S.sheet.note = ''; S.sheet.showNote = false;
     logEntry({ type: 'feed', kind: k, start: startAt, note, askDoc, mile, more: { open: true } }, { toastText: `${side(k)} breast started${backdated ? ` at ${clock(startAt)}` : ''}`, extra: () => [] });
     return true;
