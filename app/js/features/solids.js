@@ -26,8 +26,30 @@ import { chips, pageTop, delBtn, dateText, allOf, qbtn, listRow } from './kit.js
 import { isOn } from '../features.js';
 import { matchMedicine } from './allergies.js';
 import { ageAt } from './milestones.js';
+import { defineOptions, opt } from '../opts.js';
 
 export const AMOUNTS = [['taste', 'Taste'], ['spoons', 'Few spoons'], ['half', 'Half'], ['most', 'Most'], ['all', 'All']];
+// Solid food settings → Style: purée = spoons, baby-led = how much of what was offered, both = all of them.
+export const AMOUNT_BY_STYLE = { puree: [['taste', 'Taste'], ['spoons', 'Few spoons'], ['half', 'Half'], ['all', 'All']], blw: [['some', 'Ate some'], ['most', 'Most'], ['all', 'All']] };
+const amountChoices = () => AMOUNT_BY_STYLE[opt('solid', 'style')] || [...AMOUNTS.slice(0, 2), ['some', 'Some'], ...AMOUNTS.slice(2)];
+const ALL_AMOUNTS = [...AMOUNTS, ['some', 'Some']];
+// The 9 common allergens (AAP, FDA list): once started, keep them in the diet regularly. Matched by food name.
+export const ALLERGENS = [['Peanut', '🥜', /peanut/i], ['Egg', '🥚', /\begg/i], ['Milk', '🥛', /milk|yog(h)?urt|cheese|dairy|butter/i], ['Wheat', '🌾', /wheat|bread|pasta|toast|cereal/i],
+  ['Soy', '🫘', /\bsoy|tofu|edamame/i], ['Fish', '🐟', /fish|salmon|tuna|cod|sardine/i], ['Shellfish', '🦐', /shrimp|prawn|crab|lobster|shellfish/i],
+  ['Tree nuts', '🌰', /almond|cashew|walnut|hazelnut|pistachio|pecan|tree nut/i], ['Sesame', '⚪', /sesame|tahini|hummus/i]];
+export function allergenLast(ms = meals()) {
+  return ALLERGENS.map(([name, e, re]) => ({ name, e, last: ms.find(m => (m.foods || []).some(f => re.test(f.name)))?.start || null }));
+}
+export const options = defineOptions('solid', [
+  { id: 'amount', part: 'show', kind: 'tick', label: 'How much', def: 'd', note: 'Off: just what the baby ate and how it went.' },
+  { id: 'liked', part: 'show', kind: 'tick', label: 'Liked it?', def: 'd', note: '😋 🙂 😖 on the meal card.' },
+  { id: 'style', part: 'rule', kind: 'chips', label: 'Style', def: 'both', choices: [['puree', 'Purée'], ['blw', 'Baby-led'], ['both', 'Both']],
+    note: 'Changes the How much chips: spoons for purée, "ate some · most · all" for baby-led.' },
+  { id: 'wait', part: 'rule', kind: 'chips', label: 'Wait between new foods', def: 3, choices: [[2, '2 days'], [3, '3 days'], [5, '5 days'], [0, 'Off']],
+    note: 'A gentle note when another new food started less than this long ago, so a reaction can be traced to one food.' },
+  { id: 'allergens', part: 'extra', kind: 'switch', label: 'Allergen tracker', def: false,
+    note: 'The 9 common allergens on the Foods tried page with "last given 4 days ago", so they stay in the diet once started (current guidance).' },
+]);
 export const LIKED = [['loved', '😋 Loved'], ['ok', '🙂 OK'], ['refused', '😖 Refused']];
 export const REACTIONS = [['rash', 'Rash'], ['vomit', 'Vomiting'], ['swelling', 'Swelling'], ['diarrhoea', 'Diarrhoea'], ['other', 'Other']];
 export const WAIT_DAYS = 3; // a gentle note when another new food started less than this many days ago
@@ -65,7 +87,9 @@ const triedBefore = (name, before, ms, skipId) => ms.some(m => m.id !== skipId &
 
 // The other new food started in the WAIT_DAYS before `at` (most recent), or null.
 export function recentNew(at, ms = meals(), skip = []) {
-  const list = foods(ms.filter(m => m.start < at)).filter(f => at - f.first < WAIT_DAYS * L.DAY && !skip.map(norm).includes(norm(f.name)));
+  const wait = opt('solid', 'wait') ?? WAIT_DAYS;
+  if (!wait) return null; // Solid food settings → Wait between new foods: Off
+  const list = foods(ms.filter(m => m.start < at)).filter(f => at - f.first < wait * L.DAY && !skip.map(norm).includes(norm(f.name)));
   return list[0] || null;
 }
 
@@ -78,7 +102,7 @@ function recentFoods(ms = meals(), n = 10) {
 
 const mealText = e => {
   const fs = (e.foods || []).map(f => `${f.name}${f.isNew ? ' (new)' : ''}`).join(', ') || 'Solid food';
-  return [fs, e.amount && label(AMOUNTS, e.amount).toLowerCase(), e.liked && label(LIKED, e.liked).split(' ')[0], reactionText(e) && `⚠️ ${reactionText(e)}`].filter(Boolean).join(' · ');
+  return [fs, e.amount && label(ALL_AMOUNTS, e.amount).toLowerCase(), e.liked && label(LIKED, e.liked).split(' ')[0], reactionText(e) && `⚠️ ${reactionText(e)}`].filter(Boolean).join(' · ');
 };
 
 // ---------- Today ----------
@@ -103,8 +127,16 @@ function renderPage(app) {
         <div class="when">First ${esc(dateText(f.first))}${ageAt(f.first) ? ` · at ${esc(ageAt(f.first))}` : ''}</div>
         ${f.reactions.length ? `<div class="note">⚠️ ${f.reactions.map(r => `${esc(r.what)} on ${esc(dateText(r.at, false))}`).join('; ')}</div>` : ''}</div>`).join('')
       || '<div class="empty">No foods yet. Tap 🥣 Solids at the bottom after each meal.</div>'}
+    ${opt('solid', 'allergens') ? allergenCard() : ''}
     <p class="fine">Pediatricians usually suggest one new food at a time, 2–3 days apart, so if there's a reaction you know which food caused it. If you see swelling of the face or lips, or trouble breathing, call emergency services.</p>
   </div>`;
+}
+
+// Solid food settings → Allergen tracker (an Extra): each of the 9, last given or not yet.
+function allergenCard(now = Date.now()) {
+  const rows = allergenLast().map(a => { const d = a.last ? Math.round((L.startOfDay(now) - L.startOfDay(a.last)) / L.DAY) : null;
+    return `<div class="al-row ${d != null && d > 7 ? 'late' : ''}"><span>${a.e}</span><b>${esc(a.name)}</b><small>${d == null ? 'not yet' : d === 0 ? 'today' : d === 1 ? 'yesterday' : `${d} days ago`}</small></div>`; }).join('');
+  return `<div class="panel allergens"><h3>Common allergens</h3>${rows}<p class="fine">Once one is started without a reaction, giving it regularly (about weekly) helps keep the tolerance. Ask the doctor first if there's eczema or an allergy already.</p></div>`;
 }
 
 // ---------- The meal card ----------
@@ -122,9 +154,9 @@ function body() {
     ${recent.length ? `<div class="fine">Recent</div><div class="timeline-chips wrap">${recent.map(n => `<button class="chip" data-sofood="${esc(n)}">${esc(n)}</button>`).join('')}</div>` : ''}
     ${allergic.map(([n, a]) => `<div class="allergy-banner"><b>⚠️ ${esc(n)}: allergy</b><span>${esc(a.name)}${a.reaction ? `: ${esc(a.reaction)}` : ''}${a.serious ? ' <em>serious</em>' : ''}</span></div>`).join('')}
     ${honeyEarly(d.foods, at) ? '<p class="so-wait so-honey">🍯 Honey isn\'t advised before 12 months (risk of infant botulism).</p>' : ''}
-    ${other ? `<p class="so-wait">${esc(other.name)} was a new food ${esc(agoDays(at, other.first))}. Pediatricians usually suggest waiting 2–3 days between new foods, so you can tell which one causes a reaction.</p>` : ''}
-    <div class="section-label">How much</div>${chips(AMOUNTS, d.amount, 'soamount')}
-    <div class="section-label">Liked it?</div>${chips(LIKED, d.liked, 'soliked')}
+    ${other ? `<p class="so-wait">${esc(other.name)} was a new food ${esc(agoDays(at, other.first))}. You chose to wait ${opt('solid', 'wait')} days between new foods, so you can tell which one causes a reaction.</p>` : ''}
+    ${opt('solid', 'amount') || d.amount ? `<div class="section-label">How much</div>${chips(amountChoices().concat(d.amount && !amountChoices().some(a => a[0] === d.amount) ? [[d.amount, label(ALL_AMOUNTS, d.amount)]] : []), d.amount, 'soamount')}` : ''}
+    ${opt('solid', 'liked') || d.liked ? `<div class="section-label">Liked it?</div>${chips(LIKED, d.liked, 'soliked')}` : ''}
     ${S.sheet.showNote ? `<div class="section-label">Any reaction?</div>${chips(REACTIONS, d.reactions, 'soreact')}
     ${d.reactions.length ? `<label class="field"><span>What happened</span><input id="so-rnote" value="${esc(d.reactionNote)}" placeholder="e.g. red cheeks an hour later" autocomplete="off"></label>` : ''}
     <label class="field"><span>Note (optional)</span><textarea id="so-note" placeholder="e.g. mashed with breast milk">${esc(d.note)}</textarea></label>${askDocBox(d.askDoc, { noteId: 'so-note' })}`
@@ -199,6 +231,7 @@ const openMeal = e => openSheet('solid', { draft: { ...blank(), ...e, foods: (e.
 
 export default {
   id: 'solid', name: 'Solid food', emoji: '🥣', group: 'Activities', defaultOn: false,
+  options,
   about: 'Meals from about 6 months: foods, new ones, how much, liked it, reactions. Its 🥣 button can go in the bottom row (Settings → Layout).',
   owns: e => e.type === 'solid',
   filter: ['solid', '🥣 Solids', 25],
