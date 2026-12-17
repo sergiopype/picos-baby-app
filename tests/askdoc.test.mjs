@@ -168,7 +168,7 @@ await A.click('[data-act="close"]'); await sleep(300);
 // Coming up card counts the questions of the next visit and the vaccine due (the vaccines visit moved to 5 days away)
 await A.evaluate(async () => { const db = await import('./js/db.js'); const t = Date.now() + 5 * 864e5; await db.saveEntry('v2', { start: t, end: t }); }); await sleep(400);
 await nav('health'); await sleep(400);
-const soon = await A.textContent('.remind');
+const soon = await A.textContent('.remind:not(.watch)');
 check(/1 question/.test(soon) && /Vaccines visit/.test(soon), `Coming up shows the next visit's questions (${soon.replace(/\s+/g, ' ').trim()})`);
 // Pediatrician report lists them by their words
 const rep = await A.evaluate(async () => (await import('./js/features/pedreport.js')).reportText());

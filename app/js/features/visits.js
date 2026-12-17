@@ -31,10 +31,16 @@ import { items as cabItems, medById, status as medStatus, stockLine, supFor, add
 import { newSupplement } from './supplement.js';
 import { symName, illnesses, planOf, linkOf, illsNear } from './illness.js';
 import { reactionText, reactionAsk } from './solids.js';
+import { defineOptions, opt } from '../opts.js';
+import { listOption, shownItems, itemsOf } from '../ownlist.js';
 import { today, startFor, dayOf, dateText, daysFromNow, relDays, agoText, allOf, chips, healthRow, remindCard, pageTop, delBtn, hrow, qbtn, inDay } from './kit.js';
 
 export const KINDS = [['checkup', 'Check-up'], ['sick', 'Sick visit'], ['vaccines', 'Vaccines'], ['other', 'Other']];
-const kindName = k => KINDS.find(x => x[0] === k)?.[1] || 'Visit';
+const kindName = k => typeChoices(true).find(x => x[0] === k)?.[1] || KINDS.find(x => x[0] === k)?.[1] || (k && !KIND_IDS.has(k) ? k : 'Visit');
+const KIND_IDS = new Set(KINDS.map(x => x[0]));
+// Visit types (Doctor visits settings → Extras, off): your own types (e.g. Specialist, Dentist) beside the built-in ones,
+// renamed, hidden or reordered on the settings page; the Doctor visits page gets a filter row.
+const typeChoices = (all = false) => (opt('visits', 'types') ? (all ? itemsOf : shownItems)('visits', 'kinds').map(x => [x.v, x.l]) : KINDS);
 export const SOON_DAYS = 14;
 
 export const visits = (list = S.entries) => allOf('visit', list, S.visits || []);
@@ -250,12 +256,14 @@ const secFold = (k, label, bits) => `<button class="vfold vx-sec vx-fold" data-v
 
 function renderPage(app) {
   const now = Date.now(), ss = upcoming(S.entries, L_startOfDay(now)), ids = new Set(ss.filter(u => !u.legacy).map(u => u.from.id)); // a past visit that holds an older-style next appointment stays under Past
-  const ps = past(S.entries, now).filter(v => !ids.has(v.id));
-  const [next, ...later] = ss;
+  const fk = opt('visits', 'types') ? S.visitKind || '' : '', ofKind = k => !fk || (k || 'checkup') === fk;
+  const ps = past(S.entries, now).filter(v => !ids.has(v.id) && ofKind(v.kind));
+  const [next, ...later] = ss.filter(u => u.legacy || ofKind(u.from.kind));
   const months = []; for (const v of ps) { const m = new Date(v.start).toLocaleDateString([], { month: 'long', ...(new Date(v.start).getFullYear() !== new Date(now).getFullYear() ? { year: 'numeric' } : {}) });
     (months.at(-1)?.[0] === m ? months.at(-1)[1] : (months.push([m, []]), months.at(-1)[1])).push(v); }
   app.innerHTML = `<div class="screen vx-page" style="padding-bottom:40px">${pageTop('Doctor visits', `${ss.length} upcoming · ${ps.length} past`, 'addvisit')}
     ${qBar()}
+    ${opt('visits', 'types') ? `<div class="timeline-chips wrap vx-filter">${[['', 'All'], ...typeChoices()].map(([k, l]) => `<button class="chip ${fk === k ? 'on' : ''}" data-vfilter="${esc(k)}">${esc(l)}</button>`).join('')}</div>` : ''}
     <div class="vx-sec">Next visit</div>${next ? nextCard(next, now) : '<div class="empty">Nothing booked. Tap + to add a visit.</div>'}
     ${later.length ? `${secFold('later', 'Later', [plural(later.length, 'visit'), `next on ${shortDay(later[0].at)}`])}
       ${isOpen('later') ? later.map(u => laterCard(u, now)).join('') : ''}` : ''}
@@ -362,6 +370,8 @@ function viewBody() {
     ${visitRx(v, lk)}
     <div class="vx-box vx-in">${part('📝', fut ? 'Notes' : 'Visit notes', '', lk ? (v.note ? `<div class="vx-note">${esc(v.note)}</div>` : '<small class="muted">No notes.</small>')
       : `<textarea id="vi-note" class="vx-notebox" data-vnote="${v.id}" placeholder="${fut ? 'Things to bring, anything else to discuss' : 'Weight, length, advice, anything to watch'}">${esc(typed ?? v.note ?? '')}</textarea>`)}</div>
+    ${(fut || (u && isDay(u, now))) && opt('visits', 'report') && isOn('pedreport') ? `<button class="vx-bar vx-report" data-act="vreport"><span class="ic">📄</span><span class="m"><b>Pediatrician report</b><small>Since the last visit, to show the doctor</small></span><span class="go">Open ›</span></button>` : ''}
+    ${fut && opt('visits', 'cal') ? `<button class="btn wide vx-cal" data-vcal="${v.id}">📅 Add to phone calendar</button>` : ''}
     ${u && isDay(u, now) ? `<button class="btn wide vx-done-btn" data-vdone="${v.id}">✓ Visit done</button>` : ''}
     ${lk ? `<button class="btn wide vx-unlock" data-vunlock="${v.id}">✏️ Edit visit</button>
       <p class="fine">Past visits are locked so nothing changes by accident. 💊 Give it and ＋ To buy still work.</p>`
@@ -536,7 +546,7 @@ function body() {
     ${isToday ? `<label class="check"><input type="checkbox" id="vi-done" ${happened ? 'checked' : ''}><span>Already happened <small class="muted">(otherwise it's today's visit until you mark it done)</small></span></label>` : ''}
     ${future ? `<label class="check"><input type="checkbox" id="vi-conf" ${d.confirmed ? 'checked' : ''}><span>Confirmed <small class="muted">(otherwise Planned)</small></span></label>` : ''}
     ${day ? visit : ''}
-    <div class="flabel">Type</div>${chips(KINDS, d.kind, 'vkind')}
+    <div class="flabel">Type</div>${chips(typeChoices(), d.kind, 'vkind')}
     ${illChips(d)}
     <label class="field"><span>Title</span><input id="vi-title" value="${esc(d.title)}" placeholder="e.g. 1-month check-up" autocomplete="off"></label>
     <label class="field"><span>Doctor</span><input id="vi-doctor" value="${esc(d.doctor)}" list="vi-doctors" placeholder="Name (from Contacts or type one)" autocomplete="off">
@@ -621,7 +631,9 @@ function addQuestion() {
   redraw();
 }
 
-const newDraft = () => ({ date: today(), time: '', kind: 'checkup', title: '', doctor: doctors()[0] || '', location: '', note: '', confirmed: false });
+// Doctor visits settings → Usual doctor (both phones): a new visit starts with them; Ask each time = empty.
+const usualDoctor = () => { const v = opt('visits', 'doctor'); return v === 'ask' ? '' : v || doctors()[0] || ''; };
+const newDraft = () => ({ date: today(), time: '', kind: 'checkup', title: '', doctor: usualDoctor(), location: '', note: '', confirmed: false });
 const draftOf = v => ({ ...v, date: dayOf(v.start), time: v.time || '', title: v.title || '', doctor: v.doctor || '', location: v.location || '', note: v.note || '', confirmed: !!v.confirmed, vacIds: [...(v.vacIds || [])], happened: dayOf(v.start) === today() ? !!v.done : null });
 const openVisit = v => openSheet('visit', { id: v.id, edit: false });
 const editVisit = v => { S.sheet = { kind: 'visit', id: v.id, edit: true, draft: draftOf(v), confirmDelete: false }; drawSheet(); };
@@ -631,6 +643,27 @@ const from = () => (S.sheet?.kind === 'visit' ? (keep(), S.sheet) : null);
 const keepNote = v => { const el = $('#vi-note'); if (el && el.dataset.vnote && el.value.trim() !== (v.note || '')) putV(v, { note: el.value.trim() }); };
 const fromView = () => (S.sheet?.kind === 'visit' && S.sheet.id && !S.sheet.edit ? S.sheet : null);
 
+// 📅 Add to phone calendar (Extras, off): a small .ics file the phone's calendar opens, with a reminder the day before
+// and 2 hours before. Nothing is sent anywhere: the file is made on the phone.
+export function icsOf(v) {
+  const d = new Date(v.start), pad = n => String(n).padStart(2, '0');
+  const stamp = t => `${t.getUTCFullYear()}${pad(t.getUTCMonth() + 1)}${pad(t.getUTCDate())}T${pad(t.getUTCHours())}${pad(t.getUTCMinutes())}00Z`;
+  const day = t => `${t.getFullYear()}${pad(t.getMonth() + 1)}${pad(t.getDate())}`;
+  const txt = x => String(x || '').replace(/[\\;,]/g, m => `\\${m}`).replace(/\n/g, '\\n');
+  const timed = !!v.time, end = new Date(v.start + 60 * 60e3), next = new Date(d); next.setDate(next.getDate() + 1);
+  return ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//Baby app//Visits//EN', 'BEGIN:VEVENT', `UID:${v.id}@baby-app`, `DTSTAMP:${stamp(new Date())}`,
+    ...(timed ? [`DTSTART:${stamp(d)}`, `DTEND:${stamp(end)}`] : [`DTSTART;VALUE=DATE:${day(d)}`, `DTEND;VALUE=DATE:${day(next)}`]),
+    `SUMMARY:${txt(titleOf(v))}`, ...(v.location ? [`LOCATION:${txt(v.location)}`] : []), ...(v.doctor ? [`DESCRIPTION:${txt(v.doctor)}`] : []),
+    'BEGIN:VALARM', 'ACTION:DISPLAY', `DESCRIPTION:${txt(titleOf(v))}`, 'TRIGGER:-P1D', 'END:VALARM',
+    ...(timed ? ['BEGIN:VALARM', 'ACTION:DISPLAY', `DESCRIPTION:${txt(titleOf(v))}`, 'TRIGGER:-PT2H', 'END:VALARM'] : []),
+    'END:VEVENT', 'END:VCALENDAR'].join('\r\n');
+}
+function downloadIcs(v) {
+  const url = URL.createObjectURL(new Blob([icsOf(v)], { type: 'text/calendar' })), a = document.createElement('a');
+  a.href = url; a.download = `${(titleOf(v) || 'visit').replace(/[^\w -]+/g, '').trim() || 'visit'}.ics`; document.body.append(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 5000);
+}
+
 export default {
   id: 'visits', name: 'Doctor visits', emoji: '🩺', group: 'Health', defaultOn: true,
   about: 'Each check-up and appointment in one card: the questions you picked, vaccines and what the doctor said.',
@@ -639,6 +672,15 @@ export default {
   describe: e => (e.type === 'question' ? { ic: '🩺', what: `Question: ${e.note || ''}` } : { ic: kindIc(e.kind), what: `${titleOf(e)}${e.doctor ? ` · ${e.doctor}` : ''}` }),
   openRecord: e => (e.type === 'question' ? openSheet('asklist', {}) : openVisit(e), true),
   health: card,
+  options: defineOptions('visits', [
+    { id: 'disc', part: 'show', kind: 'note', label: 'Asked questions stay folded on each visit (tap to open).' },
+    { id: 'doctor', part: 'rule', kind: 'chips', label: 'Usual doctor', def: () => doctors()[0] || 'ask', choices: () => [...doctors().slice(0, 4).map(n => [n, n]), ['ask', 'Ask each time']],
+      note: 'A new visit starts with this doctor. From Contacts (Pediatrician, Hospital, Nurse line) and past visits.' },
+    { id: 'report', part: 'extra', kind: 'switch', label: 'Bring the report', def: true, note: '"📄 Pediatrician report" on an upcoming visit, since the last visit, one tap away.' },
+    { id: 'types', part: 'extra', kind: 'switch', label: 'Visit types', def: false, note: 'Your own types beside Check-up, Sick visit and Vaccines (e.g. Specialist), and a filter on the Doctor visits page.' },
+    { ...listOption('visits', 'kinds', { title: 'Visit types', emoji: '🩺', builtins: KINDS.map(([v, l]) => ({ v, l, e: KIND_IC[v] || '' })), part: 'extra', extra: { addWord: 'a type' } }), when: () => !!opt('visits', 'types') },
+    { id: 'cal', part: 'extra', kind: 'switch', label: 'Add to phone calendar', def: false, note: 'An upcoming visit gets "📅 Add to phone calendar": a file your calendar opens, with a reminder the day before.' },
+  ]),
   // Arrange views: handoff rows for a visit in the last 24 h and an appointment today or tomorrow; quick ＋ Visit.
   hand: ({ list, now }) => {
     const out = [], last = past(list, now)[0], next = nextAppointment(list, now);
@@ -653,6 +695,7 @@ export default {
   sheets: { rxpick: { body: rxPickBody }, rxhow: { body: howBody, keep: howKeep }, rxswap: { body: swapBody }, visit: { body, keep, close: () => { if (ED) endEdit(true); } }, askfor: { body: forBody }, askpick: { body: pickBody }, asklist: { body: listBody }, vacpick: { body: vacPickBody } },
   actions: {
     addvisit: () => openSheet('visit', { draft: newDraft(), confirmDelete: false }),
+    vreport: () => { S.pedPeriod = 'visit'; closeSheet(); setTimeout(() => { S.view = 'pedreport'; render(); }, 60); },
     // ＋ Book on an illness: a new appointment, already a Sick visit for it.
     illbook: () => { const ill = illnesses().find(i => !i.endDay); openSheet('visit', { draft: { ...newDraft(), kind: 'sick', illnessId: ill?.id || '' }, confirmDelete: false }); },
     savevisit: () => save(),
@@ -707,6 +750,8 @@ export default {
     return false;
   },
   tap(ds) {
+    if (ds.vfilter != null) { S.visitKind = ds.vfilter; render(); return true; }
+    if (ds.vcal) { const v = visits().find(x => x.id === ds.vcal); if (v) downloadIcs(v); return true; }
     if (ds.asklist) { openSheet('asklist', {}); return true; }
     if (ds.askpick) { const back = from(); openSheet('askpick', { visitId: ds.askpick, back }); return true; }
     if (ds.pickq) {

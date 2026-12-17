@@ -1723,3 +1723,12 @@ button.vx.vx-sum { display: block; width: 100%; padding: 0; text-align: left; fo
 .cc-open { display: block; font-size: var(--fs-sm); color: var(--warn); font-weight: 700; }
 .cc-open.on { color: var(--ok); }
 .chip.sup-sugg { margin: 4px 0; }
+
+/* PR 5 settings: after-vaccine watch, visit filter/report/calendar, corrected age */
+.remind.watch { display: flex; align-items: center; gap: 10px; border-left: 4px solid var(--warn); }
+.remind.watch .m { flex: 1; }
+.remind.watch .vx-temp { flex: none; }
+.vx-filter { margin: 0 0 8px; }
+.vx-report { margin-top: 10px; }
+.btn.vx-cal { margin-top: 8px; }
+.mile-corr { font-weight: 700; }

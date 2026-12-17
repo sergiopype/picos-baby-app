@@ -19,6 +19,7 @@ import { S, $, esc, toast, logEntry, closeSheet, drawSheet, openSheet, render, t
 import { setGoal } from '../features.js';
 import { defineOptions, opt } from '../opts.js';
 import { whoAt } from '../who.js';
+import { devBirth } from './milestones.js';
 
 export const PLACES = [['clinic', 'Clinic'], ['home', 'Home']];
 const placeName = p => PLACES.find(x => x[0] === p)?.[1] || '';
@@ -183,7 +184,7 @@ const nice = v => Number(v.toFixed(v < 10 ? 1 : 0));
 // WHO percentile lines (Growth settings → Extras, off): thin 3rd, 50th and 97th lines behind your own line, for the
 // sex picked there. Only with a birth date and up to 2 years.
 function whoLines(f, x0, x1) {
-  const b = birthT(), sex = opt('growth', 'sex');
+  const db0 = devBirth(x0), b = db0 ? new Date(`${db0}T00:00`).getTime() : null, sex = opt('growth', 'sex'); // corrected age when born early
   if (!opt('growth', 'who') || b == null || !['b', 'g'].includes(sex)) return null;
   const mo = t => (t - b) / (30.4375 * L.DAY), steps = 16;
   const lines = [3, 50, 97].map(p => Array.from({ length: steps + 1 }, (_, i) => { const t = x0 + (x1 - x0) * i / steps, v = whoAt(f, sex, mo(t), p); return v == null ? null : { t, v }; }).filter(Boolean));

@@ -23,12 +23,18 @@ import { today, dayOf, dateText, daysFromNow, agoText, allOf, chips, healthRow, 
 import { items as cabinetItems, status as medStatus, addMedicine, medById, useOf, USES, stockLine, latestRx, everyOf } from './cabinet.js';
 import { isOn } from '../features.js';
 import { matchMedicine } from './allergies.js';
+import { defineOptions, opt } from '../opts.js';
+import { listOption, shownItems } from '../ownlist.js';
 
 export const SYMPTOMS = [['fever', 'Fever'], ['cough', 'Cough'], ['nose', 'Runny or blocked nose'], ['vomit', 'Vomiting'], ['diarrhoea', 'Diarrhoea'],
   ['rash', 'Rash'], ['feeding', 'Not feeding well'], ['fussy', 'Fussy'], ['sleepy', 'Very sleepy']];
 export const SITES = [['armpit', 'Armpit'], ['ear', 'Ear'], ['forehead', 'Forehead'], ['rectal', 'Rectal']];
-export const FEVER_C = 38;
+export const FEVER_C = 38; // the call-the-doctor line under 3 months: always 38 °C (AAP), whatever the setting
+// Illness settings → Fever from (both phones): when a temperature turns amber. 38.0 °C by default.
+export const feverC = () => +opt('illness', 'fever') || FEVER_C;
 export const symName = k => SYMPTOMS.find(x => x[0] === k)?.[1] || k;
+// Your own symptom chips (Illness settings → Extras, off): the list on the settings page (add, rename, hide, order).
+const symptomChoices = () => (opt('illness', 'ownsym') ? shownItems('illness', 'sym').map(x => [x.v, x.l]) : SYMPTOMS);
 const siteName = k => SITES.find(x => x[0] === k)?.[1] || '';
 
 export const illnesses = () => S.illnesses.filter(i => !i.deleted).sort((a, b) => b.startDay.localeCompare(a.startDay) || (b.createdAt || 0) - (a.createdAt || 0));
@@ -60,10 +66,11 @@ export function illsNear(t) {
   return illnesses().filter(i => i.startDay <= d && (!i.endDay || i.endDay >= lo)).slice(0, 3);
 }
 export const lastTemp = recs => recs.find(e => e.kind === 'temp' && e.tempC != null) || null;
-export const isFever = c => c != null && c >= FEVER_C;
+export const isFever = c => c != null && c >= feverC();
 export const tempText = c => temp(c);
 // The fever line in this phone's units: "38 °C" or "100.4 °F".
-const feverText = () => `${tempNum(FEVER_C)} ${tempUnit()}`;
+const feverText = () => `${tempNum(feverC())} ${tempUnit()}`;
+const callText = () => `${tempNum(FEVER_C)} ${tempUnit()}`; // under 3 months: always 38 °C
 // Day 1 = the day it started.
 export const dayNum = (ill, now = Date.now()) => -daysFromNow(new Date(`${ill.startDay}T12:00`).getTime(), now) + 1;
 // Under 3 months old. No birth date in Settings: treated as under 3 months, to be safe.
@@ -192,7 +199,7 @@ function under6Months(now = Date.now(), birth = S.baby?.birth) {
 }
 export function callAdvice(c, now = Date.now()) {
   if (c == null) return '';
-  if (c >= FEVER_C && under3Months(now)) return `Under 3 months with ${feverText()} or more: call your pediatrician now.`;
+  if (c >= FEVER_C && under3Months(now)) return `Under 3 months with ${callText()} or more: call your pediatrician now.`;
   if (c >= 39 && under6Months(now)) return `3 to 6 months with ${tempNum(39)} ${tempUnit()} or more: call your pediatrician.`;
   return '';
 }
@@ -218,7 +225,7 @@ function spark(temps) {
   if (temps.length < 2) return '';
   const w = 300, h = 54, lo = Math.min(36, ...temps.map(e => e.tempC)), hi = Math.max(39.5, ...temps.map(e => e.tempC));
   const x = i => 4 + i * (w - 8) / (temps.length - 1), y = c => h - 4 - (c - lo) / (hi - lo) * (h - 8);
-  return `<svg class="ill-spark" viewBox="0 0 ${w} ${h}" preserveAspectRatio="none" aria-hidden="true"><line x1="0" x2="${w}" y1="${y(FEVER_C)}" y2="${y(FEVER_C)}" class="fl"/>
+  return `<svg class="ill-spark" viewBox="0 0 ${w} ${h}" preserveAspectRatio="none" aria-hidden="true"><line x1="0" x2="${w}" y1="${y(feverC())}" y2="${y(feverC())}" class="fl"/>
     <polyline points="${temps.map((e, i) => `${x(i)},${y(e.tempC)}`).join(' ')}"/>${temps.map((e, i) => `<circle cx="${x(i)}" cy="${y(e.tempC)}" r="3.5" class="${isFever(e.tempC) ? 'f' : ''}"/>`).join('')}</svg>`;
 }
 const vpart = (icon, title, right, inner, cls = '') => `<div class="vx-part ${cls}"><div class="vx-ph">${icon} ${title}${right ? `<span class="r">${right}</span>` : ''}</div>${inner}</div>`;
@@ -306,7 +313,7 @@ function renderPage(app) {
       ${loose.length ? `<div class="vx-sec">Quick checks</div>${byDay(loose)}` : ''}`}
     ${past.length ? `<button class="vfold vx-sec vx-fold ill-pastfold" data-illpastfold="1" aria-expanded="${pastOpen()}"><b>Past illnesses</b><small>${past.length} · last ${esc(shortDate(new Date(`${past[0].startDay}T12:00`).getTime()))}</small><span class="chev">${pastOpen() ? '▴' : '▾'}</span></button>
       ${pastOpen() ? months.map(([m, is]) => `<div class="vx-month">${esc(m)}</div>${is.map(pastCard).join('')}`).join('') : ''}` : ''}
-    <p class="fine">${ill ? '' : 'When the baby is unwell, tap + to start an illness: the temperatures and medicines then group under it. '}A temperature of ${feverText()} or more shows amber. Call your pediatrician: under 3 months with ${feverText()} or more, 3 to 6 months with ${tempNum(39)} ${tempUnit()} or more. This is general guidance, not a diagnosis; always follow their advice on medicines and doses.</p>
+    <p class="fine">${ill ? '' : 'When the baby is unwell, tap + to start an illness: the temperatures and medicines then group under it. '}A temperature of ${feverText()} or more shows amber. Call your pediatrician: under 3 months with ${callText()} or more, 3 to 6 months with ${tempNum(39)} ${tempUnit()} or more. This is general guidance, not a diagnosis; always follow their advice on medicines and doses.</p>
   </div>`;
 }
 
@@ -319,9 +326,9 @@ function recRows(recs) {
 }
 function illBody() {
   const d = S.sheet.draft, recs = d.isNew ? [] : recordsOf(d.id);
-  const custom = d.symptoms.filter(k => !SYMPTOMS.some(x => x[0] === k));
+  const base = symptomChoices(), custom = d.symptoms.filter(k => !base.some(x => x[0] === k));
   return `<div class="sheet-title"><h2>${d.isNew ? 'Start an illness' : 'Edit illness'}</h2><button class="iconbtn" data-act="close" aria-label="Close">✕</button></div>
-    <div class="flabel">Symptoms</div>${chips([...SYMPTOMS, ...custom.map(k => [k, k]), ['other', '+ Other']], d.symptoms, 'ilsym')}
+    <div class="flabel">Symptoms</div>${chips([...base, ...custom.map(k => [k, symName(k)]), ['other', '+ Other']], d.symptoms, 'ilsym')}
     ${S.sheet.otherOpen ? `<div class="so-add"><input id="il-other" placeholder="Which symptom?" autocomplete="off" enterkeyhint="done"><button class="btn" data-act="iladdsym">Add</button></div>` : ''}
     <div class="two"><label class="field"><span>Started</span><input type="date" id="il-start" value="${esc(d.startDay)}"></label>
       <label class="field"><span>Ended</span><input type="date" id="il-end" value="${esc(d.endDay)}"></label></div>
@@ -578,7 +585,7 @@ function recFor(kind) {
   const when = d.endDay ? new Date(`${d.endDay}T12:00`).getTime() : Date.now();
   openSheet('illrec', { draft: { ...newRec(kind), when: toInput(Math.min(when, Date.now())), illnessId: d.id }, confirmDelete: false });
 }
-const newRec = kind => ({ kind, tempC: '', site: S.illSite || 'armpit', medName: '', dose: '', when: toInput(Date.now()), note: '', illnessId: active()?.id || '' });
+const newRec = kind => ({ kind, tempC: '', site: S.illSite || opt('illness', 'site') || 'armpit', medName: '', dose: '', when: toInput(Date.now()), note: '', illnessId: active()?.id || '' });
 const openRec = e => openSheet('illrec', { draft: { ...e, tempC: e.tempC != null ? tempNum(e.tempC) : '', site: e.site || '', medName: e.medName || '', dose: e.dose || '', when: toInput(e.start), note: e.note || '' }, confirmDelete: false, ...mileState(e) });
 // An illness saved before the "What is it?" box: its old name goes on the box's first line, the old note below it.
 const boxText = i => { const n = (i.name || '').trim(), t = (i.note || '').trim(), auto = !n || n === 'Unwell' || n === illTitle(t, i.symptoms || []);
@@ -594,13 +601,21 @@ export default {
   openRecord: e => (openRec(e), true),
   health: card,
   card: todayCard,
+  options: defineOptions('illness', [
+    { id: 'fever', part: 'rule', kind: 'chips', label: 'Fever from', def: 38, choices: () => [37.8, 38, 38.3].map(c => [c, `${tempNum(c)} ${tempUnit()}`]),
+      note: 'A temperature from this line shows amber. Under 3 months the card always says "Call the doctor" at 38.0 °C (AAP): that can\'t be changed.' },
+    { id: 'site', part: 'rule', kind: 'chips', label: 'Usual thermometer', def: 'armpit', choices: SITES, note: 'Picked first on a new temperature, saved with each one so the doctor knows how it was taken.' },
+    { id: 'every', part: 'rule', kind: 'chips', label: 'Check temperature every', def: 4, choices: TEMP_EVERY, note: 'The start for a new illness; each illness can still change it.' },
+    { id: 'ownsym', part: 'extra', kind: 'switch', label: 'Your own symptom chips', def: false, note: 'Add symptoms you use often, rename, hide or reorder them.' },
+    { ...listOption('illness', 'sym', { title: 'Symptoms', emoji: '🤒', builtins: SYMPTOMS.map(([v, l]) => ({ v, l, e: '' })), part: 'extra', extra: { addWord: 'a symptom' } }), when: () => !!opt('illness', 'ownsym') },
+  ]),
   hand, quick, cardRow,
   watch: () => [db.watchCol('illnesses', ({ list }) => { S.illnesses = list; render(); }), db.watchType('illness', ({ list }) => { S.illnessRecs = list; render(); })],
   views: { illness: renderPage },
   sheets: { ill: { body: illBody, keep: illKeep }, illrec: { body: recBody, keep: recKeep }, illplanpick: { body: planPickBody },
     illplanmed: { body: planMedBody, keep: planMedKeep }, illgive: { body: giveBody, keep: giveKeep } },
   actions: {
-    addill: () => openSheet('ill', { draft: { id: db.newItemId('illnesses'), isNew: true, name: '', symptoms: [], plan: [], startDay: today(), endDay: '', note: '' }, confirmDelete: false }),
+    addill: () => openSheet('ill', { draft: { id: db.newItemId('illnesses'), isNew: true, name: '', symptoms: [], plan: [], startDay: today(), endDay: '', note: '', tempEveryH: +opt('illness', 'every') || 0 }, confirmDelete: false }),
     saveill: () => illSave(),
     illend: () => {
       const ill = active(); if (!ill) return;

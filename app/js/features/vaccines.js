@@ -19,8 +19,12 @@ import * as L from '../logic.js';
 import * as db from '../db.js';
 import { fab, hrow, inDay } from './kit.js';
 import { S, $, esc, toast, logEntry, closeSheet, drawSheet, openSheet, render, toInput, fromInput, askDocBox, noteFold, store } from '../core.js';
+import { defineOptions, opt } from '../opts.js';
+import { isOn } from '../features.js';
 
 export const SOON_DAYS = 14;
+// Vaccines settings → Show "due soon" from (both phones): 2 weeks (default) or 1 month before, on Coming up.
+export const soonDays = () => +opt('vaccines', 'soon') || SOON_DAYS;
 export const PLACES = [['clinic', 'Clinic'], ['home', 'Home']];
 const placeName = p => PLACES.find(x => x[0] === p)?.[1] || '';
 
@@ -88,7 +92,7 @@ export function plan(list = [], now = Date.now(), { vaccines = S.vaccines, birth
   const rows = vaccines.filter(v => !v.deleted).map(v => {
     const dose = given.find(e => e.vacId === v.id) || null, due = dueAt(v, birth);
     const n = due == null ? null : daysUntil(due, now);
-    const status = dose ? 'given' : n == null ? 'nodate' : n < 0 ? 'overdue' : n <= SOON_DAYS ? 'soon' : 'later';
+    const status = dose ? 'given' : n == null ? 'nodate' : n < 0 ? 'overdue' : n <= soonDays() ? 'soon' : 'later';
     // An upcoming Vaccines visit that has this vaccine ticked (Doctor visits → Type Vaccines).
     const visit = dose ? null : (S.visits || []).filter(e => !e.deleted && e.start > now && (e.vacIds || []).includes(v.id)).sort((a, b) => a.start - b.start)[0] || null;
     return { ...v, due, days: n, dose, status, visit };
@@ -124,7 +128,25 @@ function card({ list, now }) {
 
 // ---------- Today: Coming up ----------
 // One line per due day: overdue ones, then the next 14 days.
+// After-vaccine watch (Extras, on): for 48 h after a vaccine, a Coming up line "Watch for fever" with 🌡️ Temp
+// (Illness's temperature card). Medicine after vaccine (Extras, off): the medicines prescribed on that visit, only
+// when the doctor wrote them there.
+const WATCH_H = 48;
+function watchItem(list, now) {
+  if (!opt('vaccines', 'watch')) return null;
+  const d = doses(list).find(e => e.start <= now && now - e.start < WATCH_H * 36e5); if (!d) return null;
+  const left = Math.ceil((d.start + WATCH_H * 36e5 - now) / 36e5);
+  const v = opt('vaccines', 'med') && d.visitId ? (S.visits || []).find(x => x.id === d.visitId && !x.deleted) : null;
+  const rx = v ? (v.rx || []).filter(r => r && r.name).map(r => r.name) : [];
+  return { order: -1, html: `<div class="remind watch"><span class="ic">💉</span><span class="m"><b>Watch for fever</b>
+    <small>${esc(d.name || 'Vaccine')} given · ${left} h more${rx.length ? ` · 💊 ${esc(rx.join(', '))} as the doctor said` : ''}</small></span>
+    ${isOn('illness') ? '<button class="chip vx-temp" data-act="addtemp">🌡️ Temp</button>' : ''}</div>` };
+}
 function soon({ list, now }) {
+  const w = watchItem(list, now);
+  return [...(w ? [w] : []), ...soonDue({ list, now })];
+}
+function soonDue({ list, now }) {
   const rows = plan(list, now).filter(r => r.status === 'overdue' || r.status === 'soon');
   const byDay = new Map();
   for (const r of rows) byDay.set(r.due, [...(byDay.get(r.due) || []), r]);
@@ -163,7 +185,7 @@ function renderPage(app) {
       <small>${todo.length ? `Next: ${esc(todo[0].name)}` : 'All given 🎉'}</small></div>`}
     ${todo.length ? `<div class="section-label"><span class="sl-ic">💉</span>To give<span class="sl-n">${todo.length}</span></div>${todo.map(vacRow).join('')}` : ''}
     ${done.length ? `<button class="section-label fold-h" data-vacgiven aria-expanded="${open}"><span class="sl-ic">✅</span>Given<span class="sl-n">${done.length}</span><span class="chev">${open ? '⌄' : '›'}</span></button>${open ? done.map(vacRow).join('') : ''}` : ''}
-    <p class="fine">Dates come from the birth date (Settings) or the exact date you set. Vaccines due in the next ${SOON_DAYS} days or overdue show under "Coming up" on Today. Tap Given to open or fold the list.</p>
+    <p class="fine">Dates come from the birth date (Settings) or the exact date you set. Vaccines due in the next ${soonDays()} days or overdue show under "Coming up" on Today. Tap Given to open or fold the list.</p>
   </div>`;
 }
 
@@ -188,9 +210,9 @@ function addBody() {
     <div class="section-label">Your own</div>
     <label class="field"><span>Name</span><input id="vc-name" value="${esc(d.name)}" placeholder="e.g. Hepatitis A, dose 2" autocomplete="off"></label>
     <div class="flabel">When</div>${whenChips(d, 'vwhen')}
-    <div class="section-label">Or pick from the recommended</div>
+    ${opt('vaccines', 'from') === 'none' ? '' : `<div class="section-label">Or pick from the recommended</div>
     <p class="fine">UAE national schedule, with the usual age. Clinics can differ: check the ages with your pediatrician. You can change any age after adding.</p>
-    ${groups}
+    ${groups}`}
     <div class="btn-row sticky-save"><button class="btn primary" data-act="savevac">${n ? `Add ${n}` : 'Add'}</button></div>`;
 }
 
@@ -289,6 +311,15 @@ export default {
     beforeSave(x) { x.end = x.start; if ($('#ed-vplace')) x.place = $('#ed-vplace').value; },
   }),
   health: card,
+  options: defineOptions('vaccines', [
+    { id: 'from', part: 'rule', kind: 'chips', label: 'Suggestions from', def: 'uae', choices: [['uae', 'UAE schedule'], ['none', 'None']],
+      note: 'What the Add card offers to tick. Your own list is never changed.' },
+    { id: 'soon', part: 'rule', kind: 'chips', label: 'Show "due soon" from', def: 14, choices: [[14, '2 weeks'], [30, '1 month']], note: 'Before the due date, on Coming up (Today and Health).' },
+    { id: 'watch', part: 'extra', kind: 'switch', label: 'After-vaccine watch', def: true,
+      note: 'For 48 h after a vaccine: "Watch for fever" on Coming up, with 🌡️ Temp to log a temperature.' },
+    { id: 'med', part: 'extra', kind: 'switch', label: 'Medicine after vaccine', def: false,
+      note: 'Shows the medicines prescribed on that visit on the watch line. Only what the doctor wrote: the app never suggests a medicine.' },
+  ]),
   // Arrange views: Health handoff rows for vaccines overdue now, and any given in the last 24 h.
   hand: ({ list, now }) => {
     const rows = plan(list, now), late = rows.filter(r => !r.dose && r.status === 'overdue'), given = rows.filter(r => r.dose && inDay(r.dose.start, now));
