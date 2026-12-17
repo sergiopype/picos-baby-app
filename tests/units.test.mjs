@@ -150,7 +150,7 @@ await A.evaluate(async () => { const db = await import('./js/db.js'); const now 
   await bag('mx1', { code: 'L-102', place: 'fridge', ml: 70, left: 70, pumpedAt: now - 4.5 * D }); });
 await sleep(800);
 await A.click('[data-tab="stock"]'); await sleep(400);
-check(await visible('.milkrow:has-text("L-102") :text("Expired · check before using")'), 'Expired bag says "Expired · check before using"');
+check(await visible('.milkrow:has-text("L-102") :text("Expired · check first")'), 'Expired bag says "Expired · check first"');
 await A.click('[data-milk="mr1"]'); await sleep(300);
 await A.check('#sheet [data-hot="mr1"]'); await sleep(400);
 check(await visible('#sheet .expiry.soon, #sheet .expiry.ok') && (await text('#sheet .expiry b')).length > 0 && await A.evaluate(async () => { const L = await import('./js/logic.js'); const { S } = await import('./js/core.js'); const p = S.milk.find(x => x.id === 'mr1'); return p.hot === true && L.milkExpiry(p) - p.pumpedAt === 36e5; }), 'Hot room tick: 1 hour from pumping');

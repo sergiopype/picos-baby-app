@@ -15,6 +15,7 @@ import { feedEdit } from './bottle.js';
 import { coloActive, doneRecord } from './colostrum.js';
 import { defineOptions, opt } from '../opts.js';
 import { pageTop } from './kit.js';
+import { codeFormat } from '../stockrows.js';
 import { hoWhen } from '../blocks.js';
 
 // Settings (opts.js). Usual place and container stay this phone's (they follow the last bags saved).
@@ -234,14 +235,21 @@ async function savePump() {
   const saved = { entry: {}, milk: [], seq: { ...prev.seq } };
   const labels = [], made = [];
   let offline = false;
-  const seqFor = async k => {
-    if (saved.seq[k]) return saved.seq[k];
-    const r = await db.nextPumpSeq(k, L.maxSeq(all())[k]);
+  // Milk stock settings → Bag codes (both phones): own start, side, place letter. Side off = one count for all bags.
+  const fmt = codeFormat();
+  const seqFor = async side => {
+    const key = fmt.side ? side : `all.${side}`; // side off: each side still gets its own number, from the one count
+    if (saved.seq[key]) return saved.seq[key];
+    const k = fmt.side ? side : 'all', mine = fmt.side ? 0 : Math.max(0, ...Object.entries(saved.seq).filter(([x]) => x.startsWith('all.')).map(([, n]) => n));
+    const r = await db.nextPumpSeq(k, Math.max(L.maxSeq(all())[k], mine));
     offline ||= r.offline;
-    return (saved.seq[k] = r.seq);
+    return (saved.seq[key] = r.seq);
   };
+  const codeOf = (side, seq) => L.pumpCode(side, seq, fmt);
+  // Which count a record's number belongs to (L.maxSeq reads them back).
+  const seqFields = (side, seq) => (!fmt.side ? { seq: null, lrSeq: null, allSeq: seq } : side === 'both' ? { seq: null, lrSeq: seq, allSeq: null } : { seq, lrSeq: null, allSeq: null });
   const makeBags = (code, bags, sideKey, pumpedAt) => {
-    const codes = L.bagCodes(code, bags);
+    const codes = L.bagCodes(code, bags, fmt.place);
     const portions = bags.map((b, i) => {
       const id = pool.shift() || db.newMilkId();
       db.saveMilk(id, { code: codes[i], pumpCode: code, side: sideKey, place: b.place, container: b.container, ml: b.ml, left: b.ml, pumpedAt,
@@ -264,23 +272,23 @@ async function savePump() {
   if (totalOnly() && !sh.sides.right.ml) { // Pumping settings → Total only: one record for both sides
     const sd = sh.sides.left;
     if (sd.bags.length === 1) sd.bags[0].ml = sd.ml;
-    const seq = await seqFor('both'), code = L.pumpCode('both', seq);
+    const seq = await seqFor('both'), code = codeOf('both', seq);
     const { portions, bags } = makeBags(code, sd.bags, 'both', sideEnd('left'));
-    saveSide('left', { kind: 'both', code, seq: null, lrSeq: seq, combined: false, combinedMl: null, bags, portions });
+    saveSide('left', { kind: 'both', code, ...seqFields('both', seq), combined: false, combinedMl: null, bags, portions });
     const last = sd.bags.at(-1); store.set('pumpPlace', last.place); store.set('pumpContainer', last.container);
   } else if (pumpMode(sh) === 'combined') {
     fixCombo(sh);
-    const seq = await seqFor('both'), code = L.pumpCode('both', seq), total = pumpTotal(sh);
+    const seq = await seqFor('both'), code = codeOf('both', seq), total = pumpTotal(sh);
     const { portions, bags } = makeBags(code, sh.combo.bags, 'both', Math.max(...sidesWithMilk.map(sideEnd)));
-    for (const k of sidesWithMilk) saveSide(k, { code, seq: null, lrSeq: seq, combined: true, combinedMl: total, bags, portions });
+    for (const k of sidesWithMilk) saveSide(k, { code, ...seqFields('both', seq), combined: true, combinedMl: total, bags, portions });
     const last = sh.combo.bags.at(-1); store.set('pumpPlace', last.place); store.set('pumpContainer', last.container);
   } else {
     for (const k of sidesWithMilk) {
       const sd = sh.sides[k];
       if (sd.bags.length === 1) sd.bags[0].ml = sd.ml;
-      const seq = await seqFor(k), code = L.pumpCode(k, seq);
+      const seq = await seqFor(k), code = codeOf(k, seq);
       const { portions, bags } = makeBags(code, sd.bags, k, sideEnd(k));
-      saveSide(k, { code, seq, lrSeq: null, combined: false, combinedMl: null, bags, portions });
+      saveSide(k, { code, ...seqFields(k, seq), combined: false, combinedMl: null, bags, portions });
       const last = sd.bags.at(-1); store.set('pumpPlace', last.place); store.set('pumpContainer', last.container);
     }
   }

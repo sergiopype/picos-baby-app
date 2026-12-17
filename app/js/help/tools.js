@@ -1,24 +1,27 @@
 // Help text: tools and reports. Shape and rules: see ../help.js. Element names = the app map Legend.
-const checked = 'version 93 · Dec 17';
+const checked = 'version 94 · Dec 17';
 export default {
   stock: { title: 'How Milk stock works', checked,
     what: 'Every bag of pumped milk at room temperature, in the fridge and in the freezer, oldest first, with its use-by time. With Colostrum on, colostrum has its own tab.',
     parts: [
-      ['🍯 Colostrum and 🍼 Milk tabs', 'Shown when Colostrum is on (or colostrum is still stored). Colostrum: a Summary box (containers by kind, ml so far, oldest) and its Room temp, Fridge and Freezer rows; a container opens with 🧊 Move to freezer and 💧 Defrost · ready at once.'],
-      ['Top bar', 'How many ml in how many bags.'],
-      ['Bag rows', 'Each bag: its code, ml, where it is, when it was pumped and "use within". Expired bags turn red. Tap one to open it.'],
-      ['Bag Card', 'Where it is and its limit, 🌡️ Hot room or outside (over 25 °C), Milk left, + Add note, and the move button (❄️ Move to fridge, 💧 Defrost · move to fridge, Use now).'],
+      ['🍯 Colostrum and 🍼 Milk tabs', 'Shown when Colostrum is on (or colostrum is still stored). Colostrum looks the same as Milk: the top bar says "3.6 ml in 2 containers" with use soon and expired badges, then the Room temp, Fridge and Freezer bands; each row has the ml with one decimal, the container (💉 Syringe, 🫙 Collector) and "Collected <date, time>". A container opens with 🧊 Move to freezer and 💧 Defrost · ready at once.'],
+      ['Top bar', 'How many ml in how many bags, and how many are expired or to use soon.'],
+      ['Fridge and Freezer bands', 'Fridge (grey) and Freezer (light icy blue): how many bags, how many to use soon or expired, and the total. Tap a band to fold or open it. The Freezer starts folded (Milk stock settings → Freezer list). Room temp shows only when a bag is out.'],
+      ['Bag rows', 'The ml left big on the left ("50 of 65 ml" once some is used). Then: use within or use by (amber when soon, red "Expired · check first", blue when defrosted), the code at the top right, Bag or Bottle with the time of day (Morning yellow, Afternoon orange, Night blue), and "Pumped Mon 14 Dec, 7:51 AM". Amber and red borders always show. Tap one to open it.'],
+      ['Bag Card', 'Where it is and its limit, 🌡️ Hot room or outside (over 25 °C), Milk left, Code (change this one bag\'s code; it must be different from every other bag), + Add note, and the move button (❄️ Move to fridge, 💧 Defrost · move to fridge, Use now).'],
       ['Discard and Delete', 'Discard = the milk was thrown away (it stays in the history). Delete · logged by mistake = the bag never existed.'],
       ['Guidance line', 'The storage limits: room 4 hours (1 hour if hot), fridge 4 days, freezer 6 months, defrosted 24 hours and never back in the freezer.'],
-      ['🎯 Stash goal', 'Only with Stash goal on (Milk stock settings → Extras): "2.1 of 3 days\' worth", from the fridge and freezer and the breast milk drunk from bottles over the last 7 days.'],
-      ['Milk stock settings', 'Show (this phone): Daily check card on Today (how much milk, expired or use-soon bags; only when there are bags). How it works (both phones): Usual bag size (60, 90 or 120 ml: + Add bag on the Pump card fills each bag up to it), Warn before expiry (On or Off; expired bags are always red). Extras: Stash goal with 1, 3, 5 or 7 days.'],
+      ['🎯 Stash goal', 'Only with Stash goal on (Milk stock settings → Extras): "2.1 of 3 days\' worth" at the top and "≈ 5 days\' worth" on the Freezer band, from the breast milk drunk from bottles over the last 7 days.'],
+      ['Milk stock settings', 'In this order. Row size (this phone): Comfortable or Compact (one line a bag: code, amount, time left). How it works (both phones): Usual bag size (60, 90 or 120 ml: + Add bag on the Pump card fills each bag up to it), Warn before expiry (On or Off; expired bags are always red). Freezer list (this phone): Open, Folded or Last one I used. Show on each bag (this phone): Code, Amount left of total, Bag or bottle, Pumped date and time, Time of day, Use by / use within, Who pumped (S / AR), Note, and the Daily check card on Today. Bag codes (both phones, tap to open): a preview, Your own start (e.g. SM), Side (L, R, LR), Number (always on) and Place letter (A room, B fridge, C freezer). Extras: Stash goal with 1, 3, 5 or 7 days.'],
     ],
     how: [
       ['Move a bag to the fridge', ['Tap the bag.', 'Tap ❄️ Move to fridge.']],
-      ['Defrost a frozen bag', ['Tap the bag.', 'Tap 💧 Defrost · move to fridge. Its 24 hours start then.']],
+      ['Defrost a frozen bag', ['Tap the Freezer band to open it, then tap the bag.', 'Tap 💧 Defrost · move to fridge. Its 24 hours start then.']],
       ['Use a bag in a bottle', ['On the Feed card, tap Bottle → Breast milk and tick the bag.', 'The ml come off here by themselves.']],
+      ['Give one bag its own code', ['Tap the bag.', 'Change Code, then Save. If another bag has that code, it says so.']],
+      ['Hide the codes on this phone', ['Milk stock ⋮ → Show on each bag.', 'Untick Code. The codes still exist on the other phone and in Notion.']],
     ],
-    know: ['Bags are made when you save a pump session.', 'The app never picks an expired bag for you: check before using.'],
+    know: ['Bags are made when you save a pump session.', 'Changing Bag codes only changes new bags: old bags keep their code. Without Side, the left and right bags share one count so codes never repeat. Colostrum codes keep their C.', 'The app never picks an expired bag for you: check before using.'],
   },
   contacts: { title: 'How Contacts works', checked,
     what: 'Important numbers in one place: pediatrician, hospital, nurse line, family.',

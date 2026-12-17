@@ -217,16 +217,20 @@ export function readyAt(p) {
 export const isDefrosting = (p, now = Date.now()) => p.place === 'thawed' && now < readyAt(p);
 export const PLACE_LETTER = { room: 'A', fridge: 'B', freezer: 'C' };
 
-export function pumpCode(side, seq) {
-  return `${side === 'left' ? 'L' : side === 'both' ? 'LR' : 'R'}-${String(seq).padStart(3, '0')}`;
+// fmt (Milk stock settings → Bag codes, both phones): { prefix: 'SM', side: false } → "SM-059". Default = "L-059".
+export function pumpCode(side, seq, fmt = {}) {
+  const parts = [fmt.prefix || '', fmt.side === false ? '' : side === 'left' ? 'L' : side === 'both' ? 'LR' : 'R', String(seq).padStart(3, '0')];
+  return parts.filter(Boolean).join('-');
 }
 export const portionCode = (code, place) => (place === 'freezer' ? `${code}-F` : code); // old style, kept for reference
 
 // Codes for a side's bags, in order. bags: [{ place }]
-export function bagCodes(code, bags) {
+// place false (Bag codes → Place letter off): one bag keeps the plain code, several get -1, -2.
+export function bagCodes(code, bags, place = true) {
   const count = {};
   for (const b of bags) count[b.place] = (count[b.place] || 0) + 1;
   let n = 0;
+  if (!place) return bags.length > 1 ? bags.map(() => `${code}-${++n}`) : bags.map(() => code);
   return bags.map(b => (count[b.place] > 1 ? `${code}-${++n}` : `${code}-${PLACE_LETTER[b.place]}`));
 }
 
@@ -260,11 +264,12 @@ export function splitPortions(total, freezerMl) {
 
 // Highest sequence number seen for each side, from pump records we know about.
 export function maxSeq(list) {
-  const m = { left: 0, right: 0, both: 0 };
+  const m = { left: 0, right: 0, both: 0, all: 0 };
   for (const e of list) {
     if (e.type !== 'pump') continue;
     if (e.seq > (m[e.kind] ?? 0)) m[e.kind] = e.seq;
     if (e.lrSeq > m.both) m.both = e.lrSeq; // combined Left + Right bags (LR-007)
+    if (e.allSeq > m.all) m.all = e.allSeq; // Bag codes → Side off: one count for every bag (059)
   }
   return m;
 }
@@ -349,9 +354,9 @@ export function planUse(portions, ids, ml) {
 
 // ---------- Bottle feeding from stock ----------
 // Parts of the day, by the phone's clock (Sergio, Nov 2026): Morning 5 AM to 12 PM,
-// Afternoon 12 PM to 8 PM, Evening 8 PM to 5 AM. Milk pumped in a part of the day is best
-// given in that same part of the day, so the bag list puts those bags first.
-export const WINDOWS = { morning: 'Morning', afternoon: 'Afternoon', evening: 'Evening' };
+// Afternoon 12 PM to 8 PM, Night 8 PM to 5 AM (called Evening before Dec 17; the stored key stays 'evening').
+// Milk pumped in a part of the day is best given in that same part of the day, so the bag list puts those bags first.
+export const WINDOWS = { morning: 'Morning', afternoon: 'Afternoon', evening: 'Night' };
 export function timeWindow(t = Date.now()) {
   const h = new Date(t).getHours();
   return h >= 5 && h < 12 ? 'morning' : h >= 12 && h < 20 ? 'afternoon' : 'evening';
