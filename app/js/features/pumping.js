@@ -8,11 +8,49 @@ import { vol, volNum, volUnit, volIn, stepMl, mlText } from '../units.js';
 import * as db from '../db.js';
 import * as L from '../logic.js';
 import {
-  S, $, store, esc, dur, agoLong, clockTimer, side, buzz, toast, logEntry, closeSheet, drawSheet, openSheet,
+  S, $, store, esc, dur, agoLong, clock, clockTimer, side, navRow, buzz, toast, logEntry, closeSheet, drawSheet, openSheet,
   noteBlock, readNote, readAsk, all, alertBox, PLACE, CONTAINER, pastFab, pastBanner, timeChips, sheetStart, cancelLink, cancelRecords,
 } from '../core.js';
 import { feedEdit } from './bottle.js';
 import { coloActive, doneRecord } from './colostrum.js';
+import { defineOptions, opt } from '../opts.js';
+import { pageTop } from './kit.js';
+
+// Settings (opts.js). Usual place and container stay this phone's (they follow the last bags saved).
+// "Total only": the Pump page has one amount (Left + Right), saved as one record, kind 'both'.
+export const options = defineOptions('pumping', [
+  { id: 'place', part: 'rule', scope: 'P', kind: 'chips', label: 'Usually goes to', get: () => store.get('pumpPlace') || 'fridge', set: v => store.set('pumpPlace', v),
+    choices: ['room', 'fridge', 'freezer'].map(v => [v, PLACE[v]]), note: 'Where a new bag starts. It follows the last bags you saved.' },
+  { id: 'container', part: 'rule', scope: 'P', kind: 'chips', label: 'Usually in', get: () => store.get('pumpContainer') || 'bag', set: v => store.set('pumpContainer', v),
+    choices: ['bag', 'bottle'].map(v => [v, CONTAINER[v]]) },
+  { id: 'amounts', part: 'rule', kind: 'chips', label: 'Amounts', def: 'lr', choices: [['lr', 'Left and right'], ['total', 'Total only']],
+    note: 'Total only: one amount for both sides. Left and right is for watching the supply per side.' },
+  { id: 'again', part: 'extra', kind: 'switch', label: '"Pump again around" hint', def: false, note: 'A quiet "next ~16:30" on the Pump button.' },
+  { id: 'againGap', part: 'extra', sub: true, kind: 'chips', label: 'From', def: 180, when: () => opt('pumping', 'again'),
+    choices: [[0, 'Your pattern'], [120, '2 h'], [180, '3 h'], [240, '4 h']] },
+  { id: 'goal', part: 'extra', kind: 'switch', label: 'Pumps per day target', def: false, note: '"5 of 8 today" in Today\'s totals. Useful for exclusive pumping early on.' },
+  { id: 'goalN', part: 'extra', sub: true, kind: 'chips', label: 'Pumps a day', def: 8, when: () => opt('pumping', 'goal'), choices: [6, 7, 8, 9, 10].map(n => [n, String(n)]) },
+  { id: 'trend', part: 'extra', kind: 'switch', label: 'Pump output trend', def: false, note: 'A row on Reports: how much was pumped each day, last 7 days.' },
+  { id: 'wash', part: 'extra', kind: 'switch', label: 'Wash parts check', def: false, note: 'A small Daily check card on Today. Tap it once the parts are washed; it starts again each day.' },
+]);
+const totalOnly = () => opt('pumping', 'amounts') === 'total';
+
+// Pump sessions (one start each, both sides share it), oldest first.
+export const pumpStarts = list => [...new Set(list.filter(e => e.type === 'pump' || (e.type === 'feed' && e.kind === 'pump')).map(e => e.start))].sort((a, b) => a - b);
+export function pumpAgainAt(list, gapMin, now = Date.now()) {
+  const starts = pumpStarts(list), last = starts.at(-1);
+  if (last == null) return null;
+  if (gapMin > 0) return last + gapMin * L.MIN;
+  const recent = starts.filter(t => t > now - 3 * L.DAY), gaps = recent.slice(1).map((t, i) => t - recent[i]).sort((a, b) => a - b);
+  return gaps.length >= 3 ? last + gaps[Math.floor(gaps.length / 2)] : null;
+}
+export const pumpsToday = (list, now = Date.now()) => pumpStarts(list).filter(t => t >= L.startOfDay(now)).length;
+// ml pumped per day, the last n days (today last).
+export function pumpByDay(list, n = 7, now = Date.now()) {
+  const days = []; let d = L.startOfDay(now) - (n - 1) * L.DAY;
+  for (let i = 0; i < n; i++, d = L.nextDay(d)) days.push({ day: d, ml: L.dayTotals(list, d, L.nextDay(d), now).pumpMl });
+  return days;
+}
 
 // Tap 1 starts a session timer (no card). Tap 2 stops it and opens the card, where each breast gets
 // its ml, its own minutes and its bags. Closing the card without saving keeps the session as
@@ -79,7 +117,7 @@ const placeChips = (b, attr) => `<div class="seg">${['room', 'fridge', 'freezer'
       <div class="seg" style="margin-top:6px">${['bag', 'bottle'].map(v => `<button class="chip ${b.container === v ? 'on' : ''}" ${attr('cont', v)}>${CONTAINER[v]}</button>`).join('')}</div>`;
 // With Combine all chosen, each side folds into one slim line ("Left 30 ml · 8 min") so only the
 // combined storage stays open. Tapping the line opens that side again to change its numbers.
-function pumpSideBlock(k) {
+function pumpSideBlock(k, label = side(k)) {
   const sd = S.sheet.sides[k];
   if (S.sheet.combo.open && !sd.peek) {
     return `<button class="pside-slim" data-ppeek="${k}" aria-label="Change ${side(k)}"><span class="label">${side(k)}</span>
@@ -94,7 +132,7 @@ function pumpSideBlock(k) {
       ${placeChips(b, (w, v) => `data-p${w}="${k}:${i}:${v}"`)}
     </div>`;
   const left = sd.ml - assigned;
-  return `<div class="amount pside ${sd.ml > 0 ? 'on' : ''}"><div class="top"><span class="label">${side(k)}</span>
+  return `<div class="amount pside ${sd.ml > 0 ? 'on' : ''}"><div class="top"><span class="label">${label}</span>
       <span class="num-in big"><button data-pstep="${k}.ml:-5">−</button><input type="number" inputmode="decimal" min="0" step="any" data-pin="${k}.ml" value="${volNum(sd.ml)}"><span>${volUnit()}</span><button data-pstep="${k}.ml:5">+</button></span></div>
     ${sd.ml > 0 ? `<div class="top" style="margin-top:8px"><span class="fine" style="margin:0">Minutes</span>
       <span class="num-in"><button data-pstep="${k}.min:-1">−</button><input type="number" inputmode="numeric" min="0" data-pin="${k}.min" value="${sd.min}"><span>min</span><button data-pstep="${k}.min:1">+</button></span></div>
@@ -131,8 +169,8 @@ function pumpBody() {
   const problem = pumpProblem(sh), total = pumpTotal(sh);
   return `<div class="sheet-title"><h2>${sh.past ? 'Past pump' : `Pump · ${dur(sh.pEnd - sh.pStart)}`}</h2><button class="iconbtn" data-act="close" aria-label="Close">✕</button></div>
     ${sh.past ? `${pastBanner('. No timer.')}<div class="section-label">Started</div>${timeChips()}${sh.startOffset == null ? '<p class="fine" style="margin:-6px 0 8px">No time picked = it just finished.</p>' : ''}` : ''}
-    ${pumpSideBlock('left')}${pumpSideBlock('right')}
-    ${comboBlock()}
+    ${totalOnly() ? pumpSideBlock('left', 'Total') : `${pumpSideBlock('left')}${pumpSideBlock('right')}
+    ${comboBlock()}`}
     ${noteBlock({ mile: false })}
     <p class="fine" id="pump-problem">${problem || pumpHint(sh, total)}</p>
     <button class="btn primary wide pumpsave" data-act="savepump" ${sh.saving || problem || !total ? 'disabled' : ''}>${sh.saving ? 'Saving…' : `Save · ${vol(total)}`}</button>
@@ -222,7 +260,14 @@ async function savePump() {
     saved.entry[k] = id;
     made.push({ id, portions: fields.portions });
   };
-  if (pumpMode(sh) === 'combined') {
+  if (totalOnly() && !sh.sides.right.ml) { // Pumping settings → Total only: one record for both sides
+    const sd = sh.sides.left;
+    if (sd.bags.length === 1) sd.bags[0].ml = sd.ml;
+    const seq = await seqFor('both'), code = L.pumpCode('both', seq);
+    const { portions, bags } = makeBags(code, sd.bags, 'both', sideEnd('left'));
+    saveSide('left', { kind: 'both', code, seq: null, lrSeq: seq, combined: false, combinedMl: null, bags, portions });
+    const last = sd.bags.at(-1); store.set('pumpPlace', last.place); store.set('pumpContainer', last.container);
+  } else if (pumpMode(sh) === 'combined') {
     fixCombo(sh);
     const seq = await seqFor('both'), code = L.pumpCode('both', seq), total = pumpTotal(sh);
     const { portions, bags } = makeBags(code, sh.combo.bags, 'both', Math.max(...sidesWithMilk.map(sideEnd)));
@@ -280,6 +325,34 @@ function discardSession() {
   cancelRecords('pump', [e], 'Nothing will be saved. No bags go into Milk stock.');
 }
 
+// Pumping settings → "Pump again around" (an Extra).
+function againLine(list, now) {
+  const at = opt('pumping', 'again') ? pumpAgainAt(list, opt('pumping', 'againGap'), now) : null;
+  return at ? `<span class="feed-hint">next ~${clock(at)}</span>` : '';
+}
+// Pumping settings → Wash parts check (an Extra): a Daily check card, ticked once a day (record type 'pumpwash').
+const washedToday = (list, now) => list.find(e => e.type === 'pumpwash' && !e.deleted && e.start >= L.startOfDay(now));
+function washCard({ list, now }) {
+  if (!opt('pumping', 'wash')) return '';
+  const done = washedToday(list, now);
+  return { order: 29, html: `<button class="dc washcard ${done ? 'done' : ''}" data-act="pumpwash" aria-label="Pump parts washed">
+    <span class="dc-e">🧽</span><span class="dc-t">Pump parts</span><span class="dc-s">${done ? `washed ${clock(done.start)}` : 'not washed yet today'}</span>
+    <span class="dc-st ${done ? 'tt-done' : 'tt-left'}">${done ? '✓ Done' : 'Wash'}</span></button>` };
+}
+// Pumping settings → Pump output trend (an Extra): a row on Reports and its page.
+function trendRow({ list, now }) {
+  if (!opt('pumping', 'trend')) return '';
+  const days = pumpByDay(list, 7, now).slice(0, -1), full = days.filter(d => d.ml > 0), avg = full.length ? full.reduce((a, d) => a + d.ml, 0) / full.length : 0;
+  return { order: 40, html: navRow('pumptrend', '🫙', 'Pump output', avg ? `About ${vol(Math.round(avg))} a day, last 7 days` : 'How much was pumped each day') };
+}
+function trendPage(app) {
+  const now = Date.now(), days = pumpByDay(all(), 7, now), max = Math.max(1, ...days.map(d => d.ml));
+  const bars = days.map(d => `<div class="pt-row"><span class="pt-d">${new Date(d.day).toLocaleDateString([], { weekday: 'short', day: 'numeric' })}</span>
+    <span class="pt-bar"><i style="width:${Math.round(d.ml / max * 100)}%"></i></span><b>${d.ml ? vol(d.ml) : '–'}</b></div>`).join('');
+  app.innerHTML = `<div class="screen" style="padding-bottom:40px">${pageTop('Pump output', 'Last 7 days')}
+    <div class="panel pumptrend">${bars}<p class="fine">Today is still going. Supply changes from day to day; the trend over a week says more than one day.</p></div></div>`;
+}
+
 function pumpButton({ list, now }) {
   const lastP = L.lastPump(list), ps = L.openPumpSession(list);
   if (coloActive()) return ''; // Colostrum sits in Pump's place until colostrum is gone (colostrum.js)
@@ -288,11 +361,12 @@ function pumpButton({ list, now }) {
   const html = ps && ps.end == null
     ? `<button class="act pump running" data-act="pump"><span class="emoji">⏹️</span>Stop pump<span class="hint" data-timer="${ps.start}">${clockTimer(now - ps.start)}</span></button>`
     : ps ? `<button class="act pump running" data-act="pump"><span class="emoji">🫙</span>Finish pump<span class="hint">not saved · ${dur(ps.end - ps.start)}</span></button>`
-    : `<button class="act pump" data-act="pump"><span class="emoji">🫙</span>Pump<span class="hint">${fresh ? 'new · replaces Colostrum' : lastP ? agoLong(lastP.end ?? lastP.start) : 'starts timer'}</span></button>`;
+    : `<button class="act pump" data-act="pump"><span class="emoji">🫙</span>Pump<span class="hint">${fresh ? 'new · replaces Colostrum' : lastP ? agoLong(lastP.end ?? lastP.start) : 'starts timer'}</span>${againLine(list, now)}</button>`;
   return { order: 40, html };
 }
 
 function describe(e) {
+  if (e.type === 'pumpwash') return { ic: '🧽', what: 'Pump parts washed' };
   if (e.type === 'feed') return { ic: '🫙', what: `Pumped · ${vol(e.ml || 0)}` }; // logged before Pump had its own button
   if (e.type === 'pumpsession') return { ic: '🫙', what: e.end == null ? 'Pumping…' : `Pump ${dur(e.end - e.start)} · not saved yet, tap to finish` };
   const m = e.end > e.start ? ` · ${dur(e.end - e.start)}` : '';
@@ -315,17 +389,26 @@ function pumpEdit(d) {
 export default {
   id: 'pumping', name: 'Pumping', emoji: '🫙', group: 'Activities', defaultOn: true,
   about: 'Pump sessions per breast, and the bags they go into.',
-  owns: e => e.type === 'pump' || e.type === 'pumpsession' || (e.type === 'feed' && e.kind === 'pump'),
+  owns: e => e.type === 'pump' || e.type === 'pumpsession' || e.type === 'pumpwash' || (e.type === 'feed' && e.kind === 'pump'),
   filter: ['pump', '🫙 Pump', 40],
   describe,
   edit: pumpEdit,
   button: pumpButton,
-  today: ({ totals: t }) => (t.pumpMl ? { order: 30, html: `<b>${volNum(t.pumpMl)}</b><span>${volUnit()} pumped</span>` } : ''),
+  // Pumping settings → Pumps per day target (an Extra): "· 5 of 8" after the ml.
+  today: ({ totals: t, list, now }) => { const goal = opt('pumping', 'goal') ? ` · ${pumpsToday(list, now)} of ${opt('pumping', 'goalN')}` : '';
+    return t.pumpMl || goal ? { order: 30, html: `<b>${volNum(t.pumpMl)}</b><span>${volUnit()} pumped${goal}</span>` } : ''; },
+  options,
+  card: washCard,
+  reportrow: trendRow,
+  views: { pumptrend: trendPage },
   sheets: { pump: { body: () => pumpBody() }, pumped: { body: () => pumpedBody() } },
   // A pump session opens the Pump page (once stopped) instead of the edit card.
   openRecord: e => (e.type === 'pumpsession' ? (e.end != null && openPumpCard(e), true) : false),
   actions: {
     pump: () => pumpTap(),
+    pumpwash: ({ list }) => { const d = washedToday(all(), Date.now());
+      if (d) { db.saveEntry(d.id, { deleted: true }); toast('Pump parts: not washed', [{ label: 'Undo', fn: () => db.saveEntry(d.id, { deleted: false }) }]); return; }
+      logEntry({ type: 'pumpwash', start: Date.now(), end: Date.now() }, { toastText: 'Pump parts washed 🧽', extra: () => [] }); },
     pastpump: () => openPastPump(),
     savepump: () => savePump(),
     pumpback: () => pumpBack(),

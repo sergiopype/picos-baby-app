@@ -6,6 +6,11 @@ export const MIN = 60e3, HOUR = 60 * MIN, DAY = 24 * HOUR;
 // Feeds that started within this gap of the previous feed's end count as one session
 // (e.g. Left then Right straight after). Time since last feed is measured from the session's start.
 const SESSION_GAP = 20 * MIN;
+// Counting feeds (Today's totals, stats, rhythm, the report): Breast settings → "Feeds close together"
+// Count as one (default: within 30 min of the last one ends = one feed, cluster feeding stays honest) or
+// Keep separate (only sides back to back, within 5 min, are one feed). opts.js keeps it in step.
+export const FEED = { gap: 30 * MIN };
+export const setFeedGap = together => { FEED.gap = together ? 30 * MIN : 5 * MIN; };
 
 export const isBreast = e => e.type === 'feed' && (e.kind === 'left' || e.kind === 'right');
 const isBabyFeed = e => e.type === 'feed' && e.kind !== 'pump';
@@ -59,6 +64,29 @@ export function lastTarget(list, fallback = 60) {
   return last ? (last.targetMl > 0 ? last.targetMl : last.ml) : fallback;
 }
 
+// Feed starts (oldest first), one per feed as counted in the totals (FEED.gap).
+export function feedStarts(list) {
+  const out = []; let lastEnd = -Infinity;
+  for (const f of list.filter(isBabyFeed).sort((a, b) => a.start - b.start)) {
+    if (f.start - lastEnd > FEED.gap) out.push(f.start);
+    lastEnd = Math.max(lastEnd, f.end ?? f.start);
+  }
+  return out;
+}
+// "Feed again around" (Breast settings, an Extra): the usual gap between feeds over the last 3 days (the middle
+// one, so one long night doesn't skew it), or the fixed gap picked (minutes). null until there are 4 feeds.
+export function usualFeedGap(list, now = Date.now()) {
+  const starts = feedStarts(list).filter(t => t > now - 3 * DAY);
+  const gaps = starts.slice(1).map((t, i) => t - starts[i]).sort((a, b) => a - b);
+  return gaps.length >= 3 ? gaps[Math.floor(gaps.length / 2)] : null;
+}
+export function feedAgainAt(list, gapMin = 0, now = Date.now()) {
+  const starts = feedStarts(list), last = starts.at(-1);
+  if (last == null) return null;
+  const gap = gapMin > 0 ? gapMin * MIN : usualFeedGap(list, now);
+  return gap ? last + gap : null;
+}
+
 // The most recent feeding session: its start, the entries in it, and whether it's still going.
 export function lastFeedSession(list) {
   const feeds = list.filter(isBabyFeed);
@@ -105,7 +133,7 @@ export function dayTotals(list, from, to, now = Date.now()) {
   const feeds = list.filter(e => isBabyFeed(e) && inDay(e)).sort((a, b) => a.start - b.start);
   let lastEnd = -Infinity;
   for (const f of feeds) {
-    if (f.start - lastEnd > SESSION_GAP) t.feeds++;
+    if (f.start - lastEnd > FEED.gap) t.feeds++;
     lastEnd = Math.max(lastEnd, f.end ?? f.start);
   }
   for (const e of list) {

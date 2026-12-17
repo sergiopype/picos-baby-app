@@ -25,7 +25,8 @@ import {
   timeChips, sheetStart, noteBlock, readNote, readAsk, readMile, hooks, all, side, PLACE, returnMilk, alertBox,
 } from '../core.js';
 import { isOn, goalOf, setGoal } from '../features.js';
-import { defineOptions } from '../opts.js';
+import { defineOptions, opt, setOpt } from '../opts.js';
+import { addToBuy } from './supplies.js';
 
 export const COLO_CONT = { syringe: ['💉', 'Syringe'], collector: ['🫙', 'Collector'], other: ['✏️', 'Other'] };
 export const cml = n => `${L.r1(n)} ml`;
@@ -52,7 +53,9 @@ function button({ now }) {
   showNotice();
   if (!coloActive()) return '';
   const today = coloRecords().filter(e => e.type === 'colostrum' && e.kind !== 'done' && e.start >= L.startOfDay(now)).reduce((a, e) => a + (e.ml || 0), 0);
-  return { slot: 'pumping', order: 40, html: `<button class="act colo" data-act="colo"><span class="emoji">🍯</span>Colostrum<span class="hint">${today ? `today ${cml(today)}` : 'tap to log'}</span></button>` };
+  // Colostrum settings → Sessions a day hint (an Extra): "2 of 3 today".
+  const n = opt('colostrum', 'sessions') ? new Set(coloRecords().filter(e => e.type === 'colostrum' && e.kind !== 'done' && !e.deleted && e.start >= L.startOfDay(now)).map(e => e.sessionId || e.start)).size : null;
+  return { slot: 'pumping', order: 40, html: `<button class="act colo" data-act="colo"><span class="emoji">🍯</span>Colostrum<span class="hint">${today ? `today ${cml(today)}` : 'tap to log'}</span>${n != null ? `<span class="feed-hint">${n} of ${opt('colostrum', 'sessionsN')} today</span>` : ''}</button>` };
 }
 
 // ---------- The card ----------
@@ -310,7 +313,20 @@ const options = defineOptions('colostrum', [
     note: () => `Hospitals differ (48 h to 5 days): use what yours says. Every container in the fridge now changes too. Room: ${L.MILK_RULES.roomHours} h (${L.MILK_RULES.hotHours} h if hot). Freezer: ${L.MILK_RULES.freezerMonths} months. Once thawed: ${L.MILK_RULES.thawedHours} h.` },
   { id: 'container', part: 'rule', scope: 'P', kind: 'chips', label: 'Usually collected in', get: () => store.get('coloContainer') || 'syringe', set: v => store.set('coloContainer', v),
     choices: Object.entries(COLO_CONT).map(([v, [e, l]]) => [v, `${e} ${l}`]), note: 'What the card picks first.' },
+  { id: 'bag', part: 'extra', kind: 'switch', label: 'Hospital bag reminder', def: false,
+    note: 'From the date you pick, a Daily check card on Today: "Pack the colostrum (cool bag)", until you tick it packed.' },
+  { id: 'bagFrom', part: 'extra', sub: true, kind: 'date', label: 'From', when: () => opt('colostrum', 'bag') },
+  { id: 'packed', part: 'extra', kind: 'html', html: () => '', def: 0 }, // when it was ticked packed (0 = not yet)
+  { id: 'sessions', part: 'extra', kind: 'switch', label: 'Sessions a day hint', def: false, note: '"2 of 3 today" on the Colostrum button (2 to 5 a day is usual).' },
+  { id: 'sessionsN', part: 'extra', sub: true, kind: 'chips', label: 'A day', def: 3, when: () => opt('colostrum', 'sessions'), choices: [2, 3, 4, 5].map(n => [n, String(n)]) },
 ]);
+// Colostrum settings → Hospital bag reminder (an Extra): a Daily check card from the date picked until packed.
+function bagCard({ now }) {
+  const from = opt('colostrum', 'bagFrom');
+  if (!opt('colostrum', 'bag') || !from || opt('colostrum', 'packed') || now < new Date(`${from}T00:00`).getTime() || doneRecord()) return '';
+  return { order: 26, html: `<div class="dc colobag"><span class="dc-e">🧳</span><span class="dc-t">Pack the colostrum</span><span class="dc-s">Cool bag and ice packs for the hospital</span>
+    <span class="cb-acts"><button class="chip" data-act="colobagbuy">🛒 Cool bag</button><button class="chip on" data-act="colobagdone">✓ Packed</button></span></div>` };
+}
 
 function settings() {
   const done = doneRecord();
@@ -333,12 +349,15 @@ export default {
   button,
   options,
   settings,
+  card: bagCard,
   watch: () => db.watchType('colostrum', ({ list }) => { S.colo = list; render(); }),
   sheets: { colo: { body: () => coloBody(), keep: () => keepOther() }, colosaved: { body: () => savedBody() } },
   actions: {
     colo: () => openCard(),
     savecolo: () => saveColo(),
     cologone: () => askGone(),
+    colobagdone: () => { setOpt('colostrum', 'packed', Date.now()); toast('Colostrum packed 🧳', [{ label: 'Undo', fn: () => setOpt('colostrum', 'packed', 0) }]); render(); },
+    colobagbuy: () => { addToBuy('Cool bag and ice packs', 'Feeding'); toast('Cool bag added to the Supplies list 🛒', []); },
     coloback: () => { const d = doneRecord(); if (d) { db.saveEntry(d.id, { deleted: true }); store.set('coloNotice', ''); toast('The Colostrum button is back', [{ label: 'Undo', fn: () => db.saveEntry(d.id, { deleted: false }) }]); render(); } },
     cocombine: () => {
       keepOther(); const sh = S.sheet;

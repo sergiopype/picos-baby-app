@@ -74,6 +74,8 @@ function add(name) {
   if (same) db.saveItem('supplies', same.id, { bought: false, boughtAt: null, addedAt: Date.now() }); // back on To buy
   else db.saveItem('supplies', db.newItemId('supplies'), { name, cat, bought: false, boughtAt: null, addedAt: Date.now(), deleted: false });
 }
+// Other features put things on To buy with this (e.g. Colostrum's cool bag): one linked item, back on the list each time.
+export const addToBuy = (name, cat, link = `auto:${key(name)}`) => addLinked(link, name, cat);
 // ＋ on a diaper type, supplement or medicine: one linked item, put back on the list each time.
 function addLinked(link, name, cat) {
   const old = live().find(x => x.link === link);

@@ -20,7 +20,7 @@ import { units, imperial, vol, volNum, volUnit, volIn } from './units.js';
 import { installPickers, openPicker } from './picker.js';
 import { testPage, testLine, testActions } from './testbaby.js';
 import { pageOf, renderPageSettings, pageSettingsTap, infoBtn } from './pagesettings.js';
-import { featureSettings, optTap } from './opts.js';
+import { featureSettings, optTap, optChange } from './opts.js';
 import { helpForFeaturePage } from './help.js';
 import { bigButtons, todayBlocks, healthBlocks, moreBlocks, renderArrange, layoutTap, buttonLeftOut, tabOfPage, careItems, orderIds } from './layout.js';
 import { applyTextSize, textSizePanel, textSizeTap, textSizeName } from './textsize.js';
@@ -788,6 +788,7 @@ document.addEventListener('input', ev => {
   for (const f of FEATURES) if (f.input?.(ev)) return;
 });
 document.addEventListener('change', ev => {
+  if (optChange(ev)) return;
   if (ev.target.id === 'tc-pick' && S.sheet && ev.target.value) {
     if (S.sheet.showNote) S.sheet.note = readNote();
     sheetDef(S.sheet.kind)?.keep?.();

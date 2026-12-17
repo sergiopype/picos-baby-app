@@ -9,7 +9,9 @@
 // A feature lists its settings in `options`, made with defineOptions(featureId, [...]):
 //   { id, part: 'show' | 'rule' | 'extra', label, note, kind, def, scope, choices, get, set, when, html }
 //   kind    'tick' (a tick box), 'switch' (an on/off switch), 'chips' (one of choices: [[value, label], ...]),
+//           'text' | 'number' | 'date' (a box, saved when it changes; placeholder, unit),
 //           'note' (a line of text), 'html' (its own HTML: html() returns it, e.g. a list you can add to)
+//   sub     true: drawn indented under the row before it (e.g. the choices of an Extra once it's on; use `when`)
 //   def     the value nobody has picked yet. For a 'show' tick, 'd' = on in Detailed, off in Simple.
 //   scope   'P' this phone (stored on the phone) or 'B' both phones (the family's features doc, field "opt").
 //           Default: 'P' for show, 'B' for rule and extra.
@@ -72,9 +74,11 @@ export function setOpt(fid, id, v) {
 // ---------- One night for the whole app ----------
 // "Night is from … to …" lives on the Sleep settings page and is used by Sleep (day or night), Daily rhythm,
 // Night shifts, Last 24 hours and the night look. logic.js keeps the hours (L.NIGHT).
+// Breast settings → "Feeds close together" works the same way (L.FEED, used by every feed count).
 export function syncNight() {
   const o = S.features?.opt?.sleep || {};
   L.setNight(o.nightFrom ?? L.NIGHT_DEFAULT.from, o.nightTo ?? L.NIGHT_DEFAULT.to);
+  L.setFeedGap((S.features?.opt?.breast?.cluster ?? 'one') === 'one');
 }
 
 // ---------- Drawing ----------
@@ -89,10 +93,14 @@ function rowHtml(fid, o, partScope) {
   if (o.kind === 'note') return `<p class="fine opt-note">${typeof o.label === 'function' ? o.label() : esc(o.label)}</p>`;
   if (o.kind === 'html') return o.html();
   if (o.kind === 'chips') {
-    return `<div class="opt-row opt-ch">${label}<div class="gap-opts">${choicesOf(o).map(([cv, cl]) => {
+    return `<div class="opt-row opt-ch ${o.sub ? 'opt-sub' : ''}">${label}<div class="gap-opts">${choicesOf(o).map(([cv, cl]) => {
       const on = String(cv) === String(v);
       return `<button class="chip ${on ? 'on' : ''}" aria-pressed="${on}" data-opt="${esc(`${fid}|${o.id}|${cv}`)}">${esc(cl)}</button>`;
     }).join('')}</div></div>`;
+  }
+  if (['text', 'number', 'date'].includes(o.kind)) {
+    return `<div class="opt-row ${o.sub ? 'opt-sub' : ''}">${label}<span class="opt-in"><input type="${o.kind}" ${o.kind === 'number' ? 'inputmode="decimal" min="0" step="any"' : ''}
+      data-optin="${esc(`${fid}|${o.id}`)}" value="${esc(v ?? '')}" placeholder="${esc(o.placeholder || '')}" aria-label="${esc(o.label)}">${o.unit ? `<span>${esc(o.unit)}</span>` : ''}</span></div>`;
   }
   if (o.kind === 'switch') return `<div class="opt-row">${label}<button class="switch ${v ? 'on' : ''}" role="switch" aria-checked="${!!v}" aria-label="${esc(o.label)}" data-opt="${esc(`${fid}|${o.id}|!`)}"><span></span></button></div>`;
   return `<div class="opt-row">${label}<button class="opt-tick ${v ? 'on' : ''}" role="checkbox" aria-checked="${!!v}" aria-label="${esc(o.label)}" data-opt="${esc(`${fid}|${o.id}|!`)}"></button></div>`;
@@ -126,3 +134,16 @@ export function optTap(ds) {
 
 // A feature's settings page body: its options, then anything else it draws itself (settings()).
 export const featureSettings = f => optionsHtml(f.id) + (f.settings?.() || '');
+
+// A box on a settings page changed (data-optin). Returns true when handled.
+export function optChange(ev) {
+  const k = ev.target?.dataset?.optin;
+  if (!k) return false;
+  const [fid, id] = k.split('|'), o = spec(fid, id);
+  if (!o) return true;
+  const raw = ev.target.value.trim();
+  setOpt(fid, id, o.kind === 'number' ? (raw === '' ? null : Math.max(0, +raw || 0)) : raw);
+  o.after?.();
+  render();
+  return true;
+}

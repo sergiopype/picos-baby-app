@@ -1653,3 +1653,19 @@ button.vx.vx-sum { display: block; width: 100%; padding: 0; text-align: left; fo
 .opt-row .switch { padding: 0; }
 .opt-note { margin: 8px 0 4px; }
 .pf-part.opt-sec .opt-h h3 { margin: 0; }
+.opt-sub { margin-left: 14px; padding-left: 10px; border-left: 3px solid var(--line); border-top: 0; }
+.opt-in { display: inline-flex; align-items: center; gap: 6px; flex: none; }
+.opt-in input { width: 120px; min-height: 40px; border: 1px solid var(--line); border-radius: var(--r-m); padding: 6px 10px; font: inherit; background: var(--card); color: var(--text); }
+.opt-in input[type="number"] { width: 72px; }
+.opt-in span { color: var(--muted); font-size: var(--fs-small); }
+.opt-nudge { font-weight: 800; color: var(--warn); }
+.feed-hint { display: block; font-size: var(--fs-xs); opacity: .85; white-space: nowrap; }
+.latch { display: flex; gap: 6px; margin: 8px 0; flex-wrap: wrap; }
+.colobag .cb-acts { display: flex; gap: 6px; margin-top: 6px; flex-wrap: wrap; }
+.colobag .cb-acts .chip { padding: 6px 10px; }
+.pumptrend .pt-row { display: grid; grid-template-columns: 64px 1fr 72px; align-items: center; gap: 8px; padding: 6px 0; }
+.pumptrend .pt-d { color: var(--muted); font-size: var(--fs-small); }
+.pumptrend .pt-bar { height: 12px; background: var(--card-2); border-radius: 999px; overflow: hidden; }
+.pumptrend .pt-bar i { display: block; height: 100%; background: var(--pump); border-radius: 999px; }
+.pumptrend b { text-align: right; font-size: var(--fs-small); }
+.formula-det { margin: 6px 0 0; }
