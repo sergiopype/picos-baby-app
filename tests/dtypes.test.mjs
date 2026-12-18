@@ -158,7 +158,7 @@ await A.click('[data-act="dtback"]'); await sleep(200); await A.click('[data-act
 
 // 9. Diaper settings: hide the line → no line, no stamp. Show again.
 await A.evaluate(async () => { const { S, render } = await import('./js/core.js'); S.featPage = 'diaper'; S.view = 'featpage'; render(); }); await sleep(300);
-if (!(await visible('[data-opt^="diaper|line"]'))) { await toHome(); await A.click('[data-tab="more"]'); await A.click('.gearbtn, [data-nav="settings"]').catch(() => {}); await A.click('[data-nav="set-features"]'); await A.click('[data-featpage="diaper"]'); await sleep(300); }
+if (!(await visible('[data-opt^="diaper|line"]'))) { await toHome(); await A.click('[data-tab="more"]'); await A.click('[data-nav="settings"]').catch(() => {}); await A.click('[data-nav="set-features"]'); await A.click('[data-featpage="diaper"]'); await sleep(300); }
 check(await visible('b:has-text("Diaper used line")'), 'Diaper settings: Diaper used line');
 await A.click('[data-opt="diaper|line|false"]'); await sleep(300);
 await toHome(); await A.click('[data-act="diaper"]'); await sleep(200);

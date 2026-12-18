@@ -48,10 +48,11 @@ check(await visible('.dc.supcard, .dc.supline'), 'Supplement Give card on Today 
 await health();
 check(await visible('.li[data-nav="supplements"]:has-text("Supplements")'), 'Health has a Supplements row');
 await A.click('.li[data-nav="supplements"]'); await sleep(300);
-await A.click('[data-act="supgear"]'); await sleep(250);
-check(await visible('#sheet #sup-today:checked'), '⚙️ opens settings with "Show the Give card on Today" on');
-await A.uncheck('#sheet #sup-today'); await sleep(200);
-await A.locator('#sheet [data-act="close"]').first().click(); await sleep(200);
+check(!(await visible('#app [data-act="supgear"]')), 'No separate ⚙️ on Supplements (its settings are behind ⋮)');
+await A.click('.topbar .dotsbtn'); await sleep(250);
+check(await visible('[data-opt="supplement|today|!"][aria-checked="true"]'), '⋮ opens Supplement settings with "Give card on Today" on');
+await A.click('[data-opt="supplement|today|!"]'); await sleep(400);
+await A.goBack(); await sleep(200);
 await toHome();
 check(await until(async () => !(await visible('.dc.supcard, .dc.supline'))), 'Turned off: no Give card on Today');
 await health();

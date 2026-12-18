@@ -44,7 +44,7 @@ A.on('pageerror', e => { console.log('pageerror', e.message); fails++; });
 const visible = sel => A.locator(sel).count().then(n => n > 0);
 await A.goto(URL0); await A.fill('#su-name', 'Real name'); await A.fill('#su-birth', '2027-02-01'); await A.click('[data-setup="Sergio"]'); await A.locator('.now').waitFor();
 
-await A.click('[data-tab="more"]'); await sleep(200); await A.click('.topbar .gearbtn[data-nav="settings"]'); await sleep(300);
+await A.click('[data-tab="more"]'); await sleep(200); await A.click('.more-set [data-nav="settings"]'); await sleep(300);
 check(await visible('.li:has-text("Test baby")'), 'Settings has a 🧪 Test baby row');
 await A.click('[data-nav="set-test"]'); await sleep(500);
 check(await visible('[data-act="testload"]'), 'Test baby page: Load test data');
@@ -68,7 +68,7 @@ const realId = await A.evaluate(async () => { const db = await import('./js/db.j
 await sleep(1000);
 
 await A.goto(URL0); await A.locator('.now').waitFor();
-await A.click('[data-tab="more"]'); await sleep(200); await A.click('.topbar .gearbtn[data-nav="settings"]'); await sleep(300);
+await A.click('[data-tab="more"]'); await sleep(200); await A.click('.more-set [data-nav="settings"]'); await sleep(300);
 await A.click('[data-nav="set-test"]'); await sleep(1500);
 await A.click('[data-act="testremove"]'); await A.click('[data-cf="yes"]');
 await A.locator('#toast:has-text("test records removed")').waitFor({ timeout: 60000 });

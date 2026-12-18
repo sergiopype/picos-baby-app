@@ -1,5 +1,5 @@
 // ❓ How this page works (help.js + help/*.js): every feature, page and card has a help page, the entry points
-// show where Sergio agreed (⋮ settings row, 👁 Arrange row, ? on cards, ? on Activity / Last 24 hours / Reports),
+// show where Sergio agreed (⋮ on every page, tab and card → its settings → ⓘ beside the title),
 // Back closes the help first, and the help still matches the screens.
 //
 // The "still matches" check is what keeps the help up to date: it opens every page and card with the 🧪 Test baby
@@ -36,7 +36,7 @@ const cover = await A.evaluate(async () => {
 check(!cover.bad.length, `Every feature, page and card has a help page (${cover.n} help pages)${cover.bad.length ? ': missing ' + cover.bad.join(', ') : ''}`);
 
 // ---------- Test baby, every feature on ----------
-await A.click('[data-tab="more"]'); await sleep(200); await A.click('.topbar .gearbtn[data-nav="settings"]'); await sleep(300);
+await A.click('[data-tab="more"]'); await sleep(200); await A.click('.more-set [data-nav="settings"]'); await sleep(300);
 await A.click('[data-nav="set-test"]'); await sleep(500);
 await A.click('[data-act="testload"]'); await A.click('[data-cf="yes"]');
 await A.locator('#toast:has-text("test records loaded")').waitFor({ timeout: 90000 });
@@ -89,7 +89,7 @@ check(await A.evaluate(async () => (await import('./js/help.js')).helpForSheet((
 await go('activity'); await A.locator('#app [data-edit]').first().click(); await sleep(400); await matches('edit', 'Edit card');
 
 // ---------- Entry points ----------
-await go('illness'); await A.click('.topbar .gearbtn.dots'); await sleep(300);
+await go('illness'); await A.click('.topbar .dotsbtn'); await sleep(300);
 check(await visible('#app .topbar .ar-info[data-help="illness"]') && !(await visible('#app .help-row')), 'Illness ⋮ → Illness settings: ⓘ in the title opens the Illness help (no help row)');
 await A.click('#app .topbar .ar-info'); await sleep(300);
 check(await visible('#help [data-helppage="illness"]') && (await A.locator('#help .h-part').count()) >= 5, 'The help page opens with its numbered parts');
@@ -97,17 +97,22 @@ await A.click('#help [data-hfold]'); await sleep(100);
 check(await visible('#help .h-fold ol:not([hidden])'), 'A "How to…" Fold opens');
 await A.goBack(); await sleep(300);
 check(!(await visible('#help')) && await A.evaluate(async () => (await import('./js/core.js')).S.view === 'feature'), 'Phone Back closes the help and stays on Illness settings');
-await go('growthcharts'); await A.click('.topbar .gearbtn.dots'); await sleep(300);
+await go('growthcharts'); await A.click('.topbar .dotsbtn'); await sleep(300);
 check(await visible('#app .topbar .ar-info[data-help="growthcharts"]'), 'Growth graphs ⋮ → its own help (not the Growth page\'s)');
-await go('home'); await A.click('.topbar .eyebtn'); await sleep(300);
+await go('home'); await A.click('.topbar .dotsbtn'); await sleep(300);
 check(await visible('#app .topbar .ar-info[data-help="today"]'), 'Today 👁 → Arrange Today: ⓘ beside the title opens the Today help');
-for (const v of ['activity', 'last24', 'reports']) { await go(v); check(await visible(`#app .topbar .help-q[data-help="${v}"]`), `${v}: a small ? in the top bar`); }
+for (const [v, k] of [['activity', 'activity'], ['last24', 'today'], ['reports', 'reports']]) { await go(v); await A.click('#app .topbar .dotsbtn'); await sleep(300);
+  check(await visible(`#app .topbar .ar-info[data-help="${k}"]`), `${v}: ⋮ → its settings → ⓘ opens the "${k}" help`); }
 await go('home'); await A.click('.bar [data-act="feed"]'); await sleep(400);
-check(await visible('#sheet .sheet-title .help-q[data-help="feed"]'), 'Feed card: a small ? beside ✕');
-await A.click('#sheet .help-q'); await sleep(300);
-check(await visible('#help [data-helppage="feed"]'), 'The ? opens the Feed help over the card');
+check(!(await visible('#sheet [data-help]')) && await visible('#sheet .sheet-title .dotsbtn + [data-act="close"]'), 'Feed card: ⋮ beside ✕, no loose ⓘ');
+await A.click('#sheet .dotsbtn'); await sleep(300);
+check(await visible('#app .topbar .ar-info[data-help="feed"]'), 'Feed card ⋮ → Feed settings → ⓘ (the Feed help)');
+await A.click('#app .topbar .ar-info'); await sleep(300);
+check(await visible('#help [data-helppage="feed"]'), 'The ⓘ opens the Feed help');
 await A.click('#help [data-helpclose]'); await sleep(300);
-check(!(await visible('#help')) && await visible('#sheet:not([hidden])'), '← closes the help; the Feed card is still open');
+check(!(await visible('#help')) && await visible('#app .topbar .ar-info'), '← closes the help; Feed settings are still there');
+await A.goBack(); await sleep(400);
+check(await visible('#sheet:not([hidden]) .sheet-title h2:has-text("Feed")'), '← again: the Feed card is back');
 await go('set-help');
 check((await A.locator('#app [data-help]').count()) === cover.n, `Settings → Help & resources lists all ${cover.n} help pages`);
 

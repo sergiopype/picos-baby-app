@@ -1,10 +1,10 @@
 // Help: a "How this page works" page for every page, tab and card (Sergio, 2026-12-13).
 //
-// Where it opens (always the top right corner):
-// - A feature's page: ⋮ → the "X settings" page → ⓘ beside the title (drawn by app.js / pagesettings.js, Dec 16).
-// - A tab (Today, Health, More): 👁 → its Arrange page → ⓘ beside the title (drawn by layout.js, Dec 16).
-// - A card (Feed, Diaper, Sleep, Pump, any edit card): a small ⓘ beside ✕.
-// - Activity, Last 24 hours, Reports (no menu there): a small ⓘ in the top bar.
+// Where it opens (Sergio, 2026-12-17): ⋮ in the top right corner of every page, tab and card opens its settings
+// (corner.js), and ⓘ beside the settings title opens the help. So it is always ⋮ → ⓘ:
+// - A feature's page or card: ⋮ → the "X settings" page → ⓘ (app.js / pagesettings.js).
+// - A tab (Today, Health, More): ⋮ → its Arrange page → ⓘ (layout.js).
+// - Activity, Last 24 hours, Reports: ⋮ → Activity / Handoff / Reports settings → ⓘ (pagesettings.js).
 // - Settings → Help & resources lists every help page.
 //
 // The help opens on top of whatever is open (a running feed card stays as it is); ← or the phone's Back closes it.
@@ -32,8 +32,6 @@ export const SHEET_HELP = { growthadd: 'growth', visit: 'visits', vacadd: 'vacci
   dtypes: 'diaper', dtform: 'supplies', supitem: 'supplies', supsetup: 'supplements', suppick: 'supplements', rxpick: 'visits', mile: 'milestones', milk: 'stock', contact: 'contacts', solid: 'solids' };
 export const FEATURE_HELP = { breast: 'feed', bottle: 'feed', pumping: 'pump', milkstock: 'stock', supplement: 'supplements', solid: 'solids',
   bath: 'care', massage: 'care', nails: 'care', face: 'care', earnose: 'care', cord: 'care', careown: 'care', stats: 'reports' };
-// Pages without a ⋮ or 👁 in their corner get a small ⓘ instead.
-const CORNER = ['activity', 'last24', 'reports'];
 
 const has = k => (k && HELP[k] ? k : '');
 export const helpForFeature = id => has(FEATURE_HELP[id] || id);
@@ -94,29 +92,9 @@ document.addEventListener('click', ev => {
   ol.hidden = !open; t.setAttribute('aria-expanded', open); t.querySelector('.chev').textContent = open ? '⌃' : '›';
 }, true);
 
-// ---------- Entry points, added after each draw ----------
-const row = k => `<div class="list help-row"><button class="li" data-help="${k}"><span class="ic">${INFO_SVG}</span>
-  <span class="m"><b>How this page works</b><small>What each part means and how to use it</small></span><span class="chev">›</span></button></div>`;
-// ⓘ (Dec 14): an "i" in a circle, drawn so it looks the same on every phone.
+// ⓘ (Dec 14): an "i" in a circle, drawn so it looks the same on every phone. It sits beside the title of every
+// settings page (pagesettings.js infoBtn, layout.js Arrange pages).
 export const INFO_SVG = '<svg class="info-ic" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9.5" fill="none" stroke="currentColor" stroke-width="2"/><line x1="12" y1="11" x2="12" y2="16.5" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/><circle cx="12" cy="7.6" r="1.35" fill="currentColor"/></svg>';
-const qBtn = (k, cls) => `<button class="${cls} help-q" data-help="${k}" aria-label="How this page works">${INFO_SVG}</button>`;
-
-export function decorate() {
-  const app = document.querySelector('#app'), top = app?.querySelector('.topbar');
-  if (top && !app.querySelector('[data-help]')) {
-    if (CORNER.includes(S.view) && has(S.view)) {
-      const filter = top.querySelector('.filterbtn');
-      if (filter) filter.insertAdjacentHTML('beforebegin', qBtn(S.view, 'gearbtn'));
-      else top.insertAdjacentHTML('beforeend', qBtn(S.view, 'gearbtn'));
-    }
-  }
-  const head = document.querySelector('#sheet:not([hidden]) .sheet-title'), close = head?.querySelector('[data-act="close"]');
-  if (close && S.sheet && !head.querySelector('[data-help]')) { const k = helpForSheet(S.sheet.kind); if (k) close.insertAdjacentHTML('beforebegin', qBtn(k, 'iconbtn')); }
-}
-let queued = false;
-const later = () => { if (!queued) { queued = true; queueMicrotask(() => { queued = false; decorate(); }); } };
-const watch = () => { for (const id of ['app', 'sheet']) { const el = document.getElementById(id); if (el) new MutationObserver(later).observe(el, { childList: true, subtree: true }); } };
-if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', watch); else watch();
 
 // Settings → Help & resources: every help page, in groups.
 export const HELP_GROUPS = [['Tabs and lists', ['today', 'health', 'more', 'activity', 'last24', 'reports']],
@@ -131,12 +109,7 @@ document.head.insertAdjacentHTML('beforeend', `<style id="help-css">
 #help { position: fixed; inset: 0; z-index: 60; overflow-y: auto; background: var(--bg); overscroll-behavior: contain; }
 html.help-open, html.help-open body { overflow: hidden; }
 .help-page { padding-bottom: 40px; }
-.help-row { margin-bottom: 12px; }
-.help-q { font-weight: 800; font-family: var(--font-body); display: inline-grid; place-items: center; }
 .info-ic { width: 22px; height: 22px; display: block; }
-.help-row .ic .info-ic { width: 24px; height: 24px; margin: auto; color: var(--sleep); }
-.sheet-title .help-q { margin-left: auto; font-size: var(--fs-lead); }
-.topbar .help-q { margin-left: auto; } .topbar .help-q + .filterbtn { margin-left: 8px; }
 .h-what { background: color-mix(in srgb, var(--sleep) 10%, var(--card)); border-radius: var(--r-2xl); padding: 12px 14px; margin-bottom: 6px; }
 .h-what b { font-size: var(--fs-small); } .h-what p { margin: 4px 0 0; font-size: var(--fs-text); line-height: 1.4; }
 .h-list { background: var(--card); border-radius: var(--r-2xl); overflow: hidden; margin-bottom: 6px; }
