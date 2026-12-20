@@ -177,13 +177,14 @@ check(await B.locator('.act.sleep.running').waitFor({ timeout: 8000 }).then(() =
 await B.click('[data-act="sleep"]'); await B.click('#sheet [data-act="stopsleep"]');
 check(await B.locator('.act.sleep:not(.running)').waitFor({ timeout: 8000 }).then(() => true, () => false) && await B.locator('#sheet').isHidden(), 'B: stopped again');
 check(await hasRow(A, 'Slept '), 'A: sees the finished sleep');
-await A.click('[data-act="sleep"]'); await A.click('[data-act="sleep"]');
+await A.locator('.act.sleep:not(.running)').waitFor({ timeout: 8000 });
+await A.click('[data-act="sleep"]'); await A.locator('.act.sleep.running').waitFor({ timeout: 5000 }); await A.click('[data-act="sleep"]');
 check(await A.inputValue('#sl-temp') === '' && await A.isVisible('#sheet [data-slfold="location"] .sl-pick:not(.on):has-text("Not set")'), 'Next sleep starts empty again (nothing remembered)');
 await openFold(A, 'location'); await A.click('[data-sl="location:crib"]'); await openFold(A, 'cover'); await A.click('[data-sl="cover:swaddle"]'); await A.fill('#sl-temp', '22.5');
 await A.click('#sheet [data-act="stopsleep"]');
 // Sleep settings → Start with the last sleep's choices: the next sleep starts as last time
 await A.evaluate(async () => { const o = await import('./js/opts.js'); o.setOpt('sleep', 'remember', true); }); await sleep(300);
-await A.click('[data-act="sleep"]'); await A.click('[data-act="sleep"]');
+await A.click('[data-act="sleep"]'); await A.locator('.act.sleep.running').waitFor({ timeout: 5000 }); await A.click('[data-act="sleep"]');
 check(await A.isVisible('#sheet [data-slfold="location"] .sl-pick.on:has-text("Crib")') && await A.isVisible('#sheet [data-slfold="cover"] .sl-pick.on:has-text("Swaddle")') && await A.inputValue('#sl-temp') === '22.5', 'Remember on: Where, Cover and temperature start as last time');
 await A.click('#sheet [data-act="stopsleep"]');
 await A.evaluate(async () => { const o = await import('./js/opts.js'); o.setOpt('sleep', 'remember', false); }); await sleep(300);
@@ -296,7 +297,7 @@ await B.click('[data-act="savepump"]');
 const codesOf = async p => { await p.locator('.label-card .code').first().waitFor({ timeout: 8000 }); return p.locator('.label-card .code').allTextContents(); };
 const saved = await codesOf(B);
 check(saved.join() === 'L-001-1,L-001-2,L-001-C,R-001-A', `Codes: two fridge bags numbered, freezer and room keep letters (${saved.join(' ')})`);
-check(await B.isVisible('.label-card.room:has-text("Room temp · Bottle · 60 ml")'), 'Saved card shows place, container and ml');
+check(await B.isVisible('.label-card.room:has-text("Room temp · 60 ml"):has-text("Bottle")'), 'Saved card shows place, container and ml'); // Pump saved page tidied in #93
 await B.screenshot({ path: shots + '/9-pump-saved.png' });
 await B.click('[data-act="close"]');
 await toAct(A);
@@ -340,7 +341,8 @@ check(await A.isVisible('#bottle-count:has-text("75 of 80 ml")') && await A.isDi
 await A.click(`[data-bstep="${l1}:5"]`);
 await A.screenshot({ path: shots + '/10-bottle-from-stock.png' });
 await A.click('[data-act="startbottle"]');
-line = await waitStock(B, 'Fridge · 140 ml'); check(!line.includes('Room') && line.includes('Fridge · 140 ml'), `B: stock drops when the bottle starts (${line})`);
+line = await waitStock(B, 'Fridge · 140 ml'); for (let i = 0; i < 5 && line.includes('Room'); i++) { await sleep(800); line = await waitStock(B, 'Fridge · 140 ml'); } // both bags sync separately
+check(!line.includes('Room') && line.includes('Fridge · 140 ml'), `B: stock drops when the bottle starts (${line})`);
 await A.click('#toast [data-toast="0"]'); // undo
 line = await waitStock(B, 'Room temp · 60 ml'); check(line.includes('Room temp · 60 ml') && line.includes('Fridge · 160 ml'), 'Undo puts the milk back');
 await A.click('#sheet [data-act="close"]'); // the Feed card stays open after Start
