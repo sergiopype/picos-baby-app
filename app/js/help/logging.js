@@ -1,5 +1,5 @@
 // Help text: the cards and features you log with. Shape and rules: see ../help.js. Element names = the app map Legend.
-const checked = 'version 91 · Dec 17';
+const checked = 'version 97 · Dec 20';
 export default {
   feed: { title: 'How the Feed card works', checked,
     what: 'Log a breast or bottle feed with a timer. The card remembers which side is next.',
@@ -10,8 +10,8 @@ export default {
       ['Bags in the bottle panel', 'Grouped so the right milk is used first: the bags to use first, Other times of day, Defrosting · not ready yet (tap to use now), and Expired · check before using (never picked for you).'],
       ['🍯 Colostrum', 'Shows while there\'s colostrum in Milk stock: Pick what to give (oldest first), Given with (syringe, spoon, cup, finger), Baby took (All or Some), then Save feed. The containers leave the stock.'],
       ['+ Add a note', 'A note on this feed, with the 🩺 Ask the doctor and ⭐ Milestone Tick boxes.'],
-      ['✕ and ⏹ Stop feeding', '✕ closes the Card and keeps the feed running. ⏹ Stop feeding ends it and saves it.'],
-      ['⋮', 'Beside ✕ on every Card: opens Feed settings on top of the Card, with ⓘ for this help. ← brings the Card back as it was (a running feed keeps running).'],
+      ['⏹ Stop feeding and Close · keep timer running', '⏹ Stop feeding ends the feed and saves it. Close · keep timer running (under it) closes the Card and the feed keeps running; ← in the top left does the same.'],
+      ['⋮', 'In the top right of every Card: opens Feed settings on top of the Card, with ⓘ for this help. ← brings the Card back as it was (a running feed keeps running).'],
       ['Cancel this feed', 'The red link at the very bottom, only while a feed is running. For a feed started by mistake: it asks first (Keep it or Yes, cancel), then deletes the feed so nothing is saved. A bottle\'s milk goes back to its bag. The Pop-up has Undo.'],
       ['+ Past record', 'The round button at the bottom right: log a feed that already happened, without a timer (see How Past record works).'],
       ['Feed settings', 'Breast: Which side is next and Minutes per side (this phone), Timer or Just tap the side, Feeds close together (Count as one or Keep separate), and Extras: Feed again around, Switch-sides nudge, Latch and comfort chips. Bottle: the Left over question (this phone), Bottle usually, Timer or Just the amount, Usual amount, and Extras: Formula use-by line (on), Formula details, Daily total target.'],
@@ -58,8 +58,8 @@ export default {
       ['Your own places, covers and sounds', 'Sleep settings → Places, Covers, Sounds: tap a fold to open it. ＋ Add one with a name and emoji, ✎ rename, Hide, or ↑ ↓ to change the order. Both phones share the lists; records keep the name they were saved with.'],
       ['+ Add a note', 'A note on this sleep, with 🩺 Ask the doctor and ⭐ Milestone.'],
       ['🌤️ Baby woke up', 'Ends the sleep and saves it. The Pop-up has Undo and Edit.'],
-      ['✕', 'Closes the Card. The sleep keeps running and changes are already saved.'],
-      ['⋮', 'Beside ✕: opens Sleep settings on top of the Card, with ⓘ for this help. ← brings the Card back.'],
+      ['Close · keep timer running', 'Under 🌤️ Baby woke up: closes the Card. The sleep keeps running and changes are already saved. ← in the top left does the same.'],
+      ['⋮', 'In the top right: opens Sleep settings on top of the Card, with ⓘ for this help. ← brings the Card back.'],
       ['Cancel this sleep', 'The red link at the very bottom. For a sleep started by mistake: it asks first (Keep it or Yes, cancel), then deletes the sleep so nothing is saved. The Pop-up has Undo.'],
       ['+ Past record', 'The round button at the bottom right: log a sleep that already ended (Fell asleep and Woke up), without a timer. If you just started a timer by mistake, it is removed.'],
     ],

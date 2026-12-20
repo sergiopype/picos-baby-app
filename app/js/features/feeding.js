@@ -106,7 +106,7 @@ export function feedBody() {
     ${breastOn && sh.showNote && opt('breast', 'latch') ? `<div class="latch" role="group" aria-label="Latch">${LATCH.map(([v, l]) => `<button class="chip ${sh.latch === v ? 'on' : ''}" data-latch="${v}">${l}</button>`).join('')}</div>` : ''}
     ${bottleOn && sh.bottleOpen ? startBottleButton() : ''}
     ${sh.coloOpen ? coloFeedSave() : ''}
-    ${of ? `<button class="save stop-feeding" data-act="stopfeeding">⏹ Stop feeding</button><p class="fine center">✕ keeps the feed running. Stop it here when you're done.</p>${cancelLink('cancelfeed', 'feed')}` : ''}
+    ${of ? `<button class="save stop-feeding" data-act="stopfeeding">⏹ Stop feeding</button>${cancelLink('cancelfeed', 'feed')}` : ''}
     ${pastFab('pastfeed')}`;
 }
 

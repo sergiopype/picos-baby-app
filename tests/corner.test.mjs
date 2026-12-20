@@ -1,6 +1,6 @@
 // ⋮ in the top right corner of every page, tab and card (corner.js, Sergio 2026-12-17).
 // - Every page and tab: one ⋮, the last button of the top bar, and no ⚙️ / 👁 / loose ⓘ beside it.
-// - Every card: ⋮ just left of ✕, opening that card's feature settings on top of the card; ← brings the card back
+// - Every card: ← top left (nav.js), ⋮ top right, opening that card's feature settings on top of the card; ← brings the card back
 //   with what was typed still in it.
 // - The settings pages themselves have no ⋮ (they are what it opens) and keep ⓘ beside the title.
 import { chromium } from 'playwright';
@@ -49,8 +49,8 @@ for (const v of ['settings', 'set-help', 'set-personalize']) { await go(v); chec
 const cardCorner = () => A.evaluate(() => { const h = document.querySelector('#sheet:not([hidden]) .sheet-title'); return h ? [...h.children].filter(e => e.tagName === 'BUTTON').map(b => b.className + (b.dataset.act ? '#' + b.dataset.act : '') + (b.dataset.cardset ? '>' + b.dataset.cardset : '')) : null; });
 async function cardOk(name, want) {
   const c = await cardCorner();
-  check(!!c && c.length === 2 && c[0].includes('dotsbtn') && c[0].endsWith('>' + want) && /#(close|medback|supsetupback|suppickback|vclose|vcancel)/.test(c[1]) && !(await visible('#sheet [data-help]')),
-    `${name} card: ⋮ (→ ${want}) just left of ✕ (${c?.join(', ')})`);
+  check(!!c && c.length === 2 && c[1].includes('dotsbtn') && c[1].endsWith('>' + want) && c[0].includes('navback') && /#(close|medback|supsetupback|suppickback|vclose|vcancel)/.test(c[0]) && !(await visible('#sheet [data-help]')),
+    `${name} card: ← top left, ⋮ (→ ${want}) top right (${c?.join(', ')})`);
 }
 for (const [act, want] of [['feed', 'p:feed'], ['diaper', 'diaper'], ['pump', 'pumping']]) {
   await go('home'); const b = A.locator(`.bar [data-act="${act}"]`);
