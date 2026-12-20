@@ -47,9 +47,18 @@ await A.fill('#ol-e', '👵'); await A.fill('#ol-l', 'Grandma cot'); await A.cli
 check((await text('.ol-fold.open')).includes('Grandma cot'), 'Own place added to the list');
 await A.screenshot({ path: shots + '/set3-sleep-places.png', fullPage: true });
 // Move it to the top: the first one is where a new record starts.
-let rows = await A.locator('.ol-fold.open .ol-row').count();
-for (let i = 0; i < rows; i++) { const up = A.locator('.ol-fold.open .ol-row', { hasText: 'Grandma cot' }).locator('[data-olmove$="|-1"]'); if (await up.isDisabled()) break; await up.click(); await sleep(120); }
-check((await text('.ol-fold.open .ol-row:first-child')).includes('Grandma cot'), 'Moved to the top with ↑');
+check(!(await A.locator('.ol-fold.open [data-olmove]').count()), 'No ↑ ↓ buttons any more');
+check(!(await A.locator('.ol-fold.open .ol-row', { hasText: 'Other' }).locator('.ol-dh:not(.none)').count()), 'Other has no drag handle');
+{ // Hold ≡ on Grandma cot and drag it above the first row.
+  const h = await A.locator('.ol-fold.open .ol-row', { hasText: 'Grandma cot' }).locator('.ol-dh').boundingBox();
+  const top = await A.locator('.ol-fold.open .ol-row').first().boundingBox();
+  await A.mouse.move(h.x + h.width / 2, h.y + h.height / 2); await A.mouse.down();
+  for (const y of [h.y - 40, top.y + 20, top.y + 4]) { await A.mouse.move(h.x + h.width / 2, y, { steps: 4 }); await sleep(60); }
+  check(await A.locator('.ol-row.lift').count() === 1, 'Row lifts while dragging');
+  await A.mouse.up(); await sleep(300);
+}
+check((await text('.ol-fold.open .ol-row:first-child')).includes('Grandma cot'), 'Dragged to the top with ≡');
+check((await text('.ol-fold.open .ol-row:last-of-type')).includes('Other'), 'Other still last');
 const st = await A.evaluate(async () => (await import('./js/features.js')).S?.features?.opt?.sleep?.list_location || (await import('./js/core.js')).S.features?.opt?.sleep?.list_location);
 check(Array.isArray(st) && st[0]?.v === 'Grandma cot' && st[0].own, 'Saved in the shared features doc (opt.sleep.list_location)');
 // Hide a built-in.

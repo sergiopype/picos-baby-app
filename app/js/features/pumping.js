@@ -1,6 +1,7 @@
 // Pumping: tap once to start a session timer, tap again to stop it and fill in the Pump page
 // (ml and minutes per breast, then the bags: Add storage details or Combine all). Saving makes the
-// bags in Milk Stock and shows the codes to write on them.
+// bags in Milk Stock. With bag codes on (Milk stock settings → Code, this phone) a "Pump saved" page shows the codes
+// to write on the bags; with codes off there is nothing to write, so the card just closes with a pop-up (Sergio, Dec 20).
 // Records: type 'pumpsession' (running or stopped, not saved yet) and type 'pump' (one per breast).
 // Pumps logged before Pump had its own button are type 'feed', kind 'pump'.
 
@@ -8,7 +9,7 @@ import { vol, volNum, volUnit, volIn, stepMl, mlText } from '../units.js';
 import * as db from '../db.js';
 import * as L from '../logic.js';
 import {
-  S, $, store, esc, dur, agoLong, clock, clockTimer, side, navRow, buzz, toast, logEntry, closeSheet, drawSheet, openSheet,
+  S, $, store, esc, dur, hm, shortDate, agoLong, clock, clockTimer, side, navRow, buzz, toast, logEntry, closeSheet, drawSheet, openSheet,
   noteBlock, readNote, readAsk, all, alertBox, whoTag, PLACE, CONTAINER, pastFab, pastBanner, timeChips, sheetStart, cancelLink, cancelRecords,
 } from '../core.js';
 import { feedEdit } from './bottle.js';
@@ -114,7 +115,7 @@ function pumpProblem(sh) {
   return null;
 }
 const pumpHint = (sh, total) => !total ? `Add the ${volUnit()} for at least one side.`
-  : !pumpMode(sh) ? (bothSides(sh) ? 'Choose Add storage details or Combine all.' : 'Choose Add storage details.') : 'The codes to write on the bags show after saving.';
+  : !pumpMode(sh) ? (bothSides(sh) ? 'Choose Add storage details or Combine all.' : 'Choose Add storage details.') : (codesOn() ? 'The codes to write on the bags show after saving.' : 'Saving puts the bags in Milk stock.');
 const placeChips = (b, attr) => `<div class="seg">${['room', 'fridge', 'freezer'].map(v => `<button class="chip ${b.place === v ? 'on' : ''}" ${attr('place', v)}>${PLACE[v]}</button>`).join('')}</div>
       <div class="seg" style="margin-top:6px">${['bag', 'bottle'].map(v => `<button class="chip ${b.container === v ? 'on' : ''}" ${attr('cont', v)}>${CONTAINER[v]}</button>`).join('')}</div>`;
 // With Combine all chosen, each side folds into one slim line ("Left 30 ml · 8 min") so only the
@@ -254,7 +255,7 @@ async function savePump() {
       const id = pool.shift() || db.newMilkId();
       db.saveMilk(id, { code: codes[i], pumpCode: code, side: sideKey, place: b.place, container: b.container, ml: b.ml, left: b.ml, pumpedAt,
         thawedAt: null, by: S.me, note: '', deleted: false, discarded: false, createdAt: Date.now() });
-      labels.push({ side: sideKey, code: codes[i], place: b.place, container: b.container, ml: b.ml });
+      labels.push({ side: sideKey, code: codes[i], place: b.place, container: b.container, ml: b.ml, pumpedAt });
       saved.milk.push(id);
       return id;
     });
@@ -297,24 +298,46 @@ async function savePump() {
   for (const k of ['left', 'right']) if (prev.entry[k] && !saved.entry[k]) db.saveEntry(prev.entry[k], { deleted: true });
   if (sh.sessionId) db.saveEntry(sh.sessionId, { deleted: true });
   buzz();
-  toast(`Pump saved · ${labels.map(l => l.code).join(', ')}`, [{ label: 'Undo', fn: () => {
+  const undo = [{ label: 'Undo', fn: () => {
     for (const m of made) { db.saveEntry(m.id, { deleted: true }); for (const pid of m.portions) db.saveMilk(pid, { deleted: true }); }
     if (sh.sessionId) db.saveEntry(sh.sessionId, { deleted: false });
-  } }]);
+  } }];
+  const total = pumpTotal(sh);
+  if (!codesOn()) { // nothing to write on the bags: no page, just say what went where
+    toast(`Pump saved · ${vol(total)} · ${bagsWhere(labels)}`, undo);
+    if (S.sheet) closeSheet();
+    return;
+  }
+  toast(`Pump saved · ${labels.map(l => l.code).join(', ')}`, undo);
   if (!S.sheet) return; // closed while saving
   const form = { ...sh, saving: false, saved };
-  S.sheet = { kind: 'pumped', labels, offline, total: pumpTotal(sh), minutes: Math.round((sh.pEnd - sh.pStart) / L.MIN), form };
+  S.sheet = { kind: 'pumped', labels, offline, total, minutes: Math.round((sh.pEnd - sh.pStart) / L.MIN), end: sh.pEnd, by: S.me, form };
   drawSheet();
 }
+// Milk stock settings → Code (per phone). Off = this phone hides bag codes, so there is nothing to write.
+const codesOn = () => opt('milkstock', 'code') !== false;
+// "2 bags in Fridge", "1 bag in Freezer", "3 bags in Milk stock" (different places).
+export function bagsWhere(labels) {
+  const n = labels.length, places = [...new Set(labels.map(l => l.place))];
+  return `${n} ${n === 1 ? 'bag' : 'bags'} in ${places.length === 1 ? PLACE[places[0]] : 'Milk stock'}`;
+}
+// "use by Thu 24 Dec, 2:10 PM" (room and fridge), "use by Mon 21 Jun" (freezer).
+function useBy(l) {
+  const t = L.milkExpiry({ place: l.place, pumpedAt: l.pumpedAt });
+  return `use by ${shortDate(t)}${l.place === 'freezer' ? '' : `, ${hm(t)}`}`;
+}
 function pumpedBody() {
-  const sh = S.sheet;
-  const group = k => sh.labels.filter(l => l.side === k);
-  return `<div class="pumped-page"><div class="sheet-title"><h2>Saved · ${vol(sh.total)}</h2><button class="iconbtn" data-act="close" aria-label="Close">✕</button></div>
-    <div class="section-label">Write on the bag${sh.labels.length > 1 ? 's' : ''}</div>
-    ${['left', 'right', 'both'].filter(k => group(k).length).map(k => `<div class="fine" style="margin:8px 0 4px"><b>${k === 'both' ? 'Left + Right combined' : side(k)}</b></div>
-      ${group(k).map(l => `<div class="label-card ${l.place}"><span class="code">${esc(l.code)}</span><span>${PLACE[l.place]} · ${CONTAINER[l.container]} · ${vol(l.ml)}</span></div>`).join('')}`).join('')}
+  const sh = S.sheet, many = sh.labels.length > 1;
+  const sideName = k => (k === 'both' ? 'Left + Right' : side(k));
+  const when = sh.end ? `${shortDate(sh.end)}, ${hm(sh.end)} · ` : '';
+  return `<div class="pumped-page"><div class="sheet-title"><h2>Pump saved · ${vol(sh.total)}</h2><button class="iconbtn" data-act="close" aria-label="Close">✕</button></div>
+    <p class="pumped-sum">${when}${sh.minutes} min ${whoTag(sh.by)}</p>
+    <div class="section-label">Write on the bag${many ? 's' : ''}</div>
+    ${sh.labels.map(l => `<div class="label-card ${l.place}"><span class="code">${esc(l.code)}</span><span class="lc-m"><b>${sideName(l.side)} · ${PLACE[l.place]} · ${vol(l.ml)}</b>
+      <small>${CONTAINER[l.container]} · ${useBy(l)}</small></span></div>`).join('')}
     ${sh.offline ? '<p class="fine">No signal, so the numbers were given on this phone. They only clash if the other phone saved the same breast while offline too.</p>' : ''}
-    <div class="btn-row sheet-foot"><button class="btn" data-act="pumpback">Back</button><button class="btn primary" data-act="close">Done</button></div></div>`;
+    <p class="fine">The codes match the bags in Milk stock. To stop using codes: Milk stock settings → Code.</p>
+    <div class="btn-row sheet-foot"><button class="btn" data-act="pumpback">← Back</button><button class="btn primary" data-act="close">Done</button></div></div>`;
 }
 // Back on the codes page: the Pump page again, as it was, to change the storage.
 function pumpBack() {

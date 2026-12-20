@@ -214,6 +214,9 @@ html.home-fixed .screen { padding-bottom: 0; }
   display: flex; align-items: center; justify-content: space-between; gap: 10px; background: var(--card);
   border-radius: var(--r-xl); padding: 14px 16px; margin-bottom: 8px; border-left: 6px solid var(--feed);
 }
+.label-card .lc-m { display: flex; flex-direction: column; align-items: flex-end; text-align: right; min-width: 0; }
+.label-card .lc-m small { color: var(--muted); font-size: var(--fs-small); }
+.pumped-sum { color: var(--muted); margin: 0 0 10px; display: flex; align-items: center; gap: 6px; }
 .label-card.freezer { border-left-color: #4f8ff0; }
 .label-card .code { font: 800 var(--fs-number)/1 ui-monospace, "Roboto Mono", monospace; letter-spacing: .02em; }
 .code-title { font-family: ui-monospace, "Roboto Mono", monospace; font-size: var(--fs-number) !important; }
@@ -1679,6 +1682,8 @@ button.vx.vx-sum { display: block; width: 100%; padding: 0; text-align: left; fo
 .ol-body { padding: 0 12px 10px; }
 .ol-row { display: flex; align-items: center; gap: 6px; min-height: 48px; border-top: 1px solid var(--line); }
 .ol-row.hidden .ol-l b, .ol-row.hidden .ol-e { opacity: .45; }
+.ol-dh { touch-action: none; cursor: grab; color: var(--muted); font-size: 22px; width: 26px; flex: 0 0 26px; text-align: center; user-select: none; padding: 8px 0; }
+.ol-row.lift { position: relative; z-index: 2; background: var(--card); border-radius: var(--r-s, 8px); box-shadow: 0 10px 24px rgb(0 0 0 / .22); outline: 2px solid var(--sleep); }
 .ol-e { width: 28px; text-align: center; font-size: 18px; }
 .ol-l { flex: 1; min-width: 0; } .ol-l b { display: block; font-weight: 700; } .ol-l small { color: var(--muted); font-size: var(--fs-sm); margin-right: 6px; }
 .ol-b { min-width: 36px; height: 36px; padding: 0 8px; border-radius: var(--r-s, 8px); border: 1px solid var(--line); background: var(--bg); font-size: var(--fs-small); font-weight: 700; }
