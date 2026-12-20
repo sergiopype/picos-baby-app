@@ -104,7 +104,7 @@ check(await visible('#app .topbar .ar-info[data-help="today"]'), 'Today 👁 →
 for (const [v, k] of [['activity', 'activity'], ['last24', 'today'], ['reports', 'reports']]) { await go(v); await A.click('#app .topbar .dotsbtn'); await sleep(300);
   check(await visible(`#app .topbar .ar-info[data-help="${k}"]`), `${v}: ⋮ → its settings → ⓘ opens the "${k}" help`); }
 await go('home'); await A.click('.bar [data-act="feed"]'); await sleep(400);
-check(!(await visible('#sheet [data-help]')) && await visible('#sheet .sheet-title .dotsbtn + [data-act="close"]'), 'Feed card: ⋮ beside ✕, no loose ⓘ');
+check(!(await visible('#sheet [data-help]')) && await visible('#sheet .sheet-title .navback[data-act="close"] ~ .dotsbtn'), 'Feed card: ← top left, ⋮ top right, no loose ⓘ');
 await A.click('#sheet .dotsbtn'); await sleep(300);
 check(await visible('#app .topbar .ar-info[data-help="feed"]'), 'Feed card ⋮ → Feed settings → ⓘ (the Feed help)');
 await A.click('#app .topbar .ar-info'); await sleep(300);

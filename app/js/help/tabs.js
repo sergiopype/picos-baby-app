@@ -1,5 +1,5 @@
 // Help text: the tabs and the record lists. Shape and rules: see ../help.js. Element names = the app map Legend.
-const checked = 'version 96 · Dec 18', arrangeChecked = 'version 96 · Dec 18';
+const checked = 'version 97 · Dec 20', arrangeChecked = 'version 97 · Dec 20';
 export default {
   today: { title: 'How Today works', checked: arrangeChecked,
     what: 'Your home screen for the shift: what happened last, what\'s due, and one tap to log a feed, diaper, sleep or pump.',
@@ -23,7 +23,7 @@ export default {
       ['Hide, move or resize things', ['Tap ⋮.', 'Drag ≡ to move a block, switch a block off to hide it, pick Tiles or List and the text size.', 'Tap Done.']],
       ['Show only some Baby care tiles', ['Tap ⋮.', 'Tap ▾ next to Baby care.', 'Untick what you don\'t need on Today (at least one stays), then Done.']],
     ],
-    know: ['Everything you log shows on both phones.', 'Arrange is per phone: each parent can set up Today their own way. Unticked or switched-off things keep their records.', 'The night look (dim and warm) turns on by itself in the night hours (Sleep settings → Night is from … to …, 8 PM to 7 AM to start); change the look in Settings → Appearance.'],
+    know: ['Everything you log shows on both phones.', 'Going back is the same everywhere: ← in the top left of every page and Card (the title stays on top while you scroll), and a button at the bottom in thumb reach: Cancel next to Save, ← Back, or Close · keep timer running on a running timer. The phone\'s back button closes only what is on top (the picker, an "Are you sure" box, a step inside a Card).', 'Arrange is per phone: each parent can set up Today their own way. Unticked or switched-off things keep their records.', 'The night look (dim and warm) turns on by itself in the night hours (Sleep settings → Night is from … to …, 8 PM to 7 AM to start); change the look in Settings → Appearance.'],
   },
   health: { title: 'How Health works', checked: arrangeChecked,
     what: 'Everything for the pediatrician in one tab: what happened in the last 24 hours, what\'s due, and every health record.',

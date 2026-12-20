@@ -4,7 +4,7 @@
 // - A feature's page (Doctor visits, Growth…) → its "X settings" page.
 // - Today, Health, More → their Arrange page (Settings is also a row at the bottom of More).
 // - Activity → Activity settings, Last 24 hours → Handoff settings, Reports → Reports settings.
-// - A card (Feed, Diaper, an Add or Edit card…) → ⋮ sits just left of ✕ and opens the settings of the card's
+// - A card (Feed, Diaper, an Add or Edit card…) → ⋮ sits in the top right (← is top left) and opens the settings of the card's
 //   feature ON TOP of the card: ← brings the card back exactly as it was (app.js parkCard / unparkCard).
 // The settings pages themselves (Settings, "X settings", Arrange, Personalize) have no ⋮: they are what it opens.
 //
@@ -13,6 +13,7 @@
 import { S, esc } from './core.js';
 import { FEATURES, viewDef, ownerOf } from './features.js';
 import { rowSettings, pageOf } from './pagesettings.js';
+import { decorateNav } from './nav.js';
 
 // Three dots, drawn so they look the same on every phone.
 export const DOTS_SVG = '<svg class="dots-ic" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="5" r="2.3" fill="currentColor"/><circle cx="12" cy="12" r="2.3" fill="currentColor"/><circle cx="12" cy="19" r="2.3" fill="currentColor"/></svg>';
@@ -53,6 +54,7 @@ const btn = (attr, name) => `<button class="iconbtn dotsbtn" ${attr} aria-label=
 
 export function decorate() {
   if (!S.fid || !S.me) return;
+  decorateNav(); // ← top left, frozen header, bottom buttons (nav.js) first, so ⋮ goes last
   const top = document.querySelector('#app .topbar');
   if (top && !top.classList.contains('selbar') && !top.querySelector('.dotsbtn')) {
     const t = pageTarget(S.view);
@@ -61,8 +63,8 @@ export function decorate() {
   }
   const head = document.querySelector('#sheet:not([hidden]) .sheet-title');
   if (head && S.sheet && !head.querySelector('.dotsbtn')) {
-    const t = cardTarget(S.sheet), x = [...head.children].filter(el => el.matches('.iconbtn')).pop(); // ✕ is the last button of the title
-    if (t && x) x.insertAdjacentHTML('beforebegin', btn(`data-cardset="${esc(t)}"`, nameOf(t)));
+    const t = cardTarget(S.sheet); // ← is first (nav.js), ⋮ is last in the top right
+    if (t) head.insertAdjacentHTML('beforeend', btn(`data-cardset="${esc(t)}"`, nameOf(t)));
   }
 }
 let queued = false;
@@ -77,5 +79,4 @@ document.head.insertAdjacentHTML('beforeend', `<style id="corner-css">
 .topbar .dotsbtn { margin-left: auto; }
 .topbar .filterbtn + .dotsbtn { margin-left: 8px; }
 .sheet-title .dotsbtn { margin-left: auto; }
-#sheet .sheet-title .dotsbtn + .iconbtn { margin-left: 6px; }
 </style>`);
