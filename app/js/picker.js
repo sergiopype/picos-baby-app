@@ -113,6 +113,9 @@ export function openPicker(input) {
   draw();
 }
 function close() { P?.el.remove(); P = null; }
+// For Android back (nav.js): is the picker open, and close it without changing the value.
+export const pickerOpen = () => !!P;
+export const closePicker = () => close();
 
 function onTap(ev) {
   const b = ev.target.closest('button'); if (!P) return;

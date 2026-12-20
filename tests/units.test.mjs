@@ -124,7 +124,7 @@ await A.evaluate(async () => { const db = await import('./js/db.js'); const now 
   await db.saveEntry('fut1', { type: 'visit', kind: 'checkup', title: 'Check-up', start: now + 48 * H, end: now + 48 * H, by: 'Sergio', note: '', deleted: false }); });
 await sleep(800);
 await A.click('.now.handoff .today'); await sleep(400);
-check(await visible('.last24-screen h1:has-text("Last 24 hours")'), 'Handoff card opens Last 24 hours');
+check(await visible('.last24-screen h1:has-text("Last 24h")'), 'Handoff card opens Last 24 hours');
 const times = await A.locator('.last24-list .l24-r').evaluateAll(r => r.length);
 check(times >= 2 && !(await A.locator('.last24-list .l24-r[data-edit="old1"]').count()) && !(await A.locator('.last24-list .l24-r[data-edit="fut1"]').count()), `Only the last 24 h listed, no future visits (${times} rows, the 30 h old one left out)`);
 check(await visible('.last24-list .l24-r[data-edit="n1"] .notemark'), 'Notes show as 📝 in the list');

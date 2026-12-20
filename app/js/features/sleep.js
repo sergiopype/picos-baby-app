@@ -122,7 +122,7 @@ function sleepBody() {
       ${sleepDetails(sh.d)}
       ${noteBlock()}
       <button class="save stop-feeding stop-sleep" data-act="stopsleep">🌤️ Baby woke up</button>
-      <p class="fine center">Changes save as you make them. ✕ keeps the sleep running.</p>${cancelLink('cancelsleep', 'sleep')}</div>${pastFab('pastsleep')}`;
+      <p class="fine center">Changes save as you make them.</p>${cancelLink('cancelsleep', 'sleep')}</div>${pastFab('pastsleep')}`;
 }
 
 function describe(e) {
