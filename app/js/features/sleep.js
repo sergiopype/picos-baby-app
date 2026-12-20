@@ -71,13 +71,15 @@ function openSleep() {
   const d = {}; for (const k of L.SLEEP_FIELDS) d[k] = running[k] ?? null;
   openSheet('sleep', { runningId: running.id, sleepStart: running.start, d, showNote: !!(running.note || running.askDoc), note: running.note || '', askDoc: !!running.askDoc });
 }
-// A new sleep's details: as last time (most nights look the same), the first one in the list when there's no
-// last time, nothing for a detail switched off in Sleep settings.
+// A new sleep's details start empty (Dec 20, Sergio): nothing picked, night light unticked, no temperature.
+// Sleep settings -> "Start with the last sleep's choices" brings back last time's. Day or Night always comes from the clock.
 export function startValues(list, now = Date.now()) {
   const d = L.sleepDefaults(list, now), keep = opt('sleep', 'remember');
   for (const f of ['cover', 'location', 'sound']) if (!detailOn(f) || !keep) d[f] = null;
   if (!detailOn('nightLight') || !keep) d.nightLight = detailOn('nightLight') ? false : null;
-  if (!detailOn('tempC') || !keep) d.tempC = null;
+  // Room temperature: as last time only when remembering (the sleep before it had one), else empty.
+  const last = list.find(e => e.type === 'sleep');
+  d.tempC = detailOn('tempC') && keep ? (last?.tempC ?? null) : null;
   return d;
 }
 // Keep typed values when the card redraws after a tap.
@@ -86,6 +88,7 @@ function keepSleepInputs() {
   if (S.sheet.showNote) S.sheet.note = readNote();
 }
 // The details asked for (Sleep settings → Details to log). A detail that's off still shows on a record that has it.
+// Where, Cover and Sound fold to one row each (shut to start, the pick on the right); a pick shuts the fold.
 export function sleepDetails(d) {
   const on = f => detailOn(f) || (f === 'nightLight' ? !!d[f] : f === 'tempC' ? false : d[f] != null);
   const FOLD = { location: ['🛏️', 'Where'], cover: ['🌯', 'Cover'], sound: ['🎵', 'Sound'] };
@@ -106,7 +109,7 @@ export function sleepDetails(d) {
 }
 export function readTemp() {
   const v = $('#sl-temp')?.value;
-  if (v == null) return S.sheet?.d?.tempC ?? (detailOn('tempC') ? L.SLEEP_TEMP_DEFAULT : null);
+  if (v == null) return S.sheet?.d?.tempC ?? null;
   const n = parseFloat(String(v).replace(',', '.'));
   return Number.isFinite(n) ? Math.round(tempIn(n) * 10) / 10 : null;
 }

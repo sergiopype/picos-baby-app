@@ -146,14 +146,21 @@ check(await has(B, 'Sleeping'), 'B: sees baby asleep right after the tap');
 await A.click('[data-act="sleep"]');
 check(await A.isVisible('#sheet .sleep-timer') && !(await has(A, 'Sleeping since')), 'Second tap opens the card with a timer by the title (no "Sleeping since")');
 check(await A.isVisible('#sheet [data-act="stopsleep"]:has-text("Baby woke up")') && await A.locator('#sheet .closebtn').count() === 0, 'Card has a big Baby woke up button at the bottom instead of Close');
-check(await A.inputValue('#sl-temp') === '23', 'Room temperature starts at 23 °C');
-const h = new Date().getHours(), expected = h >= 7 && h < 19 ? 'day' : 'night';
+check(await A.inputValue('#sl-temp') === '' && !(await A.isChecked('#sl-light')), 'New sleep starts empty: no temperature, night light unticked');
+check(await A.locator('#sheet [data-sl^="location:"], #sheet [data-sl^="cover:"], #sheet [data-sl^="sound:"]').count() === 0 && await A.locator('#sheet .sl-fold').count() === 3, 'Where, Cover and Sound are folded shut');
+check(await A.locator('#sheet .sl-fold .sl-pick:not(.on):has-text("Not set")').count() === 3, 'Each fold says Not set');
+const openFold = async (P, f) => { if (!(await P.isVisible(`#sheet [data-sl^="${f}:"]`))) await P.click(`#sheet [data-slfold="${f}"]`); };
+const h = new Date().getHours(), expected = h >= 7 && h < 20 ? 'day' : 'night'; // night is 8 PM to 7 AM by default
 check(await A.isVisible(`.dn.on[data-sl="period:${expected}"]`), `Day/Night preselected from the clock (${expected})`);
-await A.click('[data-sl="cover:sleeping_bag"]'); await A.click('[data-sl="location:crib"]'); await A.click('[data-sl="sound:white_noise"]');
+await openFold(A, 'cover'); await A.click('[data-sl="cover:sleeping_bag"]');
+check(!(await A.isVisible('#sheet [data-sl^="cover:"]')) && await A.isVisible('#sheet [data-slfold="cover"] .sl-pick.on:has-text("Sleeping bag")'), 'A pick folds Cover shut and shows Sleeping bag');
+await openFold(A, 'location'); await A.click('[data-sl="location:crib"]'); await openFold(A, 'sound'); await A.click('[data-sl="sound:white_noise"]');
 await A.check('#sl-light'); await A.fill('#sl-temp', '22.5');
-await A.click('[data-sl="cover:swaddle"]'); // one choice only: switches from sleeping bag
+await openFold(A, 'cover'); await A.click('[data-sl="cover:swaddle"]'); // one choice only: switches from sleeping bag
 check(await A.inputValue('#sl-temp') === '22.5', 'Typed temperature survives a tap on another option');
-check(await A.locator('[data-sl^="cover:"].on').count() === 1, 'Cover allows one choice only');
+await openFold(A, 'cover');
+check(await A.locator('[data-sl^="cover:"].on').count() === 1 && await A.isVisible('[data-sl="cover:swaddle"].on'), 'Cover allows one choice only');
+await A.click('#sheet [data-slfold="cover"]');
 await A.screenshot({ path: shots + '/2-sleep-card.png' });
 await A.click('[data-act="close"]'); // ✕ keeps it counting and saves the typed temperature
 check(await A.isVisible('.act.sleep.running'), 'Closing the card keeps the sleep running');
@@ -161,7 +168,7 @@ check(await hasRow(B, 'Sleeping… · ' + (expected === 'day' ? '☀️' : '🌙
 await A.screenshot({ path: shots + '/2-home.png' });
 // B opens the running sleep: its details are there; Baby woke up stops and saves
 await B.click('[data-act="sleep"]');
-check(await B.isVisible('.chip.on[data-sl="location:crib"]') && await B.inputValue('#sl-temp') === '22.5', 'B: the card shows the running sleep\'s details');
+check(await B.isVisible('#sheet [data-slfold="location"] .sl-pick.on:has-text("Crib")') && await B.inputValue('#sl-temp') === '22.5', 'B: the card shows the running sleep\'s details');
 await B.click('#sheet [data-act="stopsleep"]');
 check(await has(B, 'Woke up · slept') && await B.locator('#sheet').isHidden(), 'B: Baby woke up stops the sleep, saves it and closes the card');
 check(await B.isVisible('#toast [data-toast="0"]:has-text("Undo")') && await B.isVisible('#toast :has-text("Edit")'), 'B: Undo and Edit offered after stopping');
@@ -171,9 +178,16 @@ await B.click('[data-act="sleep"]'); await B.click('#sheet [data-act="stopsleep"
 check(await B.locator('.act.sleep:not(.running)').waitFor({ timeout: 8000 }).then(() => true, () => false) && await B.locator('#sheet').isHidden(), 'B: stopped again');
 check(await hasRow(A, 'Slept '), 'A: sees the finished sleep');
 await A.click('[data-act="sleep"]'); await A.click('[data-act="sleep"]');
-check(await A.inputValue('#sl-temp') === '23' && await A.isVisible('.chip.on[data-sl="location:crib"]'), 'Next sleep: temp back to 23 °C, place remembered');
+check(await A.inputValue('#sl-temp') === '' && await A.isVisible('#sheet [data-slfold="location"] .sl-pick:not(.on):has-text("Not set")'), 'Next sleep starts empty again (nothing remembered)');
+await openFold(A, 'location'); await A.click('[data-sl="location:crib"]'); await openFold(A, 'cover'); await A.click('[data-sl="cover:swaddle"]'); await A.fill('#sl-temp', '22.5');
 await A.click('#sheet [data-act="stopsleep"]');
-await toAct(A); await A.click('.row:has-text("Slept")'); await A.click('[data-sl="cover:blanket"]'); await A.click('[data-act="saveedit"]');
+// Sleep settings → Start with the last sleep's choices: the next sleep starts as last time
+await A.evaluate(async () => { const o = await import('./js/opts.js'); o.setOpt('sleep', 'remember', true); }); await sleep(300);
+await A.click('[data-act="sleep"]'); await A.click('[data-act="sleep"]');
+check(await A.isVisible('#sheet [data-slfold="location"] .sl-pick.on:has-text("Crib")') && await A.isVisible('#sheet [data-slfold="cover"] .sl-pick.on:has-text("Swaddle")') && await A.inputValue('#sl-temp') === '22.5', 'Remember on: Where, Cover and temperature start as last time');
+await A.click('#sheet [data-act="stopsleep"]');
+await A.evaluate(async () => { const o = await import('./js/opts.js'); o.setOpt('sleep', 'remember', false); }); await sleep(300);
+await toAct(A); await A.click('.row:has-text("Slept")'); await A.click('#sheet [data-slfold="cover"]'); await A.click('[data-sl="cover:blanket"]'); await A.click('[data-act="saveedit"]');
 check(await onAct(A), 'After editing, you are back on the Activity screen');
 check(await hasRow(B, '· Crib · Blanket'), 'Editing a sleep changes its details (cover → Blanket)');
 

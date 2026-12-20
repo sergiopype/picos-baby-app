@@ -30,11 +30,11 @@ await sleep(300);
 
 // ── Sleep: details to log (Place only at first) ──
 await A.click('.bar [data-act="sleep"]'); await sleep(400); await A.click('.bar [data-act="sleep"]'); await sleep(300);
-check(await visible('#sheet [data-sl^="location:"]') && !(await visible('#sheet [data-sl^="cover:"]')) && !(await visible('#sheet [data-sl^="sound:"]')), 'Sleep card: Place only by default');
+check(await visible('#sheet [data-slfold="location"]') && !(await visible('#sheet [data-slfold="cover"]')) && !(await visible('#sheet [data-slfold="sound"]')), 'Sleep card: Place only by default');
 await close();
 await set('sleep', 'd_cover', true);
 await A.click('.bar [data-act="sleep"]'); await sleep(300);
-check(await visible('#sheet [data-sl^="cover:"]'), 'Tick Cover: the Cover chips show');
+check(await visible('#sheet [data-slfold="cover"]'), 'Tick Cover: the Cover fold shows');
 await close();
 
 // Your own place: Sleep settings → Places fold → ＋ Add a place.
@@ -55,8 +55,10 @@ check(Array.isArray(st) && st[0]?.v === 'Grandma cot' && st[0].own, 'Saved in th
 // Hide a built-in.
 const hideBtn = A.locator('.ol-fold.open .ol-row').nth(1).locator('[data-olhide]'); const hiddenName = await text('.ol-fold.open .ol-row:nth-child(2) .ol-l b'); await hideBtn.click(); await sleep(200);
 await home(); await A.click('.bar [data-act="sleep"]'); await sleep(300);
+await A.click('#sheet [data-slfold="location"]'); await sleep(200);
 check(await visible('#sheet [data-sl="location:Grandma cot"]'), 'Sleep card shows the own place');
 await A.click('#sheet [data-sl="location:Grandma cot"]'); await sleep(200);
+await A.click('#sheet [data-slfold="location"]'); await sleep(200);
 check(!(await A.locator('#sheet [data-sl^="location:"]', { hasText: hiddenName }).count()), `Hidden place "${hiddenName}" not on the card (once another is picked)`);
 await A.click('#sheet [data-act="stopsleep"]'); await sleep(500);
 const s1 = (await entries()).find(e => e.type === 'sleep' && e.end);

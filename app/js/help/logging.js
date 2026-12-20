@@ -1,5 +1,5 @@
 // Help text: the cards and features you log with. Shape and rules: see ../help.js. Element names = the app map Legend.
-const checked = 'version 91 · Dec 17';
+const checked = 'version 98 · Dec 20';
 export default {
   feed: { title: 'How the Feed card works', checked,
     what: 'Log a breast or bottle feed with a timer. The card remembers which side is next.',
@@ -54,7 +54,7 @@ export default {
       ['Timer', 'Next to the title: how long the baby has been asleep.'],
       ['Fell asleep earlier?', 'Time chips: move the start back 5, 10 or 15 min, or Pick a time.'],
       ['Day or Night', 'Whether this is a nap or night sleep. It is picked for you from the start time (Night is from … to … in Sleep settings) until you change it.'],
-      ['Place, Cover, Sound', 'Optional Chips: where the baby sleeps, swaddle or sleeping bag, and the sound in the room. They start as last time (or the first one in your list). Which details show is picked in Sleep settings: Place only to start; tick Cover, Sound, Night light or Room temperature to add them.'],
+      ['Where, Cover, Sound', 'Optional, one Fold each: where the baby sleeps, swaddle or sleeping bag, and the sound in the room. Each row shows your pick, or Not set. Tap a row to open it and tap a Chip to pick; it folds shut again. A new sleep starts with nothing picked, Night light unticked and Room temperature empty. To start with last time\'s choices instead, tick Start with the last sleep\'s choices in Sleep settings. Which details show is picked there too: Place only to start; tick Cover, Sound, Night light or Room temperature to add them.'],
       ['Your own places, covers and sounds', 'Sleep settings → Places, Covers, Sounds: tap a fold to open it. ＋ Add one with a name and emoji, ✎ rename, Hide, or ↑ ↓ to change the order. Both phones share the lists; records keep the name they were saved with.'],
       ['+ Add a note', 'A note on this sleep, with 🩺 Ask the doctor and ⭐ Milestone.'],
       ['🌤️ Baby woke up', 'Ends the sleep and saves it. The Pop-up has Undo and Edit.'],
