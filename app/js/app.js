@@ -26,6 +26,7 @@ import { helpForFeaturePage } from './help.js';
 import { bigButtons, todayBlocks, healthBlocks, moreBlocks, renderArrange, layoutTap, buttonLeftOut, tabOfPage, careItems, orderIds } from './layout.js';
 import { applyTextSize, textSizePanel, textSizeTap, textSizeName } from './textsize.js';
 import { helpList } from './help.js';
+import { backLayer, stepBack } from './nav.js';
 import { decorate } from './corner.js'; // ⋮ in the top right corner of every page, tab and card
 import { handoffRows, totalsCtx, totalsShown, totalsLabel, soonHtml, activityOpensOn } from './blocks.js'; // ❓ How this page works: entry points add themselves after each draw
 
@@ -336,7 +337,7 @@ function renderLast24(app) {
   const extras = [longest && `Longest sleep <b>${dur(longest)}</b>`, lastFeed && `Last feed <b>${ago(lastFeed.end ?? lastFeed.start)}</b>`].filter(Boolean);
   const what = f.health ? 'health record' : 'record';
   app.innerHTML = `<div class="screen last24-screen" style="padding-bottom:40px">
-    <div class="topbar"><button class="iconbtn" data-nav="home" aria-label="Back">←</button><div class="grow"><h1>Last 24 hours</h1>
+    <div class="topbar"><button class="iconbtn" data-nav="home" aria-label="Back">←</button><div class="grow"><h1>Last 24h</h1>
       <div class="sub">${on ? `${list.length} of ${all24.length}` : list.length} ${what}${list.length === 1 ? '' : 's'} · since ${clock(from)} yesterday ${syncBadge()}</div></div>
       ${on ? '<button class="fclear" data-act="fclear">Clear</button>' : ''}
       <button class="filterbtn ${f.open ? 'open' : ''}" data-act="filters" aria-expanded="${f.open}">Filter${on ? '<span class="fdot"></span>' : ''}</button></div>
@@ -838,9 +839,13 @@ function goTab(id) {
   S.view = S.tab = id; window.scrollTo(0, 0); render();
 }
 
-// Android back button closes sheets, then pages (back to their tab), then tabs (back to Today).
+// Android back button closes the top layer (picker, box, step), then sheets, then pages (back to their tab), then tabs (back to Today).
 window.addEventListener('popstate', () => {
   if (S.ignorePop) { S.ignorePop = false; return; }
+  // Only the top layer closes (nav.js): the picker, an "Are you sure" box or a step inside a card. The card or page
+  // under it stays, so its history step is put back.
+  const layer = backLayer();
+  if (layer) { history.pushState(S.sheet ? { sheet: true } : { view: S.view }, ''); if (layer === 'step') stepBack(); return; }
   if (S.sheet) return closeSheet(true);
   if (S.view === 'feature') { // a feature's settings go back to where they were opened from: its page, a card, or Settings → Features
     const from = S.featFrom; S.featFrom = null;

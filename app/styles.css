@@ -39,7 +39,7 @@
   --fs-text: calc(16px * var(--text-scale));    /* main text, inputs, buttons */
   --fs-lead: calc(18px * var(--text-scale));    /* card titles */
   --fs-title-s: calc(20px * var(--text-scale)); /* small headings */
-  --fs-title: calc(22px * var(--text-scale));   /* page and card titles */
+  --fs-title: calc(19px * var(--text-scale));   /* page and card titles (smaller since Dec 20) */
   --fs-big: calc(26px * var(--text-scale));     /* big values */
   --fs-number: calc(30px * var(--text-scale));  /* big numbers */
   --fs-display: calc(56px * var(--text-scale)); /* timers */
@@ -119,7 +119,7 @@ html.home-fixed .screen { padding-bottom: 0; }
 .topbar .grow { flex: 1; min-width: 0; }
 .iconbtn {
   width: 48px; height: 48px; border-radius: var(--r-l); background: var(--card);
-  display: grid; place-items: center; font-size: var(--fs-title);
+  display: grid; place-items: center; font-size: calc(22px * var(--text-scale)); /* the ← and ⋮ keep their size */
 }
 .sync { font-size: var(--fs-label); color: var(--muted); display: flex; align-items: center; gap: 6px; }
 .sync .dot { width: 9px; height: 9px; border-radius: 50%; background: var(--ok); }
@@ -1849,3 +1849,9 @@ button.opt-h.opt-fold { width: 100%; text-align: left; padding: 0; min-height: 4
 .ft-manage .m { flex: 1; } .ft-manage small { display: block; color: var(--muted); font-size: var(--fs-sm); }
 .ft-manage .go { font-size: 20px; color: var(--muted); }
 .bottle-btn.solid-btn { margin-top: 10px; }
+
+/* Sleep card: Where, Cover, Sound fold to one row each; the row shows the pick (Dec 20) */
+.sl-fold { margin: 8px 0 6px; }
+.sl-fold .sl-pick { margin-left: auto; font: 700 var(--fs-sm) var(--font-body); color: var(--muted); background: var(--card-2); border-radius: var(--r-pill); padding: 3px 10px; text-transform: none; letter-spacing: 0; }
+.sl-fold .sl-pick.on { color: color-mix(in srgb, var(--sleep) 75%, var(--text)); background: color-mix(in srgb, var(--sleep) 15%, var(--card)); }
+.sl-fold + .seg { margin-bottom: 6px; }

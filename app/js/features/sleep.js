@@ -71,13 +71,15 @@ function openSleep() {
   const d = {}; for (const k of L.SLEEP_FIELDS) d[k] = running[k] ?? null;
   openSheet('sleep', { runningId: running.id, sleepStart: running.start, d, showNote: !!(running.note || running.askDoc), note: running.note || '', askDoc: !!running.askDoc });
 }
-// A new sleep's details: as last time (most nights look the same), the first one in the list when there's no
-// last time, nothing for a detail switched off in Sleep settings.
+// A new sleep's details start empty (Dec 20, Sergio): nothing picked, night light unticked, no temperature.
+// Sleep settings -> "Start with the last sleep's choices" brings back last time's. Day or Night always comes from the clock.
 export function startValues(list, now = Date.now()) {
-  const d = L.sleepDefaults(list, now);
-  for (const f of ['cover', 'location', 'sound']) { if (!detailOn(f)) d[f] = null; else if (d[f] == null) d[f] = shownItems('sleep', f)[0]?.v ?? null; }
-  if (!detailOn('nightLight')) d.nightLight = null;
-  if (!detailOn('tempC')) d.tempC = null;
+  const d = L.sleepDefaults(list, now), keep = opt('sleep', 'remember');
+  for (const f of ['cover', 'location', 'sound']) if (!detailOn(f) || !keep) d[f] = null;
+  if (!detailOn('nightLight') || !keep) d.nightLight = detailOn('nightLight') ? false : null;
+  // Room temperature: as last time only when remembering (the sleep before it had one), else empty.
+  const last = list.find(e => e.type === 'sleep');
+  d.tempC = detailOn('tempC') && keep ? (last?.tempC ?? null) : null;
   return d;
 }
 // Keep typed values when the card redraws after a tap.
@@ -86,24 +88,28 @@ function keepSleepInputs() {
   if (S.sheet.showNote) S.sheet.note = readNote();
 }
 // The details asked for (Sleep settings → Details to log). A detail that's off still shows on a record that has it.
+// Where, Cover and Sound fold to one row each (shut to start, the pick on the right); a pick shuts the fold.
 export function sleepDetails(d) {
   const on = f => detailOn(f) || (f === 'nightLight' ? !!d[f] : f === 'tempC' ? false : d[f] != null);
+  const FOLD = { location: ['🛏️', 'Where'], cover: ['🌯', 'Cover'], sound: ['🎵', 'Sound'] };
+  const fold = f => { const open = !!S.sheet?.slOpen?.[f], [ic, t] = FOLD[f], picked = d[f] != null;
+    return `<button class="section-label fold-h sl-fold ${open ? 'open' : ''}" data-slfold="${f}" aria-expanded="${open}"><span class="sl-ic">${ic}</span>${t}<span class="sl-pick ${picked ? 'on' : ''}">${picked ? esc(optLabel(f, d[f])) : 'Not set'}</span><span class="chev">${open ? '⌄' : '›'}</span></button>${open ? chips(f) : ''}`; };
   const chips = f => { const items = shownItems('sleep', f), own = d[f] != null && !items.some(x => x.v === d[f]) ? [{ v: d[f], l: optLabel(f, d[f]), e: '' }] : [];
     return `<div class="seg wrap">${[...items, ...own].map(x => `<button class="chip ${d[f] === x.v ? 'on' : ''}" data-sl="${esc(`${f}:${x.v}`)}">${x.e ? `${x.e} ` : ''}${esc(x.l)}</button>`).join('')}</div>`; };
   const temp = on('tempC') || (S.sheet?.kind === 'edit' && d.tempC != null);
   return `<div class="daynight">
       <button class="dn ${d.period === 'day' ? 'on' : ''}" data-sl="period:day"><span class="emoji">☀️</span>Day</button>
       <button class="dn ${d.period === 'night' ? 'on' : ''}" data-sl="period:night"><span class="emoji">🌙</span>Night</button></div>
-    ${on('location') ? `<div class="section-label">Where</div>${chips('location')}` : ''}
-    ${on('cover') ? `<div class="section-label">Cover</div>${chips('cover')}` : ''}
-    ${on('sound') ? `<div class="section-label">Sound</div>${chips('sound')}` : ''}
+    ${on('location') ? fold('location') : ''}
+    ${on('cover') ? fold('cover') : ''}
+    ${on('sound') ? fold('sound') : ''}
     ${temp || on('nightLight') ? `<div class="lt-row">
       ${temp ? `<label class="field"><span>Room temperature</span><div class="temp-row"><input type="number" inputmode="decimal" step="0.5" id="sl-temp" value="${d.tempC == null ? '' : tempNum(d.tempC)}"><b>${tempUnit()}</b></div></label>` : ''}
       ${on('nightLight') ? `<label class="check"><input type="checkbox" id="sl-light" ${d.nightLight ? 'checked' : ''}><span>💡 Night light</span></label>` : ''}</div>` : ''}`;
 }
 export function readTemp() {
   const v = $('#sl-temp')?.value;
-  if (v == null) return S.sheet?.d?.tempC ?? (detailOn('tempC') ? L.SLEEP_TEMP_DEFAULT : null);
+  if (v == null) return S.sheet?.d?.tempC ?? null;
   const n = parseFloat(String(v).replace(',', '.'));
   return Number.isFinite(n) ? Math.round(tempIn(n) * 10) / 10 : null;
 }
@@ -116,7 +122,7 @@ function sleepBody() {
       ${sleepDetails(sh.d)}
       ${noteBlock()}
       <button class="save stop-feeding stop-sleep" data-act="stopsleep">🌤️ Baby woke up</button>
-      <p class="fine center">Changes save as you make them. ✕ keeps the sleep running.</p>${cancelLink('cancelsleep', 'sleep')}</div>${pastFab('pastsleep')}`;
+      <p class="fine center">Changes save as you make them.</p>${cancelLink('cancelsleep', 'sleep')}</div>${pastFab('pastsleep')}`;
 }
 
 function describe(e) {
@@ -129,7 +135,7 @@ function sleepTile({ list, now }) {
   // One line in the handoff card: "Asleep since 13:55 · 37 min" or "Awake for 1h 10m · since 12:45".
   const last = list.find(e => e.type === 'sleep');
   const text = !sl ? 'Sleep <b>–</b> <span class="m">· none yet</span>'
-    : sl.asleep ? `Asleep <b>since ${clock(sl.since)}</b> <span class="m">· ${opt('sleep', 'asleepFor') ? `<span data-timer="${sl.since}">${clockTimer(now - sl.since)}</span>` : ago(sl.since)}</span>`
+    : sl.asleep ? `Asleep <b>since ${clock(sl.since)}</b> <span class="m">· <span data-timer="${sl.since}">${clockTimer(now - sl.since)}</span></span>`
     : `Awake <b>for ${ago(sl.since)}</b> <span class="m">· since ${clock(sl.since)}</span>`;
   return { order: 30, html: `<div class="tile sleep hrow ${sl?.asleep ? 'running' : ''}"><span class="hdot"></span>
     <span class="htext">${text}</span>${whoTag(last?.by)}</div>` };
@@ -153,9 +159,10 @@ const options = defineOptions('sleep', [
   { id: 'nightFrom', part: 'rule', kind: 'chips', label: 'Night is from', def: L.NIGHT_DEFAULT.from, choices: [19, 20, 21, 22].map(h => [h, L.hourText(h)]),
     note: 'One night for the whole app: a new sleep is Day or Night by it, and Daily rhythm, Night shifts, Last 24 hours and the night look use it too.' },
   { id: 'nightTo', part: 'rule', kind: 'chips', label: 'Night ends at', def: L.NIGHT_DEFAULT.to, choices: [5, 6, 7, 8].map(h => [h, L.hourText(h)]) },
-  { id: 'asleepFor', part: 'show', kind: 'tick', label: '"Asleep for" on Today', def: true, note: 'While the baby sleeps, the handoff line counts the time live.' },
   { id: 'dnote', part: 'rule', kind: 'note', label: 'Details to log (both of you log the same):' },
   ...DETAILS.map(([f, l, def]) => ({ id: `d_${f}`, part: 'rule', kind: 'tick', label: l, def })),
+  { id: 'remember', part: 'rule', kind: 'tick', label: 'Start with the last sleep\'s choices', def: false,
+    note: 'Off: every new sleep starts with nothing picked. On: Where, Cover, Sound, Night light and Room temperature start as last time.' },
   listOption('sleep', 'location', { title: 'Places', emoji: '🛏️', builtins: builtins('location'), extra: { addWord: 'a place' } }),
   listOption('sleep', 'cover', { title: 'Covers', emoji: '🌯', builtins: builtins('cover'), extra: { addWord: 'a cover' } }),
   listOption('sleep', 'sound', { title: 'Sounds', emoji: '🎵', builtins: builtins('sound'), extra: { addWord: 'a sound' } }),
@@ -192,6 +199,7 @@ export default {
       toast(`Asleep since ${clock(sh.sleepStart)}`, []);
       drawSheet(); return true;
     }
+    if (ds.slfold) { if (S.sheet.kind === 'edit') readEditInputs(); else keepSleepInputs(); const o = S.sheet.slOpen ||= {}; o[ds.slfold] = !o[ds.slfold]; drawSheet(); return true; }
     if (ds.sl) {
       const cut = ds.sl.indexOf(':'), f = ds.sl.slice(0, cut), v = ds.sl.slice(cut + 1); // an own name may hold ':'
       const edit = S.sheet.kind === 'edit';
@@ -199,6 +207,7 @@ export default {
       const d = edit ? S.sheet.draft : S.sheet.d;
       d[f] = f !== 'period' && d[f] === v ? null : v; // tap a picked option again to clear it
       if (f === 'period') S.sheet.periodTouched = true;
+      else if (d[f] != null && S.sheet.slOpen) S.sheet.slOpen[f] = false; // a pick folds it shut, showing the choice
       if (!edit && S.sheet.runningId) db.saveEntry(S.sheet.runningId, { [f]: d[f] });
       drawSheet(); return true;
     }
