@@ -3,8 +3,9 @@
 //
 // A list is stored once for both phones in the features doc (opt.<feature>.list_<key>): the order, renamed or
 // hidden built-ins, and your own items { v, l, e, own: true }. An own item's value is its name, so records keep
-// the name they were saved with (and Notion gets it as is). "Other" always stays last. ↑ ↓ change the order: the
-// first one is where a new record starts when nothing was picked before.
+// the name they were saved with (and Notion gets it as is). "Other" always stays last. Hold ≡ and drag to change
+// the order (Sergio, Dec 20: same handle and lift as Arrange Today, no ↑ ↓): the first one is where a new record
+// starts when nothing was picked before.
 import { S, esc, render, toast } from './core.js';
 import { opt, setOpt } from './opts.js';
 
@@ -41,17 +42,15 @@ function foldHtml(fid, key) {
   const row = (x, i) => {
     if (edit?.k === k && edit.v === x.v) return `<div class="ol-row editing">${inputs(x)}</div>`;
     const other = x.v === 'other';
-    return `<div class="ol-row ${x.h ? 'hidden' : ''}"><span class="ol-e">${esc(x.e || '•')}</span><span class="ol-l"><b>${esc(x.l)}</b>${x.own ? '<small>Your own</small>' : ''}${x.h ? '<small>Hidden</small>' : ''}</span>
-      ${other ? '' : `<button class="ol-b" data-olmove="${esc(`${k}|${i}|-1`)}" aria-label="Move ${esc(x.l)} up" ${i === 0 ? 'disabled' : ''}>↑</button>
-      <button class="ol-b" data-olmove="${esc(`${k}|${i}|1`)}" aria-label="Move ${esc(x.l)} down" ${i >= items.length - 1 || items[i + 1]?.v === 'other' ? 'disabled' : ''}>↓</button>`}
+    return `<div class="ol-row ${x.h ? 'hidden' : ''}" ${other ? '' : `data-oldrag="${esc(x.v)}"`}>${other ? '<span class="ol-dh none"></span>' : `<span class="ol-dh" aria-label="Drag ${esc(x.l)} to move">≡</span>`}<span class="ol-e">${esc(x.e || '•')}</span><span class="ol-l"><b>${esc(x.l)}</b>${x.own ? '<small>Your own</small>' : ''}${x.h ? '<small>Hidden</small>' : ''}</span>
       <button class="ol-b" data-oledit="${esc(`${k}|${i}`)}" aria-label="Rename ${esc(x.l)}">✎</button>
       <button class="ol-b ol-h" data-olhide="${esc(`${k}|${i}`)}">${x.h ? 'Show' : x.own ? 'Remove' : 'Hide'}</button></div>`;
   };
   return `<div class="ol-fold ${isOpen ? 'open' : ''}"><button class="ol-head" data-olfold="${esc(k)}" aria-expanded="${isOpen}">
       <span class="ol-he">${d.emoji}</span><span class="ol-ht"><b>${esc(d.title)}</b><small>${shown} shown${d.what ? ` · ${esc(d.what)}` : ''}</small></span><span class="ol-chev">${isOpen ? '▴' : '▾'}</span></button>
-    ${isOpen ? `<div class="ol-body">${items.map(row).join('')}
+    ${isOpen ? `<div class="ol-body" data-ollist="${esc(k)}">${items.map(row).join('')}
       ${edit?.k === k && edit.v === '' ? `<div class="ol-row editing">${inputs()}</div>` : `<button class="ol-add" data-oladd="${esc(k)}">＋ Add ${esc(d.extra.addWord || d.title.toLowerCase().replace(/s$/, ''))}</button>`}
-      <p class="fine" style="margin:6px 0 0">Both phones. ↑ ↓ change the order; the first one is where a new record starts. Records keep the name they were saved with.</p></div>` : ''}</div>`;
+      <p class="fine" style="margin:6px 0 0">Both phones. Hold ≡ and drag to change the order; the first one is where a new record starts. Other always stays last. Records keep the name they were saved with.</p></div>` : ''}</div>`;
 }
 
 // Taps in a list fold. Returns true when handled.
@@ -61,11 +60,6 @@ export function ownListTap(ds) {
   if (ds.oladd) { edit = { k: ds.oladd, v: '' }; render(); setTimeout(() => document.getElementById('ol-l')?.focus(), 50); return true; }
   const parse = s => { const p = s.split('|'); return { fid: p[0], key: p[1], i: +p[2], dir: +p[3] }; };
   if (ds.oledit) { const { fid, key, i } = parse(ds.oledit); edit = { k: `${fid}|${key}`, v: itemsOf(fid, key)[i]?.v }; render(); return true; }
-  if (ds.olmove) {
-    const { fid, key, i, dir } = parse(ds.olmove), items = itemsOf(fid, key), j = i + dir;
-    if (j < 0 || j >= items.length || items[j].v === 'other') return true;
-    [items[i], items[j]] = [items[j], items[i]]; save(fid, key, items); render(); return true;
-  }
   if (ds.olhide) {
     const { fid, key, i } = parse(ds.olhide), items = itemsOf(fid, key), x = items[i];
     if (!x) return true;
@@ -86,5 +80,41 @@ export function ownListTap(ds) {
   }
   return false;
 }
+// ---------- Dragging (≡ handle), like Arrange Today (layout.js) ----------
+// The row follows the finger inside its fold; the others move out of the way. Saved for both phones on release.
+let drag = null;
+document.addEventListener('pointerdown', ev => {
+  const h = ev.target.closest('.ol-dh:not(.none)');
+  if (!h || edit) return;
+  const row = h.closest('[data-oldrag]'), list = row?.closest('[data-ollist]');
+  if (!row || !list) return;
+  ev.preventDefault();
+  drag = { row, list, id: ev.pointerId };
+  S.dragging = true;
+  row.classList.add('lift');
+  navigator.vibrate?.(10);
+});
+document.addEventListener('pointermove', ev => {
+  if (!drag || ev.pointerId !== drag.id) return;
+  ev.preventDefault();
+  const rows = [...drag.list.querySelectorAll('[data-oldrag]')].filter(r => r !== drag.row);
+  const next = rows.find(r => { const b = r.getBoundingClientRect(); return ev.clientY < b.top + b.height / 2; });
+  const last = rows.at(-1);
+  if (next) { if (drag.row.nextElementSibling !== next) drag.list.insertBefore(drag.row, next); }
+  else if (last && last.nextElementSibling !== drag.row) last.after(drag.row); // never below Other
+}, { passive: false });
+for (const t of ['pointerup', 'pointercancel']) document.addEventListener(t, ev => {
+  if (!drag || ev.pointerId !== drag.id) return;
+  const { list, row } = drag;
+  row.classList.remove('lift'); drag = null; S.dragging = false;
+  const [fid, key] = list.dataset.ollist.split('|'), items = itemsOf(fid, key);
+  const order = [...list.querySelectorAll('[data-oldrag]')].map(r => r.dataset.oldrag);
+  const moved = order.map(v => items.find(x => String(x.v) === v)).filter(Boolean);
+  const rest = items.filter(x => !moved.includes(x)); // Other (and anything not shown) stays after
+  const next = [...moved, ...rest];
+  if (next.some((x, i) => x !== items[i])) save(fid, key, next);
+  render();
+});
+
 // Typing in a fold: the name and emoji boxes keep what was typed through a redraw (read when saving).
 export const listEditing = () => !!edit;
