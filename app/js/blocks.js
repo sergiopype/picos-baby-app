@@ -1,5 +1,5 @@
 // Settings of the always-on blocks (no On switch), on their "X settings" pages (pagesettings.js → optionsHtml):
-//   Handoff        which rows (Last feed, diaper, sleep, pump, solids), how times read (2 h ago · Clock · Both),
+//   Happened today        which rows (Last feed, diaper, sleep, pump, solids), how times read (2 h ago · Clock · Both),
 //                  which of Today's totals, and whether they count since midnight or over the last 24 hours.
 //   Coming up      how far ahead visits show, Vaccines / Visits rows, and (Maybe, off) care due and supplies to buy.
 //   Health handoff which rows: supplements, temperature, medicines, growth, visits.
@@ -12,7 +12,7 @@ import { collectItems, isOn } from './features.js';
 
 const tick = (id, label, def, note) => ({ id, part: 'show', kind: 'tick', label, def, ...(note ? { note } : {}) });
 
-// ---------- Handoff ----------
+// ---------- Happened today ----------
 defineOptions('handoff', [
   tick('r_feed', 'Last feed', true), tick('r_diaper', 'Last diaper', true), tick('r_sleep', 'Sleep', true),
   tick('r_pump', 'Last pump', 'd'), tick('r_solids', 'Solids', 'd'),

@@ -18,6 +18,7 @@
 import { vol, volNum, volIn, volUnit, stepMl } from '../units.js';
 import * as db from '../db.js';
 import * as L from '../logic.js';
+import * as FT from './ftypes.js';
 import {
   S, $, esc, dur, clock, buzz, toast, closeSheet, drawSheet, openSheet, openEdit, timeChips, sheetStart, noteBlock,
   readNote, readAsk, readMile, all, hooks, returnMilk, retakeMilk, pastBanner, toInput, fromInput, logEntry,
@@ -108,7 +109,7 @@ function savePastFeed() {
       return { id: x.id, code: p?.code || '', ml: x.ml, place: p?.place, pumpedAt: p?.pumpedAt, window: p ? L.timeWindow(p.pumpedAt) : null };
     }) : [];
     made.push({ ...base(), id: db.newId(), type: 'feed', kind: 'bottle', start: t, end: t, source, uses, targetMl: b.prepared, preparedMl: b.prepared,
-      ml: b.ml, leftoverMl: b.leftoverMl, window: L.timeWindow(t) });
+      ml: b.ml, leftoverMl: b.leftoverMl, window: L.timeWindow(t), ...(source === 'other' ? FT.stamp() : {}) });
   }
   made[0].note = note; if (askDoc) made[0].askDoc = true;
   for (const e of made) { db.saveEntry(e.id, e); for (const u of e.uses || []) db.adjustMilk(u.id, -u.ml); }

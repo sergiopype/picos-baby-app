@@ -15,6 +15,7 @@ import {
 } from '../core.js';
 import { feedTile, feedButton, feedsToday, feedBody } from './feeding.js';
 import { defineOptions, opt } from '../opts.js';
+import * as FT from './ftypes.js';
 
 // Settings (opts.js). Bottle usually / Usual amount set where the card starts; "Just the amount" saves a finished
 // bottle in one tap; the left-over question can be hidden (then the whole bottle counts as drunk).
@@ -26,18 +27,24 @@ export const options = defineOptions('bottle', [
     note: 'Just the amount: saves the amount and the time in one tap, no start and stop.' },
   { id: 'usual', part: 'rule', kind: 'chips', label: 'Usual amount', def: 0, choices: () => [[0, 'Last bottle'], ...[60, 90, 120].map(n => [n, vol(n)])],
     note: 'Where the amount starts. Change it as the baby grows.' },
-  { id: 'useby', part: 'extra', kind: 'switch', label: 'Formula use-by line', def: true,
+  // Formula (Dec 20 2026): the formulas themselves are saved like diaper types (ftypes.js); these say what shows.
+  { id: 'fline', part: 'rule', sec: 'formula', kind: 'switch', label: '"Formula used" line', def: true,
+    note: 'The formula in use, on the Feed card when the bottle is Formula. Saved on every formula bottle, like Diaper used.' },
+  { id: 'fscoops', part: 'rule', sec: 'formula', kind: 'switch', label: 'Scoops for the amount', def: true,
+    note: '"About 2 scoops" under the amount, from the formula\'s own scoop size (powder only).' },
+  { id: 'useby', part: 'extra', sec: 'formula', kind: 'switch', label: 'Formula use-by line', def: true,
     note: '"Use by 15:20" on a formula bottle: within 2 hours of making, 1 hour once the baby starts (CDC). Turns amber, never blocks.' },
-  { id: 'fdetails', part: 'extra', kind: 'switch', label: 'Formula details', def: false, note: 'Brand and stage once, and the scoops from the tin: the card shows the scoops for the amount.' },
-  { id: 'fbrand', part: 'extra', sub: true, kind: 'text', label: 'Brand and stage', placeholder: 'e.g. Aptamil 1', when: () => opt('bottle', 'fdetails') },
-  { id: 'fscoop', part: 'extra', sub: true, kind: 'number', label: 'Scoops per 30 ml', def: 1, unit: 'scoops', when: () => opt('bottle', 'fdetails') },
+  { id: 'tin', part: 'extra', sec: 'formula', kind: 'switch', label: 'Opened tin reminder', def: false,
+    note: '"Opened a new tin" on the Formula used card; use it within 1 month (CDC). Amber 3 days before, never blocks.' },
+  { id: 'fmanage', part: 'extra', sec: 'formula', kind: 'html', html: () => FT.manageRow() },
   { id: 'target', part: 'extra', kind: 'switch', label: 'Daily total target', def: false,
     note: '"540 of ~650 ml" in Today\'s totals, from the last weight (about 150 ml per kg a day in the early months). A guide, never red.' },
+], [
+  { key: 'show', title: 'Show', scope: 'P' }, { key: 'rule', title: 'How it works', scope: 'B' },
+  { key: 'formula', title: 'Formula', scope: 'B' }, { key: 'extra', title: 'Extras', scope: 'B' },
 ]);
 // Where the Feed card's bottle starts: the milk this family usually gives ('ask' = nothing picked yet).
 export const usualSource = () => { const m = opt('bottle', 'milk'); return m === 'ask' ? null : m; };
-// Formula details: "≈ 3 scoops" for an amount (half scoops).
-export const scoops = ml => Math.round((ml / 30) * (opt('bottle', 'fscoop') || 1) * 2) / 2;
 // Daily total target: about 150 ml per kg a day, from the latest weight (null without one).
 export function dayTarget(growth = S.growth || []) {
   const w = growth.filter(g => !g.deleted && g.weightG > 0).sort((a, b) => b.start - a.start)[0];
@@ -48,7 +55,7 @@ export function dayTarget(growth = S.growth || []) {
 // value 'formula' before that). Both values mean the same.
 export const isOther = e => e.source === 'other' || e.source === 'formula';
 function bottleSource(e) {
-  if (isOther(e)) return ' · formula';
+  if (isOther(e)) return e.fname ? ` · ${esc(e.fname)}` : ' · formula';
   if (e.uses?.length) return ` · ${e.uses.map(u => u.code).join(' + ')}`;
   return '';
 }
@@ -83,9 +90,8 @@ export function bottlePanel() {
   const target = `<div class="amount"><div class="top"><span class="label">${sh.source === 'other' ? (sh.past ? 'Made' : 'Amount') : sh.past ? 'Amount' : 'Target'}</span>
       <div class="stepper"><button data-step="target:-10">−</button><span class="val">${vol(sh.target)}</span><button data-step="target:10">+</button></div></div></div>`;
   if (sh.source === 'other') {
-    const sc = opt('bottle', 'fdetails') ? `<p class="fine formula-det">🥄 About <b>${scoops(sh.target)}</b> scoop${scoops(sh.target) === 1 ? '' : 's'}${opt('bottle', 'fbrand') ? ` · ${esc(opt('bottle', 'fbrand'))}` : ''}</p>` : '';
     const use = opt('bottle', 'useby') && !sh.past ? `<p class="fine">Formula: use within 2 h of making it, 1 h once the baby starts.</p>` : '';
-    return `${srcChips}${target}${sc}${use}`;
+    return `${srcChips}${FT.lineHtml(FT.current())}${target}${FT.panelLines(sh.target)}${use}`;
   }
   return `${srcChips}${target}${bagList()}`;
 }
@@ -181,12 +187,12 @@ function startBottle() {
   if (opt('bottle', 'mode') === 'amount') { // Just the amount: a finished bottle, all of it drunk
     closeSheet();
     logEntry({ type: 'feed', kind: 'bottle', start: startAt, end: startAt, note, askDoc, mile, source, uses, targetMl: sh.target, preparedMl, ml: preparedMl,
-      leftoverMl: 0, window: L.timeWindow(startAt) }, { toastText: `Bottle · ${vol(preparedMl)} saved${backdated ? ` at ${clock(startAt)}` : ''}`, extra: () => [] });
+      leftoverMl: 0, window: L.timeWindow(startAt), more: source === 'other' ? FT.stamp() : {} }, { toastText: `Bottle · ${vol(preparedMl)} saved${backdated ? ` at ${clock(startAt)}` : ''}`, extra: () => [] });
     return;
   }
   sh.bottleOpen = false; sh.note = ''; sh.showNote = false;
   logEntry({ type: 'feed', kind: 'bottle', start: startAt, note, askDoc, mile, source, uses, targetMl: sh.target, preparedMl, ml: preparedMl,
-    leftoverMl: null, window: L.timeWindow(startAt), more: { open: true } },
+    leftoverMl: null, window: L.timeWindow(startAt), more: { open: true, ...(source === 'other' ? FT.stamp() : {}) } },
     { toastText: `Bottle started · ${vol(preparedMl)}${backdated ? ` at ${clock(startAt)}` : ''}`, extra: () => [] });
 }
 function saveBottle() {
@@ -214,7 +220,7 @@ export function feedEdit(d) {
   const timed = L.isBottle(d) && d.preparedMl != null; // bottles from Nov 2026 on have a timer
   const milkInfo = d.kind === 'bottle' && d.uses?.length
     ? `<p class="fine">Took ${d.uses.map(u => `${vol(u.ml)} from ${esc(u.code)}`).join(', ')}. Changing amounts here doesn't change the stock; deleting puts the milk back.</p>`
-    : d.kind === 'bottle' && isOther(d) ? '<p class="fine">Formula (not from stock)</p>' : '';
+    : d.kind === 'bottle' && isOther(d) ? (FT.lineOn() ? FT.lineHtml(FT.types().find(t => t.id === d.ftype) || (d.fname ? { brand: d.fname } : null), 'data-ftedit="1"') : '<p class="fine">Formula (not from stock)</p>') : '';
   const bottleFields = timed ? `<p class="fine">Target ${d.targetMl != null ? vol(d.targetMl) : '–'} · prepared ${vol(d.preparedMl)}${d.window ? ` · ${L.WINDOWS[d.window]}` : ''}</p>
     <label class="field"><span>Left over, thrown away (${volUnit()})</span><input type="number" inputmode="decimal" min="0" step="any" id="ed-leftover" value="${volNum(d.leftoverMl ?? 0)}"></label>
     <p class="fine">Baby ate ${vol(L.bottleResult(d.preparedMl, d.leftoverMl).ml)}.</p>` : '';
@@ -224,6 +230,7 @@ export function feedEdit(d) {
     hasEnd: L.isBreast(d) || timed,
     hasMl: (d.kind === 'bottle' || d.kind === 'pump') && !timed,
     extra: milkInfo + bottleFields,
+    keys: ['ftype', 'fname', 'fkind'],
     beforeSave(x) {
       const t = L.isBottle(x) && x.preparedMl != null;
       if (!L.isBreast(x) && !t) x.end = x.start;
@@ -245,7 +252,8 @@ export default {
   today: ctx => { const goal = opt('bottle', 'target') ? dayTarget() : null;
     return [feedsToday(ctx), ctx.totals.bottleMl || goal ? { order: 20, html: `<b>${volNum(ctx.totals.bottleMl)}</b><span>${goal ? `of ~${vol(goal)}` : volUnit()} bottle</span>` } : null]; },
   options,
-  sheets: { feed: feedSheet },
+  sheets: { feed: feedSheet, ...FT.sheets },
+  watch: FT.watch,
   // A running bottle opens its card instead of the edit card.
   openRecord: e => (e.end == null ? (openSheet('feed', { source: usualSource(), picks: [], showNote: null }), true) : false),
   actions: {
@@ -265,14 +273,17 @@ export default {
       db.saveEntry(id, { stoppedAt: null }); S.sheet.stopping = false; drawSheet();
     },
     savebottle: () => saveBottle(),
+    ...FT.actions,
   },
-  tap(ds) {
+  tap(ds, list, h = {}) {
+    if (ds.ftedit) { h.readEditInputs?.(); FT.openPicker(); return true; }
     if (ds.step) {
       const [k, d] = ds.step.split(':');
       keepFeedInputs();
       S.sheet[k] = Math.max(0, S.sheet[k] + stepMl(+d));
       drawSheet(); return true;
     }
+    if (FT.tap(ds)) return true;
     if (ds.src) { keepFeedInputs(); S.sheet.source = ds.src; drawSheet(); return true; }
     if (ds.pick) {
       keepFeedInputs();

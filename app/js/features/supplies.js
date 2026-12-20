@@ -8,6 +8,7 @@
 // - 🧴 Medicine cabinet (when it's on): every medicine at home, the ones given as supplements tagged "💊 1× a day"
 //   (one stock since Dec 14, so nothing shows twice; there's no separate Supplements fold any more), plus anything
 //   typed into this list under that category (e.g. a prescription not at home yet). Tap one = its own card.
+// Formulas (ftypes.js) sit in Feeding the same way (link 'ft:<id>').
 // Their ＋ adds an item linked to them (link 'dt:<id>', 'med:<id>'; older 'sup:<id>' links read through), shown only on To buy.
 // Ticking a medicine bought: the pop-up offers "Add to cabinet" (a typed one: Add medicine with the name filled in) or
 // "New expiry" (one from the cabinet: its card, to put the new box's date).
@@ -21,6 +22,7 @@ import * as db from '../db.js';
 import { S, $, esc, toast, render, store, openSheet, closeSheet, drawSheet } from '../core.js';
 import { isOn } from '../features.js';
 import * as DT from './dtypes.js';
+import * as FT from './ftypes.js';
 import { status as medStatus, expiryText, supTag, addMedicine, editMedicine } from './cabinet.js';
 import { setups as supSetups, ended as supEnded, daysLeft } from './supplement.js';
 import { defineOptions, opt } from '../opts.js';
@@ -153,6 +155,16 @@ function folds() {
           sub(n ? `${n} change${n === 1 ? '' : 's'} this week` : '', on && 'on the list'), plus(on, `data-supdt="${t.id}"`, DT.typeLabel(t)), t.hidden ? ' old' : ''));
       }
       if (ts.length) note = 'Diaper types come from the Diaper card. Tap one to edit or delete it.';
+    }
+    if (cat === 'Feeding') { // formulas (Formula used, ftypes.js), like diaper types
+      const cur = FT.current()?.id, ts = [...FT.shownTypes(), ...FT.stopped()];
+      for (const t of ts) {
+        const on = onList(`ft:${t.id}`), n = FT.usedThisWeek(t.id);
+        if (on) listed++;
+        rows.push(row(`data-ftopenform="${t.id}"`, `🥫 ${esc(FT.typeLabel(t))}${t.id === cur ? '<span class="sup-pill">using now</span>' : t.hidden ? '<span class="sup-pill old">stopped</span>' : ''}`,
+          sub(n ? `${n} bottle${n === 1 ? '' : 's'} this week` : '', on && 'on the list'), plus(on, `data-supft="${t.id}"`, FT.typeLabel(t)), t.hidden ? ' old' : ''));
+      }
+      if (ts.length) note = 'Formulas come from the Feed card (Bottle → Formula). Tap one to edit or delete it.';
     }
     for (const x of mine) rows.push(row(`data-supitem="${x.id}"`, esc(x.name), sub(!x.bought && 'on the list'), plus(x.bought ? null : x, `data-supback="${x.id}"`, x.name), '', diaperHint(x.name)));
     if (rows.length) out.push({ cat, rows, n: rows.length, listed, note });
@@ -307,6 +319,8 @@ export default {
       drawSheet(); if (S.supNewCat) setTimeout(() => $('#sup-cat')?.focus()); return true;
     }
     if (ds.dtform) { DT.openForm(ds.dtform); return true; }
+    if (ds.ftopenform) { FT.openForm(ds.ftopenform); return true; }
+    if (ds.supft) { const t = FT.types().find(y => y.id === ds.supft); if (t) addLinked(`ft:${t.id}`, `Formula · ${FT.shortLabel(t)}`, 'Feeding'); return true; }
     if (ds.supdt) { const t = DT.types().find(y => y.id === ds.supdt); if (t) addLinked(`dt:${t.id}`, `Diapers · ${DT.shortLabel(t)}`, 'Diapers'); return true; }
     if (ds.suplink) {
       const [k, id] = ds.suplink.split(':'), src = k === 'sup' ? (S.supplements || []).find(y => y.id === id) : (S.medicines || []).find(y => y.id === id);

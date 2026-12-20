@@ -244,21 +244,42 @@ export function coloFeedButton() {
   if (!n) return '';
   return `<button class="bottle-btn colo-btn ${sh.coloOpen ? 'on' : ''}" data-act="colofeed"><span class="emoji">🍯</span>Colostrum<small>${sh.coloOpen ? 'tap to hide' : `${n} in stock · pick what to give`}</small></button>`;
 }
+// Feed settings → 🍯 Colostrum feeding (Sergio, Dec 20 2026): a fold of its own while there's colostrum to give, in
+// line with Bottle feeding. No switch there: Colostrum goes on and off in its own settings (it is collecting too).
+export const feedOptions = defineOptions('colofeed', [
+  { id: 'took', part: 'show', kind: 'tick', label: '"Baby took" question', def: true, note: 'All or Some after picking. Off: everything picked counts as taken (like Left over).' },
+  { id: 'given', part: 'rule', kind: 'chips', label: 'Usually given with', def: 'syringe', note: 'Picked first on the Feed card.',
+    choices: [['syringe', '💉 Syringe'], ['spoon', '🥄 Spoon'], ['cup', '🥛 Cup'], ['finger', '👆 Finger']] },
+  { id: 'pick', part: 'rule', kind: 'chips', label: 'Pick for me', def: 'oldest', choices: [['oldest', 'Oldest first'], ['me', 'I pick']],
+    note: 'Oldest first: the oldest container is already ticked when the colostrum list opens (like the bags on Bottle).' },
+  { id: 'then', part: 'rule', kind: 'chips', label: 'Then top up with', def: 'none', choices: [['none', 'Nothing'], ['breast', 'Breast'], ['bottle', 'Bottle']],
+    note: 'A colostrum feed is often followed by the breast or a bottle: after Save feed, the Feed card opens again ready for it.' },
+  { id: 'useby', part: 'extra', kind: 'switch', label: 'Use-by line', def: true, note: '"Use by 18:40" under what you picked: the soonest use-by of the containers (defrosted colostrum: 24 h).' },
+  { id: 'colink', part: 'extra', kind: 'html', html: () => `<button class="ft-manage" data-featpage="colostrum"><span class="m"><b>🍯 Collecting settings</b><small>Fridge time, container, hospital bag · Colostrum settings</small></span><span class="go">›</span></button>` },
+]);
+// The fold shows while Colostrum is on and not gone, or while some is left in stock to give.
+export const coloFeedShown = () => coloActive() || coloInStock().length > 0;
+
 export function coloFeedPanel() {
   const sh = S.sheet, rows = L.coloStock(S.milk || []);
+  if (sh.cpicks == null && opt('colofeed', 'pick') === 'oldest') { const first = rows.find(r => !r.expired); sh.cpicks = first ? [first.p.id] : []; }
   sh.cpicks = (sh.cpicks || []).filter(id => rows.some(r => r.p.id === id));
   const picked = rows.filter(r => sh.cpicks.includes(r.p.id)).map(r => r.p), sum = L.r1(picked.reduce((a, p) => a + p.left, 0));
-  sh.cgiven ||= 'syringe'; sh.ctook ??= null;
+  sh.cgiven ||= opt('colofeed', 'given') || 'syringe'; sh.ctook ??= null;
+  if (!opt('colofeed', 'took')) sh.ctook = null; // Feed settings → no "Baby took" question: all of it
   const took = sh.ctook == null ? sum : Math.min(sh.ctook, sum);
+  const soonest = picked.length ? Math.min(...picked.map(p => L.milkExpiry(p))) : null;
+  const useBy = soonest && opt('colofeed', 'useby') ? `<p class="fine colo-useby">⏳ Use by <b>${soonest - Date.now() < L.DAY ? clock(soonest) : `${shortDate(soonest)}, ${clock(soonest)}`}</b></p>` : '';
   return `<div class="colo-feed"><div class="section-label">Pick what to give · oldest first</div>
     <div class="list colo-picks">${rows.map(({ p, expired }) => `<button class="li cpick ${sh.cpicks.includes(p.id) ? 'on' : ''} ${expired ? 'expired' : ''}" data-cpick="${p.id}">
       <span class="cb">${sh.cpicks.includes(p.id) ? '✓' : ''}</span><span class="code">${esc(p.code)}</span>
       <span class="m"><b>${contIcon(p)} ${cml(p.left)}</b><small>${shortDate(p.pumpedAt)} · ${p.place === 'freezer' ? 'frozen' : PLACE[p.place].toLowerCase()} · ${expired ? '<b>expired · check first</b>' : untilWord(p)}</small></span></button>`).join('')}</div>
+    ${useBy}
     <div class="section-label">Given with</div>
     <div class="seg">${[['syringe', '💉 Syringe'], ['spoon', '🥄 Spoon'], ['cup', '🥛 Cup'], ['finger', '👆 Finger']].map(([v, l]) => `<button class="chip ${sh.cgiven === v ? 'on' : ''}" data-cgiven="${v}">${l}</button>`).join('')}</div>
-    <div class="section-label">Baby took</div>
+    ${opt('colofeed', 'took') ? `<div class="section-label">Baby took</div>
     <div class="seg"><button class="chip ${sh.ctook == null ? 'on' : ''}" data-ctook="all">All${sum ? ` · ${cml(sum)}` : ''}</button><button class="chip ${sh.ctook != null ? 'on' : ''}" data-ctook="some">Some</button></div>
-    ${sh.ctook != null ? `<div class="amount"><div class="top"><span class="label">Took</span><div class="stepper"><button data-ctstep="-1">−</button><span class="val">${cml(took)}</span><button data-ctstep="1">+</button></div></div><p class="fine" style="margin:6px 0 0">The rest is thrown away: the containers leave the stock.</p></div>` : ''}
+    ${sh.ctook != null ? `<div class="amount"><div class="top"><span class="label">Took</span><div class="stepper"><button data-ctstep="-1">−</button><span class="val">${cml(took)}</span><button data-ctstep="1">+</button></div></div><p class="fine" style="margin:6px 0 0">The rest is thrown away: the containers leave the stock.</p></div>` : ''}` : ''}
     </div>`;
 }
 export function coloFeedSave() {
@@ -278,6 +299,12 @@ function saveColoFeed() {
   logEntry({ type: 'feed', kind: 'colostrum', start, ml, note, askDoc, mile,
     more: { uses: picked.map(p => ({ id: p.id, code: p.code, ml: p.left })), givenWith: sh.cgiven || 'syringe', offeredMl: sum } },
   { toastText: `Colostrum given · ${cml(ml)}`, extra: () => [] });
+  // Feed settings → Then top up with: the Feed card opens again, ready for the breast or a bottle.
+  const then = opt('colofeed', 'then');
+  if (then === 'breast' || then === 'bottle') {
+    const milk = opt('bottle', 'milk');
+    openSheet('feed', { source: milk === 'ask' ? null : milk, picks: [], bottleOpen: then === 'bottle' && isOn('bottle'), showNote: null });
+  }
 }
 
 // ---------- Activity, edit ----------

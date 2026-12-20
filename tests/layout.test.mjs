@@ -1,5 +1,5 @@
 // Arrange Today (layout.js): up to 4 big buttons picked per phone, Today's blocks in this phone's order, hide/show,
-// the Illness card under the Handoff, the pop-up when a switched-on feature's button has no place, and reset.
+// the Illness card under the Happened today, the pop-up when a switched-on feature's button has no place, and reset.
 import { chromium } from 'playwright';
 const URL0 = 'http://localhost:5173/?emu=1';
 const sleep = ms => new Promise(r => setTimeout(r, ms));
@@ -33,21 +33,20 @@ const btns = () => A.evaluate(() => [...document.querySelectorAll('.bar .act')].
 const home = () => A.evaluate(async () => { const { S, hooks } = await import('./js/core.js'); S.view = S.tab = 'home'; S.stack = []; hooks.render(); });
 const visible = sel => A.locator(sel).count().then(n => n > 0);
 
-// Solid food on: 5 buttons available but only 4 show, and a pop-up offers Arrange.
+// Solid food on (Dec 20): Solids has no big button (it sits inside the Feed card), so no pop-up and still 4 buttons.
 await A.evaluate(async () => { const { setOn } = await import('./js/features.js'); setOn('tummy', true); });
 await A.click('[data-tab="more"]').catch(() => {});
 await A.evaluate(async () => { const { S, hooks } = await import('./js/core.js'); history.pushState({ view: 'set-features' }, ''); S.view = 'set-features'; hooks.render(); });
 await sleep(200);
 await A.click('[data-feat="solid"]'); await sleep(200);
-check(await visible('#toast:not([hidden]) button:has-text("Arrange")'), 'Solid food on with 4 buttons taken: pop-up offers Arrange');
-await A.click('#toast button:has-text("Arrange")'); await sleep(300);
-check(await visible('h1:has-text("Arrange Today")'), 'Arrange opens Arrange Today');
-check(await A.locator('.ab-tile').count() === 4, 'Preview shows 4 big buttons');
+check(!(await visible('#toast:not([hidden]) button:has-text("Arrange")')), 'Solid food on: no "Arrange" pop-up (no 5th button to place)');
+await A.evaluate(async () => { const { S, hooks } = await import('./js/core.js'); history.pushState({ view: 'arrange' }, ''); S.view = 'arrange'; hooks.render(); }); await sleep(300);
+check(await visible('h1:has-text("Arrange Today")'), 'Arrange Today opens');
+check(await A.locator('.ab-tile').count() === 4 && !(await visible('[data-bigbtn="solid"]')), 'Preview shows 4 big buttons, none for Solids');
 check(await visible('.arrange-screen [data-textsize="large"]'), 'Arrange Today has the Text size choice');
-await A.click('[data-bigbtn="solid"]'); await sleep(200);
-check(await visible('#toast:not([hidden]):has-text("Up to 4")'), 'A 5th button is refused: switch one off first');
-await A.click('[data-bigbtn="pumping"]'); await sleep(150); await A.click('[data-bigbtn="solid"]'); await sleep(150);
-check((await A.locator('.ab-tile').allTextContents()).join().includes('Solids'), 'Pump off, Solids on');
+await A.click('[data-bigbtn="pumping"]'); await sleep(150);
+check(!(await A.locator('.ab-tile').allTextContents()).join().includes('Pump'), 'Pump switched off the big buttons');
+await A.click('[data-bigbtn="pumping"]'); await sleep(150);
 
 // Drag the Coming up row… use Tummy Time: move it to the top of the blocks list.
 const handle = A.locator('[data-list="blk"] .ar-row[data-id="tummy"] .drag-h');
@@ -66,21 +65,21 @@ await A.click('[data-blkon="care"]'); await sleep(200);
 check(await visible('.ar-grp[data-id="care"] .ar-row.off:has-text("Not on Today")'), 'Switching Baby care off greys it in place ("Not on Today")');
 check(!(await visible('.section-label:has-text("Hidden from")')), 'No "Hidden from Today" list any more');
 await A.click('[data-blkon="handoff"]'); await sleep(200);
-check(await visible('.ar-row.off[data-id="handoff"]'), 'The Handoff can be switched off too');
-await home(); await sleep(200); check(!(await visible('#app .now.handoff')), 'Handoff hidden on Today');
+check(await visible('.ar-row.off[data-id="handoff"]'), 'The Happened today can be switched off too');
+await home(); await sleep(200); check(!(await visible('#app .now.handoff')), 'Happened today hidden on Today');
 await A.click('#app .dotsbtn'); await sleep(300); await A.click('[data-blkon="handoff"]'); await sleep(200);
-check(!(await visible('.ar-row.off[data-id="handoff"]')), 'Switching the Handoff back on');
+check(!(await visible('.ar-row.off[data-id="handoff"]')), 'Switching the Happened today back on');
 
 await A.click('.ar-done'); await sleep(300); await home(); await sleep(200);
 const o = await order();
-check(o.startsWith('Daily') && o.indexOf('Tummy') < o.indexOf('Handoff'), `Today follows the new order (${o})`);
+check(o.startsWith('Daily') && o.indexOf('Tummy') < o.indexOf('Happened'), `Today follows the new order (${o})`);
 check(!(await visible('#app .weekly')), 'Baby care hidden on Today');
-check((await btns()) === 'feed,diaper,sleep,solid', `Big buttons: Feed, Diaper, Sleep, Solids (${await btns()})`);
+check((await btns()) === 'feed,diaper,sleep,pump', `Big buttons: Feed, Diaper, Sleep, Pump (${await btns()})`);
 check(await visible('#app .topbar .dotsbtn[data-nav="arrange"]'), 'Today has ⋮ at the top right (opens Arrange Today)');
 
-// Dec 16: every row opens a settings page (features: their own; Feed, Baby care, Handoff, Coming up: pagesettings.js).
+// Dec 16: every row opens a settings page (features: their own; Feed, Baby care, Happened today, Coming up: pagesettings.js).
 await A.click('#app .dotsbtn'); await sleep(300);
-for (const [id, h1] of [['p:feed', 'Feed settings'], ['diaper', 'Diaper settings'], ['p:handoff', 'Handoff settings'], ['p:care', 'Baby care settings'], ['p:soon', 'Coming up settings']]) {
+for (const [id, h1] of [['p:feed', 'Feed settings'], ['diaper', 'Diaper settings'], ['p:handoff', 'Happened today settings'], ['p:care', 'Baby care settings'], ['p:soon', 'Coming up settings']]) {
   await A.click(`.arrange-screen [data-featset="${id}"]`); await sleep(300);
   check(await visible(`h1:has-text("${h1}")`) && await visible('#app .topbar .ar-info[data-help]'), `Arrange Today row → ${h1} (with ⓘ)`);
   if (id === 'p:feed') check(await A.locator('.pfold [data-feat="breast"]').count() === 1 && await A.locator('.pfold [data-feat="bottle"]').count() === 1, 'Feed settings: Breast and Bottle, each with its switch');
@@ -93,7 +92,7 @@ for (const [id, h1] of [['p:feed', 'Feed settings'], ['diaper', 'Diaper settings
     check(await visible('.pfold[data-fold="bath"] small:has-text("Every 3 days")'), 'Picking 3 days updates the line');
     await A.click('[data-opt="bath|gap|2"]'); await sleep(300);
   }
-  if (id === 'p:handoff') check(!(await visible('#app [data-feat]')), 'Handoff settings: no On switch');
+  if (id === 'p:handoff') check(!(await visible('#app [data-feat]')), 'Happened today settings: no On switch');
   await A.goBack(); await sleep(300);
   check(await visible('h1:has-text("Arrange Today")'), `Back from ${h1} → Arrange Today`);
 }
@@ -116,7 +115,7 @@ await A.click('#app .dotsbtn'); await sleep(300);
 await A.click('[data-act="layoutreset"]'); await sleep(300);
 await A.click('.ar-done'); await sleep(300); await home(); await sleep(200);
 const o2 = await order();
-check(o2.startsWith('Handoff') && await visible('#app .weekly'), `Reset: standard order again (${o2})`);
+check(o2.startsWith('Happened') && await visible('#app .weekly'), `Reset: standard order again (${o2})`);
 check(await visible('#app .weekly [data-care="massage"]'), 'Reset: all Baby care ticks back');
 check((await btns()) === 'feed,diaper,sleep,pump', `Reset: Feed, Diaper, Sleep, Pump (${await btns()})`);
 // Settings → Layout has the row
@@ -157,7 +156,7 @@ check(await visible('#app .lrow[data-nav="activity"]') && await visible('#app .l
 await A.evaluate(() => localStorage.setItem('picos.todayView', 'list'));
 await A.evaluate(async () => { const { S, hooks } = await import('./js/core.js'); S.view = S.tab = 'home'; S.stack = []; hooks.render(); }); await sleep(300);
 check(await visible('#app .lrow .act-r[data-act="tummy"]') && await visible('#app .lrow .act-r[data-care]'), 'Today in List view: Tummy ▶ Start and Baby care Log buttons');
-check(await visible('#app .now.handoff') && await A.locator('.bar .act').count() === 4, 'Today List view keeps the Handoff and the big buttons');
+check(await visible('#app .now.handoff') && await A.locator('.bar .act').count() === 4, 'Today List view keeps the Happened today and the big buttons');
 
 // Play ▾ ticks: which activities show on the Play page.
 await A.evaluate(async () => { const db = await import('./js/db.js'); await db.saveFeatures({ on: { play: true } }); }); await sleep(800);
