@@ -43,15 +43,16 @@ function diaperBody() {
     : `<div class="section-label">Colour (optional, pick before tapping)</div>${colourChips(sh)}${sh.color === PALE ? '<p class="fine pale">🩺 Pale or white poo: it goes on Ask the doctor. Call the doctor today.</p>' : ''}`;
   return `<div class="sheet-title"><h2>Diaper</h2><button class="iconbtn" data-act="close" aria-label="Close">✕</button></div>
       ${opt('diaper', 'cloth') ? '<div class="dt-line cloth"><span class="e">🧺</span><span class="t"><small>Diaper used</small><b>Cloth</b></span></div>' : DT.lineHtml(DT.current())}
+      <div class="section-label">Changed diaper earlier?</div>
       ${timeChips()}
       ${colour}
       ${extras ? `<div class="section-label">Anything else? (optional)</div>${flagChips(sh.flags ||= [], 'data-dflag')}` : '<button class="notebtn" data-dmore="1">+ More (leak, blowout, rash…)</button>'}
       ${DT.rashNudge(sh)}
       ${noteBlock()}
       <div class="choices three diaper-go" style="--c:var(--diaper)">
-        <button class="big-choice primary" data-diaper="wet"><span class="emoji">💧</span>Wet</button>
-        <button class="big-choice primary" data-diaper="dirty"><span class="emoji">💩</span>Dirty</button>
-        <button class="big-choice primary" data-diaper="both"><span class="emoji">💧💩</span>Both</button>
+        <button class="big-choice suggested" data-diaper="wet"><span class="emoji">💧</span>Wet<small>saves now</small></button>
+        <button class="big-choice suggested" data-diaper="dirty"><span class="emoji">💩</span>Dirty<small>saves now</small></button>
+        <button class="big-choice suggested" data-diaper="both"><span class="emoji">💧💩</span>Both<small>saves now</small></button>
       </div>`;
 }
 
@@ -98,7 +99,7 @@ export default {
   button: diaperButton,
   // Diaper settings → Wet diaper check (an Extra, on): "4 of 6 wet" in the first weeks.
   today: ({ totals: t }) => { const g = opt('diaper', 'wetcheck') ? wetGoal(S.baby?.birth) : null;
-    // Handoff settings → Today's totals: Wet and Dirty can each be unticked.
+    // Happened today settings → Today's totals: Wet and Dirty can each be unticked.
     const w = opt('handoff', 't_wet') !== false, d = opt('handoff', 't_dirty') !== false, wg = g ? ` · ${Math.min(t.wet, 99)} of ${g}+ wet` : '';
     if (!w && !d) return '';
     return { order: 40, html: w && d ? `<b>${t.wet}/${t.dirty}</b><span>wet / dirty${wg}</span>` : w ? `<b>${t.wet}</b><span>wet${wg}</span>` : `<b>${t.dirty}</b><span>dirty</span>` }; },

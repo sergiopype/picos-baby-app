@@ -186,7 +186,7 @@ function renderHome(app) {
     <div class="topbar"><div class="grow"><h1>${esc(S.baby?.name || 'Baby')}</h1>
       <div class="sub">${syncBadge()}${S.baby?.birth ? `<span>· ${esc(babyAge(S.baby.birth))}</span>` : ''}</div></div></div>
     ${todayBlocks(ctx, {
-      handoff: `<div class="section-label">Handoff <span class="sl-hint">tap for the last 24 h ›</span></div>
+      handoff: `<div class="section-label">Happened today <span class="sl-hint">tap for the last 24 h ›</span></div>
         <div class="now handoff" role="button" tabindex="0" aria-label="Open the last 24 hours">${handoffRows(ctx)}${today}</div>`,
       care: care ? `<div class="section-label">Baby care <span class="sl-hint">tap to log</span></div><div class="weekly">${care}</div>` : '',
       soon: soon ? `<div class="section-label">Coming up</div><div class="reminds">${soon}</div>` : '' })}
@@ -289,7 +289,7 @@ function recordRows(list) {
   }
   return rows;
 }
-// Last 24 hours: opened by tapping the Handoff card on Today (everything) or on Health (health records only).
+// Last 24 hours: opened by tapping the Happened today card on Today (everything) or on Health (health records only).
 // On top a slim strip with the 24 h counts, then the records, newest first, in white cards by part of the day
 // (L.l24Groups). One slim line per record: icon, what (first part bold, details grey), ✍️ 📝 who, time on the right.
 // A thin strip on the left in the record's Today colour. Tapping a record opens it to check or fix.
@@ -518,7 +518,7 @@ function renderSetPage(app, id) {
       <div class="list">${later('🧑‍🍼 Caregivers · read-only helper link', 'For grandparents or a nanny · coming later')}</div>`,
     features: () => featuresPanel(),
     personalize: () => `${tabBarPanel()}
-      <div class="section-label">Arrange each tab</div><div class="list">${navRow('arrange', '✏️', 'Arrange Today', 'Big buttons, and the order of the Handoff, Baby care, Daily checks and Coming up')}${navRow('arrange-health', '🩺', 'Arrange Health', 'Health handoff, Coming up and the health records · Tiles or List')}${navRow('arrange-more', '☰', 'Arrange More', 'Activity, Reports and the feature pages · Tiles or List')}</div>
+      <div class="section-label">Arrange each tab</div><div class="list">${navRow('arrange', '✏️', 'Arrange Today', 'Big buttons, and the order of Happened today, Baby care, Daily checks and Coming up')}${navRow('arrange-health', '🩺', 'Arrange Health', 'Health handoff, Coming up and the health records · Tiles or List')}${navRow('arrange-more', '☰', 'Arrange More', 'Activity, Reports and the feature pages · Tiles or List')}</div>
       <div class="section-label">Appearance</div><div class="panel"><h3>Theme</h3>${seg('look', LOOKS, lookPick()).replace('class="seg"', 'class="seg look-seg"')}
       <p style="margin:8px 0 0">${{ auto: 'Light by day. From 10 PM to 6 AM the screen turns dim and warm by itself.', phone: 'Follows the phone\'s own light or dark setting.', light: 'Always light, day and night.', night: 'Always the dim, warm night look.' }[lookPick()]}</p>
 </div>${textSizePanel()}
@@ -548,7 +548,7 @@ function renderSetPage(app, id) {
 
 // A feature's own page (Settings → tap its name): its switch, what it does, and its settings.
 function renderFeaturePage(app) {
-  if (pageOf(S.featPage)) return renderPageSettings(app, S.featPage, ctxNow()); // Feed, Baby care, Handoff… (pagesettings.js)
+  if (pageOf(S.featPage)) return renderPageSettings(app, S.featPage, ctxNow()); // Feed, Baby care, Happened today… (pagesettings.js)
   const f = FEATURES.find(x => x.id === S.featPage);
   if (!f) { S.view = 'settings'; return renderSettings(app); }
   app.innerHTML = `<div class="screen" style="padding-bottom:40px">
@@ -565,7 +565,7 @@ function renderFeaturePage(app) {
 function exportCsv() {
   const rows = [['type', 'kind', 'start', 'end', 'minutes', 'ml', 'color', 'note', 'logged_by',
     'day_night', 'cover', 'location', 'sound', 'night_light', 'room_temp_c', 'pump_code', 'bottle_source', 'milk_used',
-    'bottle_target_ml', 'bottle_prepared_ml', 'bottle_leftover_ml', 'time_of_day', 'weight_g', 'length_cm', 'head_cm', 'measured_at', 'diaper_used', 'diaper_extras']];
+    'bottle_target_ml', 'bottle_prepared_ml', 'bottle_leftover_ml', 'time_of_day', 'weight_g', 'length_cm', 'head_cm', 'measured_at', 'diaper_used', 'diaper_extras', 'formula_used']];
   for (const e of all()) {
     rows.push([e.type, e.kind || '', new Date(e.start).toISOString(), e.end ? new Date(e.end).toISOString() : '',
       e.end ? Math.round((e.end - e.start) / L.MIN) : '', e.ml ?? '', e.color || '', e.note || '', e.by || '',
@@ -573,7 +573,7 @@ function exportCsv() {
       e.type === 'sleep' && e.nightLight != null ? (e.nightLight ? 'yes' : 'no') : '', e.tempC ?? '',
       e.code || '', isOther(e) ? 'formula' : e.source || '', (e.uses || []).map(u => `${u.code} ${u.ml} ml`).join('; '),
       e.targetMl ?? '', e.preparedMl ?? '', e.leftoverMl ?? '', e.window || '', e.weightG ?? '', e.lengthCm ?? '', e.headCm ?? '', e.place && e.type === 'growth' ? e.place : '',
-      e.dbrand ? `${e.dbrand}${e.dline ? ` ${e.dline}` : ''} · Size ${e.dsize}` : '', e.type === 'diaper' ? (e.flags || []).join(' ') : '']);
+      e.dbrand ? `${e.dbrand}${e.dline ? ` ${e.dline}` : ''} · Size ${e.dsize}` : '', e.type === 'diaper' ? (e.flags || []).join(' ') : '', e.fname || '']);
   }
   const csv = rows.map(r => r.map(v => `"${String(v).replace(/"/g, '""')}"`).join(',')).join('\n');
   const a = document.createElement('a');

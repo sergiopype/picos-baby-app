@@ -1,23 +1,25 @@
 // Settings behind every row (Sergio, Dec 16): every row on the Arrange pages opens a settings page.
 // Features open their own "X settings" page (app.js renderFeaturePage). The rows that aren't one feature open
 // one of these pages instead; their id is 'p:<key>' in S.featPage:
-//   Feed       Breast feeding + Bottle feeding (the Feed button covers both), one fold each.
+//   Feed       Breast feeding + Bottle feeding (the Feed button covers both), one fold each, and 🍯 Colostrum feeding
+//              while there's colostrum to give (no switch: Colostrum goes on and off in its own settings).
 //   Baby care  Bath, Massage, Nails, Face, Ear & nose, Cord: one fold each (switch + "Daily / Every 3 days";
 //              ▾ opens its settings, e.g. How often). Cord only until the cord has fallen off.
-//   Handoff, Coming up, Health handoff, Activity, Reports: always part of the app (no On switch); what the
+//   Happened today, Coming up, Health handoff, Activity, Reports: always part of the app (no On switch); what the
 //              block is, then its settings once there are some.
 // Every settings page has ⓘ in the title for its help (no "How this page works" row).
 import { S, esc, render } from './core.js';
 import { FEATURES, isOn } from './features.js';
 import { INFO_SVG } from './help.js';
 import { featureSettings, optionsHtml } from './opts.js';
+import { coloFeedShown } from './features/colostrum.js';
 
 const fold = new Set(); // open folds on this page (forgotten when the app reloads)
 const PAGES = {
   feed: { emoji: '🍼', name: 'Feed', group: 'Activities', help: 'feed', folds: () => ['breast', 'bottle'] },
   care: { emoji: '🛁', name: 'Baby care', group: 'Baby care', help: 'care',
     folds: ctx => FEATURES.filter(f => f.care && f.toggle !== false && (!isOn(f.id) || f.care(ctx))).map(f => f.id) }, // a cell that is gone for good (Cord) isn't listed
-  handoff: { emoji: '🔁', name: 'Handoff', group: 'Today', help: 'today', what: "Last feed, diaper and sleep, and Today's totals.", hide: 'Arrange Today' },
+  handoff: { emoji: '🔁', name: 'Happened today', group: 'Today', help: 'today', what: "Last feed, diaper and sleep, and Today's totals.", hide: 'Arrange Today' },
   soon: { emoji: '⏰', name: 'Coming up', group: 'Today and Health', help: 'today', what: 'Vaccines due and the next doctor visit, with its questions.', hide: 'Arrange Today or Arrange Health' },
   hhand: { emoji: '🔁', name: 'Health handoff', group: 'Health', help: 'health', what: "The last 24 hours in health and what's due.", hide: 'Arrange Health' },
   activity: { emoji: '📋', name: 'Activity', group: 'More', help: 'activity', what: 'Every record from both phones, with a filter.', hide: 'Arrange More' },
@@ -46,10 +48,19 @@ function foldRow(f, key) {
     ${open ? `<div class="pf-body">${set.replace(/<div class="panel( [^"]*)?">/g, '<div class="pf-part$1">') || ''}${set ? '' : '<p class="fine" style="margin:0">Nothing else to set here yet.</p>'}</div>` : ''}</div>`;
 }
 
+// 🍯 Colostrum feeding on Feed settings: a fold like Breast and Bottle, without a switch.
+function coloFoldRow() {
+  const open = fold.has('colofeed'), set = optionsHtml('colofeed');
+  return `<div class="panel pfold" data-fold="colofeed"><div class="pf-row"><span class="pf-e">🍯</span><span class="pf-m"><b>Colostrum feeding</b><small>Until colostrum is gone</small></span>
+    <button class="ar-exp ${open ? 'open' : ''}" data-pgfold="colofeed" aria-expanded="${open}" aria-label="Colostrum feeding settings">▾</button></div>
+    ${open ? `<div class="pf-body">${set.replace(/<div class="panel( [^"]*)?">/g, '<div class="pf-part$1">')}</div>` : ''}</div>`;
+}
+
 export function renderPageSettings(app, id, ctx) {
   const key = id.slice(2), p = PAGES[key];
   const body = p.folds
     ? p.folds(ctx).map(fid => FEATURES.find(f => f.id === fid)).filter(Boolean).map(f => foldRow(f, key)).join('')
+      + (key === 'feed' && coloFeedShown() ? coloFoldRow() : '')
       + (key === 'feed' ? '<p class="fine ar-note">The Feed button covers both. Switching one off changes both phones; its records are kept.</p>' : '')
       + (key === 'care' ? optionsHtml('care') : '')
     : `<div class="panel"><p style="margin:0 0 6px"><b>${esc(p.what)}</b></p><p class="fine" style="margin:0">Always part of the app (no On switch). Hide it on this phone in ${esc(p.hide)}.</p></div>

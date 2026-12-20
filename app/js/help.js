@@ -4,7 +4,7 @@
 // (corner.js), and ⓘ beside the settings title opens the help. So it is always ⋮ → ⓘ:
 // - A feature's page or card: ⋮ → the "X settings" page → ⓘ (app.js / pagesettings.js).
 // - A tab (Today, Health, More): ⋮ → its Arrange page → ⓘ (layout.js).
-// - Activity, Last 24 hours, Reports: ⋮ → Activity / Handoff / Reports settings → ⓘ (pagesettings.js).
+// - Activity, Last 24 hours, Reports: ⋮ → Activity / Happened today / Reports settings → ⓘ (pagesettings.js).
 // - Settings → Help & resources lists every help page.
 //
 // The help opens on top of whatever is open (a running feed card stays as it is); ← or the phone's Back closes it.
@@ -29,7 +29,7 @@ export const HELP = { ...tabs, ...logging, ...health, ...tools };
 // the help of the feature it belongs to.
 export const VIEW_HELP = { home: 'today', arrange: 'today', 'arrange-health': 'health', 'arrange-more': 'more' };
 export const SHEET_HELP = { growthadd: 'growth', visit: 'visits', vacadd: 'vaccines', ill: 'illness', med: 'cabinet', allergy: 'allergies',
-  dtypes: 'diaper', dtform: 'supplies', supitem: 'supplies', supsetup: 'supplements', suppick: 'supplements', rxpick: 'visits', mile: 'milestones', milk: 'stock', contact: 'contacts', solid: 'solids' };
+  dtypes: 'diaper', dtform: 'supplies', ftypes: 'feed', ftnew: 'feed', ftedit: 'supplies', supitem: 'supplies', supsetup: 'supplements', suppick: 'supplements', rxpick: 'visits', mile: 'milestones', milk: 'stock', contact: 'contacts', solid: 'solids' };
 export const FEATURE_HELP = { breast: 'feed', bottle: 'feed', pumping: 'pump', milkstock: 'stock', supplement: 'supplements', solid: 'solids',
   bath: 'care', massage: 'care', nails: 'care', face: 'care', earnose: 'care', cord: 'care', careown: 'care', stats: 'reports' };
 

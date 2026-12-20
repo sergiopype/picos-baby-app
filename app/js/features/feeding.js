@@ -10,6 +10,7 @@ import { opt } from '../opts.js';
 import { hoWhen } from '../blocks.js';
 import { bottleClock, bottlePanel, startBottleButton, runningBottleBody } from './bottle.js';
 import { coloFeedButton, coloFeedPanel, coloFeedSave } from './colostrum.js';
+import { solidFeedButton } from './solids.js';
 import { LATCH } from './breast.js';
 
 export function feedTile({ list, now }) {
@@ -67,6 +68,7 @@ export function feedsToday({ totals: t }) {
 // ---------- Feed card ----------
 // Top to bottom: time chips, Left / Right (each starts a breast timer), a full-width Bottle button
 // that opens the bottle panel, 🍯 Colostrum (when there's colostrum in stock: pick containers to give, no timer),
+// 🥣 Solids (while Solid food is on: opens the meal card; Solids has no big button of its own, Sergio Dec 20),
 // + Add a note, then "Start bottle feeding" (or "Save feed" for colostrum).
 // With Breast switched off the card is the bottle panel only; with Bottle off, Left / Right only.
 export function feedBody() {
@@ -102,6 +104,7 @@ export function feedBody() {
     ${bottleOn && sh.bottleOpen ? bottlePanel() : ''}
     ${coloFeedButton()}
     ${sh.coloOpen ? coloFeedPanel() : ''}
+    ${of || sh.bottleOpen || sh.coloOpen ? '' : solidFeedButton()}
     ${noteBlock()}
     ${breastOn && sh.showNote && opt('breast', 'latch') ? `<div class="latch" role="group" aria-label="Latch">${LATCH.map(([v, l]) => `<button class="chip ${sh.latch === v ? 'on' : ''}" data-latch="${v}">${l}</button>`).join('')}</div>` : ''}
     ${bottleOn && sh.bottleOpen ? startBottleButton() : ''}

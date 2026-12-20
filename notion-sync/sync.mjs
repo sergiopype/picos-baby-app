@@ -160,6 +160,9 @@ function entryProps(e) {
     return { ds: DS.feed, props: { Entry: title(name), Time: date(e.start), Type: sel(type),
       'Duration (min)': num(breast || timedBottle ? mins(e) : null), 'Amount (ml)': num(breast ? null : e.kind === 'colostrum' ? Math.round((e.ml || 0) * 10) / 10 : e.ml), 'Logged by': who(e.by), Notes: txt(e.note),
       ...(e.kind === 'bottle' && { Source: sel(SOURCE[e.source]), 'Milk used': txt((e.uses || []).map(u => `${u.code} (${u.ml} ml)`).join(', ')) }),
+      // "Formula used" (Dec 2026): only when the bottle has one, so the column is only needed once it's used; a formula
+      // deleted in the app leaves fname '' and the column is emptied.
+      ...(e.kind === 'bottle' && typeof e.fname === 'string' && { Formula: txt(e.fname) }),
       ...(e.kind === 'colostrum' && { 'Milk used': txt((e.uses || []).map(u => `${u.code} (${Math.round(u.ml * 10) / 10} ml)`).join(', ') + (e.givenWith ? ` · by ${e.givenWith}` : '')) }),
       ...(timedBottle && { 'Target (ml)': num(e.targetMl), 'Prepared (ml)': num(e.preparedMl), 'Left over (ml)': num(e.leftoverMl ?? 0),
         'Time of day': sel(WINDOW[e.window]), End: date(e.end) }) } };

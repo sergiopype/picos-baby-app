@@ -3,7 +3,7 @@
 // ⋮ always opens the settings of what you are looking at, and the ⓘ help is inside, beside the settings title.
 // - A feature's page (Doctor visits, Growth…) → its "X settings" page.
 // - Today, Health, More → their Arrange page (Settings is also a row at the bottom of More).
-// - Activity → Activity settings, Last 24 hours → Handoff settings, Reports → Reports settings.
+// - Activity → Activity settings, Last 24 hours → Happened today settings, Reports → Reports settings.
 // - A card (Feed, Diaper, an Add or Edit card…) → ⋮ sits in the top right (← is top left) and opens the settings of the card's
 //   feature ON TOP of the card: ← brings the card back exactly as it was (app.js parkCard / unparkCard).
 // The settings pages themselves (Settings, "X settings", Arrange, Personalize) have no ⋮: they are what it opens.

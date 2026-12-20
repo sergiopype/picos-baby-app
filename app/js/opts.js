@@ -10,6 +10,7 @@
 //   { id, part: 'show' | 'rule' | 'extra', label, note, kind, def, scope, choices, get, set, when, html }
 //   kind    'tick' (a tick box), 'switch' (an on/off switch), 'chips' (one of choices: [[value, label], ...]),
 //           'text' | 'number' | 'date' (a box, saved when it changes; placeholder, unit),
+//           'stepper' (a number box with − and +: min, max, step, unit; typed values are kept inside min…max),
 //           'note' (a line of text), 'html' (its own HTML: html() returns it, e.g. a list you can add to)
 //   sub     true: drawn indented under the row before it (e.g. the choices of an Extra once it's on; use `when`)
 //   def     the value nobody has picked yet. For a 'show' tick, 'd' = on in Detailed, off in Simple.
@@ -80,7 +81,8 @@ export function setOpt(fid, id, v) {
 export function syncNight() {
   const o = S.features?.opt?.sleep || {};
   L.setNight(o.nightFrom ?? L.NIGHT_DEFAULT.from, o.nightTo ?? L.NIGHT_DEFAULT.to);
-  L.setFeedGap((S.features?.opt?.breast?.cluster ?? 'one') === 'one');
+  const b = S.features?.opt?.breast || {};
+  L.setFeedGap((b.cluster ?? 'one') === 'one', b.clusterMin ?? L.FEED_GAP_MIN.def);
 }
 
 // ---------- Drawing ----------
@@ -103,6 +105,11 @@ function rowHtml(fid, o, partScope) {
   if (['text', 'number', 'date'].includes(o.kind)) {
     return `<div class="opt-row ${o.sub ? 'opt-sub' : ''}">${label}<span class="opt-in"><input type="${o.kind}" ${o.kind === 'number' ? 'inputmode="decimal" min="0" step="any"' : ''}
       data-optin="${esc(`${fid}|${o.id}`)}" value="${esc(v ?? '')}" placeholder="${esc(o.placeholder || '')}" aria-label="${esc(o.label)}">${o.unit ? `<span>${esc(o.unit)}</span>` : ''}</span></div>`;
+  }
+  if (o.kind === 'stepper') {
+    const k = esc(`${fid}|${o.id}`);
+    return `<div class="opt-row opt-step ${o.sub ? 'opt-sub' : ''}">${label}<span class="opt-stepper"><button data-optstep="${k}|-1" aria-label="Less">−</button>
+      <input type="number" inputmode="numeric" min="${o.min}" max="${o.max}" step="${o.step || 1}" data-optin="${k}" value="${esc(v ?? '')}" aria-label="${esc(o.label)}">${o.unit ? `<span>${esc(o.unit)}</span>` : ''}<button data-optstep="${k}|1" aria-label="More">+</button></span></div>`;
   }
   if (o.kind === 'switch') return `<div class="opt-row">${label}<button class="switch ${v ? 'on' : ''}" role="switch" aria-checked="${!!v}" aria-label="${esc(o.label)}" data-opt="${esc(`${fid}|${o.id}|!`)}"><span></span></button></div>`;
   return `<div class="opt-row">${label}<button class="opt-tick ${v ? 'on' : ''}" role="checkbox" aria-checked="${!!v}" aria-label="${esc(o.label)}" data-opt="${esc(`${fid}|${o.id}|!`)}"></button></div>`;
@@ -131,6 +138,11 @@ export function optionsHtml(fid) {
 export function optTap(ds) {
   if (ds.optmode) { const [fid, m] = ds.optmode.split('|'); setMode(fid, m); render(); return true; }
   if (ds.optfold) { const k = `optfold.${ds.optfold.replace('|', '.')}`; store.set(k, store.get(k) === '1' ? '' : '1'); render(); return true; }
+  if (ds.optstep) {
+    const [fid, id, d] = ds.optstep.split('|'), o = spec(fid, id);
+    if (o) { setOpt(fid, id, clampStep(o, (+opt(fid, id) || 0) + (+d) * (o.step || 1))); o.after?.(); render(); }
+    return true;
+  }
   if (!ds.opt) return false;
   const [fid, id, raw] = ds.opt.split('|'), o = spec(fid, id);
   if (!o) return true;
@@ -140,6 +152,8 @@ export function optTap(ds) {
   render();
   return true;
 }
+
+const clampStep = (o, n) => Math.min(o.max ?? Infinity, Math.max(o.min ?? 0, Math.round(Number.isFinite(n) ? n : o.def)));
 
 // A feature's settings page body: its options, then anything else it draws itself (settings()).
 export const featureSettings = f => optionsHtml(f.id) + (f.settings?.() || '');
@@ -151,7 +165,8 @@ export function optChange(ev) {
   const [fid, id] = k.split('|'), o = spec(fid, id);
   if (!o) return true;
   const raw = ev.target.value.trim();
-  setOpt(fid, id, o.kind === 'number' ? (raw === '' ? null : Math.max(0, +raw || 0)) : raw);
+  if (o.kind === 'stepper') setOpt(fid, id, raw === '' ? o.def : clampStep(o, +raw));
+  else setOpt(fid, id, o.kind === 'number' ? (raw === '' ? null : Math.max(0, +raw || 0)) : raw);
   o.after?.();
   render();
   return true;

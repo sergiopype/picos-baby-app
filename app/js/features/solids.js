@@ -1,7 +1,7 @@
 // Solid food: each meal the baby eats from about 6 months, and the list of every food tried.
 //
 // Ships switched OFF (defaultOn: false): turn it on in Settings → Features when the baby starts solids.
-// Its big button, 🥣 Solids, can then go in the bottom row (up to 4 big buttons: Settings → Layout → Arrange Today).
+// It has no big button: 🥣 Solids sits inside the Feed card (under Bottle), and the Daily checks card opens its page.
 //
 // Each meal is a record (type 'solid') in "entries":
 //   foods [{ name, isNew }]  what the baby ate (isNew: the first time this food was logged, set when saved)
@@ -61,7 +61,7 @@ const tidy = s => { const t = (s || '').trim().replace(/\s+/g, ' '); return t ? 
 export const meals = (list = S.entries) => allOf('solid', list, S.solids || []);
 
 // Every food ever logged: [{ name, first, times, lastLiked, reactions: [{ at, what }] }], newest first-tried on top.
-// Handoff row (Handoff settings → Solids, on in Detailed): "Last solids 3h ago · banana, rice" · who.
+// Happened today row (Happened today settings → Solids, on in Detailed): "Last solids 3h ago · banana, rice" · who.
 function solidTile({ list }) {
   const m = meals(list).find(x => x.start <= Date.now());
   if (!m) return '';
@@ -122,9 +122,12 @@ function card({ list, now }) {
   return { order: 28, html: `<button class="dc solidcard" data-nav="solids"><span class="dc-e">🥣</span><span class="dc-t">Solids</span>
     <span class="dc-s">${esc(sub)}</span><span class="dc-st so-n">${n} food${n === 1 ? '' : 's'} tried</span></button>` };
 }
-function button({ list }) {
-  const last = meals(list)[0];
-  return { order: 50, html: `<button class="act solid" data-act="solid"><span class="emoji">🥣</span>Solids<span class="hint" ${last ? `data-ago="${last.start}"` : ''}>${last ? agoLong(last.start) : ''}</span></button>` };
+// 🥣 Solids inside the Feed card (no big button of its own: the 4 big-button places stay for Feed, Diaper,
+// Sleep and Pump; Sergio, Dec 20 2026). Opens the meal card.
+export function solidFeedButton() {
+  if (!isOn('solid')) return '';
+  const last = meals()[0];
+  return `<button class="bottle-btn solid-btn" data-act="solid"><span class="emoji">🥣</span>Solids<small>${last ? `last: <span data-ago="${last.start}">${agoLong(last.start)}</span> · ` : ''}log a meal</small></button>`;
 }
 
 // ---------- Foods tried page ----------
@@ -135,7 +138,7 @@ function renderPage(app) {
         <span class="role">${f.times}×${f.lastLiked ? ` · ${esc(label(LIKED, f.lastLiked))}` : ''}</span></div>
         <div class="when">First ${esc(dateText(f.first))}${ageAt(f.first) ? ` · at ${esc(ageAt(f.first))}` : ''}</div>
         ${f.reactions.length ? `<div class="note">⚠️ ${f.reactions.map(r => `${esc(r.what)} on ${esc(dateText(r.at, false))}`).join('; ')}</div>` : ''}</div>`).join('')
-      || '<div class="empty">No foods yet. Tap 🥣 Solids at the bottom after each meal.</div>'}
+      || '<div class="empty">No foods yet. After each meal, tap Feed, then 🥣 Solids.</div>'}
     ${opt('solid', 'allergens') ? allergenCard() : ''}
     <p class="fine">Pediatricians usually suggest one new food at a time, 2–3 days apart, so if there's a reaction you know which food caused it. If you see swelling of the face or lips, or trouble breathing, call emergency services.</p>
   </div>`;
@@ -241,12 +244,11 @@ const openMeal = e => openSheet('solid', { draft: { ...blank(), ...e, foods: (e.
 export default {
   id: 'solid', name: 'Solid food', emoji: '🥣', group: 'Activities', defaultOn: false,
   options,
-  about: 'Meals from about 6 months: foods, new ones, how much, liked it, reactions. Its 🥣 button can go in the bottom row (Settings → Layout).',
+  about: 'Meals from about 6 months: foods, new ones, how much, liked it, reactions. Log a meal from 🥣 Solids inside the Feed card.',
   owns: e => e.type === 'solid',
   filter: ['solid', '🥣 Solids', 25],
   describe: e => ({ ic: '🥣', what: mealText(e) }),
   openRecord: e => (openMeal(e), true),
-  button,
   card,
   tile: solidTile,
   // Arrange views: the List-view row on Today (＋ Meal opens the meal card).

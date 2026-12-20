@@ -385,7 +385,7 @@ function trendPage(app) {
     <div class="panel pumptrend">${bars}<p class="fine">Today is still going. Supply changes from day to day; the trend over a week says more than one day.</p></div></div>`;
 }
 
-// Handoff row (Handoff settings → Last pump, on in Detailed): "Last pump 2h ago · 120 ml" · who pumped.
+// Happened today row (Happened today settings → Last pump, on in Detailed): "Last pump 2h ago · 120 ml" · who pumped.
 // Left and Right of one session (same start) add up.
 function pumpTile({ list }) {
   const p = L.lastPump(list);

@@ -10,7 +10,12 @@ const SESSION_GAP = 20 * MIN;
 // Count as one (default: within 30 min of the last one ends = one feed, cluster feeding stays honest) or
 // Keep separate (only sides back to back, within 5 min, are one feed). opts.js keeps it in step.
 export const FEED = { gap: 30 * MIN };
-export const setFeedGap = together => { FEED.gap = together ? 30 * MIN : 5 * MIN; };
+// Count as one: the parents' own minutes (Breast settings → Within, 5 to 90, default 30). Keep separate: 5 min.
+export const FEED_GAP_MIN = { def: 30, min: 5, max: 90 };
+export const setFeedGap = (together, min = FEED_GAP_MIN.def) => {
+  const m = Math.min(FEED_GAP_MIN.max, Math.max(FEED_GAP_MIN.min, Math.round(+min) || FEED_GAP_MIN.def));
+  FEED.gap = together ? m * MIN : 5 * MIN;
+};
 
 export const isBreast = e => e.type === 'feed' && (e.kind === 'left' || e.kind === 'right');
 const isBabyFeed = e => e.type === 'feed' && e.kind !== 'pump';

@@ -109,7 +109,9 @@ check(await visible('#sheet [data-act="colofeed"]'), 'Feed card: 🍯 Colostrum 
 await A.click('[data-act="colofeed"]'); await sleep(200);
 const codes = await A.locator('#sheet [data-cpick] .code').allTextContents();
 check(codes.length === 4, `Lists every container to give (${codes.join(', ')})`);
-await A.locator('#sheet [data-cpick]').nth(0).click(); await A.locator('#sheet [data-cpick]').nth(1).click(); await sleep(150);
+// Feed settings → Colostrum feeding → Pick for me: Oldest first (Dec 20): the oldest is already ticked.
+check(await visible('#sheet [data-cpick].on') && (await A.locator('#sheet [data-cpick]').nth(0).getAttribute('class')).includes('on'), 'Oldest container ticked for you');
+await A.locator('#sheet [data-cpick]').nth(1).click(); await sleep(150);
 await A.click('[data-cgiven="spoon"]'); await sleep(100);
 check(await visible('#sheet [data-act="savecolofeed"]:has-text("Save feed · 2")'), 'Save feed · 2 containers');
 await A.click('[data-act="savecolofeed"]'); await sleep(800);

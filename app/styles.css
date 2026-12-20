@@ -1830,6 +1830,25 @@ button.opt-h.opt-fold { width: 100%; text-align: left; padding: 0; min-height: 4
 .vx-h .m > small.vx-aim { color: var(--text); font-weight: 700; }
 .vx-h .m > small.vx-aim.soon { color: color-mix(in srgb, var(--warn) 80%, var(--text)); }
 .vx-tb .vx-h .vpill { flex: none; }
+/* Settings stepper (opts.js kind 'stepper'): label on top, − box unit + underneath (Breast → Within). */
+.opt-row.opt-step { display: block; }
+.opt-stepper { display: flex; align-items: center; gap: 8px; margin: 8px 0 2px; }
+.opt-stepper button { width: 48px; height: 44px; border-radius: var(--r-m); background: var(--card-2); color: var(--text); font-size: 22px; font-weight: 700; }
+.opt-stepper input { width: 72px; height: 44px; text-align: center; border: 1px solid var(--line); border-radius: var(--r-m); font: 800 var(--fs-lead) var(--font-body); background: var(--card); color: var(--text); }
+.opt-stepper span { font-weight: 700; color: var(--muted); }
+/* Formula used (ftypes.js): the Diaper used line in the Feed colour, the opened-tin lines, the settings row. */
+.dt-line.ft-line { background: color-mix(in srgb, var(--feed) 10%, var(--card)); margin-top: 10px; }
+.dt-line.ft-line.empty { border-color: color-mix(in srgb, var(--feed) 60%, var(--card)); background: color-mix(in srgb, var(--feed) 5%, var(--card)); }
+.dt-line.ft-line .ch { color: var(--feed); }
+.ft-tin.soon, .ft-tinrow.soon { color: var(--warn); font-weight: 700; }
+.ft-tin.over, .ft-tinrow.over { color: var(--danger); font-weight: 700; }
+.ft-opened { margin: 12px 0 4px; }
+.ft-scoop { margin-top: 2px; }
+.ft-scoop > span:first-child { color: var(--text); }
+.ft-manage { display: flex; align-items: center; width: 100%; gap: 10px; padding: 12px 0 4px; background: none; text-align: left; font: inherit; color: inherit; border-top: 1px solid var(--line); }
+.ft-manage .m { flex: 1; } .ft-manage small { display: block; color: var(--muted); font-size: var(--fs-sm); }
+.ft-manage .go { font-size: 20px; color: var(--muted); }
+.bottle-btn.solid-btn { margin-top: 10px; }
 
 /* Sleep card: Where, Cover, Sound fold to one row each; the row shows the pick (Dec 20) */
 .sl-fold { margin: 8px 0 6px; }

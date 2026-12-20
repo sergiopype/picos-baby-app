@@ -62,15 +62,19 @@ await A.screenshot({ path: shots + '/feedset-again.png' });
 await set('breast', 'again', false);
 
 // Bottle usually Formula + Just the amount + Usual amount 90 ml: one tap saves a finished bottle.
-await set('bottle', 'milk', 'other'); await set('bottle', 'mode', 'amount'); await set('bottle', 'usual', 90); await set('bottle', 'fdetails', true); await set('bottle', 'fscoop', 1);
+await set('bottle', 'milk', 'other'); await set('bottle', 'mode', 'amount'); await set('bottle', 'usual', 90);
+// A saved formula (Formula used, Dec 20): 1 scoop per 30 ml, so 90 ml = 3 scoops.
+await A.evaluate(async () => { const db = await import('./js/db.js'), at = Date.now(); db.saveItem('formulatypes', 't-ft1', { brand: 'Aptamil', name: '', stage: '1', form: 'powder', scoopMl: 30, kind: 'standard', openedAt: 0, hidden: false, pickedAt: at, createdAt: at, deleted: false }); }); await sleep(600);
 await A.click('.bar [data-act="feed"]'); await sleep(300); await A.click('#sheet [data-act="bottle"]'); await sleep(300);
 check(await visible('#sheet [data-src="other"].on') && (await text('#sheet .amount .val')).startsWith('90'), 'Bottle opens on Formula, 90 ml');
-check((await text('#sheet .formula-det')).includes('3 scoops') && await visible('#sheet :text("use within 2 h of making")'), 'Formula details: about 3 scoops; use-by line');
+check((await text('#sheet .formula-det')).includes('3 scoops') && await visible('#sheet :text("use within 2 h of making")'), 'Formula used: about 3 scoops from its scoop size; use-by line');
+check((await text('#sheet .ft-line')).includes('Aptamil · Stage 1'), 'Formula used line shows the saved formula');
 check((await text('#sheet [data-act="startbottle"]')).includes('Save bottle'), 'Just the amount: "Save bottle"');
 await A.screenshot({ path: shots + '/feedset-bottle.png' });
 await A.click('#sheet [data-act="startbottle"]'); await sleep(400);
 f = (await entries()).find(e => e.kind === 'bottle');
 check(f && f.end === f.start && f.ml === 90 && f.source === 'other' && f.leftoverMl === 0, 'Saved: 90 ml formula, finished, nothing left over');
+check(f && f.ftype === 't-ft1' && f.fname === 'Aptamil · Stage 1' && f.fkind === 'standard', 'The bottle keeps the formula used (id, name, kind)');
 
 // Timer + no Left over question: Stop saves straight away.
 await set('bottle', 'mode', 'timer'); await set('bottle', 'leftover', false);

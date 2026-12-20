@@ -11,6 +11,7 @@
 import { vol } from '../units.js';
 import * as db from '../db.js';
 import * as L from '../logic.js';
+import * as FT from './ftypes.js';
 import { S, esc, toast, render, all, dur, navRow } from '../core.js';
 import { dateText, chips, pageTop } from './kit.js';
 import { isOn } from '../features.js';
@@ -74,11 +75,19 @@ export function build(kind = S.pedPeriod || opt('pedreport', 'period'), now = Da
     if (ms.length) add('📏', 'Growth', [`${growthSummary(ms[0])} on ${dateText(ms[0].start)}${ageAt(ms[0].start) ? ` (at ${ageAt(ms[0].start)})` : ''}`, changeLine(ms)].filter(Boolean));
   }
 
+  // Formula (Formula used, ftypes.js): every formula given in the period, newest first, with its kind.
+  const formulaLine = es => {
+    const seen = new Map();
+    for (const e of [...es].filter(e => inP(e) && e.type === 'feed' && e.kind === 'bottle' && e.fname).sort((a, b) => b.start - a.start))
+      if (!seen.has(e.fname)) seen.set(e.fname, e.fkind ? `${e.fname} (${FT.kindName(e.fkind) || e.fkind})` : e.fname);
+    return seen.size ? `Formula: ${[...seen.values()].join(', ')}` : '';
+  };
   const avg = dailyAverages(list, p.from, now), feedOn = isOn('breast') || isOn('bottle');
   if (avg) {
     const per = avg.days ? `a day, over ${avg.days} full day${avg.days === 1 ? '' : 's'}` : 'today so far';
     add('🍼', 'Feeding, sleep and diapers', [
       feedOn && sec('feeds') && `Feeds: ${avg.feeds} ${per}${avg.bottleMl ? ` · bottle ${vol(avg.bottleMl)}` : ''}${avg.breastMin ? ` · breast ${avg.breastMin} min` : ''}`,
+      feedOn && sec('feeds') && formulaLine(list),
       isOn('sleep') && sec('sleep') && `Sleep: ${dur(avg.sleepMs)} ${per}`,
       isOn('diaper') && sec('diapers') && `Diapers: ${avg.wet} wet · ${avg.dirty} dirty ${per}`,
     ].filter(Boolean));

@@ -1,5 +1,5 @@
 // Help text: the cards and features you log with. Shape and rules: see ../help.js. Element names = the app map Legend.
-const checked = 'version 99 · Dec 20';
+const checked = 'version 100 · Dec 20';
 export default {
   feed: { title: 'How the Feed card works', checked,
     what: 'Log a breast or bottle feed with a timer. The card remembers which side is next.',
@@ -8,13 +8,16 @@ export default {
       ['Left and Right', 'Each starts a timer for that side. "next side" marks the one to start with. While feeding: tap the running side to pause, the other side to switch.'],
       ['Bottle', 'Opens the bottle panel: Breast milk (pick bags from Milk stock, oldest first) or Formula, the amount with the Stepper, then ▶ Start bottle feeding.'],
       ['Bags in the bottle panel', 'Grouped so the right milk is used first: the bags to use first, Other times of day, Defrosting · not ready yet (tap to use now), and Expired · check before using (never picked for you).'],
-      ['🍯 Colostrum', 'Shows while there\'s colostrum in Milk stock: Pick what to give (oldest first), Given with (syringe, spoon, cup, finger), Baby took (All or Some), then Save feed. The containers leave the stock.'],
+      ['🥫 Formula used', 'When the bottle is Formula: the formula in use, saved on every formula bottle on both phones. Tap Change › for the Formula used Card: pick a saved one, + Add a new formula (brand, name, stage, powder or ready to feed, scoop size, kind), or mark one Stopped. Under the amount: About N scoops, from that formula\'s scoop size.'],
+      ['Opened a new tin', 'On the Formula used Card when the Opened tin reminder is on (Feed settings → Bottle → Formula): tap it when you open a tin. The Feed card shows the use-by (1 month, CDC) in amber 3 days before, red after. It never blocks.'],
+      ['🍯 Colostrum', 'Shows while there\'s colostrum in Milk stock: Pick what to give (the oldest is ticked for you), Use by, Given with (syringe, spoon, cup, finger), Baby took (All or Some), then Save feed. The containers leave the stock. Feed settings → Colostrum feeding changes these.'],
+      ['🥣 Solids', 'Only while Solid food is on: opens the meal Card. Solids has no big button of its own, so the 4 big buttons stay for Feed, Diaper, Sleep and Pump.'],
       ['+ Add a note', 'A note on this feed, with the 🩺 Ask the doctor and ⭐ Milestone Tick boxes.'],
       ['⏹ Stop feeding and Close · keep timer running', '⏹ Stop feeding ends the feed and saves it. Close · keep timer running (under it) closes the Card and the feed keeps running; ← in the top left does the same.'],
       ['⋮', 'In the top right of every Card: opens Feed settings on top of the Card, with ⓘ for this help. ← brings the Card back as it was (a running feed keeps running).'],
       ['Cancel this feed', 'The red link at the very bottom, only while a feed is running. For a feed started by mistake: it asks first (Keep it or Yes, cancel), then deletes the feed so nothing is saved. A bottle\'s milk goes back to its bag. The Pop-up has Undo.'],
       ['+ Past record', 'The round button at the bottom right: log a feed that already happened, without a timer (see How Past record works).'],
-      ['Feed settings', 'Breast: Which side is next and Minutes per side (this phone), Timer or Just tap the side, Feeds close together (Count as one or Keep separate), and Extras: Feed again around, Switch-sides nudge, Latch and comfort chips. Bottle: the Left over question (this phone), Bottle usually, Timer or Just the amount, Usual amount, and Extras: Formula use-by line (on), Formula details, Daily total target.'],
+      ['Feed settings', 'Breast: Which side is next and Minutes per side (this phone), Timer or Just tap the side, Feeds close together (Count as one within your own minutes, 30 at first, or Keep separate), and Extras: Feed again around, Switch-sides nudge, Latch and comfort chips. Bottle: the Left over question (this phone), Bottle usually, Timer or Just the amount, Usual amount, Formula: "Formula used" line, Scoops for the amount, Formula use-by line, Opened tin reminder and Your formulas (edit in Supplies), and Extras: Daily total target.'],
     ],
     how: [
       ['Stop timing breast feeds', ['Open Feed settings (Settings → Features → Breast feeding).', 'Under How it works, pick Just tap the side. Left or Right now logs the feed at once.']],
@@ -23,20 +26,20 @@ export default {
       ['Tapped Feed by mistake', ['Open the Feed card.', 'Tap Cancel this feed at the bottom, then Yes, cancel.']],
       ['Give a bottle', ['Tap Bottle.', 'Pick Breast milk and tick the bags, or Formula, and set the ml.', 'Tap ▶ Start bottle feeding. When done, say how much was left over.']],
     ],
-    know: ['The other phone sees the running timer straight away.', 'Next side is worked out from the last breast feed.', 'Milk taken from a bag comes off Milk stock by itself.', 'Feeds close together: with Count as one, a feed starting within 30 minutes of the last one is the same feed in the totals.', 'Formula: use within 2 hours of making it and 1 hour once the baby starts (CDC).'],
+    know: ['The other phone sees the running timer straight away.', 'Next side is worked out from the last breast feed.', 'Milk taken from a bag comes off Milk stock by itself.', 'Feeds close together: with Count as one, a feed starting within the minutes you set (30 at first) of the last one is the same feed in the totals.', 'Formula: use within 2 hours of making it and 1 hour once the baby starts (CDC).'],
   },
   diaper: { title: 'How the Diaper card works', checked,
     what: 'Log a diaper change in one tap: wet, dirty or both.',
     parts: [
       ['🧷 Diaper used', 'The brand and size you use now, saved with every change. Tap Change › to open the Diaper used Card: pick a saved type, + Add a new type, or mark a size Outgrown (it asks first and keeps its history). Hide this line in Diaper settings.'],
       ['Edit or delete diaper types', 'At the bottom of the Diaper used Card: opens the Supplies list with Diapers open, where a tap on a type edits or deletes it. Back brings you to the Card again.'],
-      ['Time chips', 'Changed earlier? Tap 5, 10 or 15 min, or Pick a time, before the big buttons.'],
+      ['Changed diaper earlier?', 'The time chips: tap 5, 10 or 15 min, or Pick a time, before Wet, Dirty or Both.'],
       ['Colour (optional, pick before tapping)', 'The colour of a dirty diaper. Red, Black or White are worth showing the doctor. Pale or white poo ticks 🩺 Ask the doctor by itself. In Diaper settings: Always, In a fold (tap Colour to open it) or Never.'],
       ['Anything else? (optional)', 'Chips for Leak, Blowout, Rash, Red marks (too tight) or Accident (and 🧴 Rash cream when switched on). They count towards Diaper brands on Reports. In Simple, tap + More to see them.'],
       ['Wet diaper check', 'First 8 weeks: Today\'s totals show "4 of 6+ wet" for the baby\'s day of life. Switch it off in Diaper settings → Extras.'],
       ['Cloth diapers', 'Diaper settings → Extras: "Diaper used" becomes Cloth, and a Daily check card counts changes since the last wash. Tap it after a wash.'],
       ['+ Add a note', 'A note, with 🩺 Ask the doctor and ⭐ Milestone.'],
-      ['Wet, Dirty, Both', 'The Main buttons: one tap saves the change and closes the Card. The Pop-up has Undo.'],
+      ['Wet, Dirty, Both', 'The Main buttons (white with a green outline, like Left and Right on the Feed card): one tap saves the change and closes the Card. The Pop-up has Undo.'],
     ],
     how: [
       ['Log a dirty diaper with its colour', ['Tap the colour Chip first.', 'Then tap Dirty (or Both).']],
@@ -198,7 +201,7 @@ export default {
   solids: { title: 'How Solid food works', checked,
     what: 'Log each meal once the baby starts solids, and keep the list of every food tried, with any reaction.',
     parts: [
-      ['Meal Card', 'Opens from the 🥣 Solids button. What did the baby eat? (type a food or tap a Recent one; NEW marks a first time), How much, Liked it?, When, and Any reaction?'],
+      ['Meal Card', 'Opens from 🥣 Solids inside the Feed card (tap Feed, then Solids), or ＋ on this page. What did the baby eat? (type a food or tap a Recent one; NEW marks a first time), How much, Liked it?, When, and Any reaction?'],
       ['Any reaction?', 'Rash, Vomiting, Swelling, Diarrhoea or Other, with What happened. A reaction offers to add the food to Allergies / Reactions and ticks 🩺 Ask the doctor.'],
       ['Foods tried', 'This page: every food with the day it was first tried, the baby\'s age then, how many times, and how it went last time. Tap ＋ to log a meal.'],
       ['Style', 'Solid food settings: Purée (spoons), Baby-led (ate some · most · all) or Both. It changes the How much chips. In Simple, How much and Liked it? are hidden.'],
@@ -206,7 +209,7 @@ export default {
       ['Common allergens', 'Solid food settings → Extras: the 9 common allergens on this page with when each was last given, amber after a week.'],
     ],
     how: [
-      ['Try a new food', ['Tap 🥣 Solids, type the food, pick How much and Liked it?.', 'Save. Wait 2–3 days before the next new food.']],
+      ['Try a new food', ['Tap Feed, then 🥣 Solids. Type the food, pick How much and Liked it?.', 'Save. Wait 2–3 days before the next new food.']],
       ['Keep allergens in the diet', ['Switch on Allergen tracker in Solid food settings.', 'Check Common allergens on this page; give the amber ones again (about weekly).']],
     ],
     know: ['Off until you switch it on (Settings → Features), around 6 months.', 'Swelling of the face or lips, or trouble breathing: call emergency services.'],
