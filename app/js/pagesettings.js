@@ -1,7 +1,7 @@
 // Settings behind every row (Sergio, Dec 16): every row on the Arrange pages opens a settings page.
 // Features open their own "X settings" page (app.js renderFeaturePage). The rows that aren't one feature open
 // one of these pages instead; their id is 'p:<key>' in S.featPage:
-//   Feed       Breast feeding + Bottle feeding (the Feed button covers both), one fold each, and 🍯 Colostrum feeding
+//   Feed       Breast feeding + Bottle feeding (the Feed button covers both) + Solid food (its 🥣 Solids button sits inside the Feed card), one fold each, and 🍯 Colostrum feeding
 //              while there's colostrum to give (no switch: Colostrum goes on and off in its own settings).
 //   Baby care  Bath, Massage, Nails, Face, Ear & nose, Cord: one fold each (switch + "Daily / Every 3 days";
 //              ▾ opens its settings, e.g. How often). Cord only until the cord has fallen off.
@@ -16,7 +16,7 @@ import { coloFeedShown } from './features/colostrum.js';
 
 const fold = new Set(); // open folds on this page (forgotten when the app reloads)
 const PAGES = {
-  feed: { emoji: '🍼', name: 'Feed', group: 'Activities', help: 'feed', folds: () => ['breast', 'bottle'] },
+  feed: { emoji: '🍼', name: 'Feed', group: 'Activities', help: 'feed', folds: () => ['breast', 'bottle', 'solid'] },
   care: { emoji: '🛁', name: 'Baby care', group: 'Baby care', help: 'care',
     folds: ctx => FEATURES.filter(f => f.care && f.toggle !== false && (!isOn(f.id) || f.care(ctx))).map(f => f.id) }, // a cell that is gone for good (Cord) isn't listed
   handoff: { emoji: '🔁', name: 'Happened today', group: 'Today', help: 'today', what: "Last feed, diaper and sleep, and Today's totals.", hide: 'Arrange Today' },
@@ -61,7 +61,7 @@ export function renderPageSettings(app, id, ctx) {
   const body = p.folds
     ? p.folds(ctx).map(fid => FEATURES.find(f => f.id === fid)).filter(Boolean).map(f => foldRow(f, key)).join('')
       + (key === 'feed' && coloFeedShown() ? coloFoldRow() : '')
-      + (key === 'feed' ? '<p class="fine ar-note">The Feed button covers both. Switching one off changes both phones; its records are kept.</p>' : '')
+      + (key === 'feed' ? '<p class="fine ar-note">The Feed button covers breast and bottle. With Solid food on, a 🥣 Solids button shows inside the Feed card. Switching one off changes both phones; its records are kept.</p>' : '')
       + (key === 'care' ? optionsHtml('care') : '')
     : `<div class="panel"><p style="margin:0 0 6px"><b>${esc(p.what)}</b></p><p class="fine" style="margin:0">Always part of the app (no On switch). Hide it on this phone in ${esc(p.hide)}.</p></div>
        ${optionsHtml(key) || '<div class="panel"><p class="fine" style="margin:0">Nothing else to set here yet.</p></div>'}`;
