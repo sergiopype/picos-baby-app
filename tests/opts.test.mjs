@@ -37,12 +37,12 @@ await A.click('[data-opt="sleep|nightFrom|20"]'); await A.click('[data-opt="slee
 
 // The existing settings moved into the pattern: per phone vs both phones.
 await page(A, 'supplement'); await sleep(300);
-check(await visible(A, '.opt-sec:has(h3:text("Show")) .opt-sc:text("This phone")') && await visible(A, '[data-opt="supplement|today|!"].on'), 'Supplement: Show (This phone) → Give card on Today, ticked');
-await A.click('[data-opt="supplement|today|!"]'); await sleep(200);
-check(await A.evaluate(async () => (await import('./js/core.js')).store.get('supToday')) === 'off', 'Unticked: same setting as the ⚙️ card (supToday off)');
+check(await visible(A, '.opt-sec:has(h3:text("Show")) .opt-sc:text("This phone")') && await visible(A, '[data-opt="supplement|view|list"].on') && await A.locator('[data-opt^="supplement|today"]').count() === 0, 'Supplement: Show (This phone) → View, List picked; no Show on Today here');
+await A.click('[data-opt="supplement|view|tiles"]'); await sleep(200);
+check(await visible(A, '[data-opt="supplement|view|tiles"].on'), 'Tiles picked');
 await page(B, 'supplement'); await sleep(300);
-check(await visible(B, '[data-opt="supplement|today|!"].on'), 'The other phone keeps its own Give card (per phone)');
-await A.click('[data-opt="supplement|today|!"]');
+check(await visible(B, '[data-opt="supplement|view|list"].on'), 'The other phone keeps its own View (per phone)');
+await A.click('[data-opt="supplement|view|list"]');
 await page(A, 'tummy'); await sleep(300);
 await A.click('[data-opt="tummy|goal|30"]'); await sleep(200);
 check(await until(() => B.evaluate(async () => (await import('./js/core.js')).S.features?.goal?.tummy === 30)), 'Tummy daily goal (How it works) reaches the other phone');

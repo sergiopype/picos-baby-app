@@ -681,7 +681,7 @@ document.addEventListener('contextmenu', ev => { if (ev.target.closest('.activit
 document.addEventListener('click', ev => {
   const ho = ev.target.closest('.now.handoff');
   if (ho && !ev.target.closest('[data-edit], [data-act], [data-nav]')) { S.sel = null; S.stack = []; history.pushState({ view: 'last24' }, ''); S.view = 'last24'; S.af = ho.dataset.l24 === 'health' ? healthAf() : afDefaults(); window.scrollTo(0, 0); return render(); }
-  const t = ev.target.closest('button, [data-edit], .lrow[data-nav], .lrow[data-act], .htile[data-nav], .htile[data-act]'); // rows and tiles of the Arrange views (layout.js)
+  const t = ev.target.closest('button, [data-edit], [data-sup], .lrow[data-nav], .lrow[data-act], .htile[data-nav], .htile[data-act]'); // rows and tiles of the Arrange views (layout.js)
   if (!t) return;
   const ds = t.dataset;
   const list = all();

@@ -34,8 +34,8 @@ function keep() {
 export const mapsUrl = loc => (/^https?:\/\//.test(loc) ? loc : `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(loc)}`);
 
 // ---------- Contacts settings ----------
-// Emergency numbers (Extras, on): always at the top of Contacts, by country. Pinned (this phone): up to 3 contacts
-// with 📌 as one-tap Call buttons on Health or Today. Opening hours (Maybe, off): "Open now · closes 8 PM".
+// Emergency numbers (Extras, on): always at the top of Contacts, by country. Pinned: up to 3 contacts with 📌 as
+// one-tap Call buttons on Health and Today, each shown or hidden from Arrange Health / Arrange Today. Opening hours (Maybe, off): "Open now · closes 8 PM".
 export const EMERGENCY = {
   ae: ['UAE', [['🚑', 'Ambulance', '998'], ['🚓', 'Police', '999'], ['🚒', 'Fire', '997']]],
   pt: ['Portugal', [['🆘', 'Emergency', '112'], ['☎️', 'SNS 24 health line', '808 24 24 24']]],
@@ -98,7 +98,7 @@ function contactBody() {
     <label class="field"><span>📍 Location</span><input id="c-loc" value="${esc(c.location || '')}" placeholder="Address, or paste a Google Maps link" autocomplete="off"></label>
     ${opt('contacts', 'hours') ? `<div class="c-hours"><label class="field"><span>Opens</span><input id="c-open" type="time" value="${esc(c.opens || '')}"></label>
       <label class="field"><span>Closes</span><input id="c-close" type="time" value="${esc(c.closes || '')}"></label></div>` : ''}
-    <div class="opt-row"><span class="opt-l"><b>📌 Pin it</b><small>A one-tap Call button on ${opt('contacts', 'pin') === 'today' ? 'Today' : 'Health'} (up to 3).</small></span>
+    <div class="opt-row"><span class="opt-l"><b>📌 Pin it</b><small>A one-tap Call button on Health (up to 3). On Today too: Arrange Today → Pinned contacts.</small></span>
       <button class="opt-tick ${c.pinned ? 'on' : ''}" role="checkbox" aria-checked="${!!c.pinned}" aria-label="Pin it" data-act="cpin"></button></div>
     ${S.sheet.showNote ? `<label class="field"><span>Note (optional)</span><textarea id="c-note">${esc(c.note || '')}</textarea></label>` : '<button class="notebtn" data-act="cshownote">+ Add a note</button>'}
     <div class="btn-row">${c.isNew ? '' : `<button class="dellink ${S.sheet.confirmDelete ? 'sure' : ''}" data-act="delcontact">${S.sheet.confirmDelete ? 'Tap again to delete' : 'Delete'}</button>`}
@@ -122,15 +122,15 @@ export default {
   about: 'Pediatrician, hospital, nurse line and other numbers, with when to call.',
   nav: { view: 'contacts', icon: '📞', label: 'Contacts' },
   options: defineOptions('contacts', [
-    { id: 'pin', part: 'show', kind: 'chips', label: 'Pinned contacts on', def: 'health', choices: [['health', 'Health'], ['today', 'Today'], ['none', 'Nowhere']],
-      note: 'Tick 📌 Pin it on a contact (up to 3): one tap calls.' },
     { id: 'hours', part: 'show', kind: 'tick', label: 'Opening hours line', def: false, note: '"Open now · closes 8 PM" for a clinic or pharmacy, from its hours.' },
     { id: 'sos', part: 'extra', kind: 'switch', label: 'Emergency numbers', def: true, note: 'Always at the top of Contacts, one tap to call.' },
     { id: 'country', part: 'extra', kind: 'chips', label: 'Country', def: 'ae', sub: true, when: () => !!opt('contacts', 'sos'), choices: Object.entries(EMERGENCY).map(([k, [n]]) => [k, n]) },
   ]),
-  // Pinned contacts: a row of Call buttons on Health (or Today, from Contacts settings; this phone).
-  health: () => (opt('contacts', 'pin') === 'health' && pinned().length ? { order: 2, html: pinsHtml() } : ''),
-  card: () => (opt('contacts', 'pin') === 'today' && pinned().length ? { order: 3, html: pinsHtml() } : ''),
+  // Pinned contacts: a row of Call buttons on Health and on Today (off there until Arrange Today switches it on).
+  cardOn: () => pinned().length > 0,
+  cardInfo: { icon: '📌', name: 'Pinned contacts', note: 'One-tap Call buttons' },
+  health: () => (pinned().length ? { order: 2, html: pinsHtml() } : ''),
+  card: () => (pinned().length ? { order: 3, html: pinsHtml() } : ''),
   views: { contacts: renderContacts },
   sheets: { contact: { body: contactBody, keep }, contactview: { body: viewBody } },
   actions: {

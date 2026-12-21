@@ -10,6 +10,7 @@
 //   { id, part: 'show' | 'rule' | 'extra', label, note, kind, def, scope, choices, get, set, when, html }
 //   kind    'tick' (a tick box), 'switch' (an on/off switch), 'chips' (one of choices: [[value, label], ...]),
 //           'text' | 'number' | 'date' (a box, saved when it changes; placeholder, unit),
+//           'view' (List or Tiles cards, as on the Arrange pages: choices [[value, label, note], ...]),
 //           'stepper' (a number box with − and +: min, max, step, unit; typed values are kept inside min…max),
 //           'note' (a line of text), 'html' (its own HTML: html() returns it, e.g. a list you can add to)
 //   sub     true: drawn indented under the row before it (e.g. the choices of an Extra once it's on; use `when`)
@@ -101,6 +102,10 @@ function rowHtml(fid, o, partScope) {
       const on = String(cv) === String(v);
       return `<button class="chip ${on ? 'on' : ''}" aria-pressed="${on}" data-opt="${esc(`${fid}|${o.id}|${cv}`)}">${esc(cl)}</button>`;
     }).join('')}</div></div>`;
+  }
+  if (o.kind === 'view') {
+    return `<div class="opt-row opt-ch">${label}<div class="vpicks">${choicesOf(o).map(([cv, cl, cn]) => { const on = cv === v;
+      return `<button class="vpick ${on ? 'on' : ''}" aria-pressed="${on}" data-opt="${esc(`${fid}|${o.id}|${cv}`)}"><i class="vp-${cv}"></i><b>${esc(cl)}</b><small>${esc(cn)}</small></button>`; }).join('')}</div></div>`;
   }
   if (['text', 'number', 'date'].includes(o.kind)) {
     return `<div class="opt-row ${o.sub ? 'opt-sub' : ''}">${label}<span class="opt-in"><input type="${o.kind}" ${o.kind === 'number' ? 'inputmode="decimal" min="0" step="any"' : ''}

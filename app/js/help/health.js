@@ -2,23 +2,27 @@
 const checked = 'version 95 · Dec 17';
 const ask = '🩺 Ask the doctor';
 export default {
-  supplements: { title: 'How Supplements works', checked,
+  supplements: { title: 'How Supplements works', checked: 'version 101 · Dec 22',
     what: 'Vitamins and drops given every day (Vitamin D, iron…), with a Give button so both parents know if today\'s dose is done. The medicine itself lives in the Medicine cabinet; only the dose and schedule are set here.',
     parts: [
       ['Supplements card', 'On Today, in Daily checks: each supplement with a Give button that turns green once today\'s doses are given ("1 of 2 given").'],
-      ['This page', 'Every supplement you set up, with its dose, how often, and its stock line from the Medicine cabinet (form, strength, expiry). An expired bottle shows amber with ＋ To buy. Edit changes or pauses one; ＋ adds a new one.'],
+      ['This page', 'Every dose of the day under 🌅 Morning (until 12 PM), 🌇 Evening (from 12 PM until the night), 🌙 Night (the night hours in Sleep settings) or 🕑 Any time (no Due time). One given twice a day shows in both groups. Give logs that dose; ✓ Given opens it, to fix a wrong tap. Tap a supplement to change or pause it; ＋ adds a new one.'],
+      ['Now and Next', 'The current group is on top with the Now tag. Once it is done, the next one with something to give takes its place with the Next tag. An earlier dose not given stays right under it in amber ("was due 9:00 AM"); finished groups go last.'],
+      ['Paused and ended', 'Folded at the bottom: tap to open it, tap a supplement to bring it back.'],
+      ['Medicine cabinet', 'Above ← Back, when the Medicine cabinet is on. An expired bottle shows amber under its supplement with ＋ To buy.'],
       ['Pick from the cabinet', '＋ first shows the medicines in your Medicine cabinet (vitamins first). One that is already a supplement can\'t be picked twice. ＋ New medicine adds it to the cabinet, then comes back.'],
       ['New supplement Card', 'The medicine on top (Change picks another), then Dose, How often (once, 2 or 3 times a day), an optional Due time (Due at) and an optional Until day.'],
       ['Until', 'For a course (e.g. 7 days of a prescription): after that day it stops by itself, like paused, and keeps its history.'],
       ['Paused', 'A paused supplement leaves Today but keeps its history.'],
-      ['Supplement settings', 'Who gave it (initials, this phone, on). Extras: Suggestions when adding (☀️ Vitamin D 400 IU a day, one tap) and Drops left ("About 12 days left" from the doses in a bottle, ＋ To buy when low, New bottle to start counting again).'],
+      ['Supplement settings', 'View (this phone): List or Tiles. Who gave it (initials, this phone, on). Extras: Suggestions when adding (☀️ Vitamin D 400 IU a day, one tap) and Drops left ("About 12 days left" from the doses in a bottle, ＋ To buy when low, New bottle to start counting again).'],
     ],
     how: [
-      ['Give today\'s dose', ['On Today, tap Give.', 'With several supplements, tick the ones you gave.']],
+      ['Give today\'s dose', ['On Today, tap Give.', 'With several supplements, tick the ones you gave.', 'Or tap Give on this page, under its time of day.']],
+      ['Hide the card on Today', ['Today ⋮ → Arrange Today.', 'Switch Supplements off. Give stays here and on Health.']],
       ['Add a supplement', ['Tap ＋.', 'Pick the medicine from the cabinet (or ＋ New medicine).', 'Fill in Dose and How often, then Save.']],
       ['Give a prescription for 7 days', ['On the doctor visit, tap 💊 Give it beside it (or ＋ here).', 'Set Dose, How often and Until, then Save.']],
     ],
-    know: ['A medicine allergy that matches shows in red on the card.', 'Due times are kept for reminders later; nothing alerts you yet.', 'With the Medicine cabinet switched off, you type the name here instead.'],
+    know: ['The supplement day ends when the night ends (7 AM to start, Sleep settings), not at midnight: a 9 PM dose still reads Given after midnight, so nobody gives it twice.', 'A Due time from 4 AM counts as Morning.', 'A medicine allergy that matches shows in red on the card.', 'Due times are kept for reminders later; nothing alerts you yet.', 'With the Medicine cabinet switched off, you type the name here instead.'],
   },
   growth: { title: 'How Growth works', checked,
     what: 'Weight, length and head size over time, with the change since the last measurement.',

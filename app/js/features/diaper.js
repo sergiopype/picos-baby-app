@@ -103,7 +103,7 @@ export default {
     const w = opt('handoff', 't_wet') !== false, d = opt('handoff', 't_dirty') !== false, wg = g ? ` · ${Math.min(t.wet, 99)} of ${g}+ wet` : '';
     if (!w && !d) return '';
     return { order: 40, html: w && d ? `<b>${t.wet}/${t.dirty}</b><span>wet / dirty${wg}</span>` : w ? `<b>${t.wet}</b><span>wet${wg}</span>` : `<b>${t.dirty}</b><span>dirty</span>` }; },
-  card: clothCard,
+  card: clothCard, cardOn: () => !!opt('diaper', 'cloth'), cardInfo: { icon: '🧺', name: 'Cloth diapers', note: 'Changes since the last wash' },
   sheets: { diaper: { body: diaperBody }, ...DT.sheets },
   actions: { diaper: () => openSheet('diaper'), ...DT.actions,
     dcolour: () => { if (S.sheet.showNote) S.sheet.note = readNote(); S.sheet.colourOpen = true; drawSheet(); },

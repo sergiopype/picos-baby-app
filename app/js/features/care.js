@@ -98,7 +98,8 @@ export const cord = make({ id: 'cord', name: 'Cord', emoji: '🩹', gap: 1, orde
 
 // ---------- Your own care items (Sergio, Dec 17: special treatments) ----------
 // Baby care settings → Extras → Your own care items: name, emoji, How often (Twice a day, Daily, every N days, or
-// When needed = never amber), an optional how-to line, and Show on Today. Stored once for both phones in the
+// When needed = never amber) and an optional how-to line. Shown or hidden on Today from Arrange Today → Baby care ▾
+// (per phone; `show` is the tick this card had until Dec 21, read once by layout.js). Stored once for both phones in the
 // features doc (opt.care.own = [{ id, n, e, often, how, show }]). Each time is a record type 'care',
 // kind 'own:<id>', with its name saved on it (name), so Activity and Notion keep the name even if it's renamed or removed.
 export const OFTEN = [['twice', 'Twice a day'], [1, 'Daily'], [2, '2 days'], [3, '3 days'], [7, 'Weekly'], ['need', 'When needed']];
@@ -121,7 +122,7 @@ export function ownStatus(x, list, now = Date.now()) {
 }
 
 function ownCells({ list, now }) {
-  const items = ownItems().filter(x => x.show !== false).map((x, i) => ({ slot: kindOf(x), order: 100 + i, html: tile(kindOf(x), x.e || '✨', x.n, ownStatus(x, list, now), x.tod) }));
+  const items = ownItems().map((x, i) => ({ slot: kindOf(x), order: 100 + i, html: tile(kindOf(x), x.e || '✨', x.n, ownStatus(x, list, now), x.tod) }));
   const t = teethTile(list); if (t) items.push(t);
   return items.length ? { items } : '';
 }
@@ -130,9 +131,9 @@ function ownCells({ list, now }) {
 function ownListHtml() {
   const items = ownItems();
   const oftenText = o => (OFTEN.find(([v]) => String(v) === String(o)) || [, ''])[1];
-  return `<div class="opt-row opt-own"><span class="opt-l"><b>Your own care items</b><small>For special treatments: same tile on Today, same How often.</small></span></div>
+  return `<div class="opt-row opt-own"><span class="opt-l"><b>Your own care items</b><small>For special treatments: same tile on Today, same How often. Hide one from Arrange Today → Baby care ▾.</small></span></div>
     ${items.map(x => `<button class="li own-care" data-ownedit="${esc(x.id)}"><span class="ic">${esc(x.e || '✨')}</span><span class="m"><b>${esc(x.n)}</b>
-      <small>${esc(oftenText(x.often))}${x.show === false ? ' · not on Today' : ''}${x.how ? ` · ${esc(x.how)}` : ''}</small></span><span class="chev">›</span></button>`).join('')}
+      <small>${esc(oftenText(x.often))}${x.how ? ` · ${esc(x.how)}` : ''}</small></span><span class="chev">›</span></button>`).join('')}
     <button class="ol-add" data-act="ownadd">＋ Add a care item</button>`;
 }
 
@@ -144,8 +145,6 @@ function ownBody() {
     <div class="section-label">How often</div><div class="gap-opts">${OFTEN.map(([v, l]) => chip(v, l)).join('')}</div>
     <p class="fine">${d.often === 'need' ? 'When needed: never turns amber, just says when it was last done.' : 'The tile turns amber with "due" once it\'s time.'}</p>
     <label class="field"><span>How to (optional)</span><input id="oc-how" value="${esc(d.how || '')}" placeholder="e.g. A few drops, massage in gently"></label>
-    <div class="opt-row"><span class="opt-l"><b>Show on Today</b><small>A tile in the Baby care block, like Bath.</small></span>
-      <button class="opt-tick ${d.show !== false ? 'on' : ''}" role="checkbox" aria-checked="${d.show !== false}" aria-label="Show on Today" data-act="ownshow"></button></div>
     <button class="btn primary wide" data-act="ownsave">Save</button>
     ${d.isNew ? '' : `<div style="text-align:center;margin-top:8px">${delBtn('owndel', S.sheet.confirmDelete, 'Remove')}</div>
       <p class="fine" style="text-align:center">Removing keeps the times already logged.</p>`}`;
@@ -163,7 +162,6 @@ export const careown = {
   sheets: { careown: { body: ownBody, keep: keepOwn } },
   actions: {
     ownadd: () => openSheet('careown', { draft: { id: db.newId().slice(0, 8), isNew: true, often: 1, show: true }, confirmDelete: false }),
-    ownshow: () => { keepOwn(); S.sheet.draft.show = S.sheet.draft.show === false; drawSheet(); },
     ownsave: () => {
       keepOwn(); const d = S.sheet.draft, n = String(d.n || '').trim().replace(/\s+/g, ' ');
       if (!n) { toast('Type a name first', []); return; }
@@ -206,7 +204,7 @@ function teethTile(list) {
 
 // The Baby care settings page (Arrange → Baby care): Show, then Extras with your own items.
 defineOptions('care', [
-  { id: 'when', part: 'show', kind: 'chips', label: 'On Today', def: 'always', choices: [['always', 'Always'], ['due', 'Only when due']],
+  { id: 'when', part: 'show', kind: 'chips', label: 'Show tiles', def: 'always', choices: [['always', 'Always'], ['due', 'Only when due']],
     note: 'Only when due keeps the Baby care block empty until something needs doing.' },
   { id: 'own', part: 'extra', kind: 'html', def: [], html: ownListHtml },
   { id: 'teeth', part: 'extra', kind: 'switch', label: 'Suggest teeth care', def: true, note: 'When ⭐ First tooth is saved, a 🦷 tile in Baby care offers a Brush teeth item (twice a day). Switch off for no thanks.' },

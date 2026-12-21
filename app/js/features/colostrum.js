@@ -368,7 +368,8 @@ export default {
   button,
   options,
   settings,
-  card: bagCard,
+  card: bagCard, cardOn: () => !!opt('colostrum', 'bag') && !opt('colostrum', 'packed') && !doneRecord(),
+  cardInfo: { icon: '🧳', name: 'Hospital bag', note: 'Pack the colostrum, from its date until packed' },
   watch: () => db.watchType('colostrum', ({ list }) => { S.colo = list; render(); }),
   sheets: { colo: { body: () => coloBody(), keep: () => keepOther() }, colosaved: { body: () => savedBody() } },
   actions: {

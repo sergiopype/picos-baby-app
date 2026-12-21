@@ -440,7 +440,7 @@ export default {
   today: ({ totals: t, list, now }) => { const goal = opt('pumping', 'goal') ? ` · ${pumpsToday(list, now)} of ${opt('pumping', 'goalN')}` : '';
     return t.pumpMl || goal ? { order: 30, html: `<b>${volNum(t.pumpMl)}</b><span>${volUnit()} pumped${goal}</span>` } : ''; },
   options,
-  card: washCard,
+  card: washCard, cardOn: () => !!opt('pumping', 'wash'), cardInfo: { icon: '🧽', name: 'Pump parts', note: 'Washed today or not yet' },
   tile: pumpTile,
   reportrow: trendRow,
   views: { pumptrend: trendPage },

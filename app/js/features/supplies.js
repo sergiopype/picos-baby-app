@@ -26,6 +26,7 @@ import * as FT from './ftypes.js';
 import { status as medStatus, expiryText, supTag, addMedicine, editMedicine } from './cabinet.js';
 import { setups as supSetups, ended as supEnded, daysLeft } from './supplement.js';
 import { defineOptions, opt } from '../opts.js';
+import { listRow } from './kit.js';
 
 export const CATS = [['Diapers', '🧷'], ['Feeding', '🍼'], ['Bath and care', '🛁'], ['Clothes', '👕'], ['Toys', '🧸'], ['Home', '🏠']];
 const SUP = 'Supplements', MED = 'Medicine cabinet', OTHER = 'Other';
@@ -284,14 +285,24 @@ const options = defineOptions('supplies', [
   { id: 'shop', part: 'extra', kind: 'switch', label: 'Where to buy', def: false, note: 'A shop per item, on Edit item' },
 ]);
 
+// The daily check card on Today: only while something is on To buy. Tapping it opens the list.
+const toBuy = () => live().filter(x => !x.bought).sort((a, b) => a.addedAt - b.addedAt);
+const buyText = l => `${l.length} to buy: ${l.map(nameOf).join(', ')}`;
+function card() {
+  autoLow();
+  const l = toBuy(); if (!l.length) return '';
+  return { order: 28, html: `<button class="dc buycard" data-nav="supplies"><span class="dc-e">🛒</span><span class="dc-t">Supplies</span>
+    <span class="dc-s">${esc(buyText(l))}</span></button>` };
+}
+const cardRow = () => { const l = toBuy(); return l.length ? { order: 28, html: listRow('supplies', '🛒', 'Supplies', buyText(l), '<span class="chev">›</span>') } : ''; };
+
 export default {
-  id: 'supplies', options,
-  card: () => { autoLow(); return ''; }, name: 'Supplies list', emoji: '🛒', group: 'Tools', defaultOn: true,
+  id: 'supplies', options, card, cardRow, cardInfo: { note: 'Shows while something is to buy' }, name: 'Supplies list', emoji: '🛒', group: 'Tools', defaultOn: true,
   about: 'A shared list of things to restock: diapers, wipes, cloths, bottles. Tick them off when bought.',
   nav: { view: 'supplies', icon: '🛒', label: 'Supplies list' },
   // The low check runs when the list loads and every 5 minutes after (supplements and medicines change on the other pages).
   watch: () => { const t = setInterval(() => autoLow(), 5 * 60e3);
-    return [db.watchCol('supplies', ({ list }) => { S.supplies = list; autoLow(); if (S.view === 'supplies' && !S.sheet) render(); }), () => clearInterval(t)]; },
+    return [db.watchCol('supplies', ({ list }) => { S.supplies = list; autoLow(); if (S.view === 'home' || (S.view === 'supplies' && !S.sheet)) render(); }), () => clearInterval(t)]; },
   views: { supplies: page },
   sheets: { supitem: { body: itemBody, keep: keepItem } },
   actions: {

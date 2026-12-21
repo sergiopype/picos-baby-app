@@ -50,14 +50,14 @@ check(await visible('.li[data-nav="supplements"]:has-text("Supplements")'), 'Hea
 await A.click('.li[data-nav="supplements"]'); await sleep(300);
 check(!(await visible('#app [data-act="supgear"]')), 'No separate ⚙️ on Supplements (its settings are behind ⋮)');
 await A.click('.topbar .dotsbtn'); await sleep(250);
-check(await visible('[data-opt="supplement|today|!"][aria-checked="true"]'), '⋮ opens Supplement settings with "Give card on Today" on');
-await A.click('[data-opt="supplement|today|!"]'); await sleep(400);
+check(await visible('[data-opt="supplement|view|list"].on'), '⋮ opens Supplement settings');
 await A.goBack(); await sleep(200);
-await toHome();
+await A.evaluate(async () => { const c = await import('./js/core.js'); c.S.view = 'arrange'; c.render(); }); await sleep(200);
+await A.click('[data-blkon="supplement"]'); await toHome();
 check(await until(async () => !(await visible('.dc.supcard, .dc.supline'))), 'Turned off: no Give card on Today');
 await health();
 check(await visible('.li[data-nav="supplements"]'), 'Health row stays');
-await A.evaluate(async () => (await import('./js/core.js')).store.set('supToday', 'on'));
+await A.evaluate(async () => (await import('./js/core.js')).store.set('todayHide', ''));
 
 // ---------- 3. Soft pulse on running timers ----------
 await toHome();

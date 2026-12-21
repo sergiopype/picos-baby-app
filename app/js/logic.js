@@ -470,3 +470,56 @@ export function l24Groups(list, now = Date.now(), isRunning = () => false) {
   }
   return groups.sort((a, b) => (b.key === 'now') - (a.key === 'now'));
 }
+
+// ---------- Supplements by time of day (Dec 22) ----------
+// The supplement day ends when the night ends (L.NIGHT, default 7 AM), not at midnight: a 9 PM dose still counts as
+// given at 00:01, so nobody gives it twice. A supplement due in the early morning (from 4 AM) turns 2 hours before that.
+const dueMin = t => { const [h, m] = String(t).split(':').map(Number); return h * 60 + (m || 0); };
+const EARLY_FROM = 4 * 60, EARLY_DOSE = 3 * HOUR;
+const isEarly = m => m >= EARLY_FROM && m < NIGHT.to * 60;
+const atMin = (day0, min) => { const d = new Date(day0); d.setHours(0, min, 0, 0); return d.getTime(); };
+export function supDayStart(now = Date.now(), times = []) {
+  const early = times.filter(Boolean).map(dueMin).filter(isEarly), turn = early.length ? Math.min(...early) - 120 : NIGHT.to * 60;
+  const today = atMin(startOfDay(now), turn);
+  return now >= today ? today : atMin(startOfDay(startOfDay(now) - HOUR), turn);
+}
+// Morning until 12, Evening from 12 until the night, Night = the night hours; no due time = 'any'.
+export const supGroup = t => { if (!t) return 'any'; const m = dueMin(t), h = Math.floor(m / 60); return isEarly(m) ? 'morning' : isNightHour(h) ? 'night' : h < 12 ? 'morning' : 'evening'; };
+export const supGroupNow = (now = Date.now()) => { const h = new Date(now).getHours(); return isNightHour(h) ? 'night' : h < 12 ? 'morning' : 'evening'; };
+
+// One supplement's doses today, one slot each, in the order of its day: { t: 'HH:MM' | '', at, group, dose }.
+// doses = its dose records, any order. A dose fills the slot it was given for (e.slot), else the nearest free one.
+// The last 3 hours before the day turns also count for the new day (Vitamin D at 6:50 AM isn't due again at 7).
+export function supSlots(times, doses, now = Date.now()) {
+  const from = supDayStart(now, times), day0 = startOfDay(from);
+  const slots = times.map(t => {
+    if (!t) return { t: '', at: null, group: 'any', dose: null };
+    const same = atMin(day0, dueMin(t)), at = same >= from ? same : atMin(startOfDay(day0 + DAY + 2 * HOUR), dueMin(t));
+    return { t, at, group: supGroup(t), dose: null };
+  }).sort((a, b) => (a.at ?? Infinity) - (b.at ?? Infinity));
+  const first = slots[0], early = e => !!first && first.group !== 'night' && e.start >= from - EARLY_DOSE && (!e.slot || e.slot === first.t);
+  const today = doses.filter(e => e.start <= now + HOUR && (e.start >= from || early(e))).sort((a, b) => a.start - b.start);
+  const rest = today.filter(e => { const s = e.slot && slots.find(x => !x.dose && x.t === e.slot); if (s) s.dose = e; return !s; });
+  for (const e of rest) {
+    const free = slots.filter(x => !x.dose).sort((a, b) => (a.at == null ? Infinity : Math.abs(a.at - e.start)) - (b.at == null ? Infinity : Math.abs(b.at - e.start)));
+    if (free[0]) free[0].dose = e;
+  }
+  return { slots, doses: today.reverse() };
+}
+// A dose not given this long after its time reads "was due" (amber).
+export const supMissed = (slot, now = Date.now()) => !slot.dose && slot.at != null && now > slot.at + 30 * MIN;
+
+// The page's groups, in the order to read them. rows = [{ slot, … }]. Returns [{ key, tag, rows, given, missed, done }]:
+// the current group on top (tag 'now'); once it's done or empty the next one with something to give (tag 'next');
+// then earlier groups with a dose not given, the coming ones, Any time, and the finished ones last.
+export function supOrder(rows, now = Date.now()) {
+  const cur = supGroupNow(now);
+  const groups = ['morning', 'evening', 'night', 'any'].map(key => {
+    const r = rows.filter(x => x.slot.group === key), open = r.filter(x => !x.slot.dose);
+    return { key, tag: '', rows: r, given: r.length - open.length, done: !open.length, missed: key === cur ? 0 : open.filter(x => supMissed(x.slot, now)).length };
+  }).filter(g => g.rows.length);
+  const top = groups.find(g => g.key === cur && !g.done) || groups.find(g => g.key !== 'any' && !g.done && !g.missed);
+  if (top) top.tag = top.key === cur ? 'now' : 'next';
+  const rank = g => (g === top ? 0 : g.done ? 4 : g.missed ? 1 : g.key === 'any' ? 3 : 2);
+  return groups.map((g, i) => [g, i]).sort((a, b) => rank(a[0]) - rank(b[0]) || a[1] - b[1]).map(([g]) => g);
+}
