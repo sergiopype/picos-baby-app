@@ -397,10 +397,10 @@ if (!(await A.isVisible('.milkrow:has-text("L-001-C")'))) await A.click('.sband.
 check(await has(A, 'Milk stock') && await A.isVisible('.sband:has-text("Room temp")') && await A.isVisible('.milkrow:has-text("L-001-C")'), 'Stock screen lists bags by place');
 await A.screenshot({ path: shots + '/11-stock.png' });
 await A.click('.milkrow:has-text("L-001-C")');
-{ const order = await A.evaluate(() => ['.mk-place', '.mk-pumped', '.mk-side', '.expiry', '#mk-left', '.notebtn', '[data-act="defrost"]', '[data-act="discard"]']
+{ const order = await A.evaluate(() => ['.expiry', '.mk-place', '.mk-pumped', '.mk-side', '#mk-left', '.notebtn', '[data-act="defrost"]', '[data-act="discard"]']
     .map(s => document.querySelector('#sheet ' + s)?.getBoundingClientRect().top ?? -1));
-  check(order.every((y, i) => y > 0 && (i === 0 || y >= order[i - 1])), `Bag card order: place, pumped, side, expiry, milk left, + Add note, Defrost, Discard/Save (${order.map(Math.round).join(' ')})`); }
-check(await A.isVisible('.mk-place:has-text("🧊 Freezer (use within 6 months)")') && await A.isVisible('.expiry:has-text("Use by:")'), 'Card shows 🧊 Freezer (use within 6 months) and Use by:');
+  check(order.every((y, i) => y > 0 && (i === 0 || y >= order[i - 1])), `Bag card order: answer, where, pumped, from, milk left, + Add note, Defrost, Discard/Save (${order.map(Math.round).join(' ')})`); }
+check(await A.isVisible('.mk-place:has-text("Freezer · keeps 6 months")') && await A.isVisible('.expiry.ok:has-text("Good for"):has-text("Use by")'), 'Card shows "Good for … · Use by …" and Freezer · keeps 6 months');
 await A.click('[data-act="mknote"]'); check(await A.isVisible('#mk-note'), '+ Add note opens the note box');
 await A.screenshot({ path: shots + '/14-bag-card.png' });
 await A.click('[data-act="defrost"]');

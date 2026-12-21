@@ -1,5 +1,5 @@
 // Help text: the tabs and the record lists. Shape and rules: see ../help.js. Element names = the app map Legend.
-const checked = 'version 97 · Dec 20', arrangeChecked = 'version 97 · Dec 20';
+const checked = 'version 97 · Dec 20', arrangeChecked = 'version 101 · Dec 22';
 export default {
   today: { title: 'How Today works', checked: arrangeChecked,
     what: 'Your home screen for the shift: what happened last, what\'s due, and one tap to log a feed, diaper, sleep or pump.',
@@ -10,12 +10,12 @@ export default {
       ['Happened today settings', 'Arrange Today → Happened today (this phone): which rows show, Times as 2 h ago, Clock or Both, which totals show, and Totals count Since midnight or Last 24 h.'],
       ['Illness card', 'Only while the baby is ill: the day count, the last temperature and when it was taken, one line per Treatment medicine ("can be given now" in amber, or "next at"), with Temp and Medicine buttons. It sits right under the Happened today card.'],
       ['Baby care tiles', 'Bath, Massage, Nails and the others you switched on. One tap logs it now; each says when it was last done, and turns amber when it\'s due.'],
-      ['Daily checks', 'Cards for Supplements, Tummy time, Play and Solid food, with what\'s left for today. Give and Log play take one tap. All the cards are the same size.'],
+      ['Daily checks', 'Cards for Supplements, Tummy time, Play, Solid food, Milk stock and Supplies (only while something is To buy), with what\'s left for today. Give and Log play take one tap. All the cards are the same size.'],
       ['Coming up card', 'Vaccines and doctor visits due soon or overdue. Tap one to open it. Today\'s visit stays here all day, until you mark it done or midnight comes.'],
       ['Coming up settings', 'Arrange Today → Coming up (this phone): How far ahead for visits (7, 14 or 30 days; vaccines use their own Due soon from), Vaccines and Visits ticks, and two more rows to tick: Care due (Baby care due today) and Supplies low (how many things are on To buy).'],
       ['Big buttons row', 'Feed, Diaper, Sleep, Pump (up to 4): each opens its Card. The small line shows how long ago the last one was. Solid food has no big button: its 🥣 Solids button is inside the Feed card.'],
       ['Tab bar', 'Moves between Today, Health, Milestones, Milk stock and More. Change the order, or switch tabs off, in Settings → ✨ Personalize (just for this phone).'],
-      ['Arrange Today (⋮)', 'ⓘ beside the title opens this help. Big buttons: a Switch each, up to 4. Blocks: a Switch each; off = greyed in place, "Not on Today". Baby care and Play have ▾ beside the Switch: tap it to tick what shows (Baby care tiles, Play activities on the Play page). Tap any name (with ›) for its settings page: Feed has Breast and Bottle, Baby care has one fold per activity with How often. Then View (Tiles or List), Text size and ⚙️ Settings.'],
+      ['Arrange Today (⋮)', 'ⓘ beside the title opens this help. Big buttons: a Switch each, up to 4. Blocks: a Switch each; off = greyed in place, "Not on Today". Baby care and Play have ▾ beside the Switch: tap it to tick what shows (Baby care tiles, Play activities on the Play page). This is the only place that shows or hides things on Today; extras like Cloth diapers or Pinned contacts get a row once they have a card to show. Tap any name (with ›) for its settings page: Feed has Breast and Bottle, Baby care has one fold per activity with How often. Then View (Tiles or List), Text size and ⚙️ Settings.'],
     ],
     how: [
       ['Log a feed', ['Tap Feed.', 'Tap Left or Right to start the timer, or Bottle to pick the milk.']],

@@ -20,7 +20,8 @@
 // changes the other's screen. Nothing saved = the standard layout. A block that is new since the order was
 // saved (a feature switched on later) goes after the block before it in the standard order.
 //
-// Feature parts used here (all optional): card/cardRow (Today tile/row), care, soon, health + quick (the quick
+// Feature parts used here (all optional): card/cardRow (Today tile/row), cardInfo ({ icon, name, note } of its row on
+// Arrange when that isn't the feature's own name), cardOn (false = no row, the card is an extra that isn't on), care, soon, health + quick (the quick
 // button), hand (Health handoff rows: { order, html } or { items }), nav (a row on More).
 
 import { S, esc, store, toast, render, navRow } from './core.js';
@@ -46,7 +47,23 @@ export const TABS = {
 };
 export const tabOfPage = view => Object.keys(TABS).find(t => TABS[t].page === view);
 export const viewOf = tab => (['list', 'tiles'].includes(store.get(TABS[tab].view)) ? store.get(TABS[tab].view) : TABS[tab].def);
-const hiddenOf = tab => read(TABS[tab].hide) || [];
+// Hidden until switched on: pinned contacts sit on Health; their row on Arrange Today starts off.
+const DEF_HIDE = { home: ['contacts'], health: [], more: [] };
+const hiddenOf = tab => read(TABS[tab].hide) || DEF_HIDE[tab];
+// Showing or hiding on a tab is only set here (Sergio, Dec 21). Settings that used to do it in a feature's own page
+// move over once, so what was off on this phone stays off.
+function moveOldSwitches() {
+  const flip = (tab, id, off) => { const h = hiddenOf(tab); if (h.includes(id) !== off) write(TABS[tab].hide, off ? [...h, id] : h.filter(x => x !== id)); };
+  if (store.get('supToday') === 'off') flip('home', 'supplement', true);
+  store.set('supToday', '');
+  if (store.get('opt.milkstock.card') === 'false') flip('home', 'milkstock', true);
+  store.set('opt.milkstock.card', '');
+  if (store.get('arrMoved')) return;
+  let pin = 'health'; try { pin = JSON.parse(store.get('opt.contacts.pin') || '"health"'); } catch { /* the default */ }
+  flip('home', 'contacts', pin !== 'today'); flip('health', 'contacts', pin !== 'health');
+  store.set('opt.contacts.pin', ''); store.set('arrMoved', '1');
+}
+moveOldSwitches();
 
 // ---------- Pure rules (tested in tests/layout.test.mjs) ----------
 // The order to show `ids` (standard order) in, given the saved order (or null).
@@ -103,7 +120,12 @@ function grouper(view, label) {
 // Baby care = its features' tiles (Bath, Massage…), Play = its activities. Unticked = not shown on this phone;
 // the records stay and the other phone keeps its own ticks.
 export const GROUPS = { care: 'careHide', play: 'playHide' };
-export const subHidden = blk => read(GROUPS[blk]) || [];
+// Your own care items had a "Show on Today" tick on their card (both phones): one that was off starts unticked here,
+// until this phone changes its ticks (ownSeen = the ones already carried over).
+const oldOff = () => ownItems().filter(x => x.show === false).map(x => `own:${x.id}`);
+const seenOwn = () => store.set('ownSeen', JSON.stringify([...new Set([...(read('ownSeen') || []), ...oldOff()])]));
+export const subHidden = blk => { const h = read(GROUPS[blk]) || []; if (blk !== 'care') return h;
+  const seen = read('ownSeen') || []; return [...new Set([...h, ...oldOff().filter(id => !seen.includes(id))])]; };
 function groupItems(blk, ctx) { // Baby care: only the tiles Today can show now (Cord goes once the cord has fallen off)
   if (blk === 'care') { const ids = collectItems('care', ctx).map(c => c.id);
     return [...active().filter(f => f.care && f.toggle !== false && ids.includes(f.id)).map(f => ({ id: f.id, e: f.emoji, n: f.name })),
@@ -112,7 +134,7 @@ function groupItems(blk, ctx) { // Baby care: only the tiles Today can show now 
   return [];
 }
 // Today's Baby care tiles, without the unticked ones.
-// Baby care settings → On Today: Only when due (this phone) keeps just the amber tiles (and the 🦷 suggestion).
+// Baby care settings → Show tiles: Only when due (this phone) keeps just the amber tiles (and the 🦷 suggestion).
 export function careItems(ctx) { const off = subHidden('care'), dueOnly = opt('care', 'when') === 'due';
   return collectItems('care', ctx).filter(c => !off.includes(c.id) && (!dueOnly || /class="wk [^"]*\bdue\b/.test(c.html))); }
 
@@ -137,12 +159,13 @@ export function buttonLeftOut(featId, ctx) {
 function blockDefs(tab, ctx) {
   const has = part => active().some(f => f[part]);
   const fname = f => (f.id === 'supplement' ? 'Supplements' : f.name);
-  const inOrder = (part, skip = []) => { const shown = collectItems(part, ctx).map(c => c.id), w = active().filter(f => f[part] && !skip.includes(f.id));
+  // cardOn: a card that only exists while something is on (Cloth diapers, Wash parts…) has no row before that.
+  const inOrder = (part, skip = []) => { const shown = collectItems(part, ctx).map(c => c.id), w = active().filter(f => f[part] && !skip.includes(f.id) && (!f.cardOn || f.cardOn()));
     return [...w.filter(f => shown.includes(f.id)).sort((a, b) => shown.indexOf(a.id) - shown.indexOf(b.id)), ...w.filter(f => !shown.includes(f.id))]; };
   if (tab === 'health') {
     return [...(has('hand') ? [{ id: 'hhand', icon: '🔁', name: 'Health handoff', note: "Last 24 h and what's due" }] : []),
       ...(has('soon') ? [{ id: 'soon', icon: '⏰', name: 'Coming up', note: 'Next appointment and vaccines' }] : []),
-      ...inOrder('health').map(f => ({ id: f.id, icon: f.emoji, name: fname(f), note: 'Health record' }))];
+      ...inOrder('health').map(f => ({ id: f.id, icon: f.emoji, name: f.id === 'contacts' ? f.cardInfo.name : fname(f), note: f.id === 'contacts' ? f.cardInfo.note : 'Health record' }))];
   }
   if (tab === 'more') {
     return [{ id: 'activity', icon: '📋', name: 'Activity', note: 'All records · filter by type or person' },
@@ -151,7 +174,7 @@ function blockDefs(tab, ctx) {
   }
   return [{ id: 'handoff', icon: '🔁', name: 'Happened today', note: "Last feed, diaper, sleep and Today's totals" },
     ...(has('care') ? [{ id: 'care', icon: '🛁', name: 'Baby care', note: 'Bath, Massage, Nails and the others, in one block' }] : []),
-    ...inOrder('card', ['illness']).map(f => ({ id: f.id, icon: f.emoji, name: fname(f), note: 'Daily check card' })),
+    ...inOrder('card', ['illness']).map(f => ({ id: f.id, icon: f.emoji, name: fname(f), note: 'Daily check card', ...f.cardInfo })),
     ...(has('soon') ? [{ id: 'soon', icon: '⏰', name: 'Coming up', note: 'Vaccines due and the next appointment' }] : [])];
 }
 const shownIds = (tab, ctx) => { const hide = hiddenOf(tab); return orderIds(blockDefs(tab, ctx).map(b => b.id), read(TABS[tab].order)).filter(id => !hide.includes(id)); };
@@ -244,7 +267,7 @@ export function renderArrange(app, ctx, tab = 'home') {
       <div class="ar-list" data-list="btn">${[...on, ...ids.filter(id => !on.includes(id))].map(btnRow).join('')}</div>`;
   }
   const v = viewOf(tab), viewCard = (id, label, note) => `<button class="vpick ${v === id ? 'on' : ''}" data-viewpick="${id}" aria-pressed="${v === id}"><i class="vp-${id}"></i><b>${label}</b><small>${note}</small></button>`;
-  const custom = (tab === 'home' && (read('bigBtns') || Object.values(GROUPS).some(k => read(k)?.length))) || read(T.order) || hide.length || store.get(T.view);
+  const custom = (tab === 'home' && (read('bigBtns') || Object.values(GROUPS).some(k => read(k)?.length))) || read(T.order) || [...hide].sort().join() !== DEF_HIDE[tab].join() || store.get(T.view);
   app.innerHTML = `<div class="screen arrange-screen" style="padding-bottom:40px">
     <div class="topbar"><button class="iconbtn" data-nav="home" aria-label="Back">←</button><div class="grow"><h1>Arrange ${T.name}</h1><div class="sub">Just for this phone</div></div>
       <button class="ar-info" data-help="${tab === 'home' ? 'today' : tab}" aria-label="How this page works">${INFO_SVG}</button></div>
@@ -283,13 +306,14 @@ export function layoutTap(ds, ctx) {
   if (ds.blkon) { const h = hiddenOf(tab); write(T.hide, h.includes(ds.blkon) ? h.filter(id => id !== ds.blkon) : [...h, ds.blkon]); render(); return true; }
   if (ds.grpopen) { openGroup = openGroup === ds.grpopen ? '' : ds.grpopen; render(); return true; }
   if (ds.grptick) {
-    const [blk, item] = ds.grptick.split(':'), off = subHidden(blk);
+    const blk = ds.grptick.split(':')[0], item = ds.grptick.slice(blk.length + 1), off = subHidden(blk);
     if (!off.includes(item) && groupItems(blk, ctx).filter(x => !off.includes(x.id)).length === 1) { toast('Keep at least one ticked, or switch the block off', []); return true; }
-    write(GROUPS[blk], off.includes(item) ? off.filter(x => x !== item) : [...off, item]); render(); return true;
+    write(GROUPS[blk], off.includes(item) ? off.filter(x => x !== item) : [...off, item]); if (blk === 'care') seenOwn(); render(); return true;
   }
   if (ds.viewpick) { store.set(T.view, ds.viewpick); render(); return true; }
   if (ds.act === 'layoutreset') {
     for (const k of [T.order, T.hide, T.view, ...(tab === 'home' ? ['bigBtns', ...Object.values(GROUPS)] : [])]) store.set(k, '');
+    if (tab === 'home') seenOwn();
     toast('Back to the standard layout', []); render(); return true;
   }
   return false;

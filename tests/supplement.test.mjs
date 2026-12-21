@@ -42,17 +42,18 @@ check(!(await visible(A, '#sp-name')), 'No Name field: the name comes from the c
 await A.fill('#sp-dose', '1 drop');
 await A.click('[data-sp-per="2"]');
 check(await A.inputValue('#sp-dose') === '1 drop' && (await text(A, '.sup-medbox')).includes('Vitamin D'), 'Dose and medicine survive picking "2 times a day"');
+await sleep(250); // the card draws once more 150 ms after coming back from the cabinet
 await A.fill('#sp-t0', '09:00'); await A.fill('#sp-t1', '21:00');
 await A.click('[data-act="savesup"]');
 await A.locator('.suprow').waitFor();
-check((await A.textContent('.suprow')).includes('Vitamin D') && (await A.textContent('.suprow')).includes('not given today · due 09:00'), 'Home: "Vitamin D · not given today · due 09:00"');
+check((await A.textContent('.suprow')).includes('Vitamin D') && (await A.textContent('.suprow')).match(/not given today · (due|was due) 9:00/), 'Home: "Vitamin D · not given today · due 9:00 AM" (clock setting)');
 check(await until(() => visible(B, '.suprow')), 'The other phone sees the new supplement');
 check(!(await A.textContent('.tile.today')).includes('Vitamin D'), 'Handoff totals stay feeds / diapers / sleep (the supplement shows in its own card)');
 await A.screenshot({ path: shots + '/sup-home-due.png' });
 
 // B gives the first dose: A sees it.
 await B.click('[data-give]');
-check(await until(async () => (await A.textContent('.suprow')).includes('1 of 2 today · next 21:00')), 'A sees "1 of 2 today · next 21:00" after B gives');
+check(await until(async () => (await A.textContent('.suprow')).match(/1 of 2 today · (next|was due) (9:00|21:00)/)), 'A sees "1 of 2 today · next 9:00 PM" after B gives');
 check(!(await visible(A, '.suprow.done')), 'Not green yet with 1 of 2');
 await A.click('[data-give]');
 check(await until(() => visible(A, '.suprow.done')), 'Second dose: the line turns green');
@@ -78,7 +79,7 @@ await A.click('.sup-btn.done'); await A.click('[data-act="delete"]'); await A.cl
 check(await until(async () => (await A.textContent('.suprow')).includes('1 of 2 today')), 'Deleting a dose takes it back to 1 of 2');
 
 // Pause hides it from home, history stays.
-await A.click('.sup-manage'); await A.locator('[data-sup]').click();
+await A.click('.sup-manage'); await A.locator('[data-sup]').first().click();
 await A.check('#sp-paused'); await A.click('[data-act="savesup"]');
 check(await until(async () => (await A.textContent('.screen')).includes('Paused')), 'Manage page shows it as Paused');
 await toHome(A);

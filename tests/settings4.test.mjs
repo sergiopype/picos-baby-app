@@ -1,5 +1,5 @@
 // Baby care, Supplements, Growth, Medicine cabinet, Allergies and Contacts settings (PR 4 of the settings plan), on a
-// simulated phone against the local emulator: your own care items (add, Twice a day, When needed, Show on Today,
+// simulated phone against the local emulator: your own care items (add, Twice a day, When needed,
 // remove), Only when due, the 🦷 first-tooth suggestion, time of day tag; supplement Who gave it, Vitamin D
 // suggestion, drops left; growth What you measure, back to birth weight, WHO lines; cabinet warn months, expired →
 // Supplies, opened on; allergy warning off; contacts emergency numbers, pinned, opening hours.
@@ -128,8 +128,11 @@ check(/(Open now|Closed) ·/.test(await app()), 'Opening hours line');
 await A.screenshot({ path: shots + '/set4-contacts.png', fullPage: true });
 await A.evaluate(async () => { const c = await import('./js/core.js'); c.S.view = c.S.tab = 'health'; c.render(); }); await sleep(300);
 check(await visible('.pin-call'), 'Pinned contact on Health');
-await set('contacts', 'pin', 'today'); await home(); await sleep(300);
-check(await visible('.pin-call'), 'Pinned contact on Today when set');
+await home(); await sleep(300);
+check(!(await visible('.pin-call')), 'Not on Today to start with');
+await A.evaluate(async () => { const c = await import('./js/core.js'); c.S.view = 'arrange'; c.render(); }); await sleep(200);
+await A.click('[data-blkon="contacts"]'); await home(); await sleep(300);
+check(await visible('.pin-call'), 'Pinned contact on Today once Arrange Today switches it on');
 
 await browser.close();
 console.log(fails ? `${fails} FAILED` : 'All passed');

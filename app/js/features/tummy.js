@@ -74,7 +74,7 @@ function toggle(list) {
 
 // Settings (shared pattern, opts.js): the daily goal, stored where it always was (features doc, goal.tummy).
 const options = defineOptions('tummy', [
-  { id: 'look', part: 'show', kind: 'chips', label: 'On Today', def: 'line', choices: [['line', 'Progress line'], ['ring', 'Ring'], ['until', 'Only until done']],
+  { id: 'look', part: 'show', kind: 'chips', label: 'Card style', def: 'line', choices: [['line', 'Progress line'], ['ring', 'Ring'], ['until', 'Only until done']],
     note: 'How the Tummy time card looks. Only until done: the card goes once the goal is reached.' },
   { id: 'goal', part: 'rule', kind: 'chips', label: 'Daily goal', get: () => S.features?.goal?.tummy || 0, set: v => setGoal('tummy', v),
     choices: () => [[0, `By age (${ageGoal(S.baby?.birth)} min now)`], ...GOAL_OPTIONS.map(n => [n, `${n} min`])],
