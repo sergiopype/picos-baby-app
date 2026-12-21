@@ -108,7 +108,7 @@ function coloBody() {
   const hint = !t ? 'Add the ml for at least one side.' : !m ? (both(sh) ? 'Choose Add storage details or Combine all.' : 'Choose Add storage details.') : 'The codes to write on new containers show after saving.';
   return `<div class="colo-card"><div class="sheet-title"><h2>🍯 Colostrum</h2><button class="iconbtn" data-act="close" aria-label="Close">✕</button></div>
     ${d != null && d >= 5 ? `<div class="colo-hint"><span class="e">🥛</span><span><b>Milk coming in?</b><small>Day ${d} · colostrum usually turns into milk between day 2 and 5. When it's all milk, tap Colostrum is gone below.</small></span></div>` : ''}
-    ${timeChips()}
+    <div class="section-label">Collected earlier?</div>${timeChips()}
     ${sideBlock('left')}${sideBlock('right')}
     ${comboBlock()}
     ${noteBlock()}

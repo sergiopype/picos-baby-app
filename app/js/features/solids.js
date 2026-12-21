@@ -159,7 +159,7 @@ function body() {
   const fresh = d.foods.filter(isNew), other = fresh.length ? recentNew(at, ms.filter(m => m.id !== d.id), fresh) : null;
   const allergic = d.foods.map(n => [n, matchMedicine(n)]).filter(x => x[1]);
   return `<div class="sheet-title"><h2>${d.id ? 'Edit meal' : 'Solid food'}</h2><button class="iconbtn" data-act="close" aria-label="Close">✕</button></div>
-    ${d.id ? `<label class="field"><span>When</span><input type="datetime-local" id="so-when" value="${esc(d.when)}"></label>` : timeChips()}
+    ${d.id ? `<label class="field"><span>When</span><input type="datetime-local" id="so-when" value="${esc(d.when)}"></label>` : `<div class="section-label">Ate earlier?</div>${timeChips()}`}
     <div class="section-label">What did the baby eat?</div>
     ${d.foods.length ? `<div class="timeline-chips wrap so-picked">${d.foods.map(n => `<button class="chip on" data-sodrop="${esc(n)}">${esc(n)}${isNew(n) ? ' <em class="so-new">NEW</em>' : ''} ✕</button>`).join('')}</div>` : ''}
     <div class="so-add"><input id="so-food" value="${esc(d.typed)}" placeholder="e.g. Carrot, Banana" autocomplete="off" enterkeyhint="done"><button class="btn" data-act="soadd">Add</button></div>
