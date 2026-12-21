@@ -544,7 +544,7 @@ function giveBody() {
   return `${top}
     ${rows}
     <button class="notebtn gv-add" data-act="ilplanquick">＋ Add a medicine</button>
-    <div class="flabel">When</div>${timeChips()}
+    <div class="section-label">Gave medicine earlier?</div>${timeChips()}
     ${sh.noteOpen ? `<label class="field"><span>Note (optional)</span><textarea id="gv-note" placeholder="e.g. as the doctor said">${esc(sh.note || '')}</textarea></label>${askDocBox(sh.askDoc, { noteId: 'gv-note', mile: false })}`
       : '<button class="notebtn" data-act="ilgivenote">+ Add a note</button>'}
     <button class="gv-other" data-act="ilgiveother">Other medicine (not in the plan) ›</button>

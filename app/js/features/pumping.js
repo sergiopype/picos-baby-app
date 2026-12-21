@@ -171,7 +171,7 @@ function pumpBody() {
   fixCombo(sh);
   const problem = pumpProblem(sh), total = pumpTotal(sh);
   return `<div class="sheet-title"><h2>${sh.past ? 'Past pump' : `Pump · ${dur(sh.pEnd - sh.pStart)}`}</h2><button class="iconbtn" data-act="close" aria-label="Close">✕</button></div>
-    ${sh.past ? `${pastBanner('. No timer.')}<div class="section-label">Started</div>${timeChips()}${sh.startOffset == null ? '<p class="fine" style="margin:-6px 0 8px">No time picked = it just finished.</p>' : ''}` : ''}
+    ${sh.past ? `${pastBanner('. No timer.')}<div class="section-label">When did the pump start?</div>${timeChips()}${sh.startOffset == null ? '<p class="fine" style="margin:-6px 0 8px">No time picked = it just finished.</p>' : ''}` : ''}
     ${totalOnly() ? pumpSideBlock('left', 'Total') : `${pumpSideBlock('left')}${pumpSideBlock('right')}
     ${comboBlock()}`}
     ${noteBlock({ mile: false })}

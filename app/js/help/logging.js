@@ -1,10 +1,10 @@
 // Help text: the cards and features you log with. Shape and rules: see ../help.js. Element names = the app map Legend.
-const checked = 'version 102 · Dec 22';
+const checked = 'version 103 · Dec 22';
 export default {
   feed: { title: 'How the Feed card works', checked,
     what: 'Log a breast or bottle feed with a timer. The card remembers which side is next.',
     parts: [
-      ['Time chips', 'Started earlier? Tap 5, 10 or 15 min, or Pick a time, before you start. Tap a picked Chip again to go back to now.'],
+      ['Started feeding earlier?', 'The time chips: tap 5, 10 or 15 min, or Pick a time, before you start. Tap a picked Chip again to go back to now.'],
       ['Left and Right', 'Each starts a timer for that side. "next side" marks the one to start with. While feeding: tap the running side to pause, the other side to switch.'],
       ['Bottle', 'Opens the bottle panel: Breast milk (pick bags from Milk stock, oldest first) or Formula, the amount with the Stepper, then ▶ Start bottle feeding.'],
       ['Bags in the bottle panel', 'Grouped so the right milk is used first: the bags to use first, Other times of day, Defrosting · not ready yet (tap to use now), and Expired · check before using (never picked for you).'],
@@ -83,7 +83,7 @@ export default {
       ['Minutes and Quantity', 'For each breast: the minutes and the ml (Stepper). 0 ml = not pumped.'],
       ['Storage', 'Add storage details (where each bag goes: room, fridge or freezer) or Combine all (Left + Right in one bag).'],
       ['+ Add a note', 'A note on this session.'],
-      ['+ Past record', 'On the Pump page: log a session that already happened, with a Started time on top and no timer.'],
+      ['+ Past record', 'On the Pump page: log a session that already happened, with When did the pump start? on top and no timer.'],
       ['Save', 'Keeps the session and makes the bags in Milk stock. With bag codes on, a Pump saved page shows each bag\'s code to write on it, with its use-by date (← Back to change the storage, Done to close). With codes off (Milk stock settings → Code), there is nothing to write: the card closes and a pop-up says how many bags went where, with Undo.'],
       ['Cancel this pump', 'The red link under Save, for a session started by mistake. It asks first (Keep it or Yes, cancel), then deletes the session so nothing is saved and no bags are made. The Pop-up has Undo.'],
       ['Pumping settings', 'Usually goes to and Usually in (this phone), Amounts: Left and right or Total only, and Extras: Pump again around, Pumps per day target, Pump output trend (a row on Reports), Wash parts check (a Daily check card on Today).'],
@@ -97,7 +97,7 @@ export default {
     what: 'Colostrum collected by hand, before birth (usually from 36 to 37 weeks) and in the first days after: how much from each breast, and where it is stored.',
     parts: [
       ['Colostrum button', 'Sits in Pump\'s place on Today until colostrum is gone. It shows how much was collected today. No timer: one tap opens the Card.'],
-      ['Time chips', 'When it was collected: 5, 10 or 15 min ago, or Pick a time. No Chip = now.'],
+      ['Collected earlier?', 'The time chips: tap 5, 10 or 15 min, or Pick a time. No Chip = now.'],
       ['Left and Right', 'The ml from each breast with − and ＋ (0.1 ml steps). 0 ml = none from that side.'],
       ['Storage', 'Add storage details (each side on its own) or Combine all (Left + Right together), like Pump.'],
       ['Into today\'s syringe', 'One container a day, as hospitals ask: the colostrum goes into the one already filling today. Start a new syringe instead picks a new one: Room temp, Fridge or Freezer, and Syringe, Collector or Other (What did you use? is remembered on this phone).'],
@@ -119,14 +119,14 @@ export default {
     parts: [
       ['+ Past record', 'The round button at the bottom right of the Feed card, the Sleep card, the Pump page and Last 24 hours.'],
       ['Add a past record', 'From Last 24 hours: a list of every activity that is switched on. Tap one to open its form.'],
-      ['Past feed', 'Started (no time picked = it just finished), each side with Tap if this side was used and How long (or Not sure), Which side first?, and Bottle too? for breast milk from the bags or Formula (how much was made and Left over). Save past feed.'],
+      ['Past feed', 'When did the feed start? (no time picked = it just finished), each side with Tap if this side was used and How long (or Not sure), Which side first?, and Bottle too? for breast milk from the bags or Formula (how much was made and Left over). Save past feed.'],
       ['Past sleep', 'Fell asleep and Woke up, then + Details (day or night, cover, where, sound…). Save past sleep.'],
-      ['Past pump', 'The normal Pump page with a Started time on top.'],
+      ['Past pump', 'The normal Pump page with When did the pump start? on top (no time picked = it just finished).'],
       ['Tummy time, Baby care, Play, Supplement', 'One small form: Which one, When, and How long? (if you remember).'],
       ['Diaper, Solids, Temperature, Medicine', 'Open their usual Card, where you pick the time.'],
     ],
     how: [
-      ['Log a night feed the next morning', ['Open Feed, tap + Past record.', 'Pick Started, tick the side(s) and minutes, then Save past feed.']],
+      ['Log a night feed the next morning', ['Open Feed, tap + Past record.', 'Pick when the feed started, tick the side(s) and minutes, then Save past feed.']],
       ['Log a nap you forgot', ['Open Sleep, tap + Past record.', 'Set Fell asleep and Woke up, then Save past sleep.']],
     ],
     know: ['Past records count like any other: next side, Today, Reports and Notion.', 'A time in the future is refused.'],
@@ -201,7 +201,8 @@ export default {
   solids: { title: 'How Solid food works', checked,
     what: 'Log each meal once the baby starts solids, and keep the list of every food tried, with any reaction.',
     parts: [
-      ['Meal Card', 'Opens from 🥣 Solids inside the Feed card (tap Feed, then Solids), or ＋ on this page. What did the baby eat? (type a food or tap a Recent one; NEW marks a first time), How much, Liked it?, When, and Any reaction?'],
+      ['Meal Card', 'Opens from 🥣 Solids inside the Feed card (tap Feed, then Solids), or ＋ on this page. What did the baby eat? (type a food or tap a Recent one; NEW marks a first time), How much, Liked it?, and Any reaction?'],
+      ['Ate earlier?', 'The time chips: tap 5, 10 or 15 min, or Pick a time. No Chip = now. On a saved meal it is a When box instead.'],
       ['Any reaction?', 'Rash, Vomiting, Swelling, Diarrhoea or Other, with What happened. A reaction offers to add the food to Allergies / Reactions and ticks 🩺 Ask the doctor.'],
       ['Foods tried', 'This page: every food with the day it was first tried, the baby\'s age then, how many times, and how it went last time. Tap ＋ to log a meal.'],
       ['Style', 'Solid food settings: Purée (spoons), Baby-led (ate some · most · all) or Both. It changes the How much chips. In Simple, How much and Liked it? are hidden.'],

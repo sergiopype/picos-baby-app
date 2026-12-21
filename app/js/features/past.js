@@ -69,7 +69,7 @@ function pastFeedBody() {
       <p class="fine" id="pf-eaten" style="margin:8px 0 0">${b ? `Baby ate <b>${vol(b.ml)}</b> of ${vol(b.prepared)}${sh.source !== 'other' && sh.picks.length ? ` · taken from ${sh.picks.map(x => esc(S.milk.find(m => m.id === x.id)?.code || '')).join(' + ')}` : ''}.` : sh.source === 'other' ? 'Set how much was made.' : 'Pick the bag(s) you used.'}</p></div>` : '';
   const nextLine = sides.length ? `<p class="fine center">Next side will be <b>${sideName(sides.at(-1) === 'left' ? 'right' : 'left')}</b>.</p>` : '';
   return `${head('Past feed')}${pastBanner()}
-    <div class="section-label">Started</div>${timeChips()}
+    <div class="section-label">When did the feed start?</div>${timeChips()}
     ${sh.startOffset == null ? '<p class="fine" style="margin:-6px 0 8px">No time picked = it just finished.</p>' : ''}
     ${breastOn ? `${sideCard('left')}${sideCard('right')}` : ''}
     ${both ? `<div class="section-label">Which side first?</div><div class="seg">${['left', 'right'].map(k => `<button class="chip ${sh.first === k ? 'on' : ''}" data-pfirst="${k}">${sideName(k)} first</button>`).join('')}</div>` : ''}
