@@ -1,5 +1,5 @@
 // Help text: the cards and features you log with. Shape and rules: see ../help.js. Element names = the app map Legend.
-const checked = 'version 100 · Dec 20';
+const checked = 'version 102 · Dec 22';
 export default {
   feed: { title: 'How the Feed card works', checked,
     what: 'Log a breast or bottle feed with a timer. The card remembers which side is next.',
@@ -17,7 +17,7 @@ export default {
       ['⋮', 'In the top right of every Card: opens Feed settings on top of the Card, with ⓘ for this help. ← brings the Card back as it was (a running feed keeps running).'],
       ['Cancel this feed', 'The red link at the very bottom, only while a feed is running. For a feed started by mistake: it asks first (Keep it or Yes, cancel), then deletes the feed so nothing is saved. A bottle\'s milk goes back to its bag. The Pop-up has Undo.'],
       ['+ Past record', 'The round button at the bottom right: log a feed that already happened, without a timer (see How Past record works).'],
-      ['Feed settings', 'Breast: Which side is next and Minutes per side (this phone), Timer or Just tap the side, Feeds close together (Count as one within your own minutes, 30 at first, or Keep separate), and Extras: Feed again around, Switch-sides nudge, Latch and comfort chips. Bottle: the Left over question (this phone), Bottle usually, Timer or Just the amount, Usual amount, Formula: "Formula used" line, Scoops for the amount, Formula use-by line, Opened tin reminder and Your formulas (edit in Supplies), and Extras: Daily total target.'],
+      ['Feed settings', 'Breast: Which side is next and Minutes per side (this phone), Timer or Just tap the side, Feeds close together (Count as one within your own minutes, 30 at first, or Keep separate), and Extras: Feed again around, Switch-sides nudge, Latch and comfort chips. Bottle: the Left over question (this phone), Bottle usually, Timer or Just the amount, Usual amount, Formula: "Formula used" line, Scoops for the amount, Formula use-by line, Opened tin reminder and Your formulas (edit in Supplies), and Extras: Daily total target. Solid food: the same switch as in Settings (on here = on everywhere, both phones) and the Solids settings; when on, the 🥣 Solids button shows inside the Feed card.'],
     ],
     how: [
       ['Stop timing breast feeds', ['Open Feed settings (Settings → Features → Breast feeding).', 'Under How it works, pick Just tap the side. Left or Right now logs the feed at once.']],

@@ -83,6 +83,7 @@ for (const [id, h1] of [['p:feed', 'Feed settings'], ['diaper', 'Diaper settings
   await A.click(`.arrange-screen [data-featset="${id}"]`); await sleep(300);
   check(await visible(`h1:has-text("${h1}")`) && await visible('#app .topbar .ar-info[data-help]'), `Arrange Today row → ${h1} (with ⓘ)`);
   if (id === 'p:feed') check(await A.locator('.pfold [data-feat="breast"]').count() === 1 && await A.locator('.pfold [data-feat="bottle"]').count() === 1, 'Feed settings: Breast and Bottle, each with its switch');
+  if (id === 'p:feed') check(await A.locator('.pfold[data-fold="solid"] [data-feat="solid"]').count() === 1 && await visible('.ar-note:has-text("Solids button shows inside the Feed card")'), 'Feed settings: Solid food row with its switch, and the note');
   if (id === 'p:care') {
     check(await visible('.pfold[data-fold="bath"]') && !(await visible('.pf-body')), 'Baby care settings: one fold per activity, closed');
     check(await visible('.pfold[data-fold="bath"] small:has-text("Every 2 days")'), 'Closed fold says how often');

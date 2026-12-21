@@ -116,6 +116,22 @@ check(await visible('[data-fold="colofeed"]') && !(await visible('[data-fold="co
 await A.click('[data-pgfold="colofeed"]'); await sleep(200);
 check(await visible('[data-opt="colofeed|given|cup"]') && await visible('[data-opt="colofeed|then|breast"]') && await visible('[data-featpage="colostrum"]'), 'Fold: Usually given with, Then top up with, link to Collecting settings');
 
+// 7. Dec 22: Solid food row on Feed settings = the same Solids switch, with its settings in the ▾ fold
+await A.evaluate(async () => (await import('./js/features.js')).setOn('solid', false)); await sleep(300);
+await home(); await feedPage(); await sleep(200);
+check(await visible('.pfold[data-fold="solid"] .switch[data-feat="solid"]') && !(await visible('[data-pgfold="solid"]')), 'Feed settings: Solid food row, off at first (no ▾ while off)');
+await A.click('.pfold[data-fold="solid"] .switch[data-feat="solid"]'); await sleep(500);
+check(await A.evaluate(async () => (await import('./js/features.js')).isOn('solid')), 'Its switch turns Solid food on (the one Solids switch)');
+await A.click('[data-pgfold="solid"]'); await sleep(200);
+check(await visible('.pfold[data-fold="solid"] .pf-body [data-opt^="solid|"]'), '▾ opens the Solids settings');
+await A.evaluate(async () => { const c = await import('./js/core.js'); c.S.view = 'feature'; c.S.featPage = 'solid'; c.render(); }); await sleep(200);
+check(await visible('.switch.on[data-feat="solid"]'), 'Solids settings page shows it on too');
+await home(); await A.click('.bar [data-act="feed"]'); await sleep(300);
+check(await visible('#sheet [data-act="solid"]'), 'Feed card: 🥣 Solids button');
+await home(); await feedPage(); await sleep(200);
+await A.click('.pfold[data-fold="solid"] .switch[data-feat="solid"]'); await sleep(500);
+check(!(await A.evaluate(async () => (await import('./js/features.js')).isOn('solid'))), 'Switched off again from Feed settings');
+
 await browser.close();
 console.log(fails ? `\n${fails} FAILED` : '\nAll dec20 checks passed');
 process.exit(fails ? 1 : 0);
