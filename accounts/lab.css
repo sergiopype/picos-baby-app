@@ -18,7 +18,8 @@
 .ac-inv { text-align: center; }
 .ac-coderow { display: flex; align-items: center; gap: 8px; background: var(--card-2); border-radius: var(--r-xl); padding: 10px 10px 10px 16px; margin-bottom: 8px; }
 .ac-code { flex: 1; text-align: left; white-space: nowrap; user-select: all; font: 800 28px var(--font-num); letter-spacing: .04em; }
-.ac-coderow .btn { flex: none; width: auto; min-width: 86px; min-height: 48px; padding: 0 12px; background: var(--card); }
+.ac-coderow .btn { flex: none; width: auto; min-width: 52px; min-height: 48px; padding: 0; display: grid; place-items: center; background: var(--card); }
+.ac-coderow .btn[aria-label=Copied] { color: var(--ok); }
 .field .ac-codein { font: 800 22px var(--font-num); letter-spacing: .08em; text-transform: uppercase; }
 .ac-link { display: inline-flex; align-items: center; justify-content: center; min-height: 44px; padding: 0 10px; border: 0; background: none; color: var(--sleep); font: 700 var(--fs-body) var(--font-body); }
 .screen > .ac-link, .setup > .ac-link { display: flex; width: 100%; }
