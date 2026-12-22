@@ -1,0 +1,60 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="light">
+<head>
+<meta charset="utf-8"><title>Picos accounts demo</title>
+<meta name="claude:search" content="A tappable demo of sign-in and family sharing for a baby log app. Two phones sit side by side: one parent creates a baby log and sends an invite, the other joins, and records appear on both. A panel explains each step and shows what the database holds, and a button tries to get in as a stranger.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="stylesheet" href="styles.css"><link rel="stylesheet" href="lab.css">
+<style>
+html,html[data-theme]{color-scheme:light}
+body{margin:0;background:#dfe7f5;color:#14171a;font:16px/1.5 Nunito,system-ui,sans-serif;overflow-x:clip}
+header,.phones,.behind{max-width:1180px;margin:auto;padding-inline:16px}
+header{padding-block:28px 18px}header h1{font:700 34px/1.1 Comfortaa,Nunito,sans-serif;margin:0 0 8px}header p{max-width:62ch;margin:0}
+.lay{max-width:1180px;margin:auto;display:grid;grid-template-columns:minmax(0,2fr) minmax(0,1fr);align-items:start}
+.phones{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px;margin:0}
+.phones h2{font:800 17px Nunito,sans-serif;margin:0 0 8px}
+.ph{height:640px;overflow-y:auto;background:var(--bg);border:8px solid #1a2740;border-radius:30px;position:relative}
+.ph .screen{padding:12px 14px 24px}.ph .setup{padding:36px 16px}.ph .ac-mid{padding-top:64px}.ph .ac-code{font-size:26px}
+.behind{margin:0;padding-top:33px}.box{background:#1a2740;color:#fff;border-radius:18px;padding:18px;margin-bottom:14px}
+.box h2{font:800 17px Nunito,sans-serif;margin:0 0 6px}.box p{margin:0}.box .t{font:700 23px/1.2 Comfortaa,Nunito,sans-serif;margin:0 0 6px}.box small{color:#b9c8e6;font-size:14px}
+.box.db{background:#fff;color:#14171a}.box.db small{color:#59606a}
+.row{display:flex;margin:0;min-height:0;border-radius:0;justify-content:space-between;gap:10px;border-top:1px solid #e1e4e8;padding:8px 0;font-size:15px}.row b{flex:none;max-width:50%}.row span{overflow-wrap:anywhere;color:#59606a;text-align:right}
+.lay button.plain{min-height:46px;width:100%;border:0;border-radius:10px;background:#b85a0b;color:#fff;font:800 16px Nunito,sans-serif}.lay button.ghost{background:none;color:#1a2740;border:2px solid #1a2740;margin-top:10px}
+#tries{list-style:none;margin:10px 0 0;padding:0}#tries li{padding:6px 0;border-top:1px solid #e1e4e8;font-size:15px}#tries b{color:#d0342c}
+button:focus-visible{outline:3px solid #4b83dd;outline-offset:2px}
+@media(max-width:1000px){.lay{grid-template-columns:minmax(0,1fr)}.behind{padding-top:20px}}
+@media(max-width:640px){.phones{grid-template-columns:minmax(0,1fr)}.ph{height:600px}header h1{font-size:28px}}
+</style>
+</head>
+<body>
+<header><h1>Two parents, two accounts, one baby</h1><p>Both phones work. Start on the left: sign in, create the baby, then tap Share the link. It arrives on the right phone. The people and data are pretend.</p></header>
+<div class="lay">
+<div class="phones"><section><h2>Mom's phone</h2><div class="ph" id="a"></div></section><section><h2>Dad's phone</h2><div class="ph" id="b"></div></section></div>
+<div class="behind">
+<div class="box" aria-live="polite"><small id="who">What happens behind</small><p class="t" id="what">Nothing yet</p><p id="why">Tap Continue with Google on mom's phone.</p></div>
+<div class="box db"><h2>What the database holds</h2><div id="db"></div></div>
+<div class="box db"><h2>Can a stranger get in?</h2><p>Someone with their own account who knows the family's address in the database.</p><p style="margin-top:10px"><button class="plain" id="try">Try it</button></p><ul id="tries"></ul></div>
+<button class="plain ghost" id="reset">Start over</button>
+</div></div>
+<script type="module">
+import { mount } from './js/screens.js'; import { makeWorld, fakePhone } from './js/fake.js'; import { people, whoIs } from './js/shared.js';
+const $ = i => document.getElementById(i), put = (el, rows) => el.replaceChildren(...rows.map(([a, b]) => { const d = document.createElement('div'); d.className = 'row'; const x = document.createElement('b'), y = document.createElement('span'); x.textContent = a; y.textContent = b; d.append(x, y); return d; }));
+const w = makeWorld(show), ph = {};
+const opts = other => ({ linkFor: c => c, share: async c => { ph[other].setCode(c); return `Sent. Look at ${other === 'b' ? 'dad' : 'mom'}'s phone.`; } });
+ph.a = mount($('a'), fakePhone(w, 'Mom\'s phone', { name: 'Sara', email: 'sara@example.com' }), opts('b'));
+ph.b = mount($('b'), fakePhone(w, 'Dad\'s phone', { name: 'Omar', email: 'omar@example.com' }), opts('a'));
+function show() {
+  const s = w.steps[0]; if (s) { $('who').textContent = s.who; $('what').textContent = s.title; $('why').textContent = s.text; }
+  const fams = Object.values(w.families), rows = [['Accounts', Object.values(w.accounts).map(a => a.email).join(', ') || 'none']];
+  for (const f of fams) rows.push([`${f.baby.name}'s family`, 'door list: ' + people(f).map(p => p.name).join(' and ')], ['Records', f.entries.length ? `${f.entries.length}, last: ${f.entries[0].type} by ${whoIs(f.entries[0].by, f)}` : 'none yet']);
+  const inv = Object.values(w.invites).at(-1); if (inv) rows.push(['Invite', inv.usedBy ? 'used, no longer works' : 'waiting, works once']);
+  put($('db'), rows);
+}
+show();
+$('try').onclick = () => { const fid = Object.keys(w.families)[0];
+  const tries = fid ? [['Read the records', w.allowed('stranger', fid)], ['Add a record', w.allowed('stranger', fid)], ['Use the old invite', Object.values(w.invites).some(i => !i.usedBy) ? null : false]] : [];
+  $('tries').replaceChildren(...(fid ? tries : [['Create the baby on mom\'s phone first.', 1]]).map(([t, ok]) => { const li = document.createElement('li'); li.textContent = t + (ok === 1 ? '' : ': '); if (ok !== 1) { const b = document.createElement('b'); b.textContent = ok === null ? 'not used yet. Whoever has the link first can join, so send it only to the other parent.' : 'refused'; li.append(b); } return li; })); };
+$('reset').onclick = () => location.reload();
+</script>
+</body>
+</html>

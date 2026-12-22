@@ -1,0 +1,78 @@
+rules_version = '2';
+// The locks on the door. The database checks these on every read and write, on Google's side,
+// so nobody can get around them by changing the app on their phone.
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function me() { return request.auth.uid; }
+    function signedIn() { return request.auth != null; }
+    function family(fid) { return get(/databases/$(database)/documents/families/$(fid)).data; }
+    function invite(code) { return get(/databases/$(database)/documents/invites/$(code)).data; }
+    function goodName(n) { return n is string && n.size() > 0 && n.size() <= 40; }
+
+    // Your own card: which family you belong to. Only you can see it.
+    match /users/{uid} {
+      allow read, write: if signedIn() && uid == me();
+    }
+
+    // The family: a list of its members. Being on this list is the only way in.
+    match /families/{fid} {
+      allow get: if signedIn() && me() in resource.data.members;
+      // Start a family: you are its only member. Its ID is long and random.
+      allow create: if signedIn() && fid.size() >= 20
+        && request.resource.data.keys().hasOnly(['members', 'createdAt'])
+        && request.resource.data.members.keys().hasOnly([me()])
+        && goodName(request.resource.data.members[me()].name);
+      allow update: if signedIn()
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['members'])
+        && (joins(fid) || renames() || leaves());
+      // Nobody lists families and nobody deletes one from the app (yet).
+
+      function change() { return request.resource.data.members.diff(resource.data.members); }
+      // Join: add only yourself, holding an invite to this family that is unused and not too old.
+      // The invite has to be marked as used in the same step, so it works once.
+      function joins(fid) {
+        let mine = request.resource.data.members[me()];
+        return change().addedKeys().hasOnly([me()]) && change().affectedKeys().hasOnly([me()])
+          && !(me() in resource.data.members)
+          && request.resource.data.members.size() <= 4
+          && goodName(mine.name)
+          && invite(mine.code).fid == fid
+          && invite(mine.code).usedBy == null
+          && invite(mine.code).expiresAt > request.time
+          && getAfter(/databases/$(database)/documents/invites/$(mine.code)).data.usedBy == me();
+      }
+      // Rename: only your own name.
+      function renames() {
+        return me() in resource.data.members && change().affectedKeys().hasOnly([me()]) && me() in request.resource.data.members
+          && request.resource.data.members[me()].diff(resource.data.members[me()]).affectedKeys().hasOnly(['name'])
+          && goodName(request.resource.data.members[me()].name);
+      }
+      // Leave: remove only yourself, and never the last member (the records would be stuck with nobody able to open them).
+      function leaves() {
+        return change().removedKeys().hasOnly([me()]) && change().affectedKeys().hasOnly([me()])
+          && !(me() in request.resource.data.members) && request.resource.data.members.size() >= 1;
+      }
+
+      // Everything the family logs: members only. The {part} matters: a plain {records=**} would also
+      // match the family itself, and let a member rewrite the member list.
+      match /{part}/{records=**} {
+        allow read, write: if signedIn() && me() in family(fid).members;
+      }
+    }
+
+    // An invite: whoever holds the code can look at it (baby's name, who sent it), nobody can list them.
+    match /invites/{code} {
+      allow get: if true;
+      allow create: if signedIn() && code.size() >= 8
+        && request.resource.data.keys().hasOnly(['fid', 'babyName', 'fromName', 'by', 'expiresAt', 'usedBy'])
+        && request.resource.data.by == me() && request.resource.data.usedBy == null
+        && request.resource.data.babyName is string && request.resource.data.babyName.size() <= 60
+        && goodName(request.resource.data.fromName)
+        && request.resource.data.expiresAt <= request.time + duration.value(49, 'h')
+        && me() in family(request.resource.data.fid).members;
+      allow update: if signedIn() && resource.data.usedBy == null && request.resource.data.usedBy == me()
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['usedBy'])
+        && me() in getAfter(/databases/$(database)/documents/families/$(resource.data.fid)).data.members;
+    }
+  }
+}
