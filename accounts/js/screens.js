@@ -8,6 +8,13 @@ const clock = t => new Date(t).toLocaleTimeString([], { hour: 'numeric', minute:
 const dayClock = t => new Date(t).toLocaleString([], { weekday: 'short', hour: 'numeric', minute: '2-digit' });
 const day = t => new Date(t).toLocaleDateString([], { day: 'numeric', month: 'short' });
 
+// Some browsers block the modern way to copy, so there is an older one behind it.
+async function copyText(text) {
+  try { await navigator.clipboard.writeText(text); return true; } catch { /* try the older way */ }
+  const t = document.createElement('textarea'); t.value = text; t.style.cssText = 'position:fixed;opacity:0'; document.body.append(t); t.select();
+  try { return document.execCommand('copy'); } catch { return false; } finally { t.remove(); }
+}
+
 export function mount(root, api, { code = '', icon = 'icon-192.png', share, linkFor = c => c, forget = () => {} } = {}) {
   // user, fid: undefined = still finding out. page: which screen when there's a choice.
   const S = { user: undefined, fid: undefined, fam: null, baby: null, recs: [], page: '', code: cleanCode(code), inv: null, sent: null, busy: false, err: '', note: '', typed: {} };
@@ -79,8 +86,8 @@ export function mount(root, api, { code = '', icon = 'icon-192.png', share, link
         ${S.user.verified || S.user.google ? '' : '<p class="ac-note">Please confirm your email: open the link we sent. Without it you can\'t reset a forgotten password. <span class="ac-pair"><button type="button" class="ac-link" data-do="confirm">Send it again</button> <button type="button" class="ac-link" data-do="confirmed">I did it</button></span></p>'}</form>
       ${btn('signout', 'Sign out of this phone')}<p class="fine center ac-gap">Records stay safe in your account.</p>
       ${alone ? '' : '<button class="ac-link" data-go="invite">Invite again (new phone with another account)</button><button class="dellink ac-leave" data-go="leave">Leave this family</button>'}</div>`; },
-    invite: () => `<div class="screen">${top('Invite the other parent', people(S.fam).length > 1 || S.typed.skip ? 'family' : 'home')}<div class="panel ac-inv">${S.sent ? `<p>Send this link. It opens ${esc(S.baby?.name || 'the baby')}'s log on their phone.</p>${btn('share', 'Share the link', 'primary')}
-      <p class="ac-gap2">or tell them this code</p><div class="ac-code">${showCode(S.sent.code)}</div><p class="fine">Works once · until ${dayClock(S.sent.expiresAt)}</p>` : `<p>The link works once, for 48 hours.</p>${btn('invite', 'Make an invite', 'primary')}`}${err()}</div><button class="btn wide" data-go="home">${S.sent ? 'Done' : 'Later'}</button></div>`,
+    invite: () => `<div class="screen">${top('Invite the other parent', people(S.fam).length > 1 || S.typed.skip ? 'family' : 'home')}<div class="panel ac-inv">${S.sent ? `<p>Tell the other parent this code</p><div class="ac-coderow"><b class="ac-code">${showCode(S.sent.code)}</b><button type="button" class="btn" data-do="copy">${S.copied ? '✓ Copied' : 'Copy'}</button></div><p class="fine">Works once · until ${dayClock(S.sent.expiresAt)}</p>
+      <p class="ac-gap2">or send a link that opens ${esc(S.baby?.name || 'the baby')}'s log</p>${btn('share', 'Share the link', 'primary')}` : `<p>The link works once, for 48 hours.</p>${btn('invite', 'Make an invite', 'primary')}`}${err()}</div><button class="btn wide" data-go="home">${S.sent ? 'Done' : 'Later'}</button></div>`,
     leave: () => `<div class="screen">${top('Leave this family?', 'family')}<div class="panel"><p>You won't see ${esc(S.baby?.name || 'the baby')}'s records any more. They stay with the other parent, including what you logged. To come back you need a new invite.</p>${err()}
       <div class="btn-row"><button class="btn" data-go="family">Stay</button><button class="btn danger" data-do="leave">Leave</button></div></div></div>`,
   };
@@ -130,7 +137,8 @@ export function mount(root, api, { code = '', icon = 'icon-192.png', share, link
     signout: () => api.signOut(),
     leave: async () => { await api.leave(S.fid); S.page = ''; S.sent = null; openFamily(null); },
     invite: async () => { S.sent = await api.invite(S.fid, { babyName: S.baby?.name || 'Baby', fromName: people(S.fam).find(m => m.uid === S.user.uid)?.name || 'A parent' }); },
-    share: async () => { const url = linkFor(S.sent.code); if (share) S.note = (await share(url, S.baby?.name || 'the baby')) || ''; },
+    copy: async () => { if (!await copyText(showCode(S.sent.code))) throw new Say("Couldn't copy. Hold your finger on the code to copy it."); S.copied = true; setTimeout(() => { S.copied = false; draw(); }, 2500); },
+    share: async () => { const url = linkFor(S.sent.code); if (share) S.note = (await share(url, S.baby?.name || 'the baby', showCode(S.sent.code))) || ''; },
     again: () => { const to = S.user ? 'code' : ''; dropInvite(); S.page = to; },
   };
   root.addEventListener('click', e => {

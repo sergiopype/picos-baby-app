@@ -21,6 +21,12 @@ check(await a.inputValue('#me') === 'Sara', 'what was typed stays after a mistak
 await a.fill('#baby', 'Bean'); await a.fill('#birth', '2027-01-12'); await shot(a, '3-new'); await a.click('.btn.primary');
 check(await on(a, 'invite'), 'the family is made, then the invite screen'); await a.click('[data-do=invite]'); await a.locator('.ac-code').waitFor(); await shot(a, '4-invite');
 const code = (await a.innerText('.ac-code')).replace(/\s/g, '');
+check(await a.evaluate(() => document.querySelector('.ac-code').getBoundingClientRect().bottom < document.querySelector('[data-do=share]').getBoundingClientRect().top), 'the code is above the share button');
+await A.ctx.grantPermissions(['clipboard-read', 'clipboard-write']); await a.click('[data-do=copy]'); await a.locator('[data-do=copy]', { hasText: 'Copied' }).waitFor();
+check((await a.evaluate(() => navigator.clipboard.readText())).replace(/\s/g, '') === code, 'Copy puts the code on the clipboard');
+await a.evaluate(() => { navigator.share = async d => { window.sent = d; }; }); await a.click('[data-do=share]'); await a.waitForFunction(() => window.sent);
+const sent = await a.evaluate(() => window.sent); check(sent.url.includes(`#join=${code}`) && sent.text.replace(/\s/g, '').includes(code), 'Share hands the link and the code to the phone\'s own share menu');
+await a.evaluate(() => { navigator.share = async () => { throw new DOMException('closed', 'AbortError'); }; }); await a.click('[data-do=share]'); await a.waitForTimeout(300); check(await a.locator('.ac-note, .ac-err').count() === 0, 'closing the share menu without picking shows no error');
 await a.click('[data-go=home] >> nth=-1'); check(await on(a, 'home'), 'Done goes to the baby\'s log');
 await a.click('[data-add=feed]'); await a.locator('.ac-recs em', { hasText: 'S' }).waitFor();
 

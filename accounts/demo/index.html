@@ -14,22 +14,25 @@ header{padding-block:28px 18px}header h1{font:700 34px/1.1 Comfortaa,Nunito,sans
 .phones{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px;margin:0}
 .phones h2{font:800 17px Nunito,sans-serif;margin:0 0 8px}
 .ph{height:640px;overflow-y:auto;background:var(--bg);border:8px solid #1a2740;border-radius:30px;position:relative}
-.ph .screen{padding:12px 14px 24px}.ph .setup{padding:36px 16px}.ph .ac-mid{padding-top:64px}.ph .ac-code{font-size:26px}
+.ph .screen{padding:12px 14px 24px}.ph .setup{padding:36px 16px}.ph .ac-mid{padding-top:64px}.ph .ac-code{font-size:24px}
 .behind{margin:0;padding-top:33px}.box{background:#1a2740;color:#fff;border-radius:18px;padding:18px;margin-bottom:14px}
 .box h2{font:800 17px Nunito,sans-serif;margin:0 0 6px}.box p{margin:0}.box .t{font:700 23px/1.2 Comfortaa,Nunito,sans-serif;margin:0 0 6px}.box small{color:#b9c8e6;font-size:14px}
 .box.db{background:#fff;color:#14171a}.box.db small{color:#59606a}
 .row{display:flex;margin:0;min-height:0;border-radius:0;justify-content:space-between;gap:10px;border-top:1px solid #e1e4e8;padding:8px 0;font-size:15px}.row b{flex:none;max-width:50%}.row span{overflow-wrap:anywhere;color:#59606a;text-align:right}
 .lay button.plain{min-height:46px;width:100%;border:0;border-radius:10px;background:#b85a0b;color:#fff;font:800 16px Nunito,sans-serif}.lay button.ghost{background:none;color:#1a2740;border:2px solid #1a2740;margin-top:10px}
 #tries{list-style:none;margin:10px 0 0;padding:0}#tries li{padding:6px 0;border-top:1px solid #e1e4e8;font-size:15px}#tries b{color:#d0342c}
+.phw{position:relative}.sheet{position:absolute;inset:8px;border-radius:22px;background:#0008;display:flex;align-items:flex-end;overflow:hidden;z-index:2}
+.sheet>div{background:#fff;color:#14171a;width:100%;border-radius:22px 22px 0 0;padding:18px 14px}.sheet h3{font:800 17px Nunito,sans-serif;margin:0 0 6px}.sheet p{font-size:14px;color:#59606a;margin:0 0 14px;overflow-wrap:anywhere}
+.apps{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:4px}.sheet button{border:0;background:none;color:inherit;font:700 13px Nunito,sans-serif;min-height:78px;padding:4px 0}.apps i{display:grid;place-items:center;width:46px;height:46px;margin:0 auto 5px;border-radius:50%;font-style:normal;font-size:22px;background:#e8ecf2}.sheet .x{width:100%;min-height:46px;margin-top:8px;font-size:15px}
 button:focus-visible{outline:3px solid #4b83dd;outline-offset:2px}
 @media(max-width:1000px){.lay{grid-template-columns:minmax(0,1fr)}.behind{padding-top:20px}}
 @media(max-width:640px){.phones{grid-template-columns:minmax(0,1fr)}.ph{height:600px}header h1{font-size:28px}}
 </style>
 </head>
 <body>
-<header><h1>Two parents, two accounts, one baby</h1><p>Both phones work. Start on the left: sign in, create the baby, then tap Share the link. It arrives on the right phone. The people and data are pretend.</p></header>
+<header><h1>Two parents, two accounts, one baby</h1><p>Both phones work. Start on the left: sign in, create the baby, then tap Share the link and pick an app. It arrives on the right phone. The people and data are pretend.</p></header>
 <div class="lay">
-<div class="phones"><section><h2>Mom's phone</h2><div class="ph" id="a"></div></section><section><h2>Dad's phone</h2><div class="ph" id="b"></div></section></div>
+<div class="phones"><section><h2>Mom's phone</h2><div class="phw"><div class="ph" id="a"></div></div></section><section><h2>Dad's phone</h2><div class="phw"><div class="ph" id="b"></div></div></section></div>
 <div class="behind">
 <div class="box" aria-live="polite"><small id="who">What happens behind</small><p class="t" id="what">Nothing yet</p><p id="why">Tap Continue with Google on mom's phone.</p></div>
 <div class="box db"><h2>What the database holds</h2><div id="db"></div></div>
@@ -40,9 +43,18 @@ button:focus-visible{outline:3px solid #4b83dd;outline-offset:2px}
 import { mount } from './js/screens.js'; import { makeWorld, fakePhone } from './js/fake.js'; import { people, whoIs } from './js/shared.js';
 const $ = i => document.getElementById(i), put = (el, rows) => el.replaceChildren(...rows.map(([a, b]) => { const d = document.createElement('div'); d.className = 'row'; const x = document.createElement('b'), y = document.createElement('span'); x.textContent = a; y.textContent = b; d.append(x, y); return d; }));
 const w = makeWorld(show), ph = {};
-const opts = other => ({ linkFor: c => c, share: async c => { ph[other].setCode(c); return `Sent. Look at ${other === 'b' ? 'dad' : 'mom'}'s phone.`; } });
-ph.a = mount($('a'), fakePhone(w, 'Mom\'s phone', { name: 'Sara', email: 'sara@example.com' }), opts('b'));
-ph.b = mount($('b'), fakePhone(w, 'Dad\'s phone', { name: 'Omar', email: 'omar@example.com' }), opts('a'));
+// A stand-in for the phone's own share menu. On a real phone, Android draws it with the apps installed there.
+const pickApp = (phone, baby, code) => new Promise(done => {
+  const s = document.createElement('div'); s.className = 'sheet'; s.setAttribute('role', 'dialog'); s.setAttribute('aria-label', 'Share menu');
+  s.innerHTML = '<div><h3>Share</h3><p></p><div class="apps">' + [['💬', 'WhatsApp'], ['👥', 'Facebook'], ['✉️', 'Email'], ['📱', 'Messages']].map(([i, n]) => `<button data-app="${n}"><i>${i}</i>${n}</button>`).join('') + '</div><button class="x">Cancel</button></div>';
+  s.querySelector('p').textContent = `Join ${baby}'s log on Picos. Code: ${code}, plus the link`;
+  const end = v => { s.remove(); done(v); };
+  s.onclick = e => { const b = e.target.closest('button'); if (b) end(b.dataset.app || ''); else if (e.target === s) end(''); };
+  phone.parentNode.append(s); s.querySelector('button').focus();
+});
+const opts = (me, other) => ({ linkFor: c => c, share: async (c, baby, code) => { const app = await pickApp($(me), baby, code); if (!app) return ''; ph[other].setCode(c); return `Sent with ${app}. Look at ${other === 'b' ? 'dad' : 'mom'}'s phone.`; } });
+ph.a = mount($('a'), fakePhone(w, 'Mom\'s phone', { name: 'Sara', email: 'sara@example.com' }), opts('a', 'b'));
+ph.b = mount($('b'), fakePhone(w, 'Dad\'s phone', { name: 'Omar', email: 'omar@example.com' }), opts('b', 'a'));
 function show() {
   const s = w.steps[0]; if (s) { $('who').textContent = s.who; $('what').textContent = s.title; $('why').textContent = s.text; }
   const fams = Object.values(w.families), rows = [['Accounts', Object.values(w.accounts).map(a => a.email).join(', ') || 'none']];
