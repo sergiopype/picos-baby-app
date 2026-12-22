@@ -767,7 +767,7 @@ document.addEventListener('click', ev => {
     case 'share': return navigator.share ? navigator.share({ title: 'Baby log', url: inviteLink() }).catch(() => {}) : navigator.clipboard?.writeText(inviteLink()).then(() => toast('Link copied', []));
     case 'copy': return navigator.clipboard?.writeText(inviteLink()).then(() => toast('Link copied', []));
     case 'csv': return exportCsv();
-    case 'testload': case 'testremove': return testActions[ds.act]();
+    case 'testload': case 'testremove': case 'testage': return testActions[ds.act](ds);
     case 'older': return loadOlder();
     case 'filters': S.af.open = !S.af.open; return render();
     case 'fclear': S.af = { ...afDefaults(), open: S.af.open }; return render();

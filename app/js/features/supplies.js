@@ -107,7 +107,7 @@ export function autoLow(now = Date.now()) {
     const old = (S.supplies || []).find(x => x.link === link && !x.deleted);
     if (old && (!old.bought || (old.boughtAt || 0) >= since)) continue;
     if (old) db.saveItem('supplies', old.id, { bought: false, boughtAt: null, addedAt: now, name });
-    else db.saveItem('supplies', `low_${link.replace(/\W+/g, '_')}`, { name, cat, link, bought: false, boughtAt: null, addedAt: now, deleted: false, auto: true });
+    else db.saveItem('supplies', `low_${link.replace(/\W+/g, '_')}`, { name, cat, link, bought: false, boughtAt: null, addedAt: now, deleted: false, auto: true, ...(link.includes(':demo-') ? { demo: true } : {}) }); // 🧪 test items go with Remove test data
     added.push(name);
   }
   return added;
