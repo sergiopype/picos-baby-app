@@ -276,7 +276,7 @@ export function renderArrange(app, ctx, tab = 'home') {
     <div class="section-label">${tab === 'more' ? 'Rows' : 'Blocks'} on ${T.name}</div>
     <div class="ar-list" data-list="blk">${order.map(blkRow).join('')}</div>
     ${tab === 'home' && isOn('illness') ? '<p class="fine ar-note">📌 While the baby is ill, the Illness card sits right under the Happened today card (on top if it is hidden).</p>' : ''}
-    ${tab === 'more' ? '<p class="fine ar-note">🔒 Coming-later rows (Reminders, Baby journal) stay at the bottom.</p>' : ''}
+    ${tab === 'more' ? '<p class="fine ar-note">🔒 The coming-later row (Baby journal) stays at the bottom.</p>' : ''}
     <div class="section-label">View</div>
     <div class="vpicks">${viewCard('tiles', 'Tiles', 'Cards side by side')}${viewCard('list', 'List', 'One row each')}</div>
     <p class="fine ar-note">For the whole ${T.name} tab.${tab === 'home' ? ' The Happened today card and the big buttons look the same in both.' : tab === 'health' ? ' The Health handoff looks the same in both.' : ''}</p>

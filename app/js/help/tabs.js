@@ -48,9 +48,10 @@ export default {
       ['⚙️ Settings', 'The last Row: all settings (features on or off, each feature, look, family).'],
       ['Activity', 'Every record from both phones, with a filter.'],
       ['Reports', 'Stats, Daily rhythm, Night shifts, Growth graphs, the Pediatrician report and the Milestone report.'],
+      ['Reminders', 'What will ring and when, with a Switch per alert and Quiet hours (this phone).'],
       ['Feature rows', 'Contacts, Supplies list and other features that live here. Tap one to open it.'],
       ['Tabs switched off', 'Health or Milk stock switched off in Settings → ✨ Personalize → Tab bar show as rows at the top here.'],
-      ['Later rows', 'Greyed rows (Reminders, Baby journal) are coming later; they always stay at the bottom.'],
+      ['Later rows', 'A greyed row (Baby journal) is coming later; it always stays at the bottom.'],
     ],
     how: [
       ['Find a record from last week', ['Tap Activity.', 'Tap Filter and pick the days or types.']],

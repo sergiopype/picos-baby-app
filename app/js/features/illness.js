@@ -115,10 +115,10 @@ export function timings(ill, list, now = Date.now()) {
     : { due: false, med: name, short: `next at ${clock(at)}`, text: `💊 ${name} next at ${clock(at)}`, at, ...extra });
   // The Treatment first, in its order: not given yet = "can be given now".
   for (const p of planOf(ill)) {
-    const name = planName(p), last = lastDose(p, recs);
+    const name = planName(p), { last, h, at, done } = planNext(p, recs);
     recs.filter(e => isDose(p, e)).forEach(e => inPlan.add(e.medName)); inPlan.add(name);
-    const h = p.everyH || last?.everyH || null;
-    out.push(!last ? line(name, 0, { plan: p }) : h ? line(name, last.start + h * L.HOUR, { plan: p, last }) : { due: false, med: name, plan: p, last, short: `given ${clock(last.start)}`, text: `💊 ${name} given ${clock(last.start)}` });
+    if (done) { const t = `finished · ${p.days} day${p.days === 1 ? '' : 's'} done`; out.push({ due: false, done: true, med: name, plan: p, last, short: t, text: `💊 ${name} ${t}` }); continue; }
+    out.push(!last ? line(name, 0, { plan: p }) : h ? line(name, at, { plan: p, last }) : { due: false, med: name, plan: p, last, short: `given ${clock(last.start)}`, text: `💊 ${name} given ${clock(last.start)}` });
   }
   // A medicine outside the Treatment (an old record, or a one-off "Other medicine") has no timer: it shows on the
   // illness page as history only, with ＋ Add to treatment.
@@ -139,8 +139,18 @@ const timingHtml = ts => ts.map(x => (x.med ? `<div class="ill-time ${x.due ? 'd
 export const planOf = ill => (ill?.plan || []).filter(p => p && (p.medId || p.name));
 export const planName = p => medById(p.medId)?.name || p.name || 'Medicine';
 const isDose = (p, e) => e.kind === 'med' && ((p.medId && e.medId === p.medId) || e.medName === planName(p) || (p.name && e.medName === p.name));
-const lastDose = (p, recs) => recs.filter(e => isDose(p, e)).sort((a, b) => b.start - a.start)[0] || null;
-const planSub = p => [p.dose, p.everyH && `every ${p.everyH} h`].filter(Boolean).join(' · ') || 'Add the dose';
+// Its next dose: { last, h, at, end, done }. at = last dose + Give every (null: nothing given yet, or no interval).
+// "For how long" (p.days, optional) counts from its first dose in this illness: once the next dose would fall after
+// that, it's done and stops asking, even if the illness goes on.
+export function planNext(p, recs) {
+  const doses = recs.filter(e => isDose(p, e)).sort((a, b) => b.start - a.start);
+  const last = doses[0] || null, h = p.everyH || last?.everyH || null;
+  const end = p.days && doses.length ? doses.at(-1).start + p.days * L.DAY : null, at = last && h ? last.start + h * L.HOUR : null;
+  // Half an interval of slack: doses drift later each day, and that must not add or drop the last one.
+  return { last, h, at, end, done: end != null && (at != null ? at > end - h * L.HOUR / 2 : Date.now() >= end) };
+}
+export const DAYS = [[0, 'Until better'], [3, '3 days'], [5, '5 days'], [7, '7 days'], [10, '10 days']];
+const planSub = p => [p.dose, p.everyH && `every ${p.everyH} h`, p.days && `for ${p.days} days`].filter(Boolean).join(' · ') || 'Add the dose';
 
 const recIcon = e => (e.kind === 'temp' ? '🌡️' : '💊');
 const recWhat = e => e.kind === 'temp' ? `${tempText(e.tempC)}${e.site ? ` · ${siteName(e.site)}` : ''}` : `${e.medName || 'Medicine'}${e.dose ? ` · ${e.dose}` : ''}`;
@@ -454,13 +464,16 @@ function planMedBody() {
     ${top}${d.rxFrom ? rxTag(d.rxFrom) : ''}${m?.note ? `<div class="fine">Cabinet note: ${esc(m.note)}</div>` : ''}${allergy}
     <label class="field"><span>Dose</span><input id="tp-dose" value="${esc(d.dose)}" placeholder="e.g. 2.5 ml" autocomplete="off"></label>
     <div class="flabel">Give every <small class="muted">(as your pediatrician said)</small></div>${everyChips(d.everyH, 'ilpevery', S.sheet.everyOpen)}
-    <p class="fine">It stays with this illness and stops when you tap Better now. Daily vitamins go in Supplements.</p>
+    <div class="flabel">For how long <small class="muted">(from the first dose)</small></div>${chips([...DAYS, ...(d.days && !DAYS.some(([v]) => v === d.days) ? [[d.days, `${d.days} days`]] : [])], d.days || 0, 'ilpdays')}
+    <label class="check"><input type="checkbox" id="tp-remind" ${d.remind === false ? '' : 'checked'}><span>🔔 Remind us when the next dose can be given</span></label>
+    <p class="fine">It stays with this illness and stops when you tap Better now, or after the days above. Untick 🔔 for a medicine given only when needed. Daily vitamins go in Supplements.</p>
     <div class="btn-row">${sh.idx >= 0 ? '<button class="dellink" data-act="ilplandel">Remove</button>' : ''}<button class="btn primary" data-act="ilplansave">${sh.idx >= 0 ? 'Save' : 'Add to treatment'}</button></div>`;
 }
 function planMedKeep() {
   const d = S.sheet?.draft; if (!d || !$('#tp-dose')) return;
   d.dose = $('#tp-dose').value; if ($('#tp-name')) d.name = $('#tp-name').value;
   if ($('#ev-h')) d.everyH = typedEvery();
+  if ($('#tp-remind')) d.remind = $('#tp-remind').checked;
 }
 // What the doctor said at the newest visit that prescribed it fills in the dose and Give every (times of day count:
 // Morning + Night = every 12 h); otherwise the last dose given of this medicine does.
@@ -468,7 +481,8 @@ function planDraft(medId, name, keep = {}) {
   const last = records().filter(e => e.kind === 'med' && ((medId && e.medId === medId) || (name && e.medName === name))).sort((a, b) => b.start - a.start)[0];
   const rx = latestRx(medId), h = rx?.r.how;
   const fromRx = rx && keep.dose == null && keep.everyH == null ? { rxFrom: rx.v.id } : {};
-  return { medId, name, dose: keep.dose ?? (h?.dose || last?.dose) ?? '', everyH: keep.everyH ?? everyOf(h) ?? last?.everyH ?? lastEvery(name) ?? null, ...fromRx };
+  return { medId, name, dose: keep.dose ?? (h?.dose || last?.dose) ?? '', everyH: keep.everyH ?? everyOf(h) ?? last?.everyH ?? lastEvery(name) ?? null, ...fromRx,
+    days: keep.days ?? (h?.days || 0), remind: keep.remind ?? !h?.whenNeeded };
 }
 function planPick(back, idx, medId, keep) {
   const m = medById(medId) || S.medicines.find(x => x.id === medId);
@@ -486,7 +500,7 @@ function planSave() {
   planMedKeep();
   const sh = S.sheet, d = sh.draft, name = (medById(d.medId)?.name || d.name || '').trim();
   if (!name) return toast('Pick the medicine first', []);
-  const item = { ...d, name, dose: (d.dose || '').trim(), everyH: d.everyH || null }, plan = sh.back.draft.plan ||= [];
+  const item = { ...d, name, dose: (d.dose || '').trim(), everyH: d.everyH || null, days: d.days || 0, remind: d.remind !== false }, plan = sh.back.draft.plan ||= [];
   if (sh.idx >= 0) plan[sh.idx] = item; else plan.push(item);
   S.sheet = sh.back;
   if (sh.back.quick) return quickDone(sh.back);
@@ -645,7 +659,7 @@ export default {
     ilgivenote: () => { giveKeep(); S.sheet.noteOpen = true; drawSheet(); setTimeout(() => $('#gv-note')?.focus(), 50); },
     ilplansave: () => planSave(),
     ilplandel: () => { const sh = S.sheet; sh.back.draft.plan.splice(sh.idx, 1); S.sheet = sh.back; drawSheet(); },
-    ilplanchange: () => { planMedKeep(); const sh = S.sheet; S.sheet = { kind: 'illplanpick', back: sh.back, idx: sh.idx, keep: { dose: sh.draft.dose, everyH: sh.draft.everyH } }; drawSheet(); },
+    ilplanchange: () => { planMedKeep(); const sh = S.sheet; S.sheet = { kind: 'illplanpick', back: sh.back, idx: sh.idx, keep: { dose: sh.draft.dose, everyH: sh.draft.everyH, days: sh.draft.days, remind: sh.draft.remind } }; drawSheet(); },
     ilplannew: () => { const here = S.sheet; addMedicine({}, { ...here, onMed: (id, name) => planPick(here.back, here.idx, id, { ...(here.keep || {}), name }) }); },
     saveillrec: () => recSave(),
     delillrec: () => {
@@ -675,6 +689,7 @@ export default {
     if (ds.iltoplan) { planQuick(ds.iltoplan); return true; }
     if (ds.ilpick) { const sh = S.sheet; planPick(sh.back, sh.idx, ds.ilpick, sh.keep); return true; }
     if (ds.ilpevery != null) { planMedKeep(); everyTap(ds.ilpevery); return true; }
+    if (ds.ilpdays != null) { planMedKeep(); S.sheet.draft.days = +ds.ilpdays; drawSheet(); return true; }
     if (ds.ilgivedose != null) { giveKeep(); S.sheet.editDose = +ds.ilgivedose; drawSheet(); $('#gv-dose')?.focus(); return true; }
     if (ds.ilevery != null) { recKeep(); everyTap(ds.ilevery); return true; }
     if (ds.ilsym === 'other') { illKeep(); S.sheet.otherOpen = !S.sheet.otherOpen; drawSheet(); $('#il-other')?.focus(); return true; }

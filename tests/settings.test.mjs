@@ -25,14 +25,14 @@ await A.click('[data-nav="pedreport"]'); await sleep(200); check(await visible('
 await A.goBack(); await sleep(200); await A.goBack(); await sleep(200);
 if (!(await visible('.tab.on[data-tab="more"]'))) await A.click('[data-tab="more"]');
 check((await A.locator('.screen [data-nav="settings"]').count()) === 1, 'More has one ⚙️ Settings row');
-check(await visible('.li.later:has-text("Reminders")') && await visible('.li.later:has-text("Baby journal")'), 'More shows Reminders and Baby journal as Later');
+check(await visible('[data-nav="reminders"]') && !(await visible('.li.later:has-text("Reminders")')) && await visible('.li.later:has-text("Baby journal")'), 'More opens Reminders and shows Baby journal as Later');
 await A.click('[data-nav="supplies"]'); await sleep(200);
 check(await visible('.topbar .dotsbtn'), 'A feature page (Supplies list) has ⋮');
 await A.click('.dotsbtn'); await sleep(300);
 check(await visible('h1:has-text("Supplies list settings")') || await visible('h1:has-text("settings")'), '⋮ opens its own settings');
 await A.click('.allset'); await sleep(300);
 const rows = (await A.locator('.settings-screen .li b').allTextContents()).map(s => s.trim());
-check(JSON.stringify(rows) === JSON.stringify(['Baby', 'Family & sharing', 'Features', 'Personalize', 'Notifications', 'Account & Subscription', 'Data & privacy', 'Help & resources', 'Test baby']), `Settings overview rows (${rows})`);
+check(JSON.stringify(rows) === JSON.stringify(['Baby', 'Family & sharing', 'Features', 'Personalize', 'Reminders', 'Account & Subscription', 'Data & privacy', 'Help & resources', 'Test baby']), `Settings overview rows (${rows})`);
 check(!(await visible('.dotsbtn')), 'No ⋮ on Settings itself');
 await A.click('[data-nav="set-features"]'); await sleep(300);
 const groups = (await A.locator('.panel.features .section-label').allTextContents()).map(s => s.trim());

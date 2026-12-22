@@ -22,7 +22,7 @@
 // Read a value anywhere with opt(featureId, id).
 //
 // Rules for every setting (from the plan): none adds a tap when logging, none compares the parents, safety lines
-// can't be hidden, and alerts wait for Reminders.
+// can't be hidden, and what rings lives on Reminders (features/reminders.js).
 import * as db from './db.js';
 import * as L from './logic.js';
 import { S, store, esc, render } from './core.js';
