@@ -64,7 +64,8 @@ await A.goto(URL0); await A.fill('#su-name', 'Real name'); await A.fill('#su-bir
 await A.click('[data-tab="more"]'); await sleep(200); await A.click('.more-set [data-nav="settings"]'); await sleep(300);
 check(await visible('.li:has-text("Test baby")'), 'Settings has a 🧪 Test baby row');
 await A.click('[data-nav="set-test"]'); await sleep(500);
-check(await visible('[data-act="testload"]') && await A.locator('[data-act="testage"]').count() === 4, 'Test baby page: 4 ages to pick and Load test data');
+const nAges = await A.locator('.screen [data-act="testage"]').count();
+check(await visible('[data-act="testload"]') && nAges === 4, `Test baby page: 4 ages to pick and Load test data (${nAges})`);
 await A.click('[data-act="testage"][data-age="14"]'); await sleep(200);
 check(/2 weeks/.test(await A.locator('[data-act="testload"]').innerText()), 'Picking an age changes the Load button');
 await A.click('[data-act="testage"][data-age="63"]'); await sleep(200);
