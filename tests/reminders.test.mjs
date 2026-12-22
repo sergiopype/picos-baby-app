@@ -93,5 +93,31 @@ check((await A.inputValue('#oc-t0')) === '12:00' && await visible('#oc-t1'), 'Tw
 await A.click('[data-act="ownsave"]'); await view('reminders');
 check(await until(() => visible('.rm-next:has-text("Oil hair")')), 'The care item with a time is on Reminders');
 for (const [p, sel] of [['supplement', 'supplement'], ['p:care', 'p:care']]) { await A.evaluate(async p => { const c = await import('./js/core.js'); c.S.featPage = p; c.S.view = 'feature'; c.render(); }, sel); check(await visible('[data-nav="reminders"]'), `${p} settings link to Reminders`); }
+// ── Due now on Today, and the pop-up ──
+await view('home'); // from above: Saline is due (last given 5 h ago) but its 🔔 is off; the temperature check isn't due yet
+const H = 36e5, put = (id, f) => A.evaluate(async ([id, f]) => (await import('./js/db.js')).saveEntry(id, f), [id, f]);
+check(!(await A.locator('.due-now').count()), 'Nothing due: no line on Today');
+await put('t1', { start: Date.now() - 5 * H, end: Date.now() - 5 * H });
+check(await until(() => visible('.due-line:has-text("1 due now"):has-text("Temperature")')), 'Due: one line on Today');
+check(await A.evaluate(() => !!(document.querySelector('.due-now').compareDocumentPosition(document.querySelector('.now.handoff')) & 4)), 'The line is above Happened today');
+check(!(await A.locator('.due-row').count()), 'Folded to start');
+await A.click('.due-line'); check(await visible('.due-row:has-text("due since") .due-go:has-text("Check")'), 'A tap unfolds the row with its button');
+await A.click('[data-rmsnooze]'); check(await until(() => visible('.due-line:has-text("1 snoozed")')) && await visible('.due-row.zz:has-text("snoozed until")'), 'Snoozed: still there, quiet');
+await A.click('#toast button:has-text("Undo")'); check(await until(() => visible('.due-line:has-text("1 due now")')), 'Undo brings it back');
+await A.click('.due-go:has-text("Check")'); check(await visible('#sheet:has-text("Temperature")'), 'Check opens the temperature card');
+await A.evaluate(async () => (await import('./js/core.js')).closeSheet());
+await put('t1', { tempC: 38.5 }); await A.evaluate(async () => { const c = await import('./js/core.js'); c.S.baby = { ...c.S.baby, birth: '' }; c.render(); });
+check(await until(() => A.evaluate(() => { const c = document.querySelector('.due-call'), d = document.querySelector('.due-now'); return !!c && !!(c.compareDocumentPosition(d) & 4); })), 'The red call-the-pediatrician line is above the reminder');
+await put('t1', { tempC: 37.2 });
+await put('t1', { start: Date.now() - 4 * H - 6e4, end: Date.now() - 4 * H - 6e4 });
+check(await until(() => visible('.rm-pop:has-text("Temperature check due")'), 15000), 'Just became due: the pop-up shows');
+await A.click('[data-act="rmpopzz"]'); check(!(await A.locator('.rm-pop').count()) && await until(() => visible('.due-line:has-text("1 snoozed")')), 'Snooze on the pop-up snoozes the line too');
+await sleep(10500); check(!(await A.locator('.rm-pop').count()), 'It stays away while snoozed');
+await A.evaluate(() => { const k = Object.keys(localStorage).find(k => k.endsWith('alertSnooze')), m = JSON.parse(localStorage[k]); for (const x in m) m[x] = Date.now() + 500; localStorage[k] = JSON.stringify(m); });
+check(await until(() => visible('.rm-pop'), 15000), 'After the snooze it comes back');
+await A.click('[data-act="rmpopopen"]'); check(await visible('#sheet:has-text("Temperature")') && !(await A.locator('.rm-pop').count()), 'Open goes to the card that logs it');
+await A.evaluate(async () => (await import('./js/core.js')).closeSheet());
+await put('t2', { type: 'illness', kind: 'temp', tempC: 37, illnessId: 'i1', start: Date.now(), end: Date.now(), note: '', by: 'Sergio', createdAt: Date.now(), deleted: false });
+check(await until(async () => !(await A.locator('.due-now').count())), 'Logged: the line is gone');
 await browser.close();
 console.log(fails ? `\n${fails} FAILED` : '\nAll good'); process.exit(fails ? 1 : 0);

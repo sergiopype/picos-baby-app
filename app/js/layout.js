@@ -3,7 +3,7 @@
 //
 //   Today    Big buttons: up to 4 of the switched-on ones (Feed, Diaper, Sleep, Pump, Solids), in the order picked;
 //            they always sit at the bottom, above the tab bar.
-//            Blocks: Happened today, Baby care, Coming up and each Daily check card (Supplements, Tummy Time, Play, Solids).
+//            Blocks: Due now (features/reminders.js), Happened today, Baby care, Coming up and each Daily check card (Supplements, Tummy Time, Play, Solids).
 //            While the baby is ill the Illness card sits right under the Happened today (on top if it's hidden).
 //   Health   Blocks: Health handoff (last 24 h and what's due), Coming up, and each health feature's block.
 //   More     Rows: Activity, Reports, and each feature's page (Contacts, Supplies list…). "Later" rows stay last.
@@ -172,14 +172,15 @@ function blockDefs(tab, ctx) {
       { id: 'reports', icon: '📊', name: 'Reports', note: 'Stats, rhythm, night shifts, reports' },
       ...active().filter(f => f.nav).map(f => ({ id: f.id, icon: f.nav.icon, name: f.nav.label, note: f.about || '' }))];
   }
-  return [{ id: 'handoff', icon: '🔁', name: 'Happened today', note: "Last feed, diaper, sleep and Today's totals" },
+  return [{ id: 'due', icon: '🔔', name: 'Due now', note: 'One line, only while something is due' },
+    { id: 'handoff', icon: '🔁', name: 'Happened today', note: "Last feed, diaper, sleep and Today's totals" },
     ...(has('care') ? [{ id: 'care', icon: '🛁', name: 'Baby care', note: 'Bath, Massage, Nails and the others, in one block' }] : []),
     ...inOrder('card', ['illness']).map(f => ({ id: f.id, icon: f.emoji, name: fname(f), note: 'Daily check card', ...f.cardInfo })),
     ...(has('soon') ? [{ id: 'soon', icon: '⏰', name: 'Coming up', note: 'Vaccines due and the next appointment' }] : [])];
 }
 const shownIds = (tab, ctx) => { const hide = hiddenOf(tab); return orderIds(blockDefs(tab, ctx).map(b => b.id), read(TABS[tab].order)).filter(id => !hide.includes(id)); };
 
-// Today's middle part. parts = { handoff, care, soon } (HTML with their section titles; care = the tiles).
+// Today's middle part. parts = { due, handoff, care, soon } (HTML with their section titles; care = the tiles).
 export function todayBlocks(ctx, parts) {
   const view = viewOf('home'), tiles = collectItems('card', ctx), rows = view === 'list' ? collectItems('cardRow', ctx) : [], ids = shownIds('home', ctx);
   const pick = id => rows.find(c => c.id === id) || tiles.find(c => c.id === id); // a card with no row form keeps its tile

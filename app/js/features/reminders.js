@@ -3,16 +3,17 @@
 // - alertrules.js decides what is due and when, from the records. This file gives it the data and draws the page.
 //   The list is worked out fresh from the records each time, so a dose logged on either phone clears its alert on both.
 // - The switches are for this phone only and are kept on the phone (store 'alerts').
+// - While the app is open, what is due shows as one line on Today (dueBlock) and as a pop-up (tick), below.
 // - Nothing rings yet: reaching a closed app needs something outside the phone to send the alerts (parked by Sergio,
 //   Dec 22). The page says so. That sender will need the list and each phone's switches in the database.
 import * as L from '../logic.js';
-import { S, esc, store, render, hm, all, navRow } from '../core.js';
-import { isOn } from '../features.js';
+import { S, esc, store, render, hm, all, navRow, toast } from '../core.js';
+import { isOn, actionFn } from '../features.js';
 import { opt, setOpt, optionsOf } from '../opts.js';
 import { infoBtn } from '../pagesettings.js';
 import { KINDS, buildAlerts, forPhone } from '../alertrules.js';
 import { setups, ended, nameOf } from './supplement.js';
-import { active as illNow, planOf, planName, planNext, recordsOf, lastTemp } from './illness.js';
+import { active as illNow, planOf, planName, planNext, recordsOf, lastTemp, callAdvice } from './illness.js';
 import { plan as vaccinePlan } from './vaccines.js';
 import { upcoming } from './visits.js';
 import { ownItems, careRecords } from './care.js';
@@ -56,6 +57,92 @@ function gather(now) {
 }
 export const alertsNow = (now = Date.now()) => buildAlerts(gather(now), now);
 
+// ---------- Due now: the line on Today and the pop-up ----------
+// Today shows one slim line while something is due; a tap unfolds a row for each, with the button that logs it and 💤.
+// The pop-up slides in while the app is open, at the moment something becomes due. Snooze is for this phone only: the
+// row stays on Today, dimmed, and the pop-up comes back 15 min later. Logging it on either phone clears everything.
+const SNOOZE = 15 * L.MIN, FRESH = 10 * L.MIN; // FRESH: a pop-up only for what became due just now, the line has the rest
+const loadMap = k => { try { return JSON.parse(store.get(k) || '{}') || {}; } catch { return {}; } };
+const saveMap = (k, m) => store.set(k, JSON.stringify(Object.fromEntries(Object.entries(m).filter(([, t]) => t > Date.now() - L.DAY)))); // forgets old ones
+const parts = a => a.k.split('+'); // a grouped alert keeps the key of each one in it
+const snoozedTo = (a, now) => { const m = loadMap('alertSnooze'), t = Math.min(...parts(a).map(k => m[k] || 0)); return t > now ? t : 0; };
+function snooze(list) {
+  const m = loadMap('alertSnooze'), was = { ...m }, t = Date.now() + SNOOZE;
+  for (const a of list) for (const k of parts(a)) m[k] = t;
+  saveMap('alertSnooze', m); render();
+  toast(`Snoozed until ${hm(t)} · this phone`, [{ label: 'Undo', fn: () => { store.set('alertSnooze', JSON.stringify(was)); render(); } }]);
+}
+// Due and not logged. Vaccines and visits are not here: Coming up already has them.
+const dueNow = now => forPhone(alertsNow(now), prefs()).filter(a => a.at <= now && a.kind !== 'visit' && a.kind !== 'vaccine').sort((a, b) => b.urgent - a.urgent || a.at - b.at);
+const short = a => ({ temp: 'Temperature', feed: 'Next feed' }[a.kind] || a.detail);
+// A supplement's alert comes after its time: the time itself is the last HH:MM before the alert.
+const slotTime = (at, slot) => { const d = new Date(at), [h, m] = slot.split(':').map(Number); d.setHours(h, m, 0, 0); if (d.getTime() > at) d.setDate(d.getDate() - 1); return d.getTime(); };
+const since = (a, now) => { const slot = a.k.split('+')[0].match(/\d{1,2}:\d{2}$/)?.[0], t = slot && a.kind === 'supp' ? slotTime(a.at, slot) : a.at;
+  return `${{ med: 'can give since', temp: 'due since', feed: 'usual gap passed at' }[a.kind] || 'was due'} ${hm(t)}${L.startOfDay(t) < L.startOfDay(now) ? ' yesterday' : ''}`; };
+// The button that logs it. A care item is logged at once (like its tile, with Undo); the others open their card.
+const GO = { med: ['Give', 'data-act="illgive"'], temp: ['Check', 'data-act="addtemp"'], supp: ['Give', 'data-act="supgive"'], feed: ['Feed', 'data-act="feed"'] };
+const goBtn = a => { const [l, at] = GO[a.kind] || ['Done', `data-care="own:${esc(parts(a)[0].split(':')[1])}"`]; return `<button class="due-go" ${at}>${l}</button>`; };
+// The red "call your pediatrician" line always comes above any reminder.
+function callLine(now) {
+  const ill = isOn('illness') ? illNow() : null, t = ill && lastTemp(recordsOf(ill.id, S.entries)), adv = t && now - t.start < L.DAY ? callAdvice(t.tempC, now) : '';
+  return adv ? `<button class="ill-warn red due-call" data-nav="illness">${esc(adv)}</button>` : '';
+}
+let open = false;
+export function dueBlock(now = Date.now()) {
+  const list = dueNow(now).map(a => ({ a, z: snoozedTo(a, now) }));
+  if (!list.length) { open = false; return ''; }
+  const act = list.filter(x => !x.z), zz = list.filter(x => x.z), count = l => l.reduce((n, x) => n + x.a.n, 0);
+  const title = act.length ? `${count(act)} due now` : `${count(zz)} snoozed`;
+  const sub = act.length ? act.map(x => short(x.a).split(', ').map(n => n.split(' · ')[0]).join(', ')).join(', ') : `Until ${hm(Math.min(...zz.map(x => x.z)))}`;
+  const row = ({ a, z }) => { const own = a.kind === 'care' && short(a).match(/^(\p{Extended_Pictographic}\S*) (.+)$/u); // its own emoji is the icon
+    return `<div class="due-row ${z ? 'zz' : ''}" data-due="${a.kind}"><span class="ic">${own ? esc(own[1]) : icon(a.kind)}</span>
+      <span class="m"><b>${esc(own ? own[2] : short(a))}</b><small>${z ? `snoozed until ${hm(z)}` : since(a, now)}</small></span>
+      ${z ? '' : `<button class="due-zz" data-rmsnooze="${esc(a.k)}" aria-label="Snooze ${esc(short(a))} for 15 minutes">💤<small>15 min</small></button>`}${goBtn(a)}</div>`; };
+  return `${callLine(now)}<div class="due-now ${act.length ? '' : 'quiet'}"><button class="due-line" data-act="duefold" aria-expanded="${open}"><span class="ic">${act.length ? '🔔' : '💤'}</span>
+      <span class="m"><b>${title}</b>${open && act.length ? '' : `<small>${esc(sub)}</small>`}</span><span class="chev">${open ? '▴' : '▾'}</span></button>
+    ${open ? [...act, ...zz].map(row).join('') : ''}</div>`;
+}
+
+let pop = null; // { el, list, until }
+function hidePop() { pop?.el.remove(); pop = null; }
+function tick() {
+  if (document.hidden || !S.fid || !S.me || !S.entries) return;
+  const now = Date.now();
+  if (pop) { // logged meanwhile (on either phone), or left alone for a while: it goes, the line on Today stays
+    const live = new Set(alertsNow(now).flatMap(parts));
+    if (now > pop.until || !pop.list.some(a => parts(a).some(k => live.has(k)))) hidePop();
+    return;
+  }
+  if (S.sheet || S.dragging || document.querySelector('.confirm, .pk')) return; // never over something being logged
+  const seen = loadMap('alertSeen'), zz = loadMap('alertSnooze');
+  // Its time on this phone: later when snoozed; never while silent in quiet hours.
+  const list = forPhone(alertsNow(now), prefs()).filter(a => a.ring != null).filter(a => { const t = Math.max(a.ring, ...parts(a).map(k => zz[k] || 0));
+    return t <= now && t > now - FRESH && parts(a).some(k => !(seen[k] >= t)); });
+  if (!list.length) return;
+  for (const a of list) for (const k of parts(a)) seen[k] = now;
+  saveMap('alertSeen', seen);
+  const one = list.length === 1 ? list[0] : null, el = document.createElement('div');
+  el.className = 'rm-pop'; el.setAttribute('role', 'alert');
+  el.innerHTML = `${list.some(a => a.kind === 'med' || a.kind === 'temp') ? callLine(now).replace('<button', '<div').replace('</button>', '</div>').replace('data-nav="illness"', '') : ''}
+    <div class="rm-pop-t"><span class="ic">${one ? icon(one.kind) : '🔔'}</span><span class="m"><b>${list.some(a => a.demo) ? 'Test · ' : ''}${one ? esc(one.title) : `${list.reduce((n, a) => n + a.n, 0)} due now`}</b><small>${esc(one ? one.detail : list.map(a => a.detail || a.title).join(', '))}</small></span></div>
+    <div class="btn-row"><button class="btn" data-act="rmpopzz">💤 Snooze 15 min</button><button class="btn primary" data-act="rmpopopen">Open</button></div>`;
+  document.body.append(el); pop = { el, list, until: now + L.MIN };
+}
+setTimeout(tick, 4000); setInterval(tick, 10000); // the first one waits for the records to load
+document.addEventListener('visibilitychange', () => { if (!document.hidden) setTimeout(tick, 1500); });
+// Open: the card that logs it; a care item, or several at once, opens Today with the rows unfolded.
+function openPop() {
+  const { list } = pop || { list: [] }, one = list.length === 1 && list[0]; hidePop();
+  if (one && (one.kind === 'visit' || one.kind === 'vaccine')) return go(one.view);
+  const act = one && GO[one.kind]?.[1].match(/"(.*)"/)[1];
+  if (act) return actionFn(act)?.();
+  open = true; go('home');
+}
+function go(view) {
+  if (S.view !== view) { if (view === 'home') { S.stack = []; S.tab = 'home'; } else { S.stack = [...(S.stack || []), S.view]; history.pushState({ view }, ''); } S.view = view; }
+  window.scrollTo(0, 0); render();
+}
+
 // ---------- The page ----------
 const dayWord = (t, now) => { const n = Math.round((L.startOfDay(t) - L.startOfDay(now)) / L.DAY);
   return n === 0 ? 'Today' : n === 1 ? 'Tomorrow' : new Date(t).toLocaleDateString([], { weekday: 'short', day: 'numeric', month: 'short' }); };
@@ -86,7 +173,7 @@ function page(app) {
       <div class="gap-opts">${(typeof gaps === 'function' ? gaps() : gaps).map(([v, l]) => `<button class="chip ${String(v) === String(gap) ? 'on' : ''}" data-rmgap="${v}">${esc(l)}</button>`).join('')}</div></div>` : ''}`;
   app.innerHTML = `<div class="screen reminders-screen" style="padding-bottom:40px">
     <div class="topbar"><button class="iconbtn" data-nav="home" aria-label="Back">←</button><div class="grow"><h1>Reminders</h1><div class="sub">Switches are just for this phone</div></div>${infoBtn('reminders')}</div>
-    <div class="panel rm-status"><b>🔕 Phones don't ring yet</b><p>This page already works out what will ring and when. Making a phone ring while the app is closed needs one more piece, which is parked for now.</p></div>
+    <div class="panel rm-status"><b>🔕 Phones don't ring yet</b><p>With the app open, a pop-up shows when something is due and Today lists it under Due now. Making a phone ring while the app is closed needs one more piece, which is parked for now.</p></div>
     <div class="section-label">Next up</div>${nextUp(now)}
     <div class="section-label">Tell me about</div><div class="panel">${KINDS.filter(([k]) => shown(k)).map(row).join('')}</div>
     <div class="section-label">Quiet hours</div><div class="panel"><div class="opt-row"><span class="ic">🌙</span><span class="opt-l"><b>${L.nightText()}</b><small>Only medicine doses, temperature checks and the next feed can ring. The rest waits until ${L.hourText(L.NIGHT.to)}; a night supplement stays silent.</small></span>${sw(p.quiet, 'Quiet hours', 'data-rmquiet="1"')}</div>
@@ -104,8 +191,10 @@ export default {
   id: 'reminders', name: 'Reminders', emoji: '🔔', group: 'Tools', toggle: false, about: 'What will ring on this phone, and when.',
   nav: { view: 'reminders', icon: '🔔', label: 'Reminders' },
   views: { reminders: page },
-  actions: { rmmore: () => { more = !more; render(); } },
+  actions: { rmmore: () => { more = !more; render(); }, duefold: () => { open = !open; render(); }, rmpopopen: () => openPop(),
+    rmpopzz: () => { const l = pop?.list || []; hidePop(); snooze(l); } },
   tap(ds) {
+    if (ds.rmsnooze) { snooze([{ k: ds.rmsnooze }]); return true; }
     if (ds.rmkind) { setPrefs({ kinds: { [ds.rmkind]: !prefs().kinds[ds.rmkind] } }); render(); return true; }
     if (ds.rmquiet) { setPrefs({ quiet: !prefs().quiet }); render(); return true; }
     if (ds.rmgap != null) { setOpt('breast', 'againGap', +ds.rmgap); render(); return true; }

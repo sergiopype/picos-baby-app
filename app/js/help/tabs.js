@@ -1,10 +1,11 @@
 // Help text: the tabs and the record lists. Shape and rules: see ../help.js. Element names = the app map Legend.
-const checked = 'version 97 · Dec 20', arrangeChecked = 'version 101 · Dec 22';
+const checked = 'version 97 · Dec 20', arrangeChecked = 'version 101 · Dec 22', todayChecked = 'version 104 · Dec 22';
 export default {
-  today: { title: 'How Today works', checked: arrangeChecked,
+  today: { title: 'How Today works', checked: todayChecked,
     what: 'Your home screen for the shift: what happened last, what\'s due, and one tap to log a feed, diaper, sleep or pump.',
     parts: [
       ['Top bar', 'The baby\'s name and age. The Sync line says whether both phones are up to date (🔄 = still waiting to sync). ⋮ (top right, like every page and card) opens Arrange Today, with ⓘ for this help.'],
+      ['Due now line', 'Only while something is due and not logged: "3 due now" with the names. Tap it to unfold a row for each: Give, Check, Feed or Done logs it, and 💤 15 min snoozes it on this phone (the row stays, dimmed). It follows the Switches on 🔔 Reminders. Vaccines and visits stay in Coming up. If the last temperature needs a call to the pediatrician, that red line shows above it.'],
       ['Happened today card', 'Last feed, last diaper and sleeping or awake time, then (Detailed) last pump and last solids, each with a Who tag for the parent who logged it. Tap it for the Last 24 hours page.'],
       ['Today\'s totals', 'Feeds, bottle and pumped ml, wet and dirty diapers and total sleep since midnight (or over the last 24 hours: the label then says Last 24 h).'],
       ['Happened today settings', 'Arrange Today → Happened today (this phone): which rows show, Times as 2 h ago, Clock or Both, which totals show, and Totals count Since midnight or Last 24 h.'],
@@ -19,6 +20,7 @@ export default {
     ],
     how: [
       ['Log a feed', ['Tap Feed.', 'Tap Left or Right to start the timer, or Bottle to pick the milk.']],
+      ['Snooze something that is due', ['Tap the Due now line.', 'Tap 💤 15 min on its row, or 💤 Snooze 15 min on the pop-up.']],
       ['See what happened overnight', ['Tap the Happened today card.', 'The Last 24 hours page lists every record; tap one to fix it.']],
       ['Hide, move or resize things', ['Tap ⋮.', 'Drag ≡ to move a block, switch a block off to hide it, pick Tiles or List and the text size.', 'Tap Done.']],
       ['Show only some Baby care tiles', ['Tap ⋮.', 'Tap ▾ next to Baby care.', 'Untick what you don\'t need on Today (at least one stays), then Done.']],

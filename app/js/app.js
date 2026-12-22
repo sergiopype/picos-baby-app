@@ -26,7 +26,7 @@ import { helpForFeaturePage } from './help.js';
 import { bigButtons, todayBlocks, healthBlocks, moreBlocks, renderArrange, layoutTap, buttonLeftOut, tabOfPage, careItems, orderIds } from './layout.js';
 import { applyTextSize, textSizePanel, textSizeTap, textSizeName } from './textsize.js';
 import { helpList } from './help.js';
-import { reminderLink, remindersLine } from './features/reminders.js';
+import { reminderLink, remindersLine, dueBlock } from './features/reminders.js';
 import { backLayer, stepBack } from './nav.js';
 import { decorate } from './corner.js'; // ⋮ in the top right corner of every page, tab and card
 import { handoffRows, totalsCtx, totalsShown, totalsLabel, soonHtml, activityOpensOn } from './blocks.js'; // ❓ How this page works: entry points add themselves after each draw
@@ -187,6 +187,7 @@ function renderHome(app) {
     <div class="topbar"><div class="grow"><h1>${esc(S.baby?.name || 'Baby')}</h1>
       <div class="sub">${syncBadge()}${S.baby?.birth ? `<span>· ${esc(babyAge(S.baby.birth))}</span>` : ''}</div></div></div>
     ${todayBlocks(ctx, {
+      due: dueBlock(ctx.now),
       handoff: `<div class="section-label">Happened today <span class="sl-hint">tap for the last 24 h ›</span></div>
         <div class="now handoff" role="button" tabindex="0" aria-label="Open the last 24 hours">${handoffRows(ctx)}${today}</div>`,
       care: care ? `<div class="section-label">Baby care <span class="sl-hint">tap to log</span></div><div class="weekly">${care}</div>` : '',

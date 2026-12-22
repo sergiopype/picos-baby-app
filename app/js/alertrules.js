@@ -8,6 +8,7 @@
 //           waiting still makes sense, or null = it stays silent (a 9 PM vitamin at 7 AM would invite a double dose).
 //   title   what a lock screen may show: no names. detail is for inside the app.
 //   urgent  rings in quiet hours too (medicine, temperature check, feed).
+//   n       how many it stands for (two vitamins at the same minute are one alert).
 //
 // Everything is recalculated whenever a record changes, so logging a dose on either phone removes its alert.
 import * as L from './logic.js';
@@ -114,7 +115,7 @@ export function buildAlerts(data, now = Date.now()) {
     had.n++; had.k += `+${a.k}`; had.detail = [had.detail, a.detail].filter(Boolean).join(', ');
     had.qat = had.qat == null ? a.qat : a.qat == null ? had.qat : Math.min(had.qat, a.qat);
   }
-  return [...byMin.values()].map(({ n, ...a }) => ({ ...a, title: n > 1 ? many(a.kind, a.title, n) : a.title }));
+  return [...byMin.values()].map(({ n, ...a }) => ({ ...a, n, title: n > 1 ? many(a.kind, a.title, n) : a.title }));
 }
 const many = (kind, title, n) => (kind === 'med' ? `${n} medicines due` : kind === 'supp' ? `${n} supplements not logged yet` : title.replace('Vaccine', `${n} vaccines`));
 
