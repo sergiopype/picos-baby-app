@@ -1,6 +1,23 @@
 // Help text: tools and reports. Shape and rules: see ../help.js. Element names = the app map Legend.
 const checked = 'version 97 · Dec 20';
 export default {
+  reminders: { title: 'How Reminders works', checked: 'version 104 · Dec 22',
+    what: 'Every alert in one place: what will ring, when, and which ones this phone wants.',
+    parts: [
+      ["Phones don't ring yet", 'The page already works out every alert. Making a phone ring while the app is closed needs one more piece, which is parked for now.'],
+      ['Pop-up', 'With the app open, it slides in at the top when something becomes due. 💤 Snooze 15 min brings it back later on this phone; Open goes to the Card that logs it. It has no sound, waits while a Card is open, and leaves by itself after a minute. The Due now line on Today keeps everything that is still due.'],
+      ['Next up', 'The next alerts for this phone, soonest first. With an amber edge on top: already due and not logged yet. Tap one to open its page. Show all opens the full list. "waits for the morning" and 🔕 silent are Quiet hours at work. "Test ·" = it comes from the Test baby.'],
+      ['Tell me about', 'One Switch per kind of alert, just for this phone. Medicine doses: when the next dose of a Treatment can be given. Temperature checks: when the next one is due. Supplements: 30 min after a dose\'s time if it isn\'t logged. Vaccines with a date: 7 PM the evening before and 9 AM on the day. Doctor visits: 7 PM the evening before, and 2 hours before if the visit has a time. Your own care items: at the time you set. Next feed (off to start): when the usual gap has passed.'],
+      ['Gap between feeds', 'Shows when Next feed is on (both phones): your last 3 days, 2 h, 2 h 30 or 3 h, from the start of the last feed. The same gap as the hint on the Feed button.'],
+      ['Quiet hours', 'On to start: during the night only medicine doses, temperature checks and the next feed can ring. The rest waits until the night ends. A night supplement stays silent instead, because ringing in the morning could lead to a double dose. The hours are "Night is from … to …" in Sleep settings.'],
+    ],
+    how: [
+      ['Get an alert for something of your own', ['Open Baby care settings → ＋ Add a care item.', 'Pick How often and a Time, then Save.']],
+      ['Stop an alert on this phone', ['Tap its Switch under Tell me about.']],
+      ['Stop one medicine from asking', ['Illness → Edit plan → tap the medicine.', 'Untick 🔔 Remind us, or pick For how long.']],
+    ],
+    know: ['Logging something on either phone clears its alert on both.', 'A vaccine that only has an age (no date) has no alert. One planned at a doctor visit uses the visit\'s alert.', 'For a medicine where the exact time matters, set a phone alarm too.'],
+  },
   stock: { title: 'How Milk stock works', checked: 'version 101 · Dec 22',
     what: 'Every bag of pumped milk at room temperature, in the fridge and in the freezer, oldest first, with its use-by time. With Colostrum on, colostrum has its own tab.',
     parts: [

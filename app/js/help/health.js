@@ -98,7 +98,7 @@ export default {
     ],
     know: ['Due dates come from the birth date (Settings) or the exact date you set.', 'Due in the next 14 days or overdue: they show under Coming up on Today.', 'Clinics differ: check the ages with your pediatrician.'],
   },
-  illness: { title: 'How Illness works', checked: 'version 103 · Dec 22',
+  illness: { title: 'How Illness works', checked: 'version 104 · Dec 22',
     what: 'When the baby is unwell, this keeps every temperature and medicine in one place. Either parent can see what was given and when, and you can show it to the doctor.',
     parts: [
       ['Illness settings', 'Fever from: 37.8, 38.0 or 38.3 °C (amber from there; under 3 months the card always says call the doctor at 38.0 °C). Usual thermometer: picked first on a new temperature. Check temperature every: the start for a new illness (4 h). Extras: Your own symptom chips (off).'],
@@ -115,7 +115,7 @@ export default {
       ['Temperatures and medicines', 'Every reading and dose, grouped by day. Tap a Record row to fix or delete it.'],
       ['Guidance line', 'When to call the pediatrician, by the baby\'s age. General guidance, not a diagnosis.'],
       ['Past illnesses', 'Folded into one row (how many, and the last one\'s date); tap it to open the list. This phone remembers it. Earlier illnesses with their dates, temperatures and medicines: tap one to fold it open, then Open for its details.'],
-      ['Edit illness Card', 'Symptoms (+ Other for your own), Started, Ended, Check temperature every (Off, 2 h, 4 h), 💊 Treatment (＋ Add a medicine: pick it from the Medicine cabinet, then its dose and Give every 4/6/8/12 h or Other (an Every how many hours? box: type any number, e.g. 3; the chip then shows Every 3 h); tap one to change or remove it), What is it?, then its temperatures and medicines.'],
+      ['Edit illness Card', 'Symptoms (+ Other for your own), Started, Ended, Check temperature every (Off, 2 h, 4 h), 💊 Treatment (＋ Add a medicine: pick it from the Medicine cabinet, then its dose and Give every 4/6/8/12 h or Other (an Every how many hours? box: type any number, e.g. 3; the chip then shows Every 3 h). For how long: Until better, or 3, 5, 7 or 10 days from the first dose; after that it says "finished" and stops asking. 🔔 Remind us when the next dose can be given: untick it for a medicine given only when needed. Tap one to change or remove it), What is it?, then its temperatures and medicines.'],
     ],
     how: [
       ['Start an illness', ['Tap ＋ (or 🌡️ Temp on Health).', 'Tick the symptoms, write What is it?, Save.']],

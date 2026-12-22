@@ -539,9 +539,9 @@ function syncRx(v) {
   const before = (ill.plan || []).map(p => ({ ...p })), plan = before.map(p => ({ ...p })), added = [];
   for (const r of rxOf(v)) {
     const how = r.how || {}, i = plan.findIndex(p => (r.medId && p.medId === r.medId) || p.name === r.name);
-    const item = { medId: r.medId || '', name: r.name, dose: how.dose || '', everyH: everyOf(how), rxFrom: v.id };
+    const item = { medId: r.medId || '', name: r.name, dose: how.dose || '', everyH: everyOf(how), days: how.days || 0, remind: !how.whenNeeded, rxFrom: v.id };
     if (i < 0) { plan.push(item); added.push(r.name); }
-    else if (plan[i].rxFrom === v.id) plan[i] = { ...plan[i], medId: item.medId || plan[i].medId, dose: item.dose || plan[i].dose, everyH: item.everyH || plan[i].everyH };
+    else if (plan[i].rxFrom === v.id) plan[i] = { ...plan[i], medId: item.medId || plan[i].medId, dose: item.dose || plan[i].dose, everyH: item.everyH || plan[i].everyH, days: item.days || plan[i].days || 0, remind: item.remind && plan[i].remind !== false };
   }
   if (JSON.stringify(plan) === JSON.stringify(before)) return;
   put('illnesses', ill.id, { plan }, ill); ill.plan = plan;

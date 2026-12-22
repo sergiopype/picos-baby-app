@@ -4,7 +4,7 @@
 // - The set-up, one per supplement, in the "supplements" collection: medId (the Medicine cabinet item it gives, Dec 14),
 //   name (copied from it), dose, how many times a day (perDay), the time each dose is due (times, "HH:MM" or ""),
 //   until ("YYYY-MM-DD" or '': a course; after that day it counts as ended, like paused, with nobody to stop it),
-//   paused. The due times are stored for reminders later; nothing reads them for notifications yet.
+//   paused. The due times are also what Reminders uses (alertrules.js).
 // - The cabinet is the stock (name, form, strength, expiry); this is the only place with dose and schedule. With the
 //   cabinet switched on, ＋ picks a medicine from it first. Older supplements get a cabinet item once (linkOld).
 // - Each dose given is a record (type 'supplement') with supId, name and dose copied in, so the history
