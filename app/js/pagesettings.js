@@ -12,6 +12,7 @@ import { S, esc, render } from './core.js';
 import { FEATURES, isOn } from './features.js';
 import { INFO_SVG } from './help.js';
 import { featureSettings, optionsHtml } from './opts.js';
+import { reminderLink } from './features/reminders.js';
 import { coloFeedShown } from './features/colostrum.js';
 
 const fold = new Set(); // open folds on this page (forgotten when the app reloads)
@@ -65,7 +66,7 @@ export function renderPageSettings(app, id, ctx) {
       + (key === 'care' ? optionsHtml('care') : '')
     : `<div class="panel"><p style="margin:0 0 6px"><b>${esc(p.what)}</b></p><p class="fine" style="margin:0">Always part of the app (no On switch). Hide it on this phone in ${esc(p.hide)}.</p></div>
        ${optionsHtml(key) || '<div class="panel"><p class="fine" style="margin:0">Nothing else to set here yet.</p></div>'}`;
-  app.innerHTML = `<div class="screen page-set" style="padding-bottom:40px">${top(p, p.help)}${body}<button class="btn wide allset" data-nav="settings">⚙️ Settings</button></div>`;
+  app.innerHTML = `<div class="screen page-set" style="padding-bottom:40px">${top(p, p.help)}${body}${reminderLink(id)}<button class="btn wide allset" data-nav="settings">⚙️ Settings</button></div>`;
 }
 
 // ▾ on a fold. Returns true when handled.

@@ -1899,3 +1899,38 @@ button.opt-h.opt-fold { width: 100%; text-align: left; padding: 0; min-height: 4
 .sp-cab { --pc: var(--pump); background: color-mix(in srgb, var(--pump) 9%, var(--card)); }
 .sup-page .chev { color: var(--muted); }
 .opt-ch > .vpicks { margin: 8px 0 2px; }
+
+/* ---------- Reminders (Dec 22) ---------- */
+.rm-status { background: color-mix(in srgb, var(--warn) 12%, var(--card)); }
+.rm-status p { margin: 4px 0 0; }
+.rm-next.silent { opacity: .65; }
+.reminders-screen .opt-row > .ic { flex: none; width: 28px; text-align: center; font-size: 20px; }
+.reminders-screen .panel > .opt-row:first-child { border-top: 0; }
+.own-times { display: flex; gap: 10px; }
+.own-times .field { flex: 1; min-width: 0; }
+.rm-next .m small { white-space: normal; }
+.rm-next.rm-due { box-shadow: inset 4px 0 0 var(--warn); }
+
+/* Due now on Today: one slim line, a tap unfolds the rows; and the pop-up while the app is open (features/reminders.js) */
+.due-now { background: var(--card); border: 2px solid var(--warn); border-radius: var(--r-2xl); overflow: hidden; margin-bottom: 12px; }
+.due-now.quiet { border: 1px solid var(--line); }
+.due-line { display: flex; align-items: center; gap: 10px; width: 100%; min-height: 48px; padding: 8px 12px; text-align: left; background: color-mix(in srgb, var(--warn) 14%, var(--card)); }
+.due-now.quiet .due-line { background: var(--card); }
+.due-now .ic, .rm-pop .ic { flex: none; width: 26px; text-align: center; font-size: var(--fs-title); }
+.due-now .m, .rm-pop .m { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.due-now .m b { font-size: var(--fs-text); overflow-wrap: anywhere; }
+.due-now .m small { font-size: var(--fs-small); color: var(--muted); }
+.due-line .m small { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.due-row { display: flex; align-items: center; gap: 8px; padding: 8px 10px 8px 12px; border-top: 1px solid var(--line); }
+.due-row .m small { color: var(--warn); font-weight: 700; }
+.due-row.zz .m, .due-row.zz .ic { opacity: .6; } .due-row.zz .m small { color: var(--muted); }
+.due-go { flex: none; min-width: 68px; min-height: 46px; padding: 0 10px; border-radius: var(--r-m); background: var(--text); color: var(--bg); font-weight: 800; font-size: var(--fs-body); }
+.due-zz { flex: none; min-width: 48px; min-height: 46px; padding: 2px 4px; border-radius: var(--r-m); background: var(--card-2); display: flex; flex-direction: column; align-items: center; justify-content: center; font-size: var(--fs-text); line-height: 1.2; }
+.due-zz small { font-size: var(--fs-xs); font-weight: 700; color: var(--muted); white-space: nowrap; }
+.due-call { display: block; width: 100%; margin: 0 0 10px; text-align: left; }
+.rm-pop { position: fixed; z-index: 25; top: calc(10px + env(safe-area-inset-top)); left: 10px; right: 10px; max-width: 540px; margin: 0 auto; background: var(--card); border: 1px solid var(--line);
+  border-radius: var(--r-3xl); padding: 14px; box-shadow: 0 10px 34px rgb(0 0 0 / .32); animation: rmpop .22s ease-out; }
+.rm-pop-t { display: flex; align-items: center; gap: 12px; margin-bottom: 12px; } .rm-pop-t b { font-size: var(--fs-lead); } .rm-pop-t small { color: var(--muted); font-size: var(--fs-small); }
+.rm-pop .due-call { width: auto; } .rm-pop .btn { white-space: nowrap; font-size: var(--fs-body); } .rm-pop .btn:not(.primary) { background: var(--card-2); }
+@keyframes rmpop { from { transform: translateY(-120%); } }
+@media (prefers-reduced-motion: reduce) { .rm-pop { animation: none; } }

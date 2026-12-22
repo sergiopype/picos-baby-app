@@ -15,7 +15,7 @@
 
 import * as L from '../logic.js';
 import * as db from '../db.js';
-import { S, esc, logEntry, render, openSheet, closeSheet, drawSheet, toast } from '../core.js';
+import { S, esc, logEntry, render, openSheet, closeSheet, drawSheet, toast, hm } from '../core.js';
 import { gapOf, setGap } from '../features.js';
 import { defineOptions, opt, setOpt } from '../opts.js';
 import { delBtn } from './kit.js';
@@ -133,7 +133,7 @@ function ownListHtml() {
   const oftenText = o => (OFTEN.find(([v]) => String(v) === String(o)) || [, ''])[1];
   return `<div class="opt-row opt-own"><span class="opt-l"><b>Your own care items</b><small>For special treatments: same tile on Today, same How often. Hide one from Arrange Today → Baby care ▾.</small></span></div>
     ${items.map(x => `<button class="li own-care" data-ownedit="${esc(x.id)}"><span class="ic">${esc(x.e || '✨')}</span><span class="m"><b>${esc(x.n)}</b>
-      <small>${esc(oftenText(x.often))}${x.how ? ` · ${esc(x.how)}` : ''}</small></span><span class="chev">›</span></button>`).join('')}
+      <small>${esc(oftenText(x.often))}${x.times?.some(Boolean) ? ` · 🔔 ${x.times.filter(Boolean).map(t => hm(new Date(`2000-01-01T${t}`))).join(', ')}` : ''}${x.how ? ` · ${esc(x.how)}` : ''}</small></span><span class="chev">›</span></button>`).join('')}
     <button class="ol-add" data-act="ownadd">＋ Add a care item</button>`;
 }
 
@@ -144,12 +144,16 @@ function ownBody() {
       <label class="field"><span>Name</span><input id="oc-n" value="${esc(d.n || '')}" placeholder="e.g. Oil hair, Clean gums" autocomplete="off"></label></div>
     <div class="section-label">How often</div><div class="gap-opts">${OFTEN.map(([v, l]) => chip(v, l)).join('')}</div>
     <p class="fine">${d.often === 'need' ? 'When needed: never turns amber, just says when it was last done.' : 'The tile turns amber with "due" once it\'s time.'}</p>
+    ${d.often === 'need' ? '' : `<div class="own-times">${Array.from({ length: d.often === 'twice' ? 2 : 1 }, (_, i) => `<label class="field"><span>${d.often === 'twice' ? (i ? 'Second time (optional)' : 'First time (optional)') : 'Time (optional)'}</span>
+        <input type="time" id="oc-t${i}" value="${esc(d.times?.[i] || '')}"></label>`).join('')}</div>
+      <p class="fine">With a time, it shows on 🔔 Reminders on days it's due and not logged yet.</p>`}
     <label class="field"><span>How to (optional)</span><input id="oc-how" value="${esc(d.how || '')}" placeholder="e.g. A few drops, massage in gently"></label>
     <button class="btn primary wide" data-act="ownsave">Save</button>
     ${d.isNew ? '' : `<div style="text-align:center;margin-top:8px">${delBtn('owndel', S.sheet.confirmDelete, 'Remove')}</div>
       <p class="fine" style="text-align:center">Removing keeps the times already logged.</p>`}`;
 }
-const keepOwn = () => { const d = S.sheet?.draft; if (!d) return; for (const [k, id] of [['e', 'oc-e'], ['n', 'oc-n'], ['how', 'oc-how']]) { const el = document.getElementById(id); if (el) d[k] = el.value; } };
+const keepOwn = () => { const d = S.sheet?.draft; if (!d) return; for (const [k, id] of [['e', 'oc-e'], ['n', 'oc-n'], ['how', 'oc-how']]) { const el = document.getElementById(id); if (el) d[k] = el.value; }
+  [0, 1].forEach(i => { const el = document.getElementById(`oc-t${i}`); if (el) { d.times = [d.times?.[0] || '', d.times?.[1] || '']; d.times[i] = el.value; } }); };
 
 export const careown = {
   id: 'careown', name: 'Your own care', emoji: '✨', group: 'Baby care', toggle: false,
@@ -165,7 +169,7 @@ export const careown = {
     ownsave: () => {
       keepOwn(); const d = S.sheet.draft, n = String(d.n || '').trim().replace(/\s+/g, ' ');
       if (!n) { toast('Type a name first', []); return; }
-      const x = { id: d.id, n, e: String(d.e || '').trim(), often: d.often, how: String(d.how || '').trim(), show: d.show !== false, ...(d.tod ? { tod: d.tod } : {}) };
+      const x = { id: d.id, n, e: String(d.e || '').trim(), often: d.often, how: String(d.how || '').trim(), show: d.show !== false, times: d.often === 'need' ? [] : (d.times || []).slice(0, d.often === 'twice' ? 2 : 1), ...(d.tod ? { tod: d.tod } : {}) };
       const items = ownItems().filter(y => y.id !== x.id), i = ownItems().findIndex(y => y.id === x.id);
       i >= 0 ? items.splice(i, 0, x) : items.push(x);
       saveOwn(items); closeSheet(); toast(`${x.e ? `${x.e} ` : ''}${n} saved`, []); render();

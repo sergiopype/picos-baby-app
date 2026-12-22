@@ -100,7 +100,7 @@ export const INFO_SVG = '<svg class="info-ic" viewBox="0 0 24 24" aria-hidden="t
 export const HELP_GROUPS = [['Tabs and lists', ['today', 'health', 'more', 'activity', 'last24', 'reports']],
   ['Logging', ['feed', 'diaper', 'sleep', 'pump', 'colostrum', 'past', 'edit', 'tummy', 'care', 'play', 'solids']],
   ['Health', ['supplements', 'growth', 'growthcharts', 'visits', 'vaccines', 'illness', 'cabinet', 'allergies', 'milestones', 'mileguide', 'milereport']],
-  ['Tools and reports', ['stock', 'contacts', 'supplies', 'rhythm', 'nights', 'pedreport']]];
+  ['Tools and reports', ['reminders', 'stock', 'contacts', 'supplies', 'rhythm', 'nights', 'pedreport']]];
 export const helpList = () => HELP_GROUPS.map(([g, ks]) => `<div class="section-label">${g}</div><div class="list">${ks.filter(has).map(k =>
   `<button class="li" data-help="${k}"><span class="m"><b>${esc(HELP[k].title)}</b><small>${esc(HELP[k].what.split(/(?<=\.)\s/)[0])}</small></span><span class="chev">›</span></button>`).join('')}</div>`).join('');
 

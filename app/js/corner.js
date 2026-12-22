@@ -34,6 +34,7 @@ const nameOf = id => (pageOf(id)?.name || FEATURES.find(f => f.id === id)?.name 
 // What a page's ⋮ opens: { nav } (a page) or { set } (a settings page). null = no ⋮ (the settings pages).
 export function pageTarget(view) {
   if (PAGES[view]) return PAGES[view];
+  if (view === 'reminders') return null; // a settings page itself, with its own ⓘ
   const v = viewDef(view);
   return v ? { set: v.feature.id } : null;
 }

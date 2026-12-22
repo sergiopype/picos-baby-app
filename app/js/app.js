@@ -26,6 +26,7 @@ import { helpForFeaturePage } from './help.js';
 import { bigButtons, todayBlocks, healthBlocks, moreBlocks, renderArrange, layoutTap, buttonLeftOut, tabOfPage, careItems, orderIds } from './layout.js';
 import { applyTextSize, textSizePanel, textSizeTap, textSizeName } from './textsize.js';
 import { helpList } from './help.js';
+import { reminderLink, remindersLine, dueBlock } from './features/reminders.js';
 import { backLayer, stepBack } from './nav.js';
 import { decorate } from './corner.js'; // ⋮ in the top right corner of every page, tab and card
 import { handoffRows, totalsCtx, totalsShown, totalsLabel, soonHtml, activityOpensOn } from './blocks.js'; // ❓ How this page works: entry points add themselves after each draw
@@ -186,6 +187,7 @@ function renderHome(app) {
     <div class="topbar"><div class="grow"><h1>${esc(S.baby?.name || 'Baby')}</h1>
       <div class="sub">${syncBadge()}${S.baby?.birth ? `<span>· ${esc(babyAge(S.baby.birth))}</span>` : ''}</div></div></div>
     ${todayBlocks(ctx, {
+      due: dueBlock(ctx.now),
       handoff: `<div class="section-label">Happened today <span class="sl-hint">tap for the last 24 h ›</span></div>
         <div class="now handoff" role="button" tabindex="0" aria-label="Open the last 24 hours">${handoffRows(ctx)}${today}</div>`,
       care: care ? `<div class="section-label">Baby care <span class="sl-hint">tap to log</span></div><div class="weekly">${care}</div>` : '',
@@ -222,7 +224,7 @@ function renderMore(app) {
   const later = (ic, t, d) => `<div class="li later"><span class="ic">${ic}</span><span class="m"><b>${t}</b><small>${d}</small></span><span class="soon-tag">Later</span></div>`;
   app.innerHTML = `<div class="screen tab-screen">
     <div class="topbar"><div class="grow"><h1>More</h1><div class="sub">Extra features, records and reports</div></div></div>
-    ${offTabRows()}${moreBlocks(ctxNow(), later('🔔', 'Reminders', 'Feeds, supplements, vaccines') + later('📔', 'Baby journal', 'Notes and photos of the days'))}
+    ${offTabRows()}${moreBlocks(ctxNow(), later('📔', 'Baby journal', 'Notes and photos of the days'))}
     <div class="list more-set">${navRow('settings', '⚙️', 'Settings', 'Features on or off, each feature, look, family')}</div>
   </div>
   ${dock(ctxNow())}`;
@@ -473,7 +475,7 @@ const SET_PAGES = [
   ['features', '🧩', 'Features', () => `${FEATURES.filter(f => f.toggle !== false && isOn(f.id)).length} of ${FEATURES.filter(f => f.toggle !== false).length} on · what shows in the app`],
   // ✨ Personalize (Dec 16) = the old Layout, Appearance and General on one page, all just for this phone.
   ['personalize', '✨', 'Personalize', () => 'Tabs, look, units and clock · this phone'],
-  ['notifications', '🔔', 'Notifications', () => 'Coming with Reminders'],
+  ['reminders', '🔔', 'Reminders', () => remindersLine()],
   ['account', '💳', 'Account & Subscription', () => `${S.me} · Free plan`],
   ['data', '🔒', 'Data & privacy', () => 'Backup, Notion copy, sync'],
   ['help', 'ⓘ', 'Help & resources', () => 'How each page works, sources, feedback'],
@@ -488,7 +490,7 @@ const setTop = (title, sub = '') => `<div class="topbar"><button class="iconbtn"
 
 function renderSettings(app) {
   app.innerHTML = `<div class="screen settings-screen" style="padding-bottom:40px">${setTop('Settings')}
-    <div class="list">${SET_PAGES.map(([id, ic, t, d]) => navRow('set-' + id, ic, t, d())).join('')}</div>
+    <div class="list">${SET_PAGES.map(([id, ic, t, d]) => navRow(id === 'reminders' ? id : 'set-' + id, ic, t, d())).join('')}</div>
     <p class="fine center version">Picos Baby App ${APP_VERSION}</p>
   </div>`;
 }
@@ -528,8 +530,6 @@ function renderSetPage(app, id) {
       <p style="margin:8px 0 0">${h24() ? '14:30. The time picker has no AM/PM wheel.' : '2:30 PM. The time picker has an AM/PM wheel.'}</p>
 </div>
       <div class="list">${later('Language', 'Coming later')}</div>`,
-    notifications: () => `<div class="list">${later('Reminders on or off', 'Feeds, supplements, vaccines')}${later('Quiet hours', 'No alerts at night unless urgent')}</div>
-      <p class="fine center">These come with Reminders. The reminders themselves will live on More.</p>`,
     account: () => `<div class="panel acct"><div class="acct-top"><span class="acct-av">${S.me === 'Sergio' ? 'S' : 'AR'}</span><span><b>${esc(S.me)}</b><small>Family of 2 phones</small></span></div>
       <div class="plan"><span>Plan</span><b>Free</b></div></div>
       <div class="list">${later('✨ Picos Plus', 'Extra caregivers, reminders, export · coming later')}${later('Restore purchase', 'Coming later')}</div>`,
@@ -557,6 +557,7 @@ function renderFeaturePage(app) {
     <div class="panel"><div class="feat-row solo"><span class="feat-text"><b>${isOn(f.id) ? 'On' : 'Off'}</b><small>${esc(f.about || '')}</small></span>
       <button class="switch ${isOn(f.id) ? 'on' : ''}" role="switch" aria-checked="${isOn(f.id)}" aria-label="${esc(f.name)} on or off" data-feat="${f.id}"><span></span></button></div></div>
     ${featureSettings(f) || '<div class="panel"><p class="fine" style="margin:0">Nothing else to set here yet.</p></div>'}
+    ${reminderLink(f.id)}
     <button class="btn wide allset" data-nav="settings">⚙️ Settings</button>
   </div>`;
 }

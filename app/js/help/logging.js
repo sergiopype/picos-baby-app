@@ -164,7 +164,7 @@ export default {
     ],
     know: ['Start from day one with 2–3 short sessions, only while the baby is awake and watched.'],
   },
-  care: { title: 'How Baby care works', checked: 'version 101 · Dec 22',
+  care: { title: 'How Baby care works', checked: 'version 104 · Dec 22',
     what: 'Remember when the baby last had a bath, massage, nail trim and other care.',
     parts: [
       ['Baby care tiles', 'On Today: one tile each for Bath, Massage, Nails, Face, Ear & nose and Cord (the ones switched on). Each says when it was last done.'],
@@ -172,7 +172,7 @@ export default {
       ['Due', 'A tile turns amber with "due" once its gap has passed.'],
       ['Every how many days', 'In each one\'s settings (⋮ or Settings → Features): the gap, shared by both phones.'],
       ['Show tiles', 'Baby care settings (this phone): Always, or Only when due (the block stays empty until something needs doing).'],
-      ['Your own care items', 'Baby care settings → Extras → ＋ Add a care item: name, emoji, How often (Twice a day, Daily, 2 or 3 days, Weekly, or When needed, which never turns amber), and an optional how-to line. Both phones; tap one to edit or remove it (its times are kept). To hide one on this phone: Arrange Today → Baby care ▾.'],
+      ['Your own care items', 'Baby care settings → Extras → ＋ Add a care item: name, emoji, How often (Twice a day, Daily, 2 or 3 days, Weekly, or When needed, which never turns amber), a Time (optional; First time and Second time for Twice a day) that puts it on 🔔 Reminders, and an optional how-to line. Both phones; tap one to edit or remove it (its times are kept). To hide one on this phone: Arrange Today → Baby care ▾.'],
       ['🦷 First tooth', 'Once ⭐ First tooth is saved, a 🦷 tile offers Brush teeth (twice a day). Turn off Suggest teeth care to say no thanks.'],
       ['Time of day tag', 'Baby care settings → Extras (off): each item gets Any, Morning or Evening, and a due tile says "this evening".'],
     ],
