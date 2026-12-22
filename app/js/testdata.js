@@ -90,8 +90,8 @@ export const TEST_OPTS = [
   ['pumping', 'again', true], ['pumping', 'goal', true], ['pumping', 'trend', true], ['pumping', 'wash', true], ['sleep', 'wake', true],
   ['supplement', 'left', true], ['cabinet', 'opened', true], ['milkstock', 'stash', true], ['diaper', 'cream', true], ['illness', 'ownsym', true],
   ['growth', 'who', true], ['growth', 'sex', 'g'], ['pedreport', 'ideas', true],
-  ['care', 'own', [{ id: 'demoeye', n: 'Eye clean', e: '👁️', often: 'twice', times: ['08:00', '19:00'], how: 'Cooled boiled water, inside to outside', show: true },
-    { id: 'democap', n: 'Cradle cap oil', e: '🧴', often: '3', how: 'A little olive oil, then brush off gently', show: true }]],
+  ['care', 'own', [{ id: 'demoeye', n: 'Eye clean', e: '👁️', often: 'twice', times: ['08:00', '19:00'], how: 'Cooled boiled water, inside to outside', show: true, demo: true },
+    { id: 'democap', n: 'Cradle cap oil', e: '🧴', often: '3', how: 'A little olive oil, then brush off gently', show: true, demo: true }]],
 ];
 // Your own items added to the lists on the settings pages (put before "Other"): [feature, list, item]
 export const TEST_LISTS = [
