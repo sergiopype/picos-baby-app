@@ -64,14 +64,18 @@ let more = false;
 
 function nextUp(now) {
   // Repeating ones (daily vitamins) show once here: their next time.
-  const seen = new Set(), list = forPhone(alertsNow(now), prefs()).filter(a => (a.ring ?? a.at) > now).filter(a => {
+  // Already due and not logged yet comes first, in amber.
+  const mine = forPhone(alertsNow(now), prefs()), due = mine.filter(a => a.at <= now && a.kind !== 'visit' && a.kind !== 'vaccine');
+  const seen = new Set(), list = mine.filter(a => a.at > now).filter(a => {
     if (a.kind !== 'supp' && a.kind !== 'care') return true;
     const id = a.k.replace(/\d{4}-\d{2}-\d{2}/g, ''); if (seen.has(id)) return false; seen.add(id); return true; });
-  if (!list.length) return '<div class="panel"><p class="fine" style="margin:0">Nothing coming up. Alerts appear here by themselves from supplements with a time, treatments, vaccines and visits with a date.</p></div>';
+  if (!list.length && !due.length) return '<div class="panel"><p class="fine" style="margin:0">Nothing coming up. Alerts appear here by themselves from supplements with a time, treatments, vaccines and visits with a date.</p></div>';
   const rows = (more ? list : list.slice(0, 5)).map(a => `<button class="li rm-next ${a.ring == null ? 'silent' : ''}" data-nav="${a.view}"><span class="ic">${icon(a.kind)}</span>
       <span class="m"><b>${a.demo ? 'Test · ' : ''}${esc(a.title)}</b><small>${a.detail ? `${esc(a.detail)}<br>` : ''}${a.ring == null ? `${dayWord(a.at, now)}, ${hm(a.at)} · 🔕 silent, in quiet hours`
         : `${dayWord(a.ring, now)}, ${hm(a.ring)}${a.ring !== a.at ? ' · waits for the morning' : ''}`}</small></span><span class="chev">›</span></button>`).join('');
-  return `<div class="list">${rows}</div>${list.length > 5 ? `<button class="notebtn" data-act="rmmore">${more ? 'Show less' : `Show all ${list.length}`}</button>` : ''}`;
+  const dueRows = due.map(a => `<button class="li rm-next rm-due" data-nav="${a.view}"><span class="ic">${icon(a.kind)}</span>
+      <span class="m"><b>${a.demo ? 'Test · ' : ''}${esc(a.title)}</b><small>${a.detail ? `${esc(a.detail)}<br>` : ''}Due since ${hm(a.at)}${dayWord(a.at, now) === 'Today' ? '' : ' yesterday'}</small></span><span class="chev">›</span></button>`).join('');
+  return `<div class="list">${dueRows}${rows}</div>${list.length > 5 ? `<button class="notebtn" data-act="rmmore">${more ? 'Show less' : `Show all ${list.length}`}</button>` : ''}`;
 }
 const sw = (on, label, attr) => `<button class="switch ${on ? 'on' : ''}" role="switch" aria-checked="${on}" aria-label="${esc(label)}" ${attr}><span></span></button>`;
 

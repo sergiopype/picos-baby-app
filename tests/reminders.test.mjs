@@ -30,6 +30,8 @@ check(m.at === at(2, 0, 11) && m.qat === m.at && m.urgent, 'Medicine rings in qu
 check(first({ meds: [med()] }, at(21)).k !== first({ meds: [med({ last: at(21) })] }, at(21)).k, 'A new dose makes a new alert');
 check(first({ temp: { id: 'i', last: at(20), at: at(0, 0, 11) } }, at(21)).qat === at(0, 0, 11), 'Temperature check rings at night');
 
+check(buildAlerts({ meds: [med({ at: at(18) })] }, at(21)).length === 1, 'A dose due 3 hours ago stays on the list until it is logged');
+
 // ── Vaccines and visits ──
 const vac = buildAlerts({ vaccines: [{ id: 'v', name: 'Rota', day: at(0, 0, 14) }] }, at(8));
 check(same(vac.map(a => a.at), [at(19, 0, 13), at(9, 0, 14)]), 'Vaccine: 7 PM the evening before, 9 AM on the day');
@@ -76,6 +78,8 @@ await A.evaluate(async () => { const db = await import('./js/db.js'); const now 
   e('t1', { kind: 'temp', tempC: 37.2, start: now - H }); for (const [i, n] of ['Saline', 'Quiet one', 'Short course'].entries()) e(`m${i}`, { kind: 'med', medName: n, everyH: 4, start: now - 60e3 * (30 + i) }); });
 check(await until(async () => (await A.locator('.rm-next:has-text("Medicine due")').count()) === 1), 'One medicine: not the unticked one, not the finished course');
 check(await visible('.rm-next:has-text("Saline")') && await visible('.rm-next:has-text("Temperature check due")'), 'Saline and the temperature check are next up');
+await A.evaluate(async () => (await import('./js/db.js')).saveEntry('m0', { start: Date.now() - 5 * 36e5, end: Date.now() - 5 * 36e5 }));
+check(await until(() => visible('.rm-due:has-text("Saline"):has-text("Due since")')), 'Past its time and not logged: on top as due');
 await A.click('[data-rmkind="med"]'); check(!(await A.locator('.rm-next:has-text("Medicine due")').count()), 'Switched off: gone from Next up');
 await A.click('[data-rmkind="med"]');
 await view('illness'); check((await text('.vx.hero')).includes('finished · 1 day done'), 'The finished course says so on the illness page');

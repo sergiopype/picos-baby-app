@@ -1909,3 +1909,4 @@ button.opt-h.opt-fold { width: 100%; text-align: left; padding: 0; min-height: 4
 .own-times { display: flex; gap: 10px; }
 .own-times .field { flex: 1; min-width: 0; }
 .rm-next .m small { white-space: normal; }
+.rm-next.rm-due { box-shadow: inset 4px 0 0 var(--warn); }

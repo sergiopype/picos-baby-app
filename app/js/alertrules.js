@@ -23,7 +23,8 @@ export const KINDS = [
 ];
 export const EVENING = 19, MORNING = 9; // hours of the day for the evening-before and morning-of alerts
 const LATE = 30 * L.MIN, AHEAD = 60 * L.DAY, WEEK = 7;
-const KEEP = L.HOUR; // an alert stays on the list this long after its time, so a sender can't miss it
+// How long an alert stays on the list after its time if nothing is logged. A sender must only ring recent ones.
+const keep = kind => (kind === 'visit' || kind === 'vaccine' ? L.HOUR : 12 * L.HOUR);
 
 const dayAt = (day0, h, m = 0) => { const d = new Date(day0); d.setHours(h, m, 0, 0); return d.getTime(); };
 const addDays = (day0, n) => { const d = new Date(day0); d.setDate(d.getDate() + n); return d.getTime(); };
@@ -103,7 +104,7 @@ export function buildAlerts(data, now = Date.now()) {
   // The next feed: { last, at, asleep }
   if (data.feed) add('feed', `${data.feed.last}`, data.feed.at, data.feed.asleep ? 'Time for a feed · still asleep' : 'Time for a feed', '', 'home', { demo: data.feed.demo });
 
-  const live = out.filter(a => a.at > now - KEEP && a.at < now + AHEAD).sort((a, b) => a.at - b.at || (a.k < b.k ? -1 : 1));
+  const live = out.filter(a => a.at > now - keep(a.kind) && a.at < now + AHEAD).sort((a, b) => a.at - b.at || (a.k < b.k ? -1 : 1));
   // Several medicines (or supplements, or vaccines) at the same minute ring once.
   const byMin = new Map();
   for (const a of live) {
