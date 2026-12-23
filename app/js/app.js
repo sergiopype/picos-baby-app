@@ -81,7 +81,9 @@ let unsub = [];
 function start() {
   db.connect(S.fid);
   unsub.forEach(u => u());
-  const since = L.startOfDay() - (WINDOW_DAYS - 1) * L.DAY;
+  // From the evening before the oldest day (12 h more), so a sleep that started before its midnight is loaded too and
+  // Reports' oldest full day isn't short of its night (round 2: "14h 40m sleep a day" vs Daily rhythm's 15h 20m).
+  const since = L.startOfDay() - (WINDOW_DAYS - 1) * L.DAY - 12 * L.HOUR;
   S.olderFrom = since;
   unsub = [
     db.watchEntries(since, ({ list, pending }) => { S.entries = list; S.pending = pending; render(); runShortcut(); feedReopen(); if (S.sheet?.kind === 'feed' && ((L.runningBottle(all())?.id ?? null) !== (S.sheet.runningId ?? null) || feedSig(all()) !== S.sheet.sig)) { S.sheet.sig = feedSig(all()); keepFeedInputs(); if (!L.runningBottle(all())) { S.sheet.runningId = null; S.sheet.stopping = false; } drawSheet(); } }),

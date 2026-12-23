@@ -105,5 +105,12 @@ await ev(async () => { const db = await import('./js/db.js'); const now = Date.n
 await sleep(600); await go('stock'); await sleep(300);
 check(/^100 ml in 2 bags/.test(await text('.topbar .sub')), `Milk stock header: ${await text('.topbar .sub')}`);
 
+// ── Reports: the oldest full day keeps the sleep that started the evening before ──
+const sl = await ev(async () => { const db = await import('./js/db.js'), L = await import('./js/logic.js');
+  const d0 = L.startOfDay() - 6 * L.DAY, s = d0 - 2 * L.HOUR, e = d0 + 5 * L.HOUR; // 10 PM the night before → 5 AM
+  db.saveEntry('ov1', { id: 'ov1', type: 'sleep', start: s, end: e, by: 'Sergio', deleted: false, period: 'night' }); return [s, e]; });
+await A.reload(); await A.locator('.now').waitFor(); await sleep(1500);
+const got = await ev(async () => { const c = await import('./js/core.js'); return !!c.all().find(e => e.id === 'ov1'); });
+check(got, 'A sleep that started the evening before the oldest day is loaded on opening (Reports counts its night)');
 await browser.close();
 console.log(fails ? `${fails} FAILED` : 'ALL PASSED'); process.exit(fails ? 1 : 0);
