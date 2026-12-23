@@ -80,7 +80,7 @@ check(ww[0] === null && Array.isArray(ww[1]) && ww[1][0] < ww[1][1], `Wake windo
 
 // ── Diaper ──
 await A.click('.bar [data-act="diaper"]'); await sleep(300);
-check(await visible('#sheet [data-color]') && await visible('#sheet [data-dflag]'), 'Diaper card: colour and extras by default (Detailed)');
+check(await visible('#sheet [data-color]') && await visible('#sheet [data-dmore]') && !(await visible('#sheet [data-dflag]')), 'Diaper card: colour, and Anything else? folded by default (Detailed, batch 1)');
 await close();
 await A.evaluate(async () => { (await import('./js/opts.js')).setMode('diaper', 'simple'); (await import('./js/core.js')).render(); });
 await set('diaper', 'colour', 'fold');

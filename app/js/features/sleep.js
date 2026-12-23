@@ -8,7 +8,7 @@ import * as L from '../logic.js';
 import { openPicker } from '../picker.js';
 import { defineOptions, opt } from '../opts.js';
 import { listOption, shownItems, nameOf } from '../ownlist.js';
-import { S, $, esc, dur, ago, clock, clockTimer, whoTag, buzz, toast, logEntry, closeSheet, drawSheet, openSheet, openEdit, noteBlock, readNote, readAsk, readMile, hooks, all, pastFab, cancelLink, cancelRecords } from '../core.js';
+import { S, $, esc, dur, ago, clock, clockTimer, whoTag, buzz, toast, logEntry, closeSheet, drawSheet, openSheet, openEdit, noteBlock, readNote, readAsk, readMile, hooks, all, pastLink, cancelLink, cancelRecords } from '../core.js';
 
 // The app's own sleep options: [stored value, label, emoji]. Labels also go to Notion as-is. Parents add their own,
 // rename, hide and order them on Sleep settings (ownlist.js: Places, Covers, Sounds); an own one is stored by name.
@@ -122,7 +122,7 @@ function sleepBody() {
       ${sleepDetails(sh.d)}
       ${noteBlock()}
       <button class="save stop-feeding stop-sleep" data-act="stopsleep">🌤️ Baby woke up</button>
-      <p class="fine center">Changes save as you make them.</p>${cancelLink('cancelsleep', 'sleep')}</div>${pastFab('pastsleep')}`;
+      <p class="fine center">Changes save as you make them.</p>${pastLink('pastsleep', 'sleep')}${cancelLink('cancelsleep', 'sleep')}</div>`;
 }
 
 function describe(e) {

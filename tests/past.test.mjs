@@ -14,10 +14,11 @@ await A.goto(URL0); await A.fill('#su-name', 'Test baby'); await A.click('[data-
 
 // ---------- Feed card: the + and Past feed ----------
 await A.click('.act.feed'); await sleep(300);
-check(await A.locator('#sheet .pastfab').isVisible(), 'Feed card has the "+ Past record" button');
-check((await A.locator('#sheet .pastfab .lab').textContent()).trim() === 'Past record', 'It says Past record');
+// Batch 1 (Dec 23): cards have a "＋ Add a past feed" link; the round + stays on pages.
+check(await A.locator('#sheet .pastlink').isVisible() && !(await A.locator('#sheet .pastfab').count()), 'Feed card has the "+ Add a past feed" link, no round button');
+check((await A.locator('#sheet .pastlink').textContent()).includes('Add a past feed'), 'It says Add a past feed');
 check(await visible('#sheet [data-offset="5"]'), 'Feed card keeps its 5 / 10 / 15 chips');
-await A.click('#sheet .pastfab'); await sleep(300);
+await A.click('#sheet .pastlink'); await sleep(300);
 check(await visible('#sheet h2:has-text("Past feed")') && await visible('#sheet .pastbanner:has-text("Manual input")'), 'Past feed opens with the ✍️ Manual input line');
 check(await visible('#sheet [data-offset="60"]') && !(await visible('#sheet [data-offset="5"]')), 'Past chips: 15 / 30 min / 1 h ago');
 await A.click('[data-act="savepastfeed"]'); await sleep(200);
@@ -37,7 +38,7 @@ check(parts[1].end - parts[1].start === 10 * 60e3 && parts.every(p => p.open ===
 check(await visible('.feed:has-text("next: Right")') || await visible('.hrow:has-text("Right")'), 'Next side follows the last part (Right)');
 
 // Bottle: Formula, made − left over = eaten
-await A.click('.act.feed'); await A.click('#sheet .pastfab'); await sleep(250);
+await A.click('.act.feed'); await A.click('#sheet .pastlink'); await sleep(250);
 await A.click('[data-act="pastbottle"]'); await A.click('[data-src="other"]'); await sleep(150);
 check(await visible('#sheet .amount .label:has-text("Made")') && await visible('#sheet [data-src="other"]:has-text("Formula")'), 'Bottle: Formula with Made');
 await A.click('[data-plstep="5"]'); await A.click('[data-plstep="5"]'); await sleep(150);
@@ -80,7 +81,7 @@ if (await visible('#sheet .big-choice:has-text("Tummy time")')) {
 await A.click('#app .pastfab'); await sleep(250);
 await A.click('#sheet .big-choice:has-text("Pump")'); await sleep(300);
 check(await visible('#sheet h2:has-text("Past pump")') && await visible('#sheet [data-offset="60"]') && await visible('#sheet [data-act="savepump"]'), 'Past pump = Pump page with Started chips');
-check(!(await visible('#sheet .pastfab')), 'No + on the Past pump page itself');
+check(!(await visible('#sheet .pastlink')), 'No past link on the Past pump page itself');
 await A.fill('[data-pin="left.ml"]', '60'); await A.locator('[data-pin="left.ml"]').dispatchEvent('input'); await sleep(100);
 await A.click('#sheet .pside'); await sleep(200);
 if (await visible('[data-pstore="left"]')) { await A.click('[data-pstore="left"]'); await sleep(200); }
@@ -97,8 +98,8 @@ await A.click('#sheet [data-act="close"]').catch(() => {}); await sleep(300);
 // ---------- Sleep: tapping + right after starting removes the accidental timer ----------
 await A.evaluate(() => import('./js/core.js').then(c => { c.S.view = 'home'; c.render(); })); await sleep(300);
 await A.click('.act.sleep'); await sleep(400); await A.click('.act.sleep'); await sleep(400); // first tap starts the timer, the second opens the card
-check(await A.locator('#sheet .pastfab').isVisible(), 'Sleep card has the + Past record');
-await A.click('#sheet .pastfab'); await sleep(400);
+check(await A.locator('#sheet .pastlink').isVisible(), 'Sleep card has the + Add a past sleep link');
+await A.click('#sheet .pastlink'); await sleep(400);
 es = await entries();
 check(!es.some(e => e.type === 'sleep' && e.end == null), 'The sleep just started is removed');
 check(await visible('#sheet h2:has-text("Past sleep")') && await visible('#toast:has-text("Sleep timer removed")'), 'Past sleep opens, pop-up offers Undo');
@@ -109,8 +110,8 @@ check(sl && sl.end - sl.start === 3600e3 && sl.period, 'Past sleep saved: 1 h, w
 
 // ---------- Pump page of a real session: + turns it into a past pump ----------
 await A.click('.act.pump'); await sleep(300); await A.click('.act.pump'); await sleep(400);
-check(await A.locator('#sheet .pastfab').isVisible(), 'Pump page (after stop) has the + Past record');
-await A.click('#sheet .pastfab'); await sleep(300);
+check(await A.locator('#sheet .pastlink').isVisible(), 'Pump page (after stop) has the + Add a past pump link');
+await A.click('#sheet .pastlink'); await sleep(300);
 check(await visible('#sheet h2:has-text("Past pump")') && await visible('#sheet [data-offset="30"]'), 'It becomes Past pump with Started chips');
 
 await browser.close();

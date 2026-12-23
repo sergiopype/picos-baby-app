@@ -48,11 +48,12 @@ export default {
     ],
     know: ['Plain lines only, no percentiles: ask your pediatrician how the baby is tracking.'],
   },
-  visits: { title: 'How Doctor visits works', checked,
+  visits: { title: 'How Doctor visits works', checked: 'version 107 · Dec 23',
     what: 'Upcoming appointments and past visits in one place, with the questions to ask and the vaccines due.',
     parts: [
       ['Doctor visits settings', 'Usual doctor (a new visit starts with them, or Ask each time). Extras: Bring the report (📄 Pediatrician report since the last visit on an upcoming visit, on), Visit types (your own types and a filter on this page, off) and Add to phone calendar (📅 on an upcoming visit: a file your calendar opens, with a reminder the day before; off).'],
-      ['Questions bar', `"🩺 N questions waiting": notes ticked ${ask} that aren't on a visit yet. Tap Open to see them.`],
+      ['Questions bar', `"🩺 N questions waiting": notes ticked ${ask} that aren't on a visit yet. Tap Open to see them; Add to a visit on each one picks the appointment.`],
+      ['Goes on the next visit by itself', `A new question goes on the next dated visit by itself when that visit is 7 days away or less. Under ${ask} on any Card, a line says where it goes ("Goes on the 2-month check · Dec 24"). No visit that soon: it waits on the list. Take one off a visit (✕, or Not on a visit yet) and it stays waiting.`],
       ['Next visit', 'The next appointment as a big Card with a day countdown: date, time, place, doctor, and Planned or Confirmed. Inside, top to bottom: 💉 Vaccines, 🩺 Questions, 📝 Notes. It is a summary only: everything is added and ticked inside the visit (Open).'],
       ['Questions to ask', 'Inside the open visit. ＋ Add brings waiting questions or a new one you write; ✕ takes one off. A question that came from a record shows its emoji (😴 Sleep, 🧷 Diaper…); one you wrote says Written.'],
       ['Asked? and the doctor\'s answer', 'On the visit day, tap Asked? on each question that was asked. The box for the doctor\'s answer only appears once it\'s ticked. ↩ Keep for next time sends one back to the waiting list.'],
@@ -75,7 +76,7 @@ export default {
     how: [
       ['Plan a visit before it\'s booked', ['Tap ＋ and leave the date empty.', 'Pick Check-up (or another type), a Title and an Aim for (e.g. 2 months), then Save: it goes under To book.', 'Open it to pick vaccines and questions, or add notes.']],
       ['Book it once you have a date', ['Open the visit under To book.', 'Tap 📅 Set date, pick the day and time, then Save. Tick Confirmed once the clinic confirms.']],
-      ['Prepare questions', ['Tick 🩺 Ask the doctor on any note in the app.', 'Tap Open on the visit, then ＋ Add and choose them, or write a new one. Or use For… on the questions list.']],
+      ['Prepare questions', ['Tick 🩺 Ask the doctor on any note in the app.', 'Within 7 days of a visit they go on it by themselves. Otherwise tap Open on the visit, then ＋ Add and choose them, or write a new one. Or use Add to a visit on the questions list.']],
       ['On the visit day', ['Tap Open on the Next visit Card.', 'Tick Asked? on each question (and write the answer), and Given? on each vaccine.', 'Tap ✓ Visit done.']],
       ['Note a prescription', ['Open the visit, then 💊 Prescribed ＋ Add.', 'Tap ＋ Add on the ones at home, or type the name of one you need to buy.', 'Tap 💊 Give it to set its dose and how long.']],
       ['Add what the doctor said later', ['Open the past visit (Doctor visits, or Activity).', 'Tap ✏️ Edit visit.', 'Tap the medicine under 💊 Prescribed, fill in the instructions, Done.', 'Add notes or answers if you remember more, then Save.']],

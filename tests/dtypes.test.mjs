@@ -5,6 +5,8 @@ import { chromium } from 'playwright';
 const openNote = async p => { const b = p.locator('#sheet [data-opennote]'); if (await b.count() && await b.first().isVisible()) await b.first().click(); };
 const URL0 = 'http://localhost:5173/?emu=1';
 const SHOTS = process.env.SHOTS;
+// Anything else? folds in one row (batch 1): open it when it is folded.
+const extras = async () => { await sleep(150); const m = A.locator('#sheet [data-dmore]'); if (await m.count() && await m.first().isVisible()) { await m.first().click(); await sleep(150); } };
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 let fails = 0; const check = (ok, m) => { console.log((ok ? 'PASS ' : 'FAIL ') + m); if (!ok) fails++; };
 const browser = await chromium.launch();
@@ -25,6 +27,7 @@ await A.fill('#su-name', 'Baby'); await A.click('[data-setup="Sergio"]'); await 
 // 1. First time: the empty line, five extras.
 await A.click('[data-act="diaper"]'); await sleep(300);
 check(await visible('.dt-line.empty:has-text("Which diapers?")'), 'First time: "Which diapers? Set ›" line');
+await A.click('#sheet [data-dmore]'); await sleep(200); // Anything else? folds in one row (batch 1, Dec 23)
 check((await A.locator('[data-dflag]').count()) === 5 && await visible('[data-dflag="blowout"]') && await visible('[data-dflag="marks"]'), 'Extras: Leak, Blowout, Rash, Red marks, Accident');
 await shot('1-first');
 await A.click('.dt-line'); await sleep(300);
@@ -46,7 +49,7 @@ check(await visible('#toast:has-text("Pampers 2 saved")'), 'Toast: Pampers 2 sav
 await shot('3-card');
 
 // 3. A change saves the type in use.
-await A.click('[data-dflag="leak"]'); await A.click('[data-diaper="wet"]'); await sleep(400);
+await extras(); await A.click('[data-dflag="leak"]'); await A.click('[data-diaper="wet"]'); await sleep(400);
 let d = (await diapers())[0];
 check(d.dbrand === 'Pampers' && d.dsize === '2' && d.dtype && (d.flags || []).includes('leak'), `Wet diaper saved with Pampers 2 and Leak (${d.dbrand} ${d.dsize})`);
 
@@ -97,10 +100,10 @@ const curNow = await A.evaluate(async () => { const m = await import('./js/featu
 check(curNow === 'Pampers', 'The type in use is still Pampers');
 
 // 6. Rash nudge: the 3rd rash in 7 days.
-for (let i = 0; i < 2; i++) { await hideToast(); await A.click('[data-act="diaper"]'); await A.click('[data-dflag="rash"]'); check(!(await visible('.dt-nudge')), `Rash ${i + 1}: no nudge yet`); await A.click('[data-diaper="dirty"]'); await sleep(300); }
+for (let i = 0; i < 2; i++) { await hideToast(); await A.click('[data-act="diaper"]'); await extras(); await A.click('[data-dflag="rash"]'); check(!(await visible('.dt-nudge')), `Rash ${i + 1}: no nudge yet`); await A.click('[data-diaper="dirty"]'); await sleep(300); }
 await hideToast(); await A.click('[data-act="diaper"]'); await sleep(200);
 check(!(await visible('.dt-nudge')), 'No nudge until Rash is ticked');
-await A.click('[data-dflag="rash"]'); await sleep(200);
+await extras(); await A.click('[data-dflag="rash"]'); await sleep(200);
 check(await visible('.dt-nudge:has-text("Rash 3 times this week")') && await visible('.dt-nudge:has-text("all in Pampers 2")'), 'Rash 3rd time: nudge "Rash 3 times this week · all in Pampers 2"');
 await shot('5-nudge');
 await A.click('[data-act="dtrashask"]'); await sleep(400);
@@ -108,7 +111,7 @@ check(!(await visible('.dt-nudge')) && await visible('#toast:has-text("Ask the d
 const q = await until(() => A.evaluate(async () => { const { S } = await import('./js/core.js'); return (S.asks || []).some(e => e.from === 'diaperrash' && e.note === 'Diaper rash 3 times in 7 days (Pampers 2)'); }));
 check(q, 'Question added: "Diaper rash 3 times in 7 days (Pampers 2)"');
 await A.click('[data-diaper="dirty"]'); await sleep(300); await hideToast();
-await A.click('[data-act="diaper"]'); await A.click('[data-dflag="rash"]'); await sleep(200);
+await A.click('[data-act="diaper"]'); await extras(); await A.click('[data-dflag="rash"]'); await sleep(200);
 check(!(await visible('.dt-nudge')), 'Already asked this week: no nudge again');
 await A.click('[data-act="close"]'); await sleep(200);
 

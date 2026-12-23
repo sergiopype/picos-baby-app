@@ -231,7 +231,7 @@ export function rashNudge(sh, list = S.entries || [], now = Date.now()) {
 function rashAsk() {
   const sh = S.sheet, n = rashWeek().length + 1, cur = lineOn() ? current() : null, same = cur && rashWeek().every(e => e.dtype === cur.id);
   const id = db.newId(), now = Date.now(), note = `Diaper rash ${n} times in 7 days${same ? ` (${shortLabel(cur)})` : ''}`;
-  db.saveEntry(id, { id, type: 'question', note, askDoc: true, askVisit: '', askDone: false, from: 'diaperrash', start: now, end: now, by: S.me, createdAt: now, deleted: false });
+  db.saveEntry(id, { id, type: 'question', note, askDoc: true, askDone: false, from: 'diaperrash', start: now, end: now, by: S.me, createdAt: now, deleted: false });
   if (sh.showNote) { sh.note = readNote(); sh.askDoc = readAsk(); }
   sh.rashAsked = true; drawSheet();
   toast('Added to 🩺 Ask the doctor', [{ label: 'Undo', fn: () => db.saveEntry(id, { deleted: true }) }]);

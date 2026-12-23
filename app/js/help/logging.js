@@ -1,5 +1,5 @@
 // Help text: the cards and features you log with. Shape and rules: see ../help.js. Element names = the app map Legend.
-const checked = 'version 103 · Dec 22';
+const checked = 'version 107 · Dec 23';
 export default {
   feed: { title: 'How the Feed card works', checked,
     what: 'Log a breast or bottle feed with a timer. The card remembers which side is next.',
@@ -15,14 +15,14 @@ export default {
       ['+ Add a note', 'A note on this feed, with the 🩺 Ask the doctor and ⭐ Milestone Tick boxes.'],
       ['⏹ Stop feeding and Close · keep timer running', '⏹ Stop feeding ends the feed and saves it. Close · keep timer running (under it) closes the Card and the feed keeps running; ← in the top left does the same.'],
       ['⋮', 'In the top right of every Card: opens Feed settings on top of the Card, with ⓘ for this help. ← brings the Card back as it was (a running feed keeps running).'],
-      ['Cancel this feed', 'The red link at the very bottom, only while a feed is running. For a feed started by mistake: it asks first (Keep it or Yes, cancel), then deletes the feed so nothing is saved. A bottle\'s milk goes back to its bag. The Pop-up has Undo.'],
-      ['+ Past record', 'The round button at the bottom right: log a feed that already happened, without a timer (see How Past record works).'],
+      ['Cancel this feed', 'The red link at the bottom, only while a feed is running. For a feed started by mistake: it asks first (Keep it or Yes, cancel), then deletes the feed so nothing is saved. A bottle\'s milk goes back to its bag. The Pop-up has Undo.'],
+      ['+ Add a past feed', 'The link under the Card\'s buttons: log a feed that already happened, without a timer (see How Past record works).'],
       ['Feed settings', 'Breast: Which side is next and Minutes per side (this phone), Timer or Just tap the side, Feeds close together (Count as one within your own minutes, 30 at first, or Keep separate), and Extras: Feed again around, Switch-sides nudge, Latch and comfort chips. Bottle: the Left over question (this phone), Bottle usually, Timer or Just the amount, Usual amount, Formula: "Formula used" line, Scoops for the amount, Formula use-by line, Opened tin reminder and Your formulas (edit in Supplies), and Extras: Daily total target. Solid food: the same switch as in Settings (on here = on everywhere, both phones) and the Solids settings; when on, the 🥣 Solids button shows inside the Feed card.'],
     ],
     how: [
       ['Stop timing breast feeds', ['Open Feed settings (Settings → Features → Breast feeding).', 'Under How it works, pick Just tap the side. Left or Right now logs the feed at once.']],
       ['Feed from both sides', ['Tap Left.', 'When you switch, tap Right. The Left time is kept.', 'Tap ⏹ Stop feeding when done.']],
-      ['Log a feed that already happened', ['Tap + Past record at the bottom right.', 'Pick when it started, tick the sides with their minutes (or a bottle), then Save past feed.']],
+      ['Log a feed that already happened', ['Tap + Add a past feed under the buttons.', 'Pick when it started, tick the sides with their minutes (or a bottle), then Save past feed.']],
       ['Tapped Feed by mistake', ['Open the Feed card.', 'Tap Cancel this feed at the bottom, then Yes, cancel.']],
       ['Give a bottle', ['Tap Bottle.', 'Pick Breast milk and tick the bags, or Formula, and set the ml.', 'Tap ▶ Start bottle feeding. When done, say how much was left over.']],
     ],
@@ -34,8 +34,8 @@ export default {
       ['🧷 Diaper used', 'The brand and size you use now, saved with every change. Tap Change › to open the Diaper used Card: pick a saved type, + Add a new type, or mark a size Outgrown (it asks first and keeps its history). Hide this line in Diaper settings.'],
       ['Edit or delete diaper types', 'At the bottom of the Diaper used Card: opens the Supplies list with Diapers open, where a tap on a type edits or deletes it. Back brings you to the Card again.'],
       ['Changed diaper earlier?', 'The time chips: tap 5, 10 or 15 min, or Pick a time, before Wet, Dirty or Both.'],
-      ['Colour (optional, pick before tapping)', 'The colour of a dirty diaper, all six on two rows. Red, Black or White are worth showing the doctor. Pale or white poo ticks 🩺 Ask the doctor by itself. A pale, red or black poo (black only after the first 4 days) also puts one calm line on Today for 24 hours: "call your pediatrician today", with 📇 Contacts and ✓ Done (Done clears it on both phones). In Diaper settings: Always, In a fold (tap Colour to open it) or Never.'],
-      ['Anything else? (optional)', 'Chips for Leak, Blowout, Rash, Red marks (too tight) or Accident (and 🧴 Rash cream when switched on). They count towards Diaper brands on Reports. In Simple, tap + More to see them.'],
+      ['Colour (optional, pick before tapping)', 'The colour of a dirty diaper, on two rows: Yellow, Green and Brown (the usual ones), then Black, Red and White / pale under "Tell your doctor about these". They are never folded away. Pale or white poo ticks 🩺 Ask the doctor by itself. A pale, red or black poo (black only after the first 4 days) also puts one calm line on Today for 24 hours: "call your pediatrician today", with 📇 Contacts and ✓ Done (Done clears it on both phones). In Diaper settings: Always, In a fold (tap Colour to open it) or Never.'],
+      ['Anything else? (optional)', 'One row, "Leak, blowout, rash, cream…": tap it for the Chips (Leak, Blowout, Rash, Red marks for too tight, Accident, and 🧴 Rash cream when switched on). They count towards Diaper brands on Reports. To always see the Chips, tick Extras chips in Diaper settings (this phone).'],
       ['Wet diaper check', 'First 8 weeks: Today\'s totals show "4 of 6+ wet" for the baby\'s day of life. Switch it off in Diaper settings → Extras.'],
       ['Cloth diapers', 'Diaper settings → Extras: "Diaper used" becomes Cloth, and a Daily check card counts changes since the last wash. Tap it after a wash.'],
       ['+ Add a note', 'A note, with 🩺 Ask the doctor and ⭐ Milestone.'],
@@ -63,8 +63,8 @@ export default {
       ['🌤️ Baby woke up', 'Ends the sleep and saves it. The Pop-up has Undo and Edit.'],
       ['Close · keep timer running', 'Under 🌤️ Baby woke up: closes the Card. The sleep keeps running and changes are already saved. ← in the top left does the same.'],
       ['⋮', 'In the top right: opens Sleep settings on top of the Card, with ⓘ for this help. ← brings the Card back.'],
-      ['Cancel this sleep', 'The red link at the very bottom. For a sleep started by mistake: it asks first (Keep it or Yes, cancel), then deletes the sleep so nothing is saved. The Pop-up has Undo.'],
-      ['+ Past record', 'The round button at the bottom right: log a sleep that already ended (Fell asleep and Woke up), without a timer. If you just started a timer by mistake, it is removed.'],
+      ['Cancel this sleep', 'The red link at the bottom. For a sleep started by mistake: it asks first (Keep it or Yes, cancel), then deletes the sleep so nothing is saved. The Pop-up has Undo.'],
+      ['+ Add a past sleep', 'The link above Cancel this sleep: log a sleep that already ended (Fell asleep and Woke up), without a timer. If you just started a timer by mistake, it is removed.'],
     ],
     how: [
       ['Start a sleep', ['On Today, tap Sleep.', 'The Pop-up has Undo.']],
@@ -83,7 +83,7 @@ export default {
       ['Minutes and Quantity', 'For each breast: the minutes and the ml (Stepper). 0 ml = not pumped.'],
       ['Storage', 'Add storage details (where each bag goes: room, fridge or freezer) or Combine all (Left + Right in one bag).'],
       ['+ Add a note', 'A note on this session.'],
-      ['+ Past record', 'On the Pump page: log a session that already happened, with When did the pump start? on top and no timer.'],
+      ['+ Add a past pump', 'The link under Save on the Pump page: log a session that already happened, with When did the pump start? on top and no timer.'],
       ['Save', 'Keeps the session and makes the bags in Milk stock. With bag codes on, a Pump saved page shows each bag\'s code to write on it, with its use-by date (← Back to change the storage, Done to close). With codes off (Milk stock settings → Code), there is nothing to write: the card closes and a pop-up says how many bags went where, with Undo.'],
       ['Cancel this pump', 'The red link under Save, for a session started by mistake. It asks first (Keep it or Yes, cancel), then deletes the session so nothing is saved and no bags are made. The Pop-up has Undo.'],
       ['Pumping settings', 'Usually goes to and Usually in (this phone), Amounts: Left and right or Total only, and Extras: Pump again around, Pumps per day target, Pump output trend (a row on Reports), Wash parts check (a Daily check card on Today).'],
@@ -117,7 +117,7 @@ export default {
   past: { title: 'How Past record works', checked,
     what: 'Log something after it happened, without timers. Saved records get a ✍️ Manual input tag.',
     parts: [
-      ['+ Past record', 'The round button at the bottom right of the Feed card, the Sleep card, the Pump page and Last 24 hours.'],
+      ['+ Past record', 'On the Feed card, the Sleep card and the Pump page: the link + Add a past feed (sleep, pump) under the buttons. On Last 24 hours: the round + at the bottom right.'],
       ['Add a past record', 'From Last 24 hours: a list of every activity that is switched on. Tap one to open its form.'],
       ['Past feed', 'When did the feed start? (no time picked = it just finished), each side with Tap if this side was used and How long (or Not sure), Which side first?, and Bottle too? for breast milk from the bags or Formula (how much was made and Left over). Save past feed.'],
       ['Past sleep', 'Fell asleep and Woke up, then + Details (day or night, cover, where, sound…). Save past sleep.'],
@@ -126,8 +126,8 @@ export default {
       ['Diaper, Solids, Temperature, Medicine', 'Open their usual Card, where you pick the time.'],
     ],
     how: [
-      ['Log a night feed the next morning', ['Open Feed, tap + Past record.', 'Pick when the feed started, tick the side(s) and minutes, then Save past feed.']],
-      ['Log a nap you forgot', ['Open Sleep, tap + Past record.', 'Set Fell asleep and Woke up, then Save past sleep.']],
+      ['Log a night feed the next morning', ['Open Feed, tap + Add a past feed.', 'Pick when the feed started, tick the side(s) and minutes, then Save past feed.']],
+      ['Log a nap you forgot', ['Open Sleep, tap + Add a past sleep.', 'Set Fell asleep and Woke up, then Save past sleep.']],
     ],
     know: ['Past records count like any other: next side, Today, Reports and Notion.', 'A time in the future is refused.'],
   },

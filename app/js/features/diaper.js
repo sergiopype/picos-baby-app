@@ -48,8 +48,14 @@ export function wetGoal(birth, now = Date.now()) {
   const day = Math.floor((L.startOfDay(now) - L.startOfDay(new Date(birth).getTime())) / L.DAY) + 1;
   return day < 1 || day > 56 ? null : Math.min(6, day <= 4 ? day : 6);
 }
-// The colours wrap onto two rows: pale, red and black (the ones a doctor wants to hear about) are never off-screen.
-const colourChips = sh => `<div class="timeline-chips wrap">${Object.entries(COLORS).map(([n, c]) => `<button class="chip ${sh.color === n ? 'on' : ''}" data-color="${n}"><span class="swatch" style="background:${c}"></span>${n === PALE ? 'White / pale' : n}</button>`).join('')}</div>`;
+// The colours in two rows: the usual ones (yellow, green, brown), then the ones a doctor wants to hear about (black,
+// red, pale) under their own small label. Never folded or off-screen: hiding them is how they get missed.
+const WARN_C = new Set(['Black', 'Red', PALE]);
+const colourChip = (sh, n, c, attr) => `<button class="chip ${sh.color === n ? 'on' : ''}" ${attr}="${n}"><span class="swatch" style="background:${c}"></span>${n === PALE ? 'White / pale' : n}</button>`;
+export const colourRows = (sh, attr = 'data-color', pre = '') => { const all = Object.entries(COLORS);
+  return `<div class="timeline-chips wrap">${pre}${all.filter(([n]) => !WARN_C.has(n)).map(([n, c]) => colourChip(sh, n, c, attr)).join('')}</div>
+    <div class="colour-warn-lab">Tell your doctor about these</div><div class="timeline-chips wrap">${all.filter(([n]) => WARN_C.has(n)).map(([n, c]) => colourChip(sh, n, c, attr)).join('')}</div>`; };
+const colourChips = sh => colourRows(sh);
 function diaperBody() {
   const sh = S.sheet, ask = opt('diaper', 'colour'), extras = opt('diaper', 'extras') || sh.moreOpen || (sh.flags || []).length;
   const colour = ask === 'never' ? '' : ask === 'fold' && !sh.colourOpen && !sh.color
@@ -60,7 +66,7 @@ function diaperBody() {
       <div class="section-label">Changed diaper earlier?</div>
       ${timeChips()}
       ${colour}
-      ${extras ? `<div class="section-label">Anything else? (optional)</div>${flagChips(sh.flags ||= [], 'data-dflag')}` : '<button class="notebtn" data-dmore="1">+ More (leak, blowout, rash…)</button>'}
+      ${extras ? `<div class="section-label">Anything else? (optional)</div>${flagChips(sh.flags ||= [], 'data-dflag')}` : `<div class="section-label">Anything else? (optional)</div><button class="fold-row" data-dmore="1" aria-expanded="false"><span>Leak, blowout, rash, cream…</span><span class="chev">▸</span></button>`}
       ${DT.rashNudge(sh)}
       ${noteBlock()}
       <div class="choices three diaper-go" style="--c:var(--diaper)">
@@ -101,9 +107,7 @@ export default {
     title: 'Edit diaper',
     kinds: [['wet', 'Wet'], ['dirty', 'Dirty'], ['both', 'Both']],
     hasEnd: false,
-    after: `<div class="section-label">Colour</div><div class="timeline-chips wrap">
-      <button class="chip ${!d.color ? 'on' : ''}" data-dcolor="">None</button>
-      ${Object.entries(COLORS).map(([n, c]) => `<button class="chip ${d.color === n ? 'on' : ''}" data-dcolor="${n}"><span class="swatch" style="background:${c}"></span>${n === PALE ? 'White / pale' : n}</button>`).join('')}</div>
+    after: `<div class="section-label">Colour</div>${colourRows(d, 'data-dcolor', `<button class="chip ${!d.color ? 'on' : ''}" data-dcolor="">None</button>`)}
       ${d.kind !== 'wet' && POO[d.color] ? `<p class="fine pale">🩺 ${POO[d.color]}: call your pediatrician today.</p>` : ''}
       ${DT.lineHtml(DT.fromEntry(d) ? { ...DT.fromEntry(d) } : null, 'data-dtedit="1"')}
       <div class="section-label">Anything else?</div>${flagChips(d.flags || [], 'data-deflag')}`,
@@ -126,7 +130,7 @@ export default {
   report: () => ({ order: 300, html: DT.brandsCard() }),
   reportrow: () => ({ order: 50, html: DT.brandsRow() }),
   options: defineOptions('diaper', [
-    { id: 'extras', part: 'show', kind: 'tick', label: 'Extras chips (Leak, Blowout, Rash…)', def: 'd', note: 'Off: tap "+ More" on the Diaper card to see them.' },
+    { id: 'extras', part: 'show', kind: 'tick', label: 'Extras chips (Leak, Blowout, Rash…)', def: false, note: 'Off: they sit in one row on the Diaper card; tap it to see them.' },
     { id: 'colour', part: 'rule', kind: 'chips', label: 'Colour for dirty diapers', def: 'always', choices: [['always', 'Always'], ['fold', 'In a fold'], ['never', 'Never']],
       note: 'Never: one tap saves a dirty diaper. Pale or white poo always ticks 🩺 Ask the doctor.' },
     { id: 'wetcheck', part: 'extra', kind: 'switch', label: 'Wet diaper check', def: true,

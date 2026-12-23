@@ -16,6 +16,8 @@ const tick = (id, label, def, note) => ({ id, part: 'show', kind: 'tick', label,
 defineOptions('handoff', [
   tick('r_feed', 'Last feed', true), tick('r_diaper', 'Last diaper', true), tick('r_sleep', 'Sleep', true),
   tick('r_pump', 'Last pump', 'd'), tick('r_solids', 'Solids', 'd'),
+  tick('summary', 'Plain summary line', true, '"Fed 3 times today · last 1 h ago · asleep now" above the rows.'),
+  tick('key', 'Who is who', true, 'A small line under the card: which initials are which parent.'),
   { id: 'times', part: 'show', kind: 'chips', label: 'Times', def: 'ago', choices: [['ago', '2 h ago'], ['clock', 'Clock'], ['both', 'Both']] },
   { id: 'tnote', part: 'show', kind: 'note', label: "Today's totals:" },
   tick('t_feeds', 'Feeds', true), tick('t_wet', 'Wet', true), tick('t_dirty', 'Dirty', true), tick('t_sleep', 'Sleep', true), tick('t_ml', 'ml (bottle and pumped)', 'd'),
@@ -30,6 +32,27 @@ export function hoWhen(t) {
 const ROW = { feed: 'r_feed', diaper: 'r_diaper', sleep: 'r_sleep', pumping: 'r_pump', solid: 'r_solids' };
 // The handoff rows, in order, without the ones unticked here.
 export const handoffRows = ctx => collectItems('tile', ctx).filter(x => !ROW[x.id] || on('handoff', ROW[x.id])).map(x => x.html).join('');
+// The plain line at the top of Happened today (persona pilot, Dec 23 2026): the day in words, no targets, so it
+// reads as information and not as a score. Feeds count like Today's totals (same span).
+export function summaryLine(ctx) {
+  if (!on('handoff', 'summary')) return '';
+  const bits = [];
+  if (isOn('feed') || isOn('bottle')) {
+    const n = totalsCtx(ctx).totals.feeds, sess = L.lastFeedSession(ctx.list), when = totalsLabel() === 'Today' ? 'today' : 'in 24 h';
+    bits.push(n ? `Fed ${n} time${n === 1 ? '' : 's'} ${when}` : `No feeds yet ${when}`);
+    if (sess) bits.push(sess.running ? 'feeding now' : `last ${agoLong(sess.start)}`);
+  }
+  if (isOn('sleep') && L.runningSleep(ctx.list)) bits.push('asleep now');
+  return bits.length ? `<div class="ho-sum">${esc(bits.join(' · '))}</div>` : '';
+}
+// "S = Sergio · AR = Ana Rita": only the initials that appear in the card, so a helper can read the tags.
+export function whoKey(html) {
+  if (!on('handoff', 'key')) return '';
+  const seen = [...new Set([...html.matchAll(/<span class="who [^"]*">([^<]+)<\/span>/g)].map(m => m[1]))];
+  const NAMES = { S: 'Sergio', AR: 'Ana Rita' };
+  const parts = seen.filter(i => NAMES[i]).map(i => `${i} = ${NAMES[i]}`);
+  return parts.length ? `<div class="ho-key">${esc(parts.join(' · '))}</div>` : '';
+}
 // Totals: the context the "Today" chips are made from (Last 24 h counts the 24 hours up to now).
 export function totalsCtx(ctx) {
   if (opt('handoff', 'span') !== '24h') return ctx;

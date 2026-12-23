@@ -10,7 +10,7 @@ import * as db from '../db.js';
 import * as L from '../logic.js';
 import {
   S, $, store, esc, dur, hm, shortDate, agoLong, clock, clockTimer, side, navRow, buzz, toast, logEntry, closeSheet, drawSheet, openSheet,
-  noteBlock, readNote, readAsk, all, alertBox, whoTag, PLACE, CONTAINER, pastFab, pastBanner, timeChips, sheetStart, cancelLink, cancelRecords,
+  noteBlock, readNote, readAsk, all, alertBox, whoTag, PLACE, CONTAINER, pastLink, pastBanner, timeChips, sheetStart, cancelLink, cancelRecords,
 } from '../core.js';
 import { feedEdit } from './bottle.js';
 import { coloActive, doneRecord } from './colostrum.js';
@@ -177,8 +177,8 @@ function pumpBody() {
     ${noteBlock({ mile: false })}
     <p class="fine" id="pump-problem">${problem || pumpHint(sh, total)}</p>
     <button class="btn primary wide pumpsave" data-act="savepump" ${sh.saving || problem || !total ? 'disabled' : ''}>${sh.saving ? 'Saving…' : `Save · ${vol(total)}`}</button>
-    ${sh.saved || !sh.sessionId ? '' : cancelLink('discardsession', 'pump')}
-    ${sh.past ? '' : pastFab('pastpump')}`;
+    ${sh.past ? '' : pastLink('pastpump', 'pump')}
+    ${sh.saved || !sh.sessionId ? '' : cancelLink('discardsession', 'pump')}`;
 }
 // Number fields in the pump card update the state as you type (no redraw, so the keyboard stays up).
 function pumpInput(el) {

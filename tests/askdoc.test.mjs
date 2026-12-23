@@ -104,7 +104,16 @@ await A.evaluate(async () => { const db = await import('./js/db.js'); const now 
   await db.saveEntry('v2', { id: 'v2', type: 'visit', kind: 'vaccines', title: 'Vaccines visit', start: now + 20 * D, time: '09:00', vacIds: ['vx1'], by: 'Sergio', note: '', deleted: false }); });
 await sleep(500);
 let all = await qs();
-check(all.length >= 6 && all.every(([, v]) => v === null), `Questions wait on the list, none on a visit by itself (${all.length})`);
+// Batch 1 (Dec 23): a question never picked goes on a dated visit within 7 days by itself (the check-up in 3 days).
+check(all.length >= 6 && all.every(([, v]) => v === '6-month check-up'), `Questions go on the visit 3 days away by themselves (${all.length})`);
+// ✕ on the visit puts one back on the waiting list, and it stays there: the rest of this part picks them by hand.
+await A.evaluate(() => { localStorage.setItem('picos.visitsLater', '1'); localStorage.setItem('picos.visitsPast', '1'); });
+await nav('visits'); await sleep(400);
+await A.click('.vx.hero .vx-h'); await sleep(300);
+for (const [, , id] of all) { await A.click(`#sheet [data-askoff="${id}"]`); await sleep(300); }
+await A.click('#sheet [data-act="close"]'); await sleep(300);
+all = await qs();
+check(all.every(([, v]) => v === null), '✕ on the visit: they all wait on the list, not added back by themselves');
 await A.evaluate(() => { localStorage.setItem('picos.visitsLater', '1'); localStorage.setItem('picos.visitsPast', '1'); }); // Later and Past open (they fold by default)
 await nav('visits'); await sleep(400);
 await A.screenshot({ path: `${shots}/askdoc-visits.png`, fullPage: true });
