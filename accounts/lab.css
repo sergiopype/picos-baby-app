@@ -36,3 +36,19 @@
 .ac-recs em { font: 800 12px var(--font-body); background: var(--card-2); border-radius: 99px; min-width: 28px; padding: 5px 7px; text-align: center; }
 .ac-note .ac-link { padding: 0 14px 0 0; }
 .ac-note .ac-pair { display: flex; gap: 8px; }
+.ac-p > span:nth-child(2) { flex: 1; min-width: 0; }
+.ac-row1 { display: block; width: 100%; padding: 0; border: 0; background: none; color: inherit; font: inherit; text-align: left; }
+.ac-ch { font: 700 22px var(--font-body); color: var(--muted); width: 10px; text-align: right; }
+.ac-tag { font: 800 12px var(--font-body); background: var(--card-2); color: var(--muted); border-radius: 99px; padding: 5px 10px; }
+.ac-tag.ac-admin { background: color-mix(in srgb, var(--sleep) 16%, var(--card)); color: var(--sergio); }
+.ac-row b { display: block; color: var(--text); font-size: var(--fs-text); }
+.ac-q { font: 800 var(--fs-body) var(--font-body); color: var(--text); margin: 14px 2px 8px; }
+.ac-role { display: flex; align-items: center; gap: 12px; width: 100%; text-align: left; color: var(--text); font: inherit; background: var(--card); border: 2px solid transparent; border-radius: var(--r-2xl); padding: 14px; margin-bottom: 10px; }
+.ac-role[aria-checked=true] { border-color: var(--text); }
+.ac-role i { font-style: normal; font-size: 26px; }
+.ac-role span { flex: 1; min-width: 0; }
+.ac-role b { display: block; font-size: var(--fs-text); }
+.ac-role small { display: block; color: var(--muted); font-size: var(--fs-small); }
+.ac-role u { width: 22px; height: 22px; box-sizing: border-box; flex: none; border: 2px solid var(--muted); border-radius: 50%; }
+.ac-role[aria-checked=true] u { border: 7px solid var(--text); }
+.panel .btn-row .btn:not(.primary) { background: var(--card-2); }

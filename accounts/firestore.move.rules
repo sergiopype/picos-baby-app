@@ -8,6 +8,14 @@ service cloud.firestore {
     function signedIn() { return request.auth != null; }
     function family(fid) { return get(/databases/$(database)/documents/families/$(fid)).data; }
     function invite(code) { return get(/databases/$(database)/documents/invites/$(code)).data; }
+    // On the family's list, and running it (admin).
+    function inside(fid) { return signedIn() && me() in family(fid).members; }
+    function runs(fid) { return signedIn() && me() in family(fid).admins; }
+    // The old way in: no account needed, only the secret ID. Open while no phone, or only one, has moved.
+    function oldDoor(fid) {
+      return fid.size() >= 20 && (!exists(/databases/$(database)/documents/families/$(fid))
+        || (family(fid).get('old', false) == true && family(fid).members.size() < 2));
+    }
     function goodName(n) { return n is string && n.size() > 0 && n.size() <= 40; }
 
     // Your own card: which family you belong to. Only you can see it.
@@ -16,18 +24,24 @@ service cloud.firestore {
     }
 
     // The family: a list of its members. Being on this list is the only way in.
+    // "admins" says which of them can invite, promote and remove. "past" keeps the names of people who left, for their records.
     match /families/{fid} {
       allow get: if signedIn() && me() in resource.data.members;
       // Start a family: you are its only member. Its ID is long and random.
       allow create: if signedIn() && fid.size() >= 20
-        && request.resource.data.keys().hasOnly(['members', 'createdAt', 'old'])
+        && request.resource.data.keys().hasOnly(['members', 'admins', 'createdAt', 'old'])
+        && request.resource.data.admins == [me()]
         && request.resource.data.members.keys().hasOnly([me()])
         && goodName(request.resource.data.members[me()].name);
       allow update: if signedIn()
-        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['members'])
-        && (joins(fid) || joinsOld() || renames() || leaves());
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['members', 'admins', 'past'])
+        && (joins(fid) || joinsOld() || renames() || leaves() || removes() || promotes() || stepsDown());
       // Nobody lists families and nobody deletes one from the app (yet).
 
+      function before() { return resource.data; }
+      function after() { return request.resource.data; }
+      function sameAdmins() { return after().admins == before().admins; }
+      function samePast() { return after().get('past', {}) == before().get('past', {}); }
       function change() { return request.resource.data.members.diff(resource.data.members); }
       // Join: add only yourself, holding an invite to this family that is unused and not too old.
       // The invite has to be marked as used in the same step, so it works once.
@@ -35,7 +49,8 @@ service cloud.firestore {
         let mine = request.resource.data.members[me()];
         return change().addedKeys().hasOnly([me()]) && change().affectedKeys().hasOnly([me()])
           && !(me() in resource.data.members)
-          && request.resource.data.members.size() <= 4
+          && request.resource.data.members.size() <= 8 && samePast()
+          && (invite(mine.code).role == 'admin' ? after().admins == before().admins.concat([me()]) : sameAdmins())
           && goodName(mine.name)
           && invite(mine.code).fid == fid
           && invite(mine.code).usedBy == null
@@ -44,29 +59,51 @@ service cloud.firestore {
       }
       // Second phone of an old family: it knows the old secret ID. Closes by itself once two accounts are in.
       function joinsOld() {
-        return resource.data.get('old', false) == true && resource.data.members.size() < 2
+        return resource.data.get('old', false) == true && resource.data.members.size() < 2 && samePast()
+          && after().admins == before().admins.concat([me()])
           && !(me() in resource.data.members) && change().affectedKeys().hasOnly([me()]) && change().addedKeys().hasOnly([me()])
           && goodName(request.resource.data.members[me()].name);
       }
       // Rename: only your own name.
       function renames() {
-        return me() in resource.data.members && change().affectedKeys().hasOnly([me()]) && me() in request.resource.data.members
+        return sameAdmins() && samePast() && me() in resource.data.members && change().affectedKeys().hasOnly([me()]) && me() in request.resource.data.members
           && request.resource.data.members[me()].diff(resource.data.members[me()]).affectedKeys().hasOnly(['name'])
           && goodName(request.resource.data.members[me()].name);
       }
-      // Leave: remove only yourself, and never the last member (the records would be stuck with nobody able to open them).
+      // The name of whoever goes is kept in "past", and nothing else changes there.
+      function keepsName() { return after().get('past', {}).diff(before().get('past', {})).affectedKeys().hasOnly(change().removedKeys()); }
+      // Leave: remove only yourself, and never the last admin (nobody could invite, or open the records at all).
       function leaves() {
         return change().removedKeys().hasOnly([me()]) && change().affectedKeys().hasOnly([me()])
-          && !(me() in request.resource.data.members) && request.resource.data.members.size() >= 1;
+          && !(me() in request.resource.data.members) && after().admins == before().admins.removeAll([me()]) && after().admins.size() >= 1 && keepsName();
+      }
+      // Remove: an admin takes one person off the list. Never another admin: a parent can't lose their own baby's records that way.
+      function removes() {
+        return me() in before().admins && sameAdmins() && keepsName()
+          && change().removedKeys().size() == 1 && change().affectedKeys() == change().removedKeys()
+          && !change().removedKeys().hasAny(before().admins);
+      }
+      // Make admin: an admin adds one person who is already in the family.
+      function promotes() {
+        return me() in before().admins && after().members == before().members && samePast()
+          && after().admins.size() == before().admins.size() + 1 && after().admins.hasAll(before().admins)
+          && before().members.keys().hasAll(after().admins);
+      }
+      // Stop being admin: only yourself, and only if another admin is left.
+      function stepsDown() {
+        return me() in before().admins && after().members == before().members && samePast()
+          && after().admins == before().admins.removeAll([me()]) && after().admins.size() >= 1;
       }
 
       // Everything the family logs: members only. The {part} matters: a plain {records=**} would also
       // match the family itself, and let a member rewrite the member list.
       match /{part}/{records=**} {
-        allow read, write: if fid.size() >= 20 && (
-          !exists(/databases/$(database)/documents/families/$(fid))                          // no account yet: the old way
-          || (family(fid).get('old', false) == true && family(fid).members.size() < 2)       // one phone moved, the other not yet
-          || (signedIn() && me() in family(fid).members));
+        allow read, write: if part != 'meta' && (oldDoor(fid) || inside(fid));
+      }
+      // Shared settings are for everyone, the baby's own details only for admins.
+      match /meta/{name} {
+        allow read: if oldDoor(fid) || inside(fid);
+        allow write: if oldDoor(fid) || (name == 'baby' ? runs(fid) : inside(fid));
       }
     }
 
@@ -74,12 +111,13 @@ service cloud.firestore {
     match /invites/{code} {
       allow get: if true;
       allow create: if signedIn() && code.size() >= 8
-        && request.resource.data.keys().hasOnly(['fid', 'babyName', 'fromName', 'by', 'expiresAt', 'usedBy'])
+        && request.resource.data.keys().hasOnly(['fid', 'babyName', 'fromName', 'by', 'role', 'expiresAt', 'usedBy'])
         && request.resource.data.by == me() && request.resource.data.usedBy == null
         && request.resource.data.babyName is string && request.resource.data.babyName.size() <= 60
         && goodName(request.resource.data.fromName)
         && request.resource.data.expiresAt <= request.time + duration.value(49, 'h')
-        && me() in family(request.resource.data.fid).members;
+        && request.resource.data.role in ['admin', 'member']
+        && runs(request.resource.data.fid);
       allow update: if signedIn() && resource.data.usedBy == null && request.resource.data.usedBy == me()
         && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['usedBy'])
         && me() in getAfter(/databases/$(database)/documents/families/$(resource.data.fid)).data.members;

@@ -27,9 +27,10 @@ try {
   const mid = await read(); check(Object.keys(before).every(k => mid[k] === before[k]), 'the second phone, still without an account, reads everything as before');
   await setDoc(doc(db, 'families', F, 'entries', 'between'), { type: 'diaper', start: Date.now(), by: 'Ana Rita', deleted: false }); check(true, 'and can still log');
   await b.evaluate(f => window.lab.api.moveOld(f, 'Ana Rita'), F); await b.locator('[data-screen=home]').waitFor(); check(true, 'second phone adds its account');
+  check(await b.evaluate(() => window.lab.ui.state.fam.admins.length) === 2, 'both parents are admins');
   check(await denied(getDocs(collection(db, 'families', F, 'entries'))), 'now the old secret link opens nothing');
   await a.locator('.ac-recs em[title="Ana Rita"]').first().waitFor(); check(true, 'old records still show who logged them');
-  await b.click('[data-go=family]'); await b.fill('#newname', 'Mama'); await b.click('[data-form=rename] .btn'); await a.locator('.ac-recs em[title="Mama"]').first().waitFor(); check(true, 'a new name also shows on the old records');
+  await b.click('[data-go=family]'); await b.click('[data-go=myname]'); await b.fill('#newname', 'Mama'); await b.click('[data-form=rename] .btn.primary'); await a.locator('.ac-recs em[title="Mama"]').first().waitFor(); check(true, 'a new name also shows on the old records');
   const c = await phone('Stranger', `x-${run}@gmail.com`); check(await c.evaluate(f => window.lab.api.moveOld(f, 'X').then(() => false, () => true), F), 'a stranger who finds the old link can\'t get in');
   await rules('firestore.rules'); await a.reload(); await a.locator('.ac-recs').waitFor(); check(true, 'both stay in when the final locks replace the temporary ones');
   // Count everything with the emulator's owner access.

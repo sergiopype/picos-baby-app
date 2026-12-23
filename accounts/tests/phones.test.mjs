@@ -47,16 +47,33 @@ await b.click('[data-go=family]'); await on(b, 'family'); check((await b.innerTe
 const oob = (await (await fetch('http://127.0.0.1:9099/emulator/v1/projects/demo-picos-accounts/oobCodes')).json()).oobCodes.filter(o => o.email === `omar-${run}@example.com`).pop();
 check(oob?.requestType === 'VERIFY_EMAIL', 'the confirmation email was sent'); await fetch(oob.oobLink); await b.click('[data-do=confirmed]');
 await b.locator('.ac-note').waitFor({ state: 'detached' }); check(true, 'after opening the link the reminder goes away');
-await b.fill('#newname', 'Papa Omar'); await b.click('[data-form=rename] .btn'); await a.click('[data-go=family]'); await a.locator('.ac-p', { hasText: 'Papa Omar' }).waitFor(); check(true, 'a new name shows on the other phone');
+await b.click('[data-go=myname]'); await b.fill('#newname', 'Papa Omar'); await b.click('[data-form=rename] .btn.primary'); check(await on(b, 'family'), 'saving a name goes back to the family page'); await a.click('[data-go=family]'); await a.locator('.ac-p', { hasText: 'Papa Omar' }).waitFor(); check(true, 'a new name shows on the other phone');
 await a.click('[data-go=home]'); check((await a.locator('.ac-recs em').allInnerTexts()).includes('PO'), 'and on the records he already logged');
 
 const C = await phone('stranger'), c = C.p; await c.goto(`${URL0}#join=${code}`); check(await on(c, 'ended') && (await c.innerText('h1')).includes('ended'), 'a used invite says it has ended'); await shot(c, '9-ended');
 await c.goto('about:blank'); await c.goto(`${URL0}#join=ABCDEFGH`); check(await on(c, 'ended') && (await c.innerText('h1')).includes('isn\'t right'), 'a wrong code says so');
+
+// Grandma: added as a member, made nothing more, then removed.
+const G = await phone('grandma'), g = G.p, row = (p, n) => p.locator('.ac-row1', { hasText: n });
+await a.click('[data-go=family]'); await a.click('[data-go=invite]'); check(await a.locator('.ac-role[aria-checked=true]').innerText().then(t => t.includes('Family or helper')), 'with both parents in, a new person starts as a member'); await shot(a, '10-role');
+await a.click('[data-do=invite]'); await a.locator('.ac-code').waitFor(); check((await a.innerText('.ac-inv')).includes('Member'), 'the invite says the role'); const code2 = (await a.innerText('.ac-code')).replace(/\s/g, ''); await a.click('[data-go=family] >> nth=-1');
+await g.goto(`${URL0}#join=${code2}`); await on(g, 'invited'); await google(g, 'Leila', `leila-${run}@gmail.com`); await on(g, 'name'); await g.click('.btn.primary'); check(await on(g, 'home'), 'grandma joins');
+await g.click('[data-add=feed]'); await a.click('[data-go=home]'); await a.locator('.ac-recs em[title=Leila]').waitFor(); check(true, 'mom sees what grandma logged');
+await g.click('[data-go=family]'); check(await g.locator('.ac-row1, [data-go=invite]').count() === 0, 'grandma can\'t open people or add anyone'); await shot(g, '11-member');
+await a.click('[data-go=family]'); await row(a, 'Leila').waitFor(); await shot(a, '12-admin');
+await row(a, 'Papa Omar').click(); await on(a, 'person'); check(await a.locator('.ac-role, [data-go=remove]').count() === 0, 'mom can\'t change or remove dad'); await a.click('.iconbtn');
+await row(a, 'Leila').click(); await on(a, 'person'); await shot(a, '13-person'); await a.click('[data-do=ask]'); await a.locator('[data-do=makeAdmin]').waitFor(); await shot(a, '14-ask'); await a.click('[data-do=makeAdmin]');
+await g.locator('[data-go=invite]').waitFor(); check(true, 'mom makes grandma an admin, and the button appears on grandma\'s phone');
+await row(g, 'Leila').click(); await g.click('[data-do=ask]'); await g.click('[data-do=stepDown]'); await on(g, 'family'); check(await g.locator('[data-go=invite]').count() === 0, 'grandma goes back to being a member');
+await a.locator('[data-go=remove]').click(); await on(a, 'remove'); await shot(a, '15-remove'); await a.click('[data-do=remove]'); await on(a, 'family');
+check(await on(g, 'choose') && (await g.innerText('#phone')).includes('no longer in'), 'removed: grandma\'s phone closes the log and says why'); await shot(g, '16-removed');
+await g.reload(); check(await on(g, 'choose'), 'and it stays closed after reopening');
+await a.click('[data-go=home]'); check(await a.locator('.ac-recs em[title=Leila]').count() === 1, 'what grandma logged stays, with the name');
 
 await b.click('[data-do=signout]'); check(await on(b, 'welcome'), 'dad signs out');
 const D = await phone('dad\'s new phone'), d = D.p; await d.goto(URL0); await on(d, 'welcome'); await d.click('[data-go=signup]'); await d.click('[data-go=signin]');
 await d.fill('#email', `omar-${run}@example.com`); await d.fill('#pw', 'wrongpass1'); await d.click('.btn.primary'); await d.locator('.ac-err').waitFor(); check((await d.innerText('.ac-err')).includes('don\'t match'), 'a wrong password is explained');
 await d.fill('#pw', 'longenough1'); await d.click('.btn.primary'); check(await on(d, 'home'), 'a new phone needs only the sign-in'); await d.locator('.ac-recs div').nth(2).waitFor(); check(true, 'and all the records are there');
 await d.click('[data-go=family]'); await d.click('[data-go=leave]'); await d.click('[data-do=leave]'); check(await on(d, 'choose'), 'dad leaves the family');
-await a.click('[data-go=family]'); await a.locator('[data-go=invite]').first().waitFor(); check(!(await a.innerText('#phone')).includes('Leave this family'), 'the last parent is not offered Leave');
+await a.click('[data-go=family]'); await a.locator('.ac-p', { hasText: 'Papa Omar' }).waitFor({ state: 'detached' }); check(!(await a.innerText('#phone')).includes('Leave this family'), 'the last parent is not offered Leave');
 console.log(fails ? `${fails} FAILED` : 'All passed'); await browser.close(); process.exit(fails ? 1 : 0);

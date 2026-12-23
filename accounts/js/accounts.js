@@ -2,10 +2,10 @@
 //
 // What is stored:
 //   users/<account>            { fid }                       which family this account opens
-//   families/<fid>             { members: { <account>: { name, joinedAt } }, createdAt }
+//   families/<fid>             { members: { <account>: { name, joinedAt } }, admins: [<account>], past: { people who left }, createdAt }
 //   families/<fid>/meta/baby   { name, birth }               same place as in the app today
 //   families/<fid>/entries/…   the records                   same place as in the app today
-//   invites/<code>             { fid, babyName, fromName, by, expiresAt, usedBy }
+//   invites/<code>             { fid, babyName, fromName, by, role, expiresAt, usedBy }
 // The locks (who may read or write what) are in firestore.rules, not here.
 import * as fb from '../vendor/firebase.js';
 import { Say, newCode, newFamilyId, INVITE_HOURS } from './shared.js';
@@ -43,6 +43,13 @@ export function connect(config, { emulator = false, name = '[DEFAULT]' } = {}) {
     }
   };
   const online = () => { if (!navigator.onLine) throw new Say('No connection. This step needs signal.'); };
+  // Empties this phone's copy and starts again, so nothing stays behind for someone who is out.
+  const wipe = async () => {
+    await fb.terminate(db);
+    await fb.clearIndexedDbPersistence(db).catch(() => {}); // another tab still open: it clears next time
+    location.reload();
+  };
+  const goes = (fid, fam, id) => ({ [`members.${id}`]: fb.deleteField(), [`past.${id}`]: fam.members[id] });
   const asUser = u => u && { uid: u.uid, name: u.displayName || '', email: u.email || '', google: u.providerData.some(p => p.providerId === 'google.com'), verified: u.emailVerified };
 
   return {
@@ -69,9 +76,7 @@ export function connect(config, { emulator = false, name = '[DEFAULT]' } = {}) {
       const sent = await Promise.race([fb.waitForPendingWrites(db).then(() => true), new Promise(r => setTimeout(r, 6000, false))]);
       if (!sent) throw new Say('Some records are still waiting for signal. Get online first, so they aren\'t lost.');
       await fb.signOut(auth);
-      await fb.terminate(db);
-      await fb.clearIndexedDbPersistence(db).catch(() => {}); // another tab still open: it clears next time
-      location.reload();
+      await wipe();
     }),
 
     // ---------- Family ----------
@@ -83,7 +88,7 @@ export function connect(config, { emulator = false, name = '[DEFAULT]' } = {}) {
     create: ({ me, baby, birth }) => friendly(async () => {
       online();
       const fid = newFamilyId(), b = fb.writeBatch(db);
-      b.set(at('families', fid), { members: { [uid()]: { name: me.trim(), joinedAt: Date.now() } }, createdAt: Date.now() });
+      b.set(at('families', fid), { members: { [uid()]: { name: me.trim(), joinedAt: Date.now() } }, admins: [uid()], createdAt: Date.now() });
       await b.commit(); // first the family, then what's inside it (the lock on the inside checks the member list)
       const c = fb.writeBatch(db);
       c.set(at('families', fid, 'meta', 'baby'), { name: baby.trim(), birth, updatedAt: Date.now(), syncedAt: fb.serverTimestamp() });
@@ -94,33 +99,45 @@ export function connect(config, { emulator = false, name = '[DEFAULT]' } = {}) {
     watchFamily: (fid, cb) => fb.onSnapshot(at('families', fid), s => cb(s.data() || null), () => cb(false)), // false = not a member (any more)
     watchBaby: (fid, cb) => fb.onSnapshot(at('families', fid, 'meta', 'baby'), s => cb(s.data() || null), () => {}),
     rename: (fid, name) => friendly(() => fb.updateDoc(at('families', fid), { [`members.${uid()}.name`]: name.trim() })),
-    leave: fid => friendly(async () => {
+    leave: (fid, fam) => friendly(async () => {
       online();
       const b = fb.writeBatch(db);
-      b.update(at('families', fid), { [`members.${uid()}`]: fb.deleteField() });
+      b.update(at('families', fid), { ...goes(fid, fam, uid()), ...(fam.admins.includes(uid()) && { admins: fb.arrayRemove(uid()) }) });
       b.set(at('users', uid()), { fid: null });
       await b.commit();
+      await wipe();
     }),
+    // For admins. The locks check it again: the screens only hide the buttons.
+    remove: (fid, fam, id) => friendly(async () => { online(); await fb.updateDoc(at('families', fid), goes(fid, fam, id)); }),
+    makeAdmin: (fid, id) => friendly(async () => { online(); await fb.updateDoc(at('families', fid), { admins: fb.arrayUnion(id) }); }),
+    stepDown: fid => friendly(async () => { online(); await fb.updateDoc(at('families', fid), { admins: fb.arrayRemove(uid()) }); }),
+    // This account was taken off the list: forget the family and empty the phone's copy.
+    removed: () => friendly(async () => {
+      await fb.setDoc(at('users', uid()), { fid: null });
+      sessionStorage.setItem('picos-removed', '1');
+      await wipe();
+    }),
+    wasRemoved: () => { const r = sessionStorage.getItem('picos-removed'); sessionStorage.removeItem('picos-removed'); return !!r; },
 
     // ---------- Invite and join ----------
-    invite: (fid, { babyName, fromName }) => friendly(async () => {
+    invite: (fid, { babyName, fromName, role }) => friendly(async () => {
       online();
       const code = newCode(), expiresAt = Date.now() + INVITE_HOURS * 36e5;
-      await fb.setDoc(at('invites', code), { fid, babyName, fromName, by: uid(), expiresAt: fb.Timestamp.fromMillis(expiresAt), usedBy: null });
-      return { code, expiresAt };
+      await fb.setDoc(at('invites', code), { fid, babyName, fromName, by: uid(), role, expiresAt: fb.Timestamp.fromMillis(expiresAt), usedBy: null });
+      return { code, expiresAt, role };
     }),
     lookup: code => friendly(async () => {
       online();
       const s = code.length >= 8 ? await fb.getDocFromServer(at('invites', code)) : null, i = s?.data();
       if (!i) return { state: 'wrong' };
-      return { state: i.usedBy || i.expiresAt.toMillis() < Date.now() ? 'ended' : 'ok', babyName: i.babyName, fromName: i.fromName, fid: i.fid };
+      return { state: i.usedBy || i.expiresAt.toMillis() < Date.now() ? 'ended' : 'ok', babyName: i.babyName, fromName: i.fromName, fid: i.fid, role: i.role };
     }),
     join: (code, name) => friendly(async () => {
       online();
       const i = (await fb.getDocFromServer(at('invites', code))).data();
       if (!i || i.usedBy || i.expiresAt.toMillis() < Date.now()) throw new Say('This invite has ended. Ask for a new one.');
       const b = fb.writeBatch(db); // all three or none
-      b.update(at('families', i.fid), { [`members.${uid()}`]: { name: name.trim(), joinedAt: Date.now(), code } });
+      b.update(at('families', i.fid), { [`members.${uid()}`]: { name: name.trim(), joinedAt: Date.now(), code }, ...(i.role === 'admin' && { admins: fb.arrayUnion(uid()) }) });
       b.update(at('invites', code), { usedBy: uid() });
       b.set(at('users', uid()), { fid: i.fid });
       await b.commit();
@@ -132,8 +149,8 @@ export function connect(config, { emulator = false, name = '[DEFAULT]' } = {}) {
     moveOld: (fid, was) => friendly(async () => {
       online();
       const mine = { name: was, was, joinedAt: Date.now() };
-      try { await fb.setDoc(at('families', fid), { members: { [uid()]: mine }, createdAt: Date.now(), old: true }, { merge: false }); }
-      catch (e) { if (e.code !== 'permission-denied') throw e; await fb.updateDoc(at('families', fid), { [`members.${uid()}`]: mine }); } // the other phone went first
+      try { await fb.setDoc(at('families', fid), { members: { [uid()]: mine }, admins: [uid()], createdAt: Date.now(), old: true }, { merge: false }); }
+      catch (e) { if (e.code !== 'permission-denied') throw e; await fb.updateDoc(at('families', fid), { [`members.${uid()}`]: mine, admins: fb.arrayUnion(uid()) }); } // the other phone went first
       await fb.setDoc(at('users', uid()), { fid });
     }),
 

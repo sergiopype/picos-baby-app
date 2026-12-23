@@ -2,7 +2,7 @@
 // Needs the emulators (see accounts/README.md): node accounts/tests/locks.test.mjs
 import { initializeApp } from 'firebase/app';
 import { getAuth, connectAuthEmulator, createUserWithEmailAndPassword } from 'firebase/auth';
-import { getFirestore, connectFirestoreEmulator, doc, collection, setDoc, getDoc, getDocs, updateDoc, deleteDoc, writeBatch, deleteField, Timestamp, setLogLevel } from 'firebase/firestore';
+import { getFirestore, connectFirestoreEmulator, doc, collection, setDoc, getDoc, getDocs, updateDoc, deleteDoc, writeBatch, deleteField, arrayUnion, arrayRemove, Timestamp, setLogLevel } from 'firebase/firestore';
 import { newCode, newFamilyId } from '../js/shared.js';
 setLogLevel('silent');
 let fails = 0; const check = (ok, m) => { console.log((ok ? 'PASS ' : 'FAIL ') + m); if (!ok) fails++; };
@@ -15,14 +15,14 @@ async function person(n, account = true) {
   const uid = account ? (await createUserWithEmailAndPassword(auth, `${n}-${run}@example.com`, 'password1')).user.uid : null;
   return { db, uid, at: (...p) => doc(db, ...p) };
 }
-const [mom, dad, bad, anon] = await Promise.all([person('mom'), person('dad'), person('bad'), person('anon', false)]);
+const [mom, dad, gran, bad, anon] = await Promise.all([person('mom'), person('dad'), person('gran'), person('bad'), person('anon', false)]);
 const F = newFamilyId(), now = Date.now(), m = (name, x = {}) => ({ name, joinedAt: now, ...x });
-const inviteDoc = (p, o = {}) => ({ fid: F, babyName: 'Bean', fromName: 'Sara', by: p.uid, expiresAt: Timestamp.fromMillis(Date.now() + 48 * 36e5), usedBy: null, ...o });
-const joinWith = (p, code, fid = F) => { const b = writeBatch(p.db); b.update(p.at('families', fid), { [`members.${p.uid}`]: m('X', { code }) }); b.update(p.at('invites', code), { usedBy: p.uid }); return b.commit(); };
+const inviteDoc = (p, o = {}) => ({ fid: F, babyName: 'Bean', fromName: 'Sara', by: p.uid, role: 'admin', expiresAt: Timestamp.fromMillis(Date.now() + 48 * 36e5), usedBy: null, ...o });
+const joinWith = (p, code, fid = F, admin = true) => { const b = writeBatch(p.db); b.update(p.at('families', fid), { [`members.${p.uid}`]: m('X', { code }), ...(admin && { admins: arrayUnion(p.uid) }) }); b.update(p.at('invites', code), { usedBy: p.uid }); return b.commit(); };
 
-await no(setDoc(anon.at('families', newFamilyId()), { members: {}, createdAt: now }), 'without an account nobody can start a family');
-await no(setDoc(bad.at('families', newFamilyId()), { members: { [mom.uid]: m('Sara') }, createdAt: now }), 'nobody can start a family in someone else\'s name');
-await yes(setDoc(mom.at('families', F), { members: { [mom.uid]: m('Sara') }, createdAt: now }), 'mom starts a family');
+await no(setDoc(anon.at('families', newFamilyId()), { members: {}, admins: [], createdAt: now }), 'without an account nobody can start a family');
+await no(setDoc(bad.at('families', newFamilyId()), { members: { [mom.uid]: m('Sara') }, admins: [mom.uid], createdAt: now }), 'nobody can start a family in someone else\'s name');
+await yes(setDoc(mom.at('families', F), { members: { [mom.uid]: m('Sara') }, admins: [mom.uid], createdAt: now }), 'mom starts a family');
 await yes(setDoc(mom.at('families', F, 'entries', 'e1'), { type: 'feed', start: now, by: mom.uid }), 'mom adds a record');
 await yes(setDoc(mom.at('families', F, 'meta', 'baby'), { name: 'Bean', birth: '2027-01-12' }), 'mom saves the baby');
 
@@ -50,7 +50,7 @@ await yes(getDocs(collection(dad.db, 'families', F, 'entries')), 'dad sees the r
 await yes(updateDoc(dad.at('families', F, 'entries', 'e1'), { note: 'hi' }), 'dad can edit a record mom logged');
 await no(joinWith(bad, code), 'the same invite doesn\'t work twice');
 
-const F2 = newFamilyId(); await setDoc(bad.at('families', F2), { members: { [bad.uid]: m('Bad') }, createdAt: now });
+const F2 = newFamilyId(); await setDoc(bad.at('families', F2), { members: { [bad.uid]: m('Bad') }, admins: [bad.uid], createdAt: now });
 const code2 = newCode(); await setDoc(bad.at('invites', code2), inviteDoc(bad, { fid: F2 }));
 await no(joinWith(bad, code2, F), 'an invite to one family doesn\'t open another');
 const old = newCode(); await setDoc(mom.at('invites', old), inviteDoc(mom, { expiresAt: Timestamp.fromMillis(Date.now() - 1000) }));
@@ -60,7 +60,37 @@ await no(updateDoc(dad.at('families', F), { [`members.${mom.uid}`]: deleteField(
 await no(updateDoc(dad.at('families', F), { [`members.${mom.uid}.name`]: 'Nope' }), 'a parent can\'t rename the other parent');
 await no(deleteDoc(dad.at('families', F)), 'nobody can delete the family');
 await yes(updateDoc(dad.at('families', F), { [`members.${dad.uid}.name`]: 'Omar B' }), 'a parent can change their own name');
-await yes(updateDoc(dad.at('families', F), { [`members.${dad.uid}`]: deleteField() }), 'a parent can leave');
+
+const code3 = newCode(); await yes(setDoc(dad.at('invites', code3), inviteDoc(dad, { role: 'member' })), 'dad, also an admin, invites grandma as a member');
+await no(joinWith(gran, code3, F, true), 'a member invite can\'t be used to join as an admin');
+await yes(joinWith(gran, code3, F, false), 'grandma joins as a member');
+await yes(setDoc(gran.at('families', F, 'entries', 'g1'), { type: 'feed', start: now, by: gran.uid }), 'a member can log');
+await yes(setDoc(gran.at('families', F, 'meta', 'features'), { x: 1 }), 'a member can use the shared settings');
+await no(setDoc(gran.at('families', F, 'meta', 'baby'), { name: 'Nope' }), 'a member can\'t change the baby\'s details');
+await yes(setDoc(dad.at('families', F, 'meta', 'baby'), { name: 'Bean', birth: '2027-01-13' }), 'an admin can');
+const fam = p => p.at('families', F), out = (p, x = {}) => ({ [`members.${p.uid}`]: deleteField(), [`past.${p.uid}`]: m('Gone'), ...x });
+for (const role of ['member', 'admin']) await no(setDoc(gran.at('invites', newCode()), inviteDoc(gran, { role })), `a member can't invite (${role})`);
+await no(updateDoc(fam(gran), { admins: arrayUnion(gran.uid) }), 'a member can\'t make themselves an admin');
+await no(updateDoc(fam(gran), { admins: arrayRemove(dad.uid) }), 'a member can\'t take admin away');
+await no(updateDoc(fam(gran), out(dad, { admins: arrayRemove(dad.uid) })), 'a member can\'t remove a parent');
+await no(updateDoc(fam(gran), { [`past.${mom.uid}`]: m('Nope') }), 'a member can\'t touch the names of people who left');
+await no(updateDoc(fam(dad), out(mom, { admins: arrayRemove(mom.uid) })), 'an admin can\'t remove another admin');
+await no(updateDoc(fam(dad), out(mom)), 'nor take them off the list while leaving them as admin');
+await no(updateDoc(fam(dad), { admins: arrayRemove(mom.uid) }), 'an admin can\'t take admin away from another admin');
+await no(updateDoc(fam(dad), { admins: arrayUnion(bad.uid) }), 'a stranger can\'t be made admin');
+await no(updateDoc(fam(dad), out(gran, { admins: arrayUnion(bad.uid) })), 'removing someone can\'t hide another change');
+await yes(updateDoc(fam(dad), out(gran)), 'an admin removes grandma');
+await no(getDocs(collection(gran.db, 'families', F, 'entries')), 'once removed, the records are closed to them');
+await no(setDoc(gran.at('families', F, 'entries', 'g2'), { type: 'feed' }), 'and they can\'t log');
+await no(joinWith(gran, code3, F, false), 'and their old invite doesn\'t let them back in');
+await yes(getDoc(mom.at('families', F, 'entries', 'g1')), 'what they logged is still there');
+const code4 = newCode(); await setDoc(mom.at('invites', code4), inviteDoc(mom, { role: 'member' })); await yes(joinWith(gran, code4, F, false), 'a new invite lets them back in');
+await yes(updateDoc(fam(mom), { admins: arrayUnion(gran.uid) }), 'an admin makes grandma an admin');
+await yes(updateDoc(fam(gran), { admins: arrayRemove(gran.uid) }), 'grandma stops being admin');
+await yes(updateDoc(fam(gran), out(gran)), 'a member can leave');
+await no(updateDoc(fam(dad), { [`members.${dad.uid}`]: deleteField() }), 'an admin can\'t leave and stay on the admin list');
+await yes(updateDoc(fam(dad), out(dad, { admins: arrayRemove(dad.uid) })), 'a parent can leave');
 await no(getDocs(collection(dad.db, 'families', F, 'entries')), 'after leaving, the records are closed to them');
-await no(updateDoc(mom.at('families', F), { [`members.${mom.uid}`]: deleteField() }), 'the last parent can\'t leave (records would be stuck)');
+await no(updateDoc(fam(mom), out(mom, { admins: arrayRemove(mom.uid) })), 'the last admin can\'t leave (records would be stuck)');
+await no(updateDoc(fam(mom), { admins: arrayRemove(mom.uid) }), 'nor stop being admin');
 console.log(fails ? `${fails} FAILED` : 'All locks hold'); process.exit(fails ? 1 : 0);

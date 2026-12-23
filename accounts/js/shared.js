@@ -9,8 +9,9 @@ export const INVITE_HOURS = 48;
 // An error with words a parent can act on.
 export class Say extends Error {}
 // The family's members as a list, oldest first.
-export const people = fam => Object.entries(fam?.members || {}).map(([uid, m]) => ({ uid, ...m })).sort((a, b) => (a.joinedAt || 0) - (b.joinedAt || 0));
+export const people = fam => Object.entries(fam?.members || {}).map(([uid, m]) => ({ uid, ...m, admin: !!fam.admins?.includes(uid) })).sort((a, b) => (a.joinedAt || 0) - (b.joinedAt || 0));
 // Who logged a record. New records hold the person's account ID, so a changed name shows everywhere.
+// People who left are kept in "past", so their records still show a name.
 // Records from before accounts hold a name; the member with that old name ("was") owns them.
-export const whoIs = (by, fam) => { const p = people(fam).find(m => m.uid === by || (m.was && m.was === by)); return p ? p.name : String(by || ''); };
+export const whoIs = (by, fam) => { const p = [...people(fam), ...people({ members: fam?.past })].find(m => m.uid === by || (m.was && m.was === by)); return p ? p.name : String(by || ''); };
 export const initials = n => String(n || '').trim().split(/\s+/).map(w => w[0]?.toUpperCase() || '').slice(0, 2).join('');

@@ -12,10 +12,11 @@ header,.phones,.behind{max-width:1180px;margin:auto;padding-inline:16px}
 header{padding-block:28px 18px}header h1{font:700 34px/1.1 Comfortaa,Nunito,sans-serif;margin:0 0 8px}header p{max-width:62ch;margin:0}
 .lay{max-width:1180px;margin:auto;display:grid;grid-template-columns:minmax(0,2fr) minmax(0,1fr);align-items:start}
 .phones{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px;margin:0}
-.phones h2{font:800 17px Nunito,sans-serif;margin:0 0 8px}
+.phones h2{font:800 17px/30px Nunito,sans-serif;margin:0 0 8px;padding:7px 0}.phw[hidden]{display:none}
+.tabs{display:flex;gap:6px;margin-bottom:8px}.tabs button{flex:1;min-height:44px;border:2px solid #1a2740;border-radius:12px;background:none;color:#1a2740;font:800 15px Nunito,sans-serif}.tabs button[aria-selected=true]{background:#1a2740;color:#fff}
 .ph{height:640px;overflow-y:auto;background:var(--bg);border:8px solid #1a2740;border-radius:30px;position:relative}
 .ph .screen{padding:12px 14px 24px}.ph .setup{padding:36px 16px}.ph .ac-mid{padding-top:64px}.ph .ac-code{font-size:24px}
-.behind{margin:0;padding-top:33px}.box{background:#1a2740;color:#fff;border-radius:18px;padding:18px;margin-bottom:14px}
+.behind{margin:0;padding-top:52px}.box{background:#1a2740;color:#fff;border-radius:18px;padding:18px;margin-bottom:14px}
 .box h2{font:800 17px Nunito,sans-serif;margin:0 0 6px}.box p{margin:0}.box .t{font:700 23px/1.2 Comfortaa,Nunito,sans-serif;margin:0 0 6px}.box small{color:#b9c8e6;font-size:14px}
 .box.db{background:#fff;color:#14171a}.box.db small{color:#59606a}
 .row{display:flex;margin:0;min-height:0;border-radius:0;justify-content:space-between;gap:10px;border-top:1px solid #e1e4e8;padding:8px 0;font-size:15px}.row b{flex:none;max-width:50%}.row span{overflow-wrap:anywhere;color:#59606a;text-align:right}
@@ -30,9 +31,9 @@ button:focus-visible{outline:3px solid #4b83dd;outline-offset:2px}
 </style>
 </head>
 <body>
-<header><h1>Two parents, two accounts, one baby</h1><p>Both phones work. Start on the left: sign in, create the baby, then tap Share the link and pick an app. It arrives on the right phone. The people and data are pretend.</p></header>
+<header><h1>One baby, the whole family</h1><p>All three phones work. Start on the left: sign in, create the baby, and invite dad. Then open Family &amp; sharing on mom's phone and add grandma as a member. The people and data are pretend.</p></header>
 <div class="lay">
-<div class="phones"><section><h2>Mom's phone</h2><div class="phw"><div class="ph" id="a"></div></div></section><section><h2>Dad's phone</h2><div class="phw"><div class="ph" id="b"></div></div></section></div>
+<div class="phones"><section><h2>Mom's phone</h2><div class="phw"><div class="ph" id="a"></div></div></section><section><div class="tabs" role="tablist"><button role="tab" id="tb" aria-selected="true">Dad's phone</button><button role="tab" id="tc" aria-selected="false">Grandma's phone</button></div><div class="phw" id="wb"><div class="ph" id="b"></div></div><div class="phw" id="wc" hidden><div class="ph" id="c"></div></div></section></div>
 <div class="behind">
 <div class="box" aria-live="polite"><small id="who">What happens behind</small><p class="t" id="what">Nothing yet</p><p id="why">Tap Continue with Google on mom's phone.</p></div>
 <div class="box db"><h2>What the database holds</h2><div id="db"></div></div>
@@ -52,13 +53,19 @@ const pickApp = (phone, baby, code) => new Promise(done => {
   s.onclick = e => { const b = e.target.closest('button'); if (b) end(b.dataset.app || ''); else if (e.target === s) end(''); };
   phone.parentNode.append(s); s.querySelector('button').focus();
 });
-const opts = (me, other) => ({ linkFor: c => c, share: async (c, baby, code) => { const app = await pickApp($(me), baby, code); if (!app) return ''; ph[other].setCode(c); return `Sent with ${app}. Look at ${other === 'b' ? 'dad' : 'mom'}'s phone.`; } });
-ph.a = mount($('a'), fakePhone(w, 'Mom\'s phone', { name: 'Sara', email: 'sara@example.com' }), opts('a', 'b'));
-ph.b = mount($('b'), fakePhone(w, 'Dad\'s phone', { name: 'Omar', email: 'omar@example.com' }), opts('b', 'a'));
+const NAMES = { a: 'mom', b: 'dad', c: 'grandma' };
+const see = id => { if (id === 'a') return; for (const x of ['b', 'c']) { $('w' + x).hidden = x !== id; $('t' + x).setAttribute('aria-selected', x === id); } };
+$('tb').onclick = () => see('b'); $('tc').onclick = () => see('c');
+// A parent's invite goes to dad and a member's to grandma, unless that phone is the sender or already in.
+const target = (me, role) => (role === 'admin' ? ['b', 'c', 'a'] : ['c', 'b', 'a']).find(x => x !== me && !ph[x].state.fid);
+const opts = me => ({ linkFor: c => c, share: async (c, baby, code, role) => { const to = target(me, role); if (!to) return 'All three phones are already in this family.'; const app = await pickApp($(me), baby, code); if (!app) return ''; ph[to].setCode(c); if (me === 'a') see(to); return `Sent with ${app}. Look at ${NAMES[to]}'s phone.`; } });
+ph.a = mount($('a'), fakePhone(w, 'Mom\'s phone', { name: 'Sara', email: 'sara@example.com' }), opts('a'));
+ph.b = mount($('b'), fakePhone(w, 'Dad\'s phone', { name: 'Omar', email: 'omar@example.com' }), opts('b'));
+ph.c = mount($('c'), fakePhone(w, 'Grandma\'s phone', { name: 'Leila', email: 'leila@example.com' }), opts('c'));
 function show() {
   const s = w.steps[0]; if (s) { $('who').textContent = s.who; $('what').textContent = s.title; $('why').textContent = s.text; }
   const fams = Object.values(w.families), rows = [['Accounts', Object.values(w.accounts).map(a => a.email).join(', ') || 'none']];
-  for (const f of fams) rows.push([`${f.baby.name}'s family`, 'door list: ' + people(f).map(p => p.name).join(' and ')], ['Records', f.entries.length ? `${f.entries.length}, last: ${f.entries[0].type} by ${whoIs(f.entries[0].by, f)}` : 'none yet']);
+  for (const f of fams) rows.push([`${f.baby.name}'s family`, 'door list: ' + people(f).map(p => p.name + (p.admin ? ' (admin)' : '')).join(', ')], ['Records', f.entries.length ? `${f.entries.length}, last: ${f.entries[0].type} by ${whoIs(f.entries[0].by, f)}` : 'none yet']);
   const inv = Object.values(w.invites).at(-1); if (inv) rows.push(['Invite', inv.usedBy ? 'used, no longer works' : 'waiting, works once']);
   put($('db'), rows);
 }
