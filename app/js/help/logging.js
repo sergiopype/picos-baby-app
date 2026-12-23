@@ -1,9 +1,10 @@
 // Help text: the cards and features you log with. Shape and rules: see ../help.js. Element names = the app map Legend.
-const checked = 'version 109 · Dec 23';
+const checked = 'version 110 · Dec 24';
 export default {
   feed: { title: 'How the Feed card works', checked,
     what: 'Log a breast or bottle feed with a timer. The card remembers which side is next.',
     parts: [
+      ['Timer on every page', 'Feed settings → Show (this phone, off at first): "Show the running timer on every page". While a breastfeed or a bottle (each has its own tick) runs, a slim strip with its minutes pulses above the tab bar on the other tabs and at the bottom of other pages. Tap it to open the Feed card.'],
       ['↻ Last bottle row', 'Only if you tick "Same as last bottle" row in Feed settings → Bottle (this phone, off at first). One line on top: the last bottle\'s milk and amount. Formula: ▶ Start starts the same bottle in one tap, with the formula in use now (💾 Save when the bottle is Just the amount). Breast milk: Pick bags › opens the bottle panel with the same amount, so you pick the bags.'],
       ['Started feeding earlier?', 'The time chips: tap 5, 10 or 15 min, or Pick a time, before you start. Tap a picked Chip again to go back to now.'],
       ['Left and Right', 'Each starts a timer for that side. "next side" marks the one to start with. While feeding: tap the running side to pause, the other side to switch.'],
@@ -36,7 +37,7 @@ export default {
       ['🧷 Diaper used', 'The brand and size you use now, saved with every change. Tap Change › to open the Diaper used Card: pick a saved type, + Add a new type, or mark a size Outgrown (it asks first and keeps its history). Hide this line in Diaper settings.'],
       ['Edit or delete diaper types', 'At the bottom of the Diaper used Card: opens the Supplies list with Diapers open, where a tap on a type edits or deletes it. Back brings you to the Card again.'],
       ['Changed diaper earlier?', 'The time chips: tap 5, 10 or 15 min, or Pick a time, before Wet, Dirty or Both.'],
-      ['Colour (optional, pick before tapping)', 'The colour of a dirty diaper, on two rows: Yellow, Green and Brown (the usual ones), then Black, Red and White / pale under "Tell your doctor about these". They are never folded away. Pale or white poo ticks 🩺 Ask the doctor by itself. A pale, red or black poo (black only after the first 4 days) also puts one calm line on Today for 24 hours: "call your pediatrician today", with 📇 Contacts and ✓ Done (Done clears it on both phones). In Diaper settings: Always, In a fold (tap Colour to open it) or Never.'],
+      ['Colour (optional, pick before tapping)', 'The colour of a dirty diaper, on two rows: Yellow, Green and Brown (the usual ones), then Black, Red and White / pale under "Tell your doctor about these". They are never folded away. Pale or white poo ticks 🩺 Ask the doctor by itself. A pale, red or black poo (black only after the first 4 days) also puts one calm line on Today for 24 hours: "call your pediatrician today", with 📇 Contacts and ✓ Done (Done clears it on both phones, for every such diaper of the last 24 hours). A second pale diaper while the first question is still to ask does not add another question. The Health handoff and Last 24h → 🩺 Health only show it too. In Diaper settings: Always, In a fold (tap Colour to open it) or Never.'],
       ['Anything else? (optional)', 'One row, "Leak, blowout, rash, cream…": tap it for the Chips (Leak, Blowout, Rash, Red marks for too tight, Accident, and 🧴 Rash cream when switched on). They count towards Diaper brands on Reports. To always see the Chips, tick Extras chips in Diaper settings (this phone).'],
       ['Wet diaper check', 'First 8 weeks: Today\'s totals show "4 of 6+ wet" for the baby\'s day of life. Switch it off in Diaper settings → Extras.'],
       ['Cloth diapers', 'Diaper settings → Extras: "Diaper used" becomes Cloth, and a Daily check card counts changes since the last wash. Tap it after a wash.'],
@@ -55,6 +56,7 @@ export default {
   sleep: { title: 'How the Sleep card works', checked,
     what: 'Tap Sleep and the timer starts. Tap it again to add details, and tap Baby woke up at the bottom when the baby wakes.',
     parts: [
+      ['Timer on every page', 'Sleep settings → Show (this phone, off at first): "Show the running timer on every page". While a sleep runs, a slim strip with its minutes pulses above the tab bar on the other tabs and at the bottom of other pages. Tap it to open the Sleep card.'],
       ['Sleep button', 'On Today. The first tap starts the sleep, and the button then shows Sleeping with the time counting. Tap it again to open this Card.'],
       ['Timer', 'Next to the title: how long the baby has been asleep.'],
       ['Fell asleep earlier?', 'Time chips: move the start back 5, 10 or 15 min, or Pick a time.'],
@@ -83,6 +85,7 @@ export default {
   pump: { title: 'How the Pump card works', checked,
     what: 'Time a pumping session, then record the ml per breast and how the milk is stored. Saving makes the bags in Milk stock.',
     parts: [
+      ['Timer on every page', 'Pumping settings → Show (this phone, off at first): "Show the running timer on every page". While a pump runs, a slim strip with its minutes pulses above the tab bar on the other tabs and at the bottom of other pages. Tap it to go back to Today.'],
       ['Pump button', 'The first tap on Pump starts the session timer. Tap again (or Stop pump) when done.'],
       ['Minutes and Quantity', 'For each breast: the minutes and the ml (Stepper). 0 ml = not pumped.'],
       ['Storage', 'Add storage details (where each bag goes: room, fridge or freezer) or Combine all (Left + Right in one bag).'],
@@ -154,9 +157,10 @@ export default {
       'The Date and time picker: scroll each wheel under the band in the middle; the numbers loop round (after 59 comes 00). Tap a number above or below to roll it in.',
       '12 or 24 hour clock is in Settings → General, just for this phone. On 24 hour there is no AM/PM wheel.'],
   },
-  tummy: { title: 'How Tummy time works', checked: 'version 101 · Dec 22',
+  tummy: { title: 'How Tummy time works', checked: 'version 110 · Dec 24',
     what: 'Track tummy time against a daily goal that grows with the baby.',
     parts: [
+      ['Timer on every page', 'Tummy time settings → Show (this phone, off at first): "Show the running timer on every page". While tummy time runs, a slim strip with its minutes pulses above the tab bar on the other tabs and at the bottom of other pages. Tap it to go back to Today.'],
       ['Tummy time card', 'On Today, in Daily checks: minutes done of today\'s goal and how many are left. Tap it to start the timer, tap again to stop.'],
       ['Minutes line', 'Once a session is done today, tap the minutes ("4 of 10 min") to open the last session in the edit Card, to fix its minutes or delete it.'],
       ['Daily goal', 'In Tummy time settings: by age (10 min the first month, then 20, then 30) or your own.'],

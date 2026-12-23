@@ -2,11 +2,12 @@
 // to the features. Everything about one feature lives in its own file in features/, registered in
 // features.js. Shared helpers are in core.js, data in db.js, calculations in logic.js.
 
+import './tapguard.js'; // drops the second tap of a double tap (before every other click handler)
 import * as db from './db.js';
 import * as L from './logic.js';
 import {
   S, store, pastFab, pastBanner, manualTag, $, esc, hooks, render, drawSheet, openSheet, closeSheet, toast, hideToast, toastAutoHide, stopToastTimer,
-  toastActions, all, syncBadge, dur, clockTimer, ago, clock, toInput, fromInput, dayLabel, shortDate, whoTag, returnMilk, retakeMilk,
+  toastActions, toastFresh, all, syncBadge, dur, clockTimer, ago, clock, toInput, fromInput, dayLabel, shortDate, whoTag, returnMilk, retakeMilk,
   readNote, askDocBox, noteFold, readMile, mileState, mileTitle, pickedTime, PEOPLE, WINDOW_DAYS, APP_VERSION, navRow,
   h24, clockPick, hm, confirmBox,
 } from './core.js';
@@ -14,18 +15,20 @@ import {
   FEATURES, GROUPS, isOn, active, setOn, gotFeatures, ownerOf, shownRecords, sheetDef, viewDef, actionFn, collect,
 } from './features.js';
 import { readTemp, optLabel } from './features/sleep.js';
+import { pooFlag } from './features/diaper.js';
 import { isOther, keepFeedInputs } from './features/bottle.js';
 import { feedSig } from './features/feeding.js';
 import { units, imperial, vol, volNum, volUnit, volIn } from './units.js';
 import { installPickers, openPicker } from './picker.js';
 import { testPage, testLine, testActions } from './testbaby.js';
 import { pageOf, renderPageSettings, pageSettingsTap, infoBtn } from './pagesettings.js';
-import { featureSettings, optTap, optChange } from './opts.js';
+import { featureSettings, optTap, optChange, opt } from './opts.js';
+import { running as tummyRunning } from './features/tummy.js';
 import { ownListTap } from './ownlist.js';
 import { helpForFeaturePage } from './help.js';
 import { bigButtons, todayBlocks, healthBlocks, moreBlocks, renderArrange, layoutTap, buttonLeftOut, tabOfPage, careItems, orderIds } from './layout.js';
 import { applyTextSize, textSizePanel, textSizeTap, textSizeName } from './textsize.js';
-import { downloadEverything } from './export.js';
+import { downloadEverything, testLeftOut } from './export.js';
 import { helpList } from './help.js';
 import { reminderLink, remindersLine, dueBlock } from './features/reminders.js';
 import { backLayer, stepBack } from './nav.js';
@@ -79,7 +82,9 @@ let unsub = [];
 function start() {
   db.connect(S.fid);
   unsub.forEach(u => u());
-  const since = L.startOfDay() - (WINDOW_DAYS - 1) * L.DAY;
+  // From the evening before the oldest day (12 h more), so a sleep that started before its midnight is loaded too and
+  // Reports' oldest full day isn't short of its night (round 2: "14h 40m sleep a day" vs Daily rhythm's 15h 20m).
+  const since = L.startOfDay() - (WINDOW_DAYS - 1) * L.DAY - 12 * L.HOUR;
   S.olderFrom = since;
   unsub = [
     db.watchEntries(since, ({ list, pending }) => { S.entries = list; S.pending = pending; render(); runShortcut(); feedReopen(); if (S.sheet?.kind === 'feed' && ((L.runningBottle(all())?.id ?? null) !== (S.sheet.runningId ?? null) || feedSig(all()) !== S.sheet.sig)) { S.sheet.sig = feedSig(all()); keepFeedInputs(); if (!L.runningBottle(all())) { S.sheet.runningId = null; S.sheet.stopping = false; } drawSheet(); } }),
@@ -140,7 +145,7 @@ const ctxNow = () => { const list = shownRecords(all()), now = Date.now(); retur
 // A tab only shows when something is in it (Health needs a switched-on health feature).
 const tabShown = id => id !== 'health' || !!collect('health', ctxNow());
 
-hooks.render = function renderApp() { if (S.dragging) return; renderView(); decorate(); }; // not while a row is being dragged (Arrange Today)
+hooks.render = function renderApp() { if (S.dragging) return; renderView(); stripOffTabs(); decorate(); }; // not while a row is being dragged (Arrange Today)
 // Top right corner: ⋮ on every page, tab and card (corner.js, Sergio 2026-12-17). It opens the settings of what you
 // are looking at, with the ⓘ help beside the settings title.
 function renderView() {
@@ -176,19 +181,31 @@ function dock(ctx, withButtons = false) {
   <nav class="tabbar"><div class="tabbar-inner">${tabs}</div></nav>`;
 }
 
-// Off Today, a running timer shows as one slim strip above the tab bar (persona pilot, Dec 23 2026), so nobody
-// loses track of a sleep or feed. Only the newest one, with "+1" when two run. Tapping it opens that card (Sleep,
-// Feed) or goes back to Today (a pump, whose big button would stop it on one tap).
+// Pages without the tab bar (Doctor visits, a visit, any feature or settings page) get the strip too, at the very
+// bottom (persona round 2: a feed ran unseen for minutes inside Doctor visits).
+function stripOffTabs() {
+  const app = $('#app');
+  if (!S.fid || !S.me || S.view === 'home' || app.querySelector('.tabbar, .run-strip')) return;
+  const s = timerStrip(ctxNow()); if (s) app.insertAdjacentHTML('beforeend', s);
+}
+// Off Today, a running timer can show as one slim strip above the tab bar (persona pilot, Dec 23 2026), so nobody
+// loses track of a sleep or feed. Each timer feature has its own tick, "Show the running timer on every page"
+// (Show, this phone, off to start: Sergio, Dec 24). Only the newest one, with "+1" when two run. It pulses like the
+// big button. Tapping it opens that card (Sleep, Feed) or goes back to Today (a pump or tummy time, whose button
+// would stop it on one tap).
+const stripOn = fid => isOn(fid) && !!opt(fid, 'strip');
 function timerStrip({ list, now }) {
   const runs = [];
-  const sl = isOn('sleep') && L.runningSleep(list); if (sl) runs.push({ at: sl.start, ic: '😴', label: 'Sleeping', stop: 'Woke up', act: 'data-act="sleep"', c: 'sleep' });
-  const of = (isOn('feed') || isOn('bottle')) && L.openFeed(list, now), r = of && (of.running || of.bottle);
-  if (r) runs.push({ at: r.start, ic: of.running ? '🤱' : '🍼', label: of.running ? `Feeding · ${r.kind === 'left' ? 'Left' : 'Right'}` : 'Bottle', stop: 'Stop', act: 'data-act="feed"', c: 'feed' });
-  const ps = isOn('pumping') && L.openPumpSession(list); if (ps && ps.end == null) runs.push({ at: ps.start, ic: '🫙', label: 'Pumping', stop: 'Today', act: 'data-tab="home"', c: 'pump' });
+  const sl = stripOn('sleep') && L.runningSleep(list); if (sl) runs.push({ at: sl.start, ic: '😴', label: 'Sleeping', stop: 'Woke up', act: 'data-act="sleep"', c: 'sleep' });
+  const of = (isOn('feed') || isOn('bottle')) && L.openFeed(list, now);
+  const r = !of ? null : of.running && stripOn('breast') ? of.running : of.bottle && stripOn('bottle') ? of.bottle : null;
+  if (r) { const br = r === of.running; runs.push({ at: r.start, ic: br ? '🤱' : '🍼', label: br ? `Feeding · ${r.kind === 'left' ? 'Left' : 'Right'}` : 'Bottle', stop: 'Stop', act: 'data-act="feed"', c: 'feed' }); }
+  const ps = stripOn('pumping') && L.openPumpSession(list); if (ps && ps.end == null) runs.push({ at: ps.start, ic: '🫙', label: 'Pumping', stop: 'Today', act: 'data-tab="home"', c: 'pump' });
+  const tm = stripOn('tummy') && tummyRunning(list); if (tm) runs.push({ at: tm.start, ic: '🧸', label: 'Tummy time', stop: 'Today', act: 'data-tab="home"', c: 'tummy' });
   if (!runs.length) return '';
   runs.sort((a, b) => b.at - a.at); const t = runs[0];
   return `<button class="run-strip ${t.c}" ${t.act} aria-label="${esc(t.label)}, open">
-    <span class="rs-ic" aria-hidden="true">${t.ic}</span><span class="rs-m">${esc(t.label)} <span data-timer="${t.at}">${clockTimer(now - t.at)}</span>${runs.length > 1 ? ` <small>+${runs.length - 1}</small>` : ''}</span><span class="rs-go">${esc(t.stop)} ›</span></button>`;
+    <span class="rs-ic" aria-hidden="true">${t.ic}</span><span class="rs-m">${esc(t.label)} · <b data-timer="${t.at}" data-tmin="1">${dur(now - t.at)}</b>${runs.length > 1 ? ` <small>+${runs.length - 1}</small>` : ''}</span><span class="rs-go">${esc(t.stop)} ›</span></button>`;
 }
 
 // Today = the handoff summary (one compact card: last feed, diaper, sleep, today's totals), Baby care, the
@@ -258,6 +275,7 @@ function offTabRows() {
 setInterval(() => {
   const now = Date.now();
   document.querySelectorAll('[data-timer]').forEach(el => {
+    if (el.dataset.tmin) { el.textContent = dur(now - +el.dataset.timer); return; } // the strip counts in minutes
     const txt = el.textContent.replace(/[\d:]+$/, '');
     el.textContent = txt + clockTimer(now - +el.dataset.timer);
   });
@@ -317,7 +335,14 @@ const healthAf = () => ({ ...afDefaults(), types: HEALTH_TYPES.filter(k => activ
 const L24_RUNS = ['feed', 'sleep', 'tummy', 'pump'];
 const l24Running = e => e.end == null && L24_RUNS.includes(e.type);
 const L24_COLOR = { feed: 'feed', diaper: 'diaper', sleep: 'sleep', pump: 'pump', colostrum: 'colo' };
-const L24_PART = { morning: ['6 AM – 12 PM', '06:00 – 12:00'], afternoon: ['12 – 6 PM', '12:00 – 18:00'], evening: ['6 – 10 PM', '18:00 – 22:00'], night: ['10 PM – 6 AM', '22:00 – 06:00'] };
+// The parts of the day follow the night hours from Sleep settings (L.NIGHT, 8 PM – 7 AM by default), like Daily rhythm
+// and Night shifts (persona round 2: this list said 10 PM – 6 AM while they said 8 PM – 7 AM).
+const hh24 = h => `${String(h % 24).padStart(2, '0')}:00`;
+const l24Span = (a, b) => [`${L.hourText(a)} – ${L.hourText(b)}`, `${hh24(a)} – ${hh24(b)}`];
+const L24_PARTS = () => {
+  const n = L.NIGHT, m0 = n.to < 12 ? n.to : 6, e1 = n.from > 18 ? n.from : 22;
+  return { morning: l24Span(m0, 12), afternoon: l24Span(12, 18), evening: l24Span(18, e1), night: l24Span(n.from, n.to) };
+};
 const l24Name = k => ({ now: 'Now', today: 'Today', yesterday: 'Yesterday', lastnight: 'Last night', tonight: 'Tonight', nightbefore: 'Night before' }[k]
   || k.replace(/^this /, 'This ').replace(/^yesterday /, 'Yesterday '));
 function l24Rows(list, now) {
@@ -329,7 +354,7 @@ function l24Rows(list, now) {
         <span class="k">${e.manual ? '<span class="l24-mi" title="Manual input" aria-label="Manual input">✍️</span>' : ''}${noteMark(e)}${S.pending.has(e.id) ? '<span class="waiting-mark" title="Not synced yet">🔄</span>' : ''}${whoTag(e.by)}</span>
         <span class="t">${hm(e.start)}</span></button>`;
     }).join('');
-    const span = g.part ? `${L24_PART[g.part][h24() ? 1 : 0]} · ` : '';
+    const span = g.part ? `${L24_PARTS()[g.part][h24() ? 1 : 0]} · ` : '';
     return `<div class="l24-h">${l24Name(g.key)}<small>${span}${g.items.length}</small></div><div class="l24-g">${rows}</div>`;
   }).join('');
 }
@@ -339,7 +364,7 @@ function renderLast24(app) {
   const all24 = everything.filter(e => (e.start >= from && e.start <= now) || (e.start <= now && l24Running(e))) // plus anything still running
     .sort((a, b) => b.start - a.start);
   // Same Type and Logged by filters as Activity; the counts on top stay for the whole 24 h.
-  const list = all24.filter(e => (!f.types.length || f.types.includes(ownerOf(e)?.filter?.[0])) && (f.who === 'any' || e.by === f.who));
+  const list = all24.filter(e => (!f.types.length || f.types.includes(ownerOf(e)?.filter?.[0]) || (f.health && pooFlag(e))) && (f.who === 'any' || e.by === f.who)); // 🩺 Health only keeps a pale, red or black poo
   const types = [...new Map(active().filter(x => x.filter).sort((a, b) => (a.filter[2] ?? 99) - (b.filter[2] ?? 99)).map(x => [x.filter[0], x.filter[1]]))];
   const panel = f.open ? `<div class="filters">
       <div class="flabel">Type <small>· pick one or more</small></div>
@@ -602,7 +627,7 @@ function renderSetPage(app, id) {
     account: () => `<div class="panel acct"><div class="acct-top"><span class="acct-av">${S.me === 'Sergio' ? 'S' : 'AR'}</span><span><b>${esc(S.me)}</b><small>Family of 2 phones</small></span></div>
       <div class="plan"><span>Plan</span><b>Free</b></div></div>
       <div class="list">${later('✨ Picos Plus', 'Extra caregivers, reminders, export · coming later')}${later('Restore purchase', 'Coming later')}</div>`,
-    data: () => `<div class="panel dl-all"><h3>⬇️ Download everything</h3><p>Every record since birth, one spreadsheet (CSV) per kind, in a zip. Opens in Excel or Google Sheets. Needs signal.</p>
+    data: () => `<div class="panel dl-all"><h3>⬇️ Download everything</h3><p>Every record since birth, one spreadsheet (CSV) per kind, in a zip. Opens in Excel or Google Sheets. Needs signal. Deleted and 🧪 Test baby records are left out.</p>
       <button class="btn primary wide" data-act="dlall" ${S.dlBusy ? 'disabled' : ''}>${S.dlBusy ? 'Preparing…' : 'Download everything'}</button></div>
       <div class="panel"><h3>Last week</h3><p>Download what was logged in the last ${WINDOW_DAYS} days plus anything you loaded, as one spreadsheet file.</p>
       <button class="btn wide" data-act="csv">Download CSV</button></div>
@@ -758,7 +783,7 @@ document.addEventListener('click', ev => {
   const ds = t.dataset;
   const list = all();
 
-  if (ds.toast != null) { hideToast(); return toastActions[+ds.toast]?.fn(); }
+  if (ds.toast != null) { if (toastFresh()) return; hideToast(); return toastActions[+ds.toast]?.fn(); }
   if (ds.opennote != null) { if (S.sheet) S.sheet.noteOpen = true; const f = t.nextElementSibling; t.remove(); if (f) { f.hidden = false; f.querySelector('textarea, input')?.focus(); } return; }
   if (ds.setup) return finishSetup(ds.setup);
   if (ds.nav === 'activity' || (ds.tab === 'reports' && S.view !== 'reports')) S.af = { ...afDefaults(), types: ds.nav === 'activity' ? activityOpensOn() : [] }; // filters start fresh every time (Activity settings → Opens on)
@@ -846,7 +871,7 @@ document.addEventListener('click', ev => {
     case 'copy': return navigator.clipboard?.writeText(inviteLink()).then(() => toast('Link copied', []));
     case 'csv': return exportCsv();
     case 'dlall': if (S.dlBusy) return; S.dlBusy = true; render();
-      return downloadEverything().then(n => toast(`Downloaded ${n.toLocaleString()} records`, []), () => toast('Needs signal: try again when you are online', []))
+      return downloadEverything().then(n => toast(`Downloaded ${n.toLocaleString()} records${testLeftOut() ? ' · Test baby records left out' : ''}`, []), () => toast('Needs signal: try again when you are online', []))
         .finally(() => { S.dlBusy = false; render(); });
     case 'testload': case 'testremove': case 'testage': return testActions[ds.act](ds);
     case 'older': return loadOlder();
