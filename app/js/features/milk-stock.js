@@ -58,7 +58,7 @@ function renderStock(app) {
   const band = (key, list, empty, extraLine) => stockBand(key, list, vol(list.reduce((a, p) => a + p.left, 0)), { noun: ['bag', 'bags'], empty, extraLine, row });
   app.innerHTML = `<div class="screen" style="padding-bottom:40px">
     <div class="topbar"><button class="iconbtn" data-nav="home" aria-label="Back">←</button><div class="grow"><h1>Milk stock</h1>
-      <div class="sub">${vol(st.fridge + st.freezer)} in ${stock.length} bag${stock.length === 1 ? '' : 's'}${st.expired ? ` · <span class="flag bad">${st.expired} expired</span>` : ''}${st.soon && opt('milkstock', 'warn') !== 'off' ? ` · <span class="flag soon">${st.soon} use soon</span>` : ''}</div></div></div>
+      <div class="sub">${vol(st.room + st.fridge + st.freezer)} in ${stock.length} bag${stock.length === 1 ? '' : 's'}${st.expired ? ` · <span class="flag bad">${st.expired} expired</span>` : ''}${st.soon && opt('milkstock', 'warn') !== 'off' ? ` · <span class="flag soon">${st.soon} use soon</span>` : ''}</div></div></div>
     ${tabBar}${stashLine(st)}
     ${room.length ? band('room', room, '') : ''}
     ${band('fridge', fridge, 'Nothing in the fridge.')}

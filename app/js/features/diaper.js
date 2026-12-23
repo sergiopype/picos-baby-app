@@ -6,6 +6,7 @@ import * as DT from './dtypes.js';
 import * as db from '../db.js';
 import { defineOptions, opt, setOpt } from '../opts.js';
 import { hoWhen } from '../blocks.js';
+import { hrow } from './kit.js';
 import { S, esc, ago, agoLong, whoTag, logEntry, closeSheet, drawSheet, openSheet, timeChips, noteBlock, readNote, readAsk, readMile, sheetStart, all, toast, render } from '../core.js';
 
 export const COLORS = { Yellow: '#e8c547', Green: '#6b8e3a', Brown: '#8a5a2b', Black: '#222', Red: '#c0392b', White: '#f4f4f4' };
@@ -31,15 +32,18 @@ function describe(e) {
 export const PALE = 'White';
 // Poo colours to tell the doctor about the same day (NHS, AAP). Black only after the first 4 days (before that it is meconium).
 const POO = { White: 'Pale or white poo', Red: 'Red in the poo', Black: 'Black poo' };
-const pooFlag = (e, birth = S.baby?.birth) => e.type === 'diaper' && !e.deleted && e.kind !== 'wet' && POO[e.color]
+export const pooFlag = (e, birth = S.baby?.birth) => e.type === 'diaper' && !e.deleted && e.kind !== 'wet' && POO[e.color]
   && !(e.color === 'Black' && birth && e.start - new Date(`${birth}T00:00`).getTime() < 4 * L.DAY);
 // Today (above what is due): one calm line for a pale, red or black poo logged in the last 24 h, until either parent taps
 // "Done". Done is saved on the diaper record, so it clears on both phones.
 export function pooLine(list = S.entries || [], now = Date.now()) {
-  const e = list.filter(x => pooFlag(x) && !x.colourSeen && x.start > now - L.DAY && x.start <= now).sort((a, b) => b.start - a.start)[0];
+  // Done clears every flagged diaper of the last 24 h at once (persona round 2: it cleared only the newest, and the
+  // banner came straight back for the older one).
+  const all = list.filter(x => pooFlag(x) && !x.colourSeen && x.start > now - L.DAY && x.start <= now).sort((a, b) => b.start - a.start), e = all[0];
   if (!e) return '';
-  return `<div class="ill-warn poo-warn"><span>🩺 ${POO[e.color]} ${agoLong(e.start)}: call your pediatrician today.</span>
-    <span class="poo-btns"><button class="btn" data-nav="contacts">📇 Contacts</button><button class="btn" data-poodone="${esc(e.id)}">✓ Done</button></span></div>`;
+  const more = all.length > 1 ? ` (${all.length} diapers)` : '';
+  return `<div class="ill-warn poo-warn"><span>🩺 ${POO[e.color]} ${agoLong(e.start)}${more}: call your pediatrician today.</span>
+    <span class="poo-btns"><button class="btn" data-nav="contacts">📇 Contacts</button><button class="btn" data-poodone="${esc(all.map(x => x.id).join(','))}">✓ Done</button></span></div>`;
 }
 // Wet diaper check (an Extra, on): wet diapers to expect a day by day of life (NHS): 1 on day 1 rising to 6+ from day 5.
 // Shown for the first 8 weeks.
@@ -102,6 +106,13 @@ export default {
   about: 'Wet and dirty diapers, with colour, extras and the diaper used (brand and size).',
   owns: e => e.type === 'diaper',
   filter: ['diaper', '🧷 Diaper', 20],
+  // Health handoff: a pale, red or black poo of the last 24 h is the day's health news (persona round 2: it was missing).
+  hand: ({ list, now }) => {
+    const f = list.filter(x => pooFlag(x) && x.start > now - L.DAY && x.start <= now).sort((a, b) => b.start - a.start);
+    if (!f.length) return '';
+    const e = f[0], n = f.length > 1 ? ` <span class="m">· ${f.length} diapers</span>` : '';
+    return { order: 5, html: hrow('var(--warn)', `🩺 <b>${esc(POO[e.color])}</b> <span class="m">· ${esc(agoLong(e.start))}</span>${n}`, e.by) };
+  },
   describe,
   edit: d => ({
     title: 'Edit diaper',
@@ -145,7 +156,7 @@ export default {
   tap(ds, list, { readEditInputs }) {
     if (ds.dtedit) { readEditInputs(); DT.openPicker(); return true; }
     if (DT.tap(ds)) return true;
-    if (ds.poodone) { db.saveEntry(ds.poodone, { colourSeen: true }); toast('Done · cleared on both phones', [{ label: 'Undo', fn: () => db.saveEntry(ds.poodone, { colourSeen: false }) }]); return true; }
+    if (ds.poodone) { const ids = ds.poodone.split(','); for (const id of ids) db.saveEntry(id, { colourSeen: true }); toast('Done · cleared on both phones', [{ label: 'Undo', fn: () => { for (const id of ids) db.saveEntry(id, { colourSeen: false }); } }]); return true; }
     if (ds.color) { S.sheet.color = S.sheet.color === ds.color ? null : ds.color; if (S.sheet.showNote) S.sheet.note = readNote(); drawSheet(); return true; }
     if (ds.dmore) { if (S.sheet.showNote) S.sheet.note = readNote(); S.sheet.moreOpen = true; drawSheet(); return true; }
     if (ds.dflag) { const f = S.sheet.flags ||= []; S.sheet.flags = f.includes(ds.dflag) ? f.filter(x => x !== ds.dflag) : [...f, ds.dflag]; if (S.sheet.showNote) S.sheet.note = readNote(); drawSheet(); return true; }
@@ -155,8 +166,11 @@ export default {
       const startAt = sheetStart(), note = readNote(), askDoc = readAsk(), mile = readMile(), color = S.sheet.color, flags = S.sheet.flags || [];
       closeSheet();
       const pale = ds.diaper !== 'wet' && color === PALE, cloth = opt('diaper', 'cloth') ? { dbrand: 'Cloth', dline: '', dsize: '' } : DT.stamp();
-      logEntry({ type: 'diaper', kind: ds.diaper, start: startAt, color: ds.diaper === 'wet' ? null : color, note: pale && !note ? 'Pale or white poo' : note, askDoc: askDoc || pale, mile, more: { ...(flags.length ? { flags } : {}), ...cloth } },
-        { toastText: `${KIND[ds.diaper]} diaper saved${pale ? ' · 🩺 on Ask the doctor' : ''}`, extra: () => [] });
+      // One pale-poo question for the doctor, not one per diaper (persona round 2): a second pale diaper while the first
+      // question is still to ask doesn't add another.
+      const asked = pale && (S.asks || []).some(e => !e.deleted && e.askDoc && !e.askDone && e.type === 'diaper' && e.color === PALE);
+      logEntry({ type: 'diaper', kind: ds.diaper, start: startAt, color: ds.diaper === 'wet' ? null : color, note: pale && !note ? 'Pale or white poo' : note, askDoc: askDoc || (pale && !asked), mile, more: { ...(flags.length ? { flags } : {}), ...cloth } },
+        { toastText: `${KIND[ds.diaper]} diaper saved${pale ? asked ? ' · 🩺 already on Ask the doctor' : ' · 🩺 on Ask the doctor' : ''}`, extra: () => [] });
       return true;
     }
     return false;

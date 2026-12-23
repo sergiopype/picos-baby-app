@@ -191,12 +191,16 @@ export function retakeMilk(e) {
 // ---------- Toast ----------
 let toastTimer;
 export let toastActions = [];
+// When the pop-up appeared: its buttons ignore taps in the first 0.45 s, which belong to the button that was under the
+// finger a moment ago (persona round 2: a double tap on a diaper button landed on Undo and removed the diaper).
+let toastAt = 0;
+export const toastFresh = () => (!navigator.webdriver || !!window.__tapGuard) && performance.now() - toastAt < 450;
 export function toast(text, actions = []) {
   const el = $('#toast');
   toastActions = actions;
   el.innerHTML = `<span class="msg">${esc(text)}</span>${actions.map((a, i) => `<button data-toast="${i}">${esc(a.label)}</button>`).join('')}`;
   el.style.transform = ''; el.style.opacity = ''; el.classList.remove('leaving');
-  el.hidden = false; document.body.classList.add('toast-on');
+  el.hidden = false; document.body.classList.add('toast-on'); toastAt = performance.now();
   toastAutoHide(actions.length ? 7000 : 2500);
 }
 export function toastAutoHide(ms) { clearTimeout(toastTimer); toastTimer = setTimeout(hideToast, ms); }
