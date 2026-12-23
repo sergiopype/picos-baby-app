@@ -8,7 +8,7 @@ import { S, esc, dur, clock, side, ago, agoLong, clockTimer, feedClock, timeChip
 import { isOn } from '../features.js';
 import { opt } from '../opts.js';
 import { hoWhen } from '../blocks.js';
-import { bottleClock, bottlePanel, startBottleButton, runningBottleBody } from './bottle.js';
+import { bottleClock, bottlePanel, startBottleButton, runningBottleBody, sameRow } from './bottle.js';
 import { coloFeedButton, coloFeedPanel, coloFeedSave } from './colostrum.js';
 import { solidFeedButton } from './solids.js';
 import { LATCH } from './breast.js';
@@ -105,7 +105,7 @@ export function feedBody() {
     return `<button class="big-choice ${isNext && !of ? (sh.bottleOpen ? 'next-quiet' : 'suggested') : ''}" data-feed="${k}">
         <span class="emoji">🤱</span>${side(k)}<small>${isNext ? `<b>next side</b> · ${of?.running ? 'tap to switch' : what}` : what}</small></button>`;
   };
-  return `${head}${of ? status : `<div class="section-label">Started feeding earlier?</div>${timeChips()}`}
+  return `${head}${of ? status : `${sameRow()}<div class="section-label">Started feeding earlier?</div>${timeChips()}`}
     ${breastOn ? `<div class="choices">${sideBtn('left')}${sideBtn('right')}</div>` : ''}
     ${bottleOn && breastOn ? `<button class="bottle-btn ${sh.bottleOpen ? 'on' : ''}" data-act="bottle"><span class="emoji">🍼</span>Bottle<small>${sh.bottleOpen ? 'tap to hide' : of ? 'instead of breast · pick milk' : 'pick milk · starts timer'}</small></button>` : ''}
     ${bottleOn && sh.bottleOpen ? bottlePanel() : ''}

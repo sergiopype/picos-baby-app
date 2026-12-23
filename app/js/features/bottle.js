@@ -15,12 +15,16 @@ import {
 } from '../core.js';
 import { feedTile, feedButton, feedsToday, feedBody } from './feeding.js';
 import { defineOptions, opt } from '../opts.js';
+import { isOn } from '../features.js';
 import * as FT from './ftypes.js';
 
 // Settings (opts.js). Bottle usually / Usual amount set where the card starts; "Just the amount" saves a finished
 // bottle in one tap; the left-over question can be hidden (then the whole bottle counts as drunk).
 export const options = defineOptions('bottle', [
   { id: 'leftover', part: 'show', kind: 'tick', label: '"Left over" question', def: 'd', note: 'Asked when a bottle stops. Off: the whole bottle counts as drunk.' },
+  // Persona pilot (Dec 23): the 3 AM formula bottle took 11 taps. One row on top makes it 1, only for those who want it.
+  { id: 'same', part: 'show', kind: 'tick', label: '"Same as last bottle" row', def: false,
+    note: 'One line on top of the Feed card: "Last: Formula · 120 ml" and Start. Breast milk opens the bag list with the same amount.' },
   { id: 'milk', part: 'rule', kind: 'chips', label: 'Bottle usually', def: 'breast', choices: [['breast', 'Breast milk'], ['other', 'Formula'], ['ask', 'Ask each time']],
     note: 'What the Bottle part of the Feed card picks first. Formula skips the bag list.' },
   { id: 'mode', part: 'rule', kind: 'chips', label: 'Bottle', def: 'timer', choices: [['timer', 'Timer'], ['amount', 'Just the amount']],
@@ -81,6 +85,27 @@ export function saveRunningBottleNote(sh) {
 }
 // The Feed card (shared with Breast Feeding).
 export const feedSheet = { body: () => feedBody(), keep: () => keepFeedInputs(), close: sh => saveRunningBottleNote(sh) };
+
+// Bottle settings → "Same as last bottle" row (this phone, off at first): the last finished bottle, again in one tap.
+// Formula starts at once (or saves, with Just the amount), with today's formula; breast milk needs its bags picked,
+// so it opens the Bottle part with the same amount.
+export function lastBottle(list = all()) {
+  return list.find(e => L.isBottle(e) && !e.deleted && e.end != null && (e.preparedMl ?? e.ml) > 0) || null;
+}
+export function sameRow() {
+  if (!opt('bottle', 'same') || !isOn('bottle')) return '';
+  const e = lastBottle(); if (!e) return '';
+  const ml = e.preparedMl ?? e.ml, other = isOther(e), name = other ? (FT.current() ? FT.typeLabel(FT.current()) : e.fname || 'Formula') : 'Breast milk';
+  const go = !other ? 'Pick bags ›' : opt('bottle', 'mode') === 'amount' ? '💾 Save' : '▶ Start';
+  return `<div class="same-row"><span class="m">↻ Last: ${esc(name)} · ${vol(ml)}</span><button class="btn primary" data-act="samebottle">${go}</button></div>`;
+}
+function sameBottle() {
+  const e = lastBottle(); if (!e) return;
+  keepFeedInputs();
+  const sh = S.sheet; sh.target = e.preparedMl ?? e.ml; sh.source = isOther(e) ? 'other' : 'breast'; sh.coloOpen = false;
+  if (sh.source === 'other') return startBottle();
+  sh.bottleOpen = true; sh.picks = []; drawSheet();
+}
 
 export function bottlePanel() {
   const sh = S.sheet;
@@ -261,6 +286,7 @@ export default {
     feed: () => openSheet('feed', { source: usualSource(), picks: [], bottleOpen: false, showNote: null, target: opt('bottle', 'usual') || undefined }),
     bottle: () => { keepFeedInputs(); S.sheet.bottleOpen = !S.sheet.bottleOpen; if (S.sheet.bottleOpen) S.sheet.coloOpen = false; drawSheet(); },
     startbottle: () => startBottle(),
+    samebottle: () => sameBottle(),
     stopbottle: () => {
       keepFeedInputs(); const at = Date.now(), id = S.sheet.runningId;
       S.entries = S.entries.map(e => (e.id === id ? { ...e, stoppedAt: at } : e)); // freeze on screen at once

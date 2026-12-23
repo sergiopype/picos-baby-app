@@ -1056,7 +1056,7 @@ body:has(#sheet:not([hidden])) .fab { display: none; }
 .ill-time { font-size: var(--fs-label); color: var(--muted); }
 .ill-time.due { color: var(--warn); font-weight: 700; }
 .illcard .ill-acts { display: flex; gap: 8px; width: 100%; }
-.illcard .ill-acts .btn { flex: 1; min-height: 40px; padding: 6px 10px; font-size: var(--fs-small); margin: 0; }
+.illcard .ill-acts .btn { flex: 1; min-height: 44px; padding: 6px 10px; font-size: var(--fs-small); margin: 0; }
 .panel.ill-active .ill-time { margin: 4px 0; }
 .ill-med small { display: block; color: var(--muted); font-size: var(--fs-label); }
 .ill-med.due small { color: var(--warn); font-weight: 700; }
@@ -1968,3 +1968,33 @@ body:has(.run-strip) .fab, body:has(.run-strip) .pastfab { bottom: calc(var(--ta
 [data-theme="dark"] .colour-warn-lab { color: var(--warn); }
 .fold-row { display: flex; align-items: center; gap: 8px; width: 100%; min-height: 48px; padding: 0 14px; margin: 0 0 10px; border: 1px solid var(--line); border-radius: var(--r-l, 14px); background: var(--card); font: inherit; font-weight: 700; color: var(--text); text-align: left; }
 .fold-row span:first-child { flex: 1; } .fold-row .chev { color: var(--muted); }
+
+/* Design batch 2 (Dec 23): "Same as last bottle" row on top of the Feed card (Bottle settings → Show, off at first). */
+.same-row { display: flex; align-items: center; gap: 10px; margin: 2px 0 12px; padding: 6px 6px 6px 14px; border-radius: 14px;
+  background: color-mix(in srgb, var(--feed, #e9a36b) 18%, var(--card)); border: 1.5px solid color-mix(in srgb, var(--feed, #e9a36b) 60%, transparent); }
+.same-row .m { flex: 1; min-width: 0; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.same-row .btn { min-height: 44px; padding: 0 16px; flex: none; }
+/* Edit card → How long? chips + Other… stepper, and the Edited by line (design batch 2). */
+.len-pick { margin: 4px 0 12px; }
+.len-pick .section-label { margin: 0 0 6px; }
+.len-pick .chip[disabled] { opacity: .4; }
+.len-step { display: flex; align-items: center; gap: 12px; margin: 8px 0 2px; }
+.len-step .btn { min-width: 52px; min-height: 48px; font-size: 22px; padding: 0; }
+.len-step b { font-size: 20px; min-width: 76px; text-align: center; }
+.len-step small { color: var(--muted); }
+.len-pick .fine { margin: 4px 0 0; }
+.rec-sum .edited-by { display: block; }
+
+/* Bigger tap targets (design batch 2, Dec 23): every target at least 44 px tall. The pilot's parents missed taps on
+   rows, small links, ✕ and ticks. Rows and buttons grow; small round icons keep their look and get a 44 px tap area. */
+.l24-r, .ill-row, .vfold, .vfold.dfold, .illcard .ill-open, .notebtn, .dc.supcard .sup-manage, .sup-manage { min-height: 44px; }
+.act-r, .sup-btn, .dc.supcard .sup-btn, .st-pick .chip, [data-stocktab], .illcard .btn { min-height: 44px; }
+.vx-link, .sup-buy, .ir-addcab, .ill-editplan { min-height: 44px; display: inline-flex; align-items: center; padding-left: 4px; padding-right: 4px; }
+.sup-x { min-width: 44px; min-height: 44px; }
+.vx-x { box-sizing: content-box; padding: 7px; background-clip: content-box; margin: -7px -7px -7px 0; }
+.sup-tick { position: relative; }
+.sup-tick::before { content: ''; position: absolute; inset: -9px; }
+.vx-btns .btn { min-height: 44px; }
+.check.askdoc { min-height: 44px; }
+.switch::before, .opt-tick::before { content: ''; position: absolute; inset: -8px; }
+.opt-tick { position: relative; }

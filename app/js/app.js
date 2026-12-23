@@ -408,15 +408,34 @@ const editConfig = d => {
   return { title: `Edit ${f ? f.name.toLowerCase() : 'record'}`, kinds: [], hasEnd: d.end != null && d.end !== d.start, ...(f?.edit?.(d) || {}) };
 };
 
+// Edit card → "How long?" (design batch 2, Dec 23): round lengths for a feed, pump or tummy time, so fixing one is
+// not a sum. Ended moves with the pick; "Other…" opens a 1 minute stepper. A length that would end later than now is off.
+const LENS = [5, 10, 15, 20, 30];
+const lenOn = d => d.end != null && d.end > d.start && ['feed', 'pump', 'pumpsession', 'tummy'].includes(d.type) && !(L.isBottle(d) && d.preparedMl == null);
+function lenChips(d) {
+  if (!lenOn(d)) return '';
+  const m = Math.round((d.end - d.start) / L.MIN), other = S.sheet.lenOther || !LENS.includes(m), late = n => d.start + n * L.MIN > Date.now() + L.MIN;
+  return `<div class="len-pick"><div class="section-label">How long?</div><div class="timeline-chips wrap">${LENS.map(n => `<button class="chip ${!S.sheet.lenOther && m === n ? 'on' : ''}" data-len="${n}" ${late(n) ? 'disabled' : ''}>${n} min</button>`).join('')}
+    <button class="chip ${other ? 'on' : ''}" data-len="other">Other…</button></div>
+    ${other ? `<div class="len-step"><button class="btn" data-lenstep="-1" aria-label="1 minute less">−</button><b>${m} min</b><button class="btn" data-lenstep="1" aria-label="1 minute more" ${late(m + 1) ? 'disabled' : ''}>+</button><small>1 min steps</small></div>` : ''}
+    <p class="fine">Ended moves with it.</p></div>`;
+}
+// "Edited by S · 7:42 PM (was 8 min)": set when the other parent changes a record. Information, not blame.
+function editedLine(e) {
+  if (!e.editedBy) return '';
+  return `<small class="edited-by">Edited by ${whoTag(e.editedBy)} · ${esc(dayLabel(e.editedAt) === 'Today' ? clock(e.editedAt) : `${dayLabel(e.editedAt)}, ${clock(e.editedAt)}`)}${e.editedWas ? ` (was ${dur(e.editedWas)})` : ''}</small>`;
+}
+
 function editBody() {
   const d = S.sheet.draft, c = editConfig(d);
   const orig = all().find(x => x.id === d.id) || d, { ic, what } = describe(orig);
   const long = orig.end != null && orig.end !== orig.start ? ` · ${clock(orig.start)}–${clock(orig.end)} (${dur(orig.end - orig.start)})` : ` · ${clock(orig.start)}`;
   return `<div class="sheet-title"><h2>${c.title}</h2><button class="iconbtn" data-act="close" aria-label="Close">✕</button></div>
     <div class="rec-sum"><span class="ic">${ic}</span><div><b>${esc(what)}</b><small>${esc(dayLabel(orig.start))}${long}</small>
-      <small>Logged by ${d.by ? whoTag(d.by) : 'unknown'} · ${S.pending.has(d.id) ? '🔄 not synced yet' : '✓ synced'}</small></div></div>
+      <small>Logged by ${d.by ? whoTag(d.by) : 'unknown'} · ${S.pending.has(d.id) ? '🔄 not synced yet' : '✓ synced'}</small>${editedLine(orig)}</div></div>
     ${c.kinds.length ? `<div class="seg" style="margin-bottom:12px">${c.kinds.map(([k, l]) => `<button class="chip ${d.kind === k ? 'on' : ''}" data-kind="${k}">${l}</button>`).join('')}</div>` : ''}
     <label class="field"><span>${c.hasEnd ? 'Started' : 'Time'}</span><input type="datetime-local" id="ed-start" value="${toInput(d.start)}"></label>
+    ${c.hasEnd ? lenChips(d) : ''}
     ${c.hasEnd ? (d.end == null && Date.now() - d.start >= L.FORGOT && L.isBreast(d)
       // Left running for hours: ask when it really ended (never guessed), or delete it.
       ? `<label class="field"><span>Ended · when did it stop?</span><input type="datetime-local" id="ed-end" value=""></label>
@@ -481,6 +500,12 @@ function saveEdit() {
   const { x: d, c, changed } = editChanges(d0, orig);
   if (orig.end == null && d.end != null && L.isBreast(d)) changed.open = false; // a forgotten timer, now ended
   Object.assign(d0, d);
+  // The other parent changed it: say so on the record, with the old length when the length changed.
+  if (Object.keys(changed).length && orig.by && orig.by !== S.me) {
+    Object.assign(changed, { editedBy: S.me, editedAt: Date.now() });
+    const was = orig.end != null && orig.end > orig.start ? orig.end - orig.start : 0, now = d.end != null ? d.end - d.start : 0;
+    changed.editedWas = was && Math.round(was / L.MIN) !== Math.round(now / L.MIN) ? was : (orig.editedWas ?? null);
+  }
   if (Object.keys(changed).length) db.saveEntry(d.id, changed);
   const mile = readMile(); // ⭐ Milestone tick: add, rename or remove the linked milestone
   if (mile.on || orig.mileId) hooks.linkMile({ ...orig, ...d, mileId: orig.mileId }, mile, d.note);
@@ -794,6 +819,11 @@ document.addEventListener('click', ev => {
     S.sheet.startOffset = v === S.sheet.startOffset ? null : v; // tap a picked chip again = back to now
     return drawSheet();
   }
+  if (ds.len && S.sheet?.kind === 'edit') { readEditInputs(); const d = S.sheet.draft;
+    if (ds.len === 'other') { S.sheet.lenOther = true; return drawSheet(); }
+    S.sheet.lenOther = false; d.end = d.start + +ds.len * L.MIN; return drawSheet(); }
+  if (ds.lenstep && S.sheet?.kind === 'edit') { readEditInputs(); const d = S.sheet.draft, m = Math.round((d.end - d.start) / L.MIN);
+    d.end = d.start + Math.max(1, m + +ds.lenstep) * L.MIN; return drawSheet(); }
   if (ds.kind) { readEditInputs(); S.sheet.draft.kind = ds.kind; if (L.isBreast(S.sheet.draft) && S.sheet.draft.end === S.sheet.draft.start) S.sheet.draft.end = S.sheet.draft.start + 10 * L.MIN; return drawSheet(); }
   for (const f of FEATURES) if (f.tap?.(ds, list, { readEditInputs })) return;
 

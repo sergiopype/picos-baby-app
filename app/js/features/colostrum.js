@@ -240,8 +240,10 @@ export function coloStockHtml() {
 
 // ---------- Feed card: give colostrum ----------
 export function coloFeedButton() {
-  const sh = S.sheet, n = coloInStock().length;
+  const sh = S.sheet, n = coloInStock().length, days = babyDays();
   if (!n) return '';
+  // Persona pilot (Dec 23): colostrum is for the first days. Past 2 weeks the Feed card stops offering it (Milk stock keeps it).
+  if (days != null && days > 14 && !sh.coloOpen) return '';
   return `<button class="bottle-btn colo-btn ${sh.coloOpen ? 'on' : ''}" data-act="colofeed"><span class="emoji">🍯</span>Colostrum<small>${sh.coloOpen ? 'tap to hide' : `${n} in stock · pick what to give`}</small></button>`;
 }
 // Feed settings → 🍯 Colostrum feeding (Sergio, Dec 20 2026): a fold of its own while there's colostrum to give, in
