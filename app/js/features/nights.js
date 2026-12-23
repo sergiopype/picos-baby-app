@@ -94,7 +94,9 @@ export function nightSummary(docs, list, ns, people = PEOPLE, now = Date.now()) 
   const all = people.flatMap(p => ups[p] || []).sort((x, y) => x.from - y.from), merged = [];
   for (const r of all) { const m = merged[merged.length - 1]; if (m && r.from - GAP <= m.to) m.to = Math.max(m.to, r.to); else merged.push({ ...r }); }
   out.up = merged.length;
-  if (tasks.length) out.any = true;
+  // "Woke briefly, back asleep" taps on the sleeps of this night (Sleep settings → Woke briefly button).
+  out.brief = recs.filter(e => e.type === 'sleep').flatMap(e => (Array.isArray(e.wakes) ? e.wakes : [])).filter(inside).length;
+  if (tasks.length || out.brief) out.any = true;
   return out.any ? out : null;
 }
 
@@ -117,14 +119,16 @@ function body(list, now) {
   const head = !t ? 'Last night <span class="m">· nothing logged</span>'
     : !t.up ? 'Last night was calm: nobody had to get up 🌙'
     : `Last night the baby needed you <b>${times(t.up)}</b>${t.together ? ` <span class="m">· <b>${t.together}</b> together 💛</span>` : ''}`;
+  const briefTop = t?.brief ? ` <span class="m">· woke briefly ${times(t.brief)}, back asleep</span>` : '';
   const each = p => { const x = t?.people[p];
     return `<div class="nt-p"><span class="nt-n">${whoTag(p)}</span> ${!x?.used ? '<span class="m">no app use</span>' : `up ${times(x.up)} <span class="m">· longest sleep ${esc(dur(x.longest))}</span>`}</div>`; };
   const up = nights.reduce((a, n) => a + (n.s?.up || 0), 0), together = nights.reduce((a, n) => a + (n.s?.together || 0), 0);
+  const brief = opt('sleep', 'woke') || nights.some(n => n.s?.brief); // the column only for those who note brief wakes
   return `<div class="panel nights">
-    <div class="nt-last"><div class="nt-h">${head}</div>
+    <div class="nt-last"><div class="nt-h">${head}${briefTop}</div>
       ${t && opt('nights', 'show') === 'who' ? `<details class="nt-each"><summary>Each of you</summary>${PEOPLE.map(each).join('')}</details>` : ''}</div>
-    <table class="nt-tab"><thead><tr><th>Night of</th><th>Up</th><th>Together</th></tr></thead><tbody>
-      ${nights.map(n => `<tr><td class="m">${esc(dayName(n.ns))}</td>${n.s ? `<td>${n.s.up}</td><td>${n.s.together}</td>` : '<td class="m">–</td><td class="m">–</td>'}</tr>`).join('')}
+    <table class="nt-tab"><thead><tr><th>Night of</th><th>Up</th><th>Together</th>${brief ? '<th>Woke briefly</th>' : ''}</tr></thead><tbody>
+      ${nights.map(n => `<tr><td class="m">${esc(dayName(n.ns))}</td>${n.s ? `<td>${n.s.up}</td><td>${n.s.together}</td>${brief ? `<td>${n.s.brief || 0}</td>` : ''}` : `<td class="m">–</td><td class="m">–</td>${brief ? '<td class="m">–</td>' : ''}`}</tr>`).join('')}
     </tbody></table>
     <p class="fine nt-sum">This week, as a team: up ${times(up)}${together ? `, ${together} of them together` : ''}.</p>
   </div>

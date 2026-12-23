@@ -25,6 +25,7 @@ import { ownListTap } from './ownlist.js';
 import { helpForFeaturePage } from './help.js';
 import { bigButtons, todayBlocks, healthBlocks, moreBlocks, renderArrange, layoutTap, buttonLeftOut, tabOfPage, careItems, orderIds } from './layout.js';
 import { applyTextSize, textSizePanel, textSizeTap, textSizeName } from './textsize.js';
+import { downloadEverything } from './export.js';
 import { helpList } from './help.js';
 import { reminderLink, remindersLine, dueBlock } from './features/reminders.js';
 import { backLayer, stepBack } from './nav.js';
@@ -601,7 +602,9 @@ function renderSetPage(app, id) {
     account: () => `<div class="panel acct"><div class="acct-top"><span class="acct-av">${S.me === 'Sergio' ? 'S' : 'AR'}</span><span><b>${esc(S.me)}</b><small>Family of 2 phones</small></span></div>
       <div class="plan"><span>Plan</span><b>Free</b></div></div>
       <div class="list">${later('✨ Picos Plus', 'Extra caregivers, reminders, export · coming later')}${later('Restore purchase', 'Coming later')}</div>`,
-    data: () => `<div class="panel"><h3>Backup</h3><p>Download everything logged in the last ${WINDOW_DAYS} days plus anything you loaded, as a spreadsheet file.</p>
+    data: () => `<div class="panel dl-all"><h3>⬇️ Download everything</h3><p>Every record since birth, one spreadsheet (CSV) per kind, in a zip. Opens in Excel or Google Sheets. Needs signal.</p>
+      <button class="btn primary wide" data-act="dlall" ${S.dlBusy ? 'disabled' : ''}>${S.dlBusy ? 'Preparing…' : 'Download everything'}</button></div>
+      <div class="panel"><h3>Last week</h3><p>Download what was logged in the last ${WINDOW_DAYS} days plus anything you loaded, as one spreadsheet file.</p>
       <button class="btn wide" data-act="csv">Download CSV</button></div>
       <div class="panel"><h3>Notion copy</h3><p>Every hour, records are copied to your Notion page.</p>
         <p>Family ID (for the Notion copy): <span class="mono" style="display:block;margin-top:6px">${esc(S.fid)}</span></p></div>
@@ -750,7 +753,7 @@ document.addEventListener('contextmenu', ev => { if (ev.target.closest('.activit
 document.addEventListener('click', ev => {
   const ho = ev.target.closest('.now.handoff');
   if (ho && !ev.target.closest('[data-edit], [data-act], [data-nav]')) { S.sel = null; S.stack = []; history.pushState({ view: 'last24' }, ''); S.view = 'last24'; S.af = ho.dataset.l24 === 'health' ? healthAf() : afDefaults(); window.scrollTo(0, 0); return render(); }
-  const t = ev.target.closest('button, [data-edit], [data-sup], .lrow[data-nav], .lrow[data-act], .htile[data-nav], .htile[data-act]'); // rows and tiles of the Arrange views (layout.js)
+  const t = ev.target.closest('button, [data-edit], [data-sup], [data-gdot], .lrow[data-nav], .lrow[data-act], .htile[data-nav], .htile[data-act]'); // rows and tiles of the Arrange views (layout.js)
   if (!t) return;
   const ds = t.dataset;
   const list = all();
@@ -842,6 +845,9 @@ document.addEventListener('click', ev => {
     case 'share': return navigator.share ? navigator.share({ title: 'Baby log', url: inviteLink() }).catch(() => {}) : navigator.clipboard?.writeText(inviteLink()).then(() => toast('Link copied', []));
     case 'copy': return navigator.clipboard?.writeText(inviteLink()).then(() => toast('Link copied', []));
     case 'csv': return exportCsv();
+    case 'dlall': if (S.dlBusy) return; S.dlBusy = true; render();
+      return downloadEverything().then(n => toast(`Downloaded ${n.toLocaleString()} records`, []), () => toast('Needs signal: try again when you are online', []))
+        .finally(() => { S.dlBusy = false; render(); });
     case 'testload': case 'testremove': case 'testage': return testActions[ds.act](ds);
     case 'older': return loadOlder();
     case 'filters': S.af.open = !S.af.open; return render();

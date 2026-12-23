@@ -48,6 +48,18 @@ function stopSleep() {
     { label: 'Edit', fn: () => openEdit(running.id) },
   ]);
 }
+// Sleep settings → "Woke briefly" button (both phones, off at first; persona pilot, Dec 23): a short wake that settles
+// again is noted on the same sleep (wakes = the times), instead of ending it or typing a note. Night shifts counts them.
+export const wakesOf = e => (Array.isArray(e?.wakes) ? e.wakes : []);
+export const wakesText = e => { const w = wakesOf(e); return w.length ? `Woke ${w.length}× in this sleep · ${w.map(t => clock(t)).join(', ')}` : ''; };
+function wokeBriefly() {
+  const running = all().find(e => e.id === S.sheet?.runningId); if (!running) return;
+  keepSleepInputs();
+  const at = Date.now(), before = wakesOf(running), wakes = [...before, at];
+  S.entries = S.entries.map(e => (e.id === running.id ? { ...e, wakes } : e)); // on screen at once
+  db.saveEntry(running.id, { wakes }); buzz(); drawSheet();
+  toast(`Woke briefly at ${clock(at)} · still asleep`, [{ label: 'Undo', fn: () => db.saveEntry(running.id, { wakes: before }) }]);
+}
 // While a sleep is running, taps on its options save at once; typed fields save when the card closes.
 function saveRunningSleepText() {
   const sh = S.sheet, running = all().find(e => e.id === sh.runningId);
@@ -121,12 +133,15 @@ function sleepBody() {
       <div class="timeline-chips fit">${back.map(([m, l]) => `<button class="chip" data-sback="${m}">${l}</button>`).join('')}<button class="chip" data-spick="1">Pick a time</button><input type="time" id="sl-pick" hidden value="${new Date(st).toTimeString().slice(0, 5)}"></div>
       ${sleepDetails(sh.d)}
       ${noteBlock()}
+      ${opt('sleep', 'woke') ? (() => { const run = all().find(e => e.id === sh.runningId), t = wakesText(run);
+        return `<button class="woke-btn" data-act="wokebriefly">😌 Woke briefly, back asleep</button>${t ? `<p class="fine center woke-line">${esc(t)}</p>` : ''}`; })() : ''}
       <button class="save stop-feeding stop-sleep" data-act="stopsleep">🌤️ Baby woke up</button>
       <p class="fine center">Changes save as you make them.</p>${pastLink('pastsleep', 'sleep')}${cancelLink('cancelsleep', 'sleep')}</div>`;
 }
 
 function describe(e) {
   const extra = [e.period === 'night' ? '🌙' : e.period === 'day' ? '☀️' : '', optLabel('location', e.location), optLabel('cover', e.cover)].filter(Boolean);
+  const w = wakesOf(e).length; if (w) extra.push(`woke ${w}×`);
   return { ic: '😴', what: (e.end == null ? 'Sleeping…' : `Slept ${dur(e.end - e.start)}`) + (extra.length ? ` · ${extra.join(' · ')}` : '') };
 }
 
@@ -161,6 +176,8 @@ const options = defineOptions('sleep', [
   { id: 'nightTo', part: 'rule', kind: 'chips', label: 'Night ends at', def: L.NIGHT_DEFAULT.to, choices: [5, 6, 7, 8].map(h => [h, L.hourText(h)]) },
   { id: 'dnote', part: 'rule', kind: 'note', label: 'Details to log (both of you log the same):' },
   ...DETAILS.map(([f, l, def]) => ({ id: `d_${f}`, part: 'rule', kind: 'tick', label: l, def })),
+  { id: 'woke', part: 'rule', kind: 'tick', label: '"Woke briefly" button', def: false,
+    note: 'A soft "Woke briefly, back asleep" button on a running sleep: one tap notes the time and the same sleep carries on. Night shifts counts the wakes.' },
   { id: 'remember', part: 'rule', kind: 'tick', label: 'Start with the last sleep\'s choices', def: false,
     note: 'Off: every new sleep starts with nothing picked. On: Where, Cover, Sound, Night light and Room temperature start as last time.' },
   listOption('sleep', 'location', { title: 'Places', emoji: '🛏️', builtins: builtins('location'), extra: { addWord: 'a place' } }),
@@ -185,6 +202,7 @@ export default {
   actions: {
     sleep: () => openSleep(),
     stopsleep: () => stopSleep(),
+    wokebriefly: () => wokeBriefly(),
     // "Cancel this sleep": a sleep started by mistake. Asks first, then deletes it (Pop-up with Undo).
     cancelsleep: () => { const e = all().find(x => x.id === S.sheet?.runningId) || L.runningSleep(all()); cancelRecords('sleep', e ? [e] : []); },
   },

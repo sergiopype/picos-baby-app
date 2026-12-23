@@ -1998,3 +1998,12 @@ body:has(.run-strip) .fab, body:has(.run-strip) .pastfab { bottom: calc(var(--ta
 .check.askdoc { min-height: 44px; }
 .switch::before, .opt-tick::before { content: ''; position: absolute; inset: -8px; }
 .opt-tick { position: relative; }
+
+/* Design batch 3 (Dec 23): "Woke briefly, back asleep" on a running sleep (Sleep settings → How it works, off at first). */
+.woke-btn { display: block; width: 100%; min-height: 48px; margin: 14px 0 0; border-radius: var(--r-l); background: color-mix(in srgb, var(--sleep) 14%, var(--card)); color: var(--text); font-weight: 700; border: 1.5px solid color-mix(in srgb, var(--sleep) 45%, transparent); box-shadow: none; }
+.woke-line { margin: 6px 0 0; }
+.dl-all { border: 2px solid color-mix(in srgb, var(--sleep) 55%, transparent); }
+/* Growth graphs: tap a dot (design batch 3). The clear circle is the tap area; the line under the graph says what it was. */
+.gg-hit { fill: transparent; cursor: pointer; }
+.gg-dot.on { fill: var(--diaper); }
+.gg-tip { margin: 6px 0 0; font-size: var(--fs-body); }

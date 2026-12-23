@@ -24,3 +24,17 @@ export function whoAt(field, sex, months, pct) {
   const v = i >= 24 ? at(24) : at(i) * (1 - f) + at(i + 1) * f;
   return field === 'weightG' ? v * 1000 : v;
 }
+
+// Where a measurement sits, as a WHO percentile (1 to 99), for an age in months (0 to 24), or null. Growth graphs →
+// tap a dot (design batch 3), only with the WHO lines on and Boy or Girl picked. z from LMS, then the normal curve.
+export function whoPct(field, sex, months, value) {
+  const t = WHO[field]?.[sex]; if (!t || value == null || months < 0 || months > 24) return null;
+  const i = Math.min(Math.floor(months), 23), f = Math.min(months - i, 1), mix = k => t[i][k] * (1 - f) + t[i + 1][k] * f;
+  const l = mix(0), m = mix(1), sd = mix(2), v = field === 'weightG' ? value / 1000 : value;
+  const z = l === 0 ? Math.log(v / m) / sd : (Math.pow(v / m, l) - 1) / (l * sd);
+  // Normal curve (Abramowitz and Stegun 26.2.17, error under 1e-7).
+  const x = Math.abs(z), k = 1 / (1 + 0.2316419 * x), d = 0.3989423 * Math.exp(-x * x / 2);
+  const p = d * k * (0.3193815 + k * (-0.3565638 + k * (1.781478 + k * (-1.821256 + k * 1.330274))));
+  const cdf = z >= 0 ? 1 - p : p;
+  return Math.max(1, Math.min(99, Math.round(cdf * 100)));
+}

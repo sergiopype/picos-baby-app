@@ -141,6 +141,12 @@ export async function loadEntries(fromMs, toMs) {
 }
 
 // Every diaper that has a "Diaper used" type, from any day (the Diaper brands card on Reports).
+// Settings → Data & privacy → Download everything: one whole collection, from the cloud (needs signal).
+export async function readAll(name) {
+  const snap = await getDocs(col(name));
+  if (snap.metadata.fromCache) throw new Error('offline');
+  return toList(snap).list;
+}
 export async function loadTyped() { return loadWith('dtype'); }
 // Every record (all time) whose `field` is set, e.g. 'dtype' (diaper used) or 'ftype' (formula used).
 export async function loadWith(field) {
