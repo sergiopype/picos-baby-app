@@ -446,7 +446,8 @@ function editDirty() {
   if (S.sheet?.kind !== 'edit') return false;
   readEditInputs();
   const d = S.sheet.draft;
-  const orig = all().find(x => x.id === d.id) || {}, min = t => (t == null ? t : Math.floor(t / L.MIN));
+  // Compare with the record as the card opened (older records, like a vaccine dose from months ago, aren't in all()).
+  const orig = S.sheet.orig || all().find(x => x.id === d.id) || {}, min = t => (t == null ? t : Math.floor(t / L.MIN));
   // The time boxes only hold minutes: a time in the same minute is not a change.
   return Object.keys(editChanges(d, orig).changed).some(k => !(['start', 'end'].includes(k) && min(d[k]) === min(orig[k])));
 }

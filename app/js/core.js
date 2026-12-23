@@ -236,6 +236,7 @@ export function openSheet(kind, data = {}) {
   if (S.pastNext) { data = { ...data, past: true }; S.pastNext = false; } // opened from "Add a past record"
   if (fresh) history.pushState({ sheet: true }, '');
   S.sheet = { kind, start: null, color: null, note: '', showNote: false, askDoc: false, ...data };
+  if (kind === 'edit' && data.draft && !data.orig) S.sheet.orig = { ...data.draft }; // what "Leave without saving?" compares with
   drawSheet();
   $('#sheet').hidden = false; document.documentElement.classList.add('sheet-open');
   if (fresh) $('#sheet').scrollTop = 0;
