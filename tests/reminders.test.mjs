@@ -94,6 +94,8 @@ await A.click('[data-act="ownsave"]'); await view('reminders');
 check(await until(() => visible('.rm-next:has-text("Oil hair")')), 'The care item with a time is on Reminders');
 for (const [p, sel] of [['supplement', 'supplement'], ['p:care', 'p:care']]) { await A.evaluate(async p => { const c = await import('./js/core.js'); c.S.featPage = p; c.S.view = 'feature'; c.render(); }, sel); check(await visible('[data-nav="reminders"]'), `${p} settings link to Reminders`); }
 // ── Due now on Today, and the pop-up ──
+// Oil hair (12:00) is due every afternoon and evening: switch care reminders off on this phone, so the checks below hold at any hour.
+await view('reminders'); await A.click('[data-rmkind="care"]');
 await view('home'); // from above: Saline is due (last given 5 h ago) but its 🔔 is off; the temperature check isn't due yet
 const H = 36e5, put = (id, f) => A.evaluate(async ([id, f]) => (await import('./js/db.js')).saveEntry(id, f), [id, f]);
 check(!(await A.locator('.due-now').count()), 'Nothing due: no line on Today');
