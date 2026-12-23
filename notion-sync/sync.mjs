@@ -70,12 +70,17 @@ async function fs(method, path, body) {
   return r.json();
 }
 
+// The cursor is "<syncedAt>|<document name>" (older runs saved the time alone). Many records can share one syncedAt (a
+// batch write stamps them all the same), so the next page starts right after the last record copied, not after its time:
+// with the time alone, records sharing the time of a page's 500th record were skipped.
 async function changedSince(collectionId, cursor) {
-  const where = cursor ? { fieldFilter: { field: { fieldPath: 'syncedAt' }, op: 'GREATER_THAN', value: { timestampValue: cursor } } } : undefined;
-  const res = await fs('POST', ':runQuery', { structuredQuery: {
-    from: [{ collectionId }], ...(where && { where }), orderBy: [{ field: { fieldPath: 'syncedAt' }, direction: 'ASCENDING' }], limit: 500,
-  } });
-  return res.filter(x => x.document).map(x => ({ ...fromDoc(x.document), id: x.document.name.split('/').pop() }));
+  const [at, name] = (cursor || '').split('|');
+  const q = { from: [{ collectionId }], limit: 500,
+    orderBy: [{ field: { fieldPath: 'syncedAt' }, direction: 'ASCENDING' }, { field: { fieldPath: '__name__' }, direction: 'ASCENDING' }] };
+  if (at && name) q.startAt = { values: [{ timestampValue: at }, { referenceValue: name }], before: false };
+  else if (at) q.where = { fieldFilter: { field: { fieldPath: 'syncedAt' }, op: 'GREATER_THAN', value: { timestampValue: at } } };
+  const res = await fs('POST', ':runQuery', { structuredQuery: q });
+  return res.filter(x => x.document).map(x => ({ ...fromDoc(x.document), id: x.document.name.split('/').pop(), _cursor: `${fromDoc(x.document).syncedAt}|${x.document.name}` }));
 }
 
 const setField = (path, field, value) =>
@@ -261,7 +266,7 @@ async function syncCollection(collectionId, toNotion, isReady, state) {
     for (const it of items) {
       if (it.demo) {
         // 🧪 Test baby records (Settings → Test baby) never go to Notion. Only the cursor moves (saved once below).
-        demo++; state[cursorField] = it.syncedAt; unsaved = true;
+        demo++; state[cursorField] = it._cursor; unsaved = true;
         continue;
       }
       if (it.deleted) {
@@ -280,8 +285,8 @@ async function syncCollection(collectionId, toNotion, isReady, state) {
         done++;
       }
       // Move the cursor after each item, so a crash halfway never skips anything.
-      state[cursorField] = it.syncedAt;
-      await setField('/meta/notion', cursorField, it.syncedAt);
+      state[cursorField] = it._cursor;
+      await setField('/meta/notion', cursorField, it._cursor);
       unsaved = false;
     }
     if (unsaved) await setField('/meta/notion', cursorField, state[cursorField]);

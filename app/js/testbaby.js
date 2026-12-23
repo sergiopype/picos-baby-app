@@ -104,6 +104,9 @@ function load() {
       writeOn(onFor(age));
       writeOpts(settings);
       db.saveMeta('milk', { L: Math.max(counter.L, prev.prevCounter.L), R: Math.max(counter.R, prev.prevCounter.R), LR: Math.max(counter.LR, prev.prevCounter.LR) });
+      // One awaited write last: the cloud confirms writes in order, so once it is in, so are the name, birth date,
+      // switches and settings above. "Loaded" only shows then (persona pilot: closing the app at once lost them).
+      await db.saveMany([{ col: 'meta', id: 'testdata', fields: { loaded: true } }]);
       info = { loaded: true, loadedAt: now, birth, age, ...prev };
       busy = '';
       render();

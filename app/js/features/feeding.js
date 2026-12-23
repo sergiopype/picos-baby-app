@@ -16,7 +16,9 @@ import { LATCH } from './breast.js';
 export function feedTile({ list, now }) {
   const breastOn = isOn('breast'), bottleOn = isOn('bottle');
   const sess = L.lastFeedSession(list);
-  const feedRun = breastOn ? L.runningFeed(list) : null, bottleRun = bottleOn ? L.runningBottle(list) : null;
+  // A feed going on now comes first; a timer forgotten for hours shows once nothing else is running.
+  const run0 = breastOn ? L.runningFeed(list) : null, lost = breastOn ? L.forgottenFeed(list, now) : null;
+  const feedRun = run0 && now - run0.start < L.FORGOT ? run0 : null, bottleRun = bottleOn ? L.runningBottle(list) : null;
   const next = L.nextSide(list);
   const nextTxt = breastOn && opt('breast', 'next') ? `next: <b>${side(next)}</b>` : ''; // Breast settings → Show
   // One line in the handoff card: dot · "Last feed 1h 50m ago · Right · next: Left" · who logged it.
@@ -25,6 +27,8 @@ export function feedTile({ list, now }) {
   let html, of;
   if (feedRun) html = row('button', 'data-act="feed"', 'running',
     `Feeding now <b data-timer="${feedRun.start}">${clockTimer(now - feedRun.start)}</b> <span class="m">· ${side(feedRun.kind)} breast</span>`, feedRun.by);
+  else if (lost && !bottleRun) html = row('button', `data-edit="${lost.id}"`, 'running forgot',
+    `Feed not stopped <span class="m">· ${side(lost.kind)} breast, started ${feedClock(lost.start, now)} · tap to fix</span>`, lost.by);
   else if (bottleRun) html = row('button', 'data-act="feed"', 'running',
     `${bottleRun.stoppedAt ? 'Bottle stopped' : 'Bottle feeding'} <b>${bottleClock(bottleRun)}</b> <span class="m">· ${bottleRun.stoppedAt ? 'tap to enter left over' : `${vol(bottleRun.preparedMl ?? bottleRun.ml ?? 0)} prepared`}</span>`, bottleRun.by);
   else if (breastOn && (of = L.openFeed(list, now)) && !of.running) { const k = of.parts.filter(L.isBreast).pop()?.kind ?? 'left';
@@ -53,8 +57,8 @@ export function feedButton({ list, now }) {
   else if (of && breastOn) { const k = of.parts.filter(L.isBreast).pop()?.kind ?? 'left'; html = btn('running paused', '⏸️', 'Paused', `${side(k)} ${dur(of[k])}`); }
   else {
     // Breast settings → "Feed again around" (an Extra): a quiet line under the time since the last feed.
-    const at = opt('breast', 'again') ? L.feedAgainAt(list, opt('breast', 'againGap'), now) : null;
-    html = `<button class="act feed" data-act="feed"><span class="emoji">🍼</span>Feed<span class="hint" ${sess ? `data-ago="${sess.start}"` : ''}>${sess ? agoLong(sess.start) : 'none yet'}</span>${at ? `<span class="feed-hint">next ~${clock(at)}</span>` : ''}</button>`;
+    const at = opt('breast', 'again') ? L.feedAgainAt(list, opt('breast', 'againGap'), now) : null, word = L.againHint(at, now);
+    html = `<button class="act feed" data-act="feed"><span class="emoji">🍼</span>Feed<span class="hint" ${sess ? `data-ago="${sess.start}"` : ''}>${sess ? agoLong(sess.start) : 'none yet'}</span>${word ? `<span class="feed-hint">${word} ~${clock(at)}</span>` : ''}</button>`;
   }
   return { slot: 'feed', order: 10, html };
 }
@@ -75,7 +79,10 @@ export function feedBody() {
   const sh = S.sheet, list = all(), now = Date.now();
   const running = L.runningBottle(list), of = L.openFeed(list, now);
   const head = `<div class="sheet-title"><h2>Feed</h2><button class="iconbtn" data-act="close" aria-label="Close">✕</button></div>`;
-  const status = of ? `<p class="feed-status">Feeding since ${feedClock(of.start, now)} · <span data-timer="${of.start}">${clockTimer(now - of.start)}</span></p>` : '';
+  // A bottle that is stopped (waiting for the left over) has ended: the line stops counting too.
+  const stopped = running?.stoppedAt && !of?.running ? running.stoppedAt : null;
+  const status = !of ? '' : stopped ? `<p class="feed-status">Fed ${feedClock(of.start, now)} – ${feedClock(stopped, now)} · ${dur(stopped - of.start)}</p>`
+    : `<p class="feed-status">Feeding since ${feedClock(of.start, now)} · <span data-timer="${of.start}">${clockTimer(now - of.start)}</span></p>`;
   const sidesDone = of && (of.left || of.right) ? `<p class="feed-status">🤱 ${[of.left && `Left ${dur(of.left)}`, of.right && `Right ${dur(of.right)}`].filter(Boolean).join(' + ')}</p>` : '';
   if (running) return head + status + sidesDone + runningBottleBody(running) + cancelLink('cancelfeed', 'feed') + pastFab('pastfeed');
   const breastOn = isOn('breast'), bottleOn = isOn('bottle') || !breastOn;

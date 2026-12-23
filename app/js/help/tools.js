@@ -25,7 +25,7 @@ export default {
       ['Top bar', 'How many ml in how many bags, and how many are expired or to use soon.'],
       ['Fridge and Freezer bands', 'Fridge (grey) and Freezer (light icy blue): how many bags, how many to use soon or expired, and the total. Tap a band to fold or open it. The Freezer starts folded (Milk stock settings → Freezer list). Room temp shows only when a bag is out.'],
       ['Bag rows', 'The ml left big on the left ("50 of 65 ml" once some is used). Then: use within or use by (amber when soon, red "Expired · check first", blue when defrosted), the code at the top right, Bag or Bottle with the time of day (Morning yellow, Afternoon orange, Night blue), and "Pumped Mon 14 Dec, 7:51 AM". Amber and red borders always show. Tap one to open it.'],
-      ['Bag Card', 'The answer first, in colour: green "Good for 3 more days", amber "Use within 5 hours", red "Expired today" (check before using), with the use-by time. Then Where, Pumped and From, 🌡️ Hot room or outside (over 25 °C) for a bag that is out, Milk left (− and +, or tap the number to type it), Code (change this one bag\'s code; it must be different from every other bag), + Add a note, and the move button (❄️ Move to fridge, 💧 Defrost · move to fridge, Use now). A colostrum container looks the same.'],
+      ['Bag Card', 'The answer first, in colour: green "Good for 3 more days", amber "Use within 5 hours", red "Expired today" (check before using), with the use-by time. Then Where, Pumped and From, 🌡️ Hot room or outside (over 25 °C) for a bag that is out, Milk left (− and +, or tap the number to type it), Code (change this one bag\'s code; it must be different from every other bag), + Add a note, and the move button (❄️ Move to fridge, 💧 Defrost · move to fridge, Use now). An expired bag has no move button (moving it would make it look fresh): only Discard. A colostrum container looks the same.'],
       ['Discard and Delete', 'Discard = the milk was thrown away (it stays in the history). Delete · logged by mistake = the bag never existed.'],
       ['Guidance line', 'The storage limits: room 4 hours (1 hour if hot), fridge 4 days, freezer 6 months, defrosted 24 hours and never back in the freezer.'],
       ['🎯 Stash goal', 'Only with Stash goal on (Milk stock settings → Extras): "2.1 of 3 days\' worth" at the top and "≈ 5 days\' worth" on the Freezer band, from the breast milk drunk from bottles over the last 7 days.'],
@@ -98,7 +98,7 @@ export default {
     parts: [
       ['Period', 'The night hours from Sleep settings (Night is from … to …, 8 PM to 7 AM to start), over the last 7 nights.'],
       ['Team line', 'How many times you were up this week, together.'],
-      ['Each night', 'Wake-ups per night and the times you were up together.'],
+      ['Each night', 'One row per night, last night first (Night of = the evening it started): wake-ups and the times you were up together. The team line adds up these rows.'],
       ['Each of you', 'Only with Show → Who was up (Night shifts settings, chosen together for both phones): each parent\'s wake-ups and longest sleep, folded. Together only (the start) leaves it out.'],
       ['Night shifts settings', 'Show (this phone): Note night use on this phone (off = this phone never notes it). How it works (both phones): Show Together only or Who was up.'],
     ],

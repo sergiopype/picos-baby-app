@@ -93,8 +93,8 @@ function milkBody() {
       : `✅ Ready to use${p.usedEarly ? ' (used before the 12 h)' : ''} · defrosted ${shortDate(p.thawedAt)}, ${clock(p.thawedAt)}`}</p>`;
   const full = colo ? L.r1(p.ml) : volNum(p.ml), unit = colo ? 'ml' : volUnit(), left = sh.leftVal ?? (colo ? L.r1(p.left) : volNum(p.left));
   const move = (attr, text) => `<button class="btn wide defrost-btn" ${attr}>${text}</button>`;
-  const toFreezer = colo && (p.place === 'fridge' || p.place === 'room') ? move(`data-tofreezer="${p.id}"`, `🧊 Move to freezer · keeps ${R.freezerMonths} months`) : '';
-  const toFridge = p.place === 'room' ? move(`data-tofridge="${p.id}"`, colo ? `❄️ Move to fridge · ${hours} h from the first drop` : `❄️ Move to fridge · keeps ${R.fridgeDays} days from pumping`) : '';
+  const toFreezer = f !== 'expired' && colo && (p.place === 'fridge' || p.place === 'room') ? move(`data-tofreezer="${p.id}"`, `🧊 Move to freezer · keeps ${R.freezerMonths} months`) : '';
+  const toFridge = f !== 'expired' && p.place === 'room' ? move(`data-tofridge="${p.id}"`, colo ? `❄️ Move to fridge · ${hours} h from the first drop` : `❄️ Move to fridge · keeps ${R.fridgeDays} days from pumping`) : '';
   return `<div class="sheet-title">${showCode() ? `<h2 class="code-title">${esc(p.code)}</h2>` : `<h2>${esc(cName)} · ${colo ? cml(p.ml) : vol(p.ml)}</h2>`}<button class="iconbtn" data-act="close" aria-label="Close">✕</button></div>
     ${statusHtml(p, f)}
     ${defrost}
@@ -265,6 +265,8 @@ export default {
     if (ds.stocktab) { S.stockTab = ds.stocktab; render(); return true; }
     if (ds.sfold) { flipFold(ds.sfold); render(); return true; }
     // Colostrum: fridge or room → freezer (6 months from the first drop).
+    // Expired milk can't be moved to keep longer: moving it would make it look fresh again. Only Discard.
+    if ((ds.tofreezer || ds.tofridge) && S.sheet?.kind === 'milk' && milkFlag(S.sheet.draft) === 'expired') return true;
     if (ds.tofreezer && S.sheet?.kind === 'milk') {
       const p = S.sheet.draft; db.saveMilk(p.id, { place: 'freezer', hot: false }); closeSheet();
       toast(`${p.code} moved to the freezer`, [{ label: 'Undo', fn: () => db.saveMilk(p.id, { place: p.place, hot: !!p.hot }) }]);

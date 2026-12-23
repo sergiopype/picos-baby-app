@@ -654,11 +654,11 @@ body.toast-on #sheet:has(.cancel-run) { padding-bottom: calc(170px + env(safe-ar
 .st-bar.dim .st-v { color: var(--muted); }
 .st-bar.sel .st-d { color: var(--text); font-weight: 800; }
 .st-d { font-size: var(--fs-sm); color: var(--muted); }
-.st-avgs { display: grid; grid-template-columns: repeat(auto-fit, minmax(0, 1fr)); gap: 6px; margin-top: 10px; padding-top: 10px; border-top: 1px solid var(--line); }
+.st-avgs { display: grid; grid-template-columns: repeat(auto-fit, minmax(92px, 1fr)); gap: 10px 6px; /* wraps to more rows instead of overlapping (persona pilot) */ margin-top: 10px; padding-top: 10px; border-top: 1px solid var(--line); }
 .st-avg { display: flex; flex-direction: column; text-align: center; }
 .st-avg b { font-size: var(--fs-lead); }
 .st-avg small { font-size: var(--fs-sm); color: var(--muted); }
-.st-avg em { font-style: normal; white-space: nowrap; font-size: var(--fs-sm); color: var(--muted); margin-top: 2px; }
+.st-avg em { font-style: normal; overflow-wrap: anywhere; font-size: var(--fs-sm); color: var(--muted); margin-top: 2px; }
 .st-avg.on b { color: var(--c); }
 .st-note { margin: 8px 0 0; font-size: var(--fs-label); text-align: center; }
 .dayfilter { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin: 0 0 10px; font-size: var(--fs-body); }
@@ -1934,3 +1934,6 @@ button.opt-h.opt-fold { width: 100%; text-align: left; padding: 0; min-height: 4
 .rm-pop .due-call { width: auto; } .rm-pop .btn { white-space: nowrap; font-size: var(--fs-body); } .rm-pop .btn:not(.primary) { background: var(--card-2); }
 @keyframes rmpop { from { transform: translateY(-120%); } }
 @media (prefers-reduced-motion: reduce) { .rm-pop { animation: none; } }
+/* Pale, red or black poo: one calm line on Today until Done (diaper.js pooLine) */
+.poo-warn { display: flex; flex-direction: column; gap: 8px; margin: 0 0 10px; background: var(--warn); }
+.poo-warn .poo-btns { display: flex; gap: 8px; } .poo-warn .poo-btns .btn { flex: 1; min-height: 44px; background: rgba(255,255,255,.22); color: inherit; border: 0; }

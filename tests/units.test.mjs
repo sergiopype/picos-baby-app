@@ -139,6 +139,7 @@ await A.click('.pk [data-pkago="15"]'); await A.click('.pk [data-pk="done"]'); a
 const pkAfter = await A.inputValue('#ed-start');
 check(!(await visible('.pk')) && pkAfter !== pkBefore && Math.abs(new Date(pkAfter) - (Date.now() - 15 * 6e4)) < 2 * 6e4, `Picker writes the time back (${pkAfter})`);
 await A.click('#sheet [data-act="close"]'); await sleep(200);
+await A.click('.confirm [data-cf="yes"]'); await sleep(200); // the time changed: "Leave without saving?" → Leave
 await A.goBack(); await sleep(300);
 check(await visible('.now.handoff'), 'Back returns to Today');
 

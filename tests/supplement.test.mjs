@@ -75,7 +75,7 @@ check(await until(async () => (await A.textContent('.activity-screen')).includes
 await toHome(A);
 
 // Tapping ✓ opens the last dose to fix a wrong tap; delete it -> back to 1 of 2.
-await A.click('.sup-btn.done'); await A.click('[data-act="delete"]'); await A.click('[data-act="delete"]');
+await A.click('.sup-btn.done'); await A.click('[data-act="delete"]'); await sleep(450); await A.click('[data-act="delete"]');
 check(await until(async () => (await A.textContent('.suprow')).includes('1 of 2 today')), 'Deleting a dose takes it back to 1 of 2');
 
 // Pause hides it from home, history stays.

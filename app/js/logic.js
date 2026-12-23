@@ -50,8 +50,17 @@ export function nextSide(list) {
 // open: true until "Stop feeding". A paused side has an end but stays open. Anything still running counts too.
 // Older than 6 h is ignored (a feed someone forgot to stop must not take over the card the next day).
 export const LONG_SIDE = 45 * MIN; // "Still feeding?" after this long on one side
+// A breast timer left running this long is forgotten: openFeed (below) no longer counts it as a feed going on, so
+// Today shows it as "Feed not stopped" and its edit card asks when it ended (never guessed).
+export const FORGOT = 6 * HOUR;
+export function forgottenFeed(list, now = Date.now()) {
+  return list.find(e => isBreast(e) && e.end == null && now - e.start >= FORGOT) || null;
+}
+// "next ~3:52 PM" under a big button: shown until 2 h after that time ("was due ~3:52 PM"), then hidden, so
+// yesterday's time never reads as today's.
+export const againHint = (at, now = Date.now()) => (!at || now - at > 2 * HOUR ? null : at <= now ? 'was due' : 'next');
 export function openFeed(list, now = Date.now()) {
-  const parts = list.filter(e => isBabyFeed(e) && (e.open || e.end == null) && now - e.start < 6 * HOUR).reverse(); // oldest first
+  const parts = list.filter(e => isBabyFeed(e) && (e.open || e.end == null) && now - e.start < FORGOT).reverse(); // oldest first
   if (!parts.length) return null;
   const running = parts.find(e => e.end == null && isBreast(e)) || null, bottle = parts.find(e => e.end == null && isBottle(e)) || null;
   const ms = k => parts.filter(e => e.kind === k).reduce((n, e) => n + ((e.end ?? now) - e.start), 0);

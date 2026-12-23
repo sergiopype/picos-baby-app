@@ -87,7 +87,7 @@ function card({ list, now }) {
     ${shown.length > 1 ? `<div class="seg st-pick">${shown.map(x => `<button class="chip ${x.id === m.id ? 'on' : ''}" data-smetric="${x.id}">${esc(x.label)}</button>`).join('')}</div>` : ''}
     <div class="st-bars">${bars}</div>
     <div class="st-avgs">${avgs}</div>
-    ${st.full ? '' : '<p class="fine st-note">Averages start after the first full day.</p>'}
+    <p class="fine st-note">${st.full ? `A day = midnight to midnight. Averages: the last ${st.full === 1 ? 'full day' : `${st.full} full days`}, today not counted yet.` : 'Averages start after the first full day.'}</p>
   </div>`;
 }
 
