@@ -1,16 +1,16 @@
 // Help text: the tabs and the record lists. Shape and rules: see ../help.js. Element names = the app map Legend.
-const checked = 'version 97 · Dec 20', arrangeChecked = 'version 101 · Dec 22', todayChecked = 'version 104 · Dec 22';
+const checked = 'version 97 · Dec 20', arrangeChecked = 'version 101 · Dec 22', todayChecked = 'version 107 · Dec 23';
 export default {
   today: { title: 'How Today works', checked: todayChecked,
     what: 'Your home screen for the shift: what happened last, what\'s due, and one tap to log a feed, diaper, sleep or pump.',
     parts: [
       ['Top bar', 'The baby\'s name and age. The Sync line says whether both phones are up to date (🔄 = still waiting to sync). ⋮ (top right, like every page and card) opens Arrange Today, with ⓘ for this help.'],
       ['Due now line', 'Only while something is due and not logged: "3 due now" with the names. Tap it to unfold a row for each: Give, Check, Feed or Done logs it, and 💤 15 min snoozes it on this phone (the row stays, dimmed). It follows the Switches on 🔔 Reminders. Vaccines and visits stay in Coming up. If the last temperature needs a call to the pediatrician, that red line shows above it.'],
-      ['Happened today card', 'Last feed, last diaper and sleeping or awake time, then (Detailed) last pump and last solids, each with a Who tag for the parent who logged it. Times count from when it started (a feed, a pump), the same as on the big buttons. A breast timer left running for 6 hours or more shows as "Feed not stopped · tap to fix": tap it, pick when the feed really ended and Save, or Delete it. Tap it for the Last 24 hours page.'],
+      ['Happened today card', 'On top, one plain line: how many feeds today, how long since the last one, and asleep now. Under it, last feed, last diaper and sleeping or awake time, then (Detailed) last pump and last solids, each with a Who tag for the parent who logged it. Times count from when it started (a feed, a pump), the same as on the big buttons. A breast timer left running for 6 hours or more shows as "Feed not stopped · tap to fix": tap it, pick when the feed really ended and Save, or Delete it. Under the card, a small line says which initials are which parent (S = Sergio · AR = Ana Rita). Tap it for the Last 24 hours page.'],
       ['Today\'s totals', 'Feeds, bottle and pumped ml, wet and dirty diapers and total sleep since midnight (or over the last 24 hours: the label then says Last 24 h).'],
-      ['Happened today settings', 'Arrange Today → Happened today (this phone): which rows show, Times as 2 h ago, Clock or Both, which totals show, and Totals count Since midnight or Last 24 h.'],
+      ['Happened today settings', 'Arrange Today → Happened today (this phone): which rows show, Times as 2 h ago, Clock or Both, which totals show, and Totals count Since midnight or Last 24 h. Plain summary line and Who is who switch the line on top and the initials line under the card.'],
       ['Illness card', 'Only while the baby is ill: the day count, the last temperature and when it was taken, one line per Treatment medicine ("can be given now" in amber, or "next at"), with Temp and Medicine buttons. It sits right under the Happened today card.'],
-      ['Baby care tiles', 'Bath, Massage, Nails and the others you switched on. One tap logs it now; each says when it was last done, and turns amber when it\'s due.'],
+      ['Baby care tiles', 'Bath, Massage, Nails and the others you switched on. One tap logs it now; each says when it was last done, and turns amber when it\'s due. In the night look nothing reads as due: it waits for the morning.'],
       ['Daily checks', 'Cards for Supplements, Tummy time, Play, Solid food, Milk stock and Supplies (only while something is To buy), with what\'s left for today. Give and Log play take one tap. All the cards are the same size.'],
       ['Coming up card', 'Vaccines and doctor visits due soon or overdue. Tap one to open it. Today\'s visit stays here all day, until you mark it done or midnight comes.'],
       ['Coming up settings', 'Arrange Today → Coming up (this phone): How far ahead for visits (7, 14 or 30 days; vaccines use their own Due soon from), Vaccines and Visits ticks, and two more rows to tick: Care due (Baby care due today) and Supplies low (how many things are on To buy).'],
@@ -25,7 +25,7 @@ export default {
       ['Hide, move or resize things', ['Tap ⋮.', 'Drag ≡ to move a block, switch a block off to hide it, pick Tiles or List and the text size.', 'Tap Done.']],
       ['Show only some Baby care tiles', ['Tap ⋮.', 'Tap ▾ next to Baby care.', 'Untick what you don\'t need on Today (at least one stays), then Done.']],
     ],
-    know: ['Everything you log shows on both phones.', 'Going back is the same everywhere: ← in the top left of every page and Card (the title stays on top while you scroll), and a button at the bottom in thumb reach: Cancel next to Save, ← Back, or Close · keep timer running on a running timer. The phone\'s back button closes only what is on top (the picker, an "Are you sure" box, a step inside a Card).', 'Arrange is per phone: each parent can set up Today their own way. Unticked or switched-off things keep their records.', 'The night look (dim and warm) turns on by itself in the night hours (Sleep settings → Night is from … to …, 8 PM to 7 AM to start); change the look in Settings → Appearance.'],
+    know: ['Everything you log shows on both phones.', 'Going back is the same everywhere: ← in the top left of every page and Card (the title stays on top while you scroll), and a button at the bottom in thumb reach: Cancel next to Save, ← Back, or Close · keep timer running on a running timer. The phone\'s back button closes only what is on top (the picker, an "Are you sure" box, a step inside a Card).', 'Arrange is per phone: each parent can set up Today their own way. Unticked or switched-off things keep their records.', 'The night look (dim and warm) turns on by itself in the night hours (Sleep settings → Night is from … to …, 8 PM to 7 AM to start); change the look in Settings → Appearance. In the night look the big buttons and warning cards are dimmer, and the red call line shows once, at the top.', 'Off Today, a running sleep, feed or pump shows as a slim strip above the tab bar with its timer (the newest one, +1 if two run). Tap it to open its Card (a pump goes back to Today).'],
   },
   health: { title: 'How Health works', checked: arrangeChecked,
     what: 'Everything for the pediatrician in one tab: what happened in the last 24 hours, what\'s due, and every health record.',
@@ -78,7 +78,7 @@ export default {
     ],
     know: ['Deleting here deletes it on both phones and in the Notion copy.', 'Records of a switched-off feature are hidden, not deleted.', 'Pull down at the top to go back.'],
   },
-  last24: { title: 'How Last 24 hours works', checked: 'version 96 · Dec 18',
+  last24: { title: 'How Last 24 hours works', checked: 'version 107 · Dec 23',
     what: 'What happened since this time yesterday, so a parent starting a shift can catch up in a few seconds.',
     parts: [
       ['Top bar', '← goes back to where you came from (Today or Health). Under the title: how many records, since when, and the Sync line. ⋮ opens Happened today settings, with ⓘ for help.'],
@@ -87,7 +87,7 @@ export default {
       ['Parts of the day', 'Records sit in white cards: Now (anything still running), This evening, This afternoon, This morning, Last night (the night hours from Sleep settings, 8 PM to 7 AM to start, one card across midnight) and the same for yesterday. With 12 records or fewer they are grouped only by Today and Yesterday.'],
       ['Record row', 'One slim line per record, newest first: icon, what it was (details in grey), then ✍️ if it was added afterwards, 📝 for a note, the Who tag, and the time on the right. The thin strip on the left is the Today colour: orange feed, green diaper, blue sleep, pink pump. Tap a row to fix or delete it.'],
       ['Health only', 'Opened from the Health handoff, the page shows only health records (supplements, temperatures and medicines, growth, visits, vaccines). Tap 🩺 Health only ✕ to see everything.'],
-      ['+ Past record', 'The round button at the bottom right: opens Add a past record, to log anything that already happened.'],
+      ['+ Past record', 'The round + at the bottom right: opens Add a past record, to log anything that already happened.'],
     ],
     how: [
       ['Fix a record', ['Tap the Record row.', 'Change it and Save, or Delete.']],

@@ -27,7 +27,10 @@ check(!(await visible('.bar')), 'More: no big buttons');
 
 // Diaper extras: folded, then Leak picked, saved and shown.
 await toHome(); await A.click('[data-act="diaper"]');
-check(!(await A.isVisible('[data-dmore]')) && await A.locator('[data-dflag]').count() === 5 && !(await visible('[data-dflag].on')), 'Diaper card: Leak, Blowout, Rash, Red marks, Accident showing, none picked');
+// Batch 1 (Dec 23): "Anything else?" is one folded row again; one tap shows the chips.
+check(await A.isVisible('[data-dmore]') && !(await A.locator('[data-dflag]').count()), 'Diaper card: Anything else? folded in one row');
+await A.click('[data-dmore]');
+check(await A.locator('[data-dflag]').count() === 5 && !(await visible('[data-dflag].on')), 'Diaper card: Leak, Blowout, Rash, Red marks, Accident showing, none picked');
 await A.click('[data-dflag="leak"]');
 check(await A.isVisible('[data-dflag="leak"].on'), 'Leak picked');
 await A.click('[data-diaper="wet"]');

@@ -29,7 +29,7 @@ import { helpList } from './help.js';
 import { reminderLink, remindersLine, dueBlock } from './features/reminders.js';
 import { backLayer, stepBack } from './nav.js';
 import { decorate } from './corner.js'; // ⋮ in the top right corner of every page, tab and card
-import { handoffRows, totalsCtx, totalsShown, totalsLabel, soonHtml, activityOpensOn } from './blocks.js'; // ❓ How this page works: entry points add themselves after each draw
+import { handoffRows, totalsCtx, totalsShown, totalsLabel, soonHtml, activityOpensOn, summaryLine, whoKey } from './blocks.js'; // ❓ How this page works: entry points add themselves after each draw
 
 // ---------- Day and night look ----------
 // 'auto' (default): light by day, the dim warm night look during the night hours (Sleep settings → Night is from … to …).
@@ -168,10 +168,26 @@ function renderView() {
 // picked per phone in Arrange Today), then the tab bar.
 function dock(ctx, withButtons = false) {
   const buttons = withButtons ? bigButtons(ctx) : '';
+  const strip = withButtons ? '' : timerStrip(ctx);
   const tabs = tabsNow().filter(([id]) => tabShown(id)).map(([id, icon, label]) => `<button class="tab ${S.view === id ? 'on' : ''}" data-tab="${id}" aria-label="${label}">
       <span class="tab-ic">${icon}</span>${label}</button>`).join('');
-  return `${buttons ? `<div class="bar"><div class="bar-wrap"><div class="bar-inner">${buttons}</div></div></div>` : ''}
+  return `${buttons ? `<div class="bar"><div class="bar-wrap"><div class="bar-inner">${buttons}</div></div></div>` : ''}${strip}
   <nav class="tabbar"><div class="tabbar-inner">${tabs}</div></nav>`;
+}
+
+// Off Today, a running timer shows as one slim strip above the tab bar (persona pilot, Dec 23 2026), so nobody
+// loses track of a sleep or feed. Only the newest one, with "+1" when two run. Tapping it opens that card (Sleep,
+// Feed) or goes back to Today (a pump, whose big button would stop it on one tap).
+function timerStrip({ list, now }) {
+  const runs = [];
+  const sl = isOn('sleep') && L.runningSleep(list); if (sl) runs.push({ at: sl.start, ic: '😴', label: 'Sleeping', stop: 'Woke up', act: 'data-act="sleep"', c: 'sleep' });
+  const of = (isOn('feed') || isOn('bottle')) && L.openFeed(list, now), r = of && (of.running || of.bottle);
+  if (r) runs.push({ at: r.start, ic: of.running ? '🤱' : '🍼', label: of.running ? `Feeding · ${r.kind === 'left' ? 'Left' : 'Right'}` : 'Bottle', stop: 'Stop', act: 'data-act="feed"', c: 'feed' });
+  const ps = isOn('pumping') && L.openPumpSession(list); if (ps && ps.end == null) runs.push({ at: ps.start, ic: '🫙', label: 'Pumping', stop: 'Today', act: 'data-tab="home"', c: 'pump' });
+  if (!runs.length) return '';
+  runs.sort((a, b) => b.at - a.at); const t = runs[0];
+  return `<button class="run-strip ${t.c}" ${t.act} aria-label="${esc(t.label)}, open">
+    <span class="rs-ic" aria-hidden="true">${t.ic}</span><span class="rs-m">${esc(t.label)} <span data-timer="${t.at}">${clockTimer(now - t.at)}</span>${runs.length > 1 ? ` <small>+${runs.length - 1}</small>` : ''}</span><span class="rs-go">${esc(t.stop)} ›</span></button>`;
 }
 
 // Today = the handoff summary (one compact card: last feed, diaper, sleep, today's totals), Baby care, the
@@ -188,8 +204,8 @@ function renderHome(app) {
       <div class="sub">${syncBadge()}${S.baby?.birth ? `<span>· ${esc(babyAge(S.baby.birth))}</span>` : ''}</div></div></div>
     ${todayBlocks(ctx, {
       due: dueBlock(ctx.now),
-      handoff: `<div class="section-label">Happened today <span class="sl-hint">tap for the last 24 h ›</span></div>
-        <div class="now handoff" role="button" tabindex="0" aria-label="Open the last 24 hours">${handoffRows(ctx)}${today}</div>`,
+      handoff: (rows => `<div class="section-label">Happened today <span class="sl-hint">tap for the last 24 h ›</span></div>
+        <div class="now handoff" role="button" tabindex="0" aria-label="Open the last 24 hours">${summaryLine(ctx)}${rows}${today}${whoKey(rows)}</div>`)(handoffRows(ctx)),
       care: care ? `<div class="section-label">Baby care <span class="sl-hint">tap to log</span></div><div class="weekly">${care}</div>` : '',
       soon: soon ? `<div class="section-label">Coming up</div><div class="reminds">${soon}</div>` : '' })}
   </div>

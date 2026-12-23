@@ -4,7 +4,7 @@
 
 import { vol } from '../units.js';
 import * as L from '../logic.js';
-import { S, esc, dur, clock, side, ago, agoLong, clockTimer, feedClock, timeChips, noteBlock, all, whoTag, pastFab, cancelLink } from '../core.js';
+import { S, esc, dur, clock, side, ago, agoLong, clockTimer, feedClock, timeChips, noteBlock, all, whoTag, pastLink, cancelLink } from '../core.js';
 import { isOn } from '../features.js';
 import { opt } from '../opts.js';
 import { hoWhen } from '../blocks.js';
@@ -84,7 +84,7 @@ export function feedBody() {
   const status = !of ? '' : stopped ? `<p class="feed-status">Fed ${feedClock(of.start, now)} – ${feedClock(stopped, now)} · ${dur(stopped - of.start)}</p>`
     : `<p class="feed-status">Feeding since ${feedClock(of.start, now)} · <span data-timer="${of.start}">${clockTimer(now - of.start)}</span></p>`;
   const sidesDone = of && (of.left || of.right) ? `<p class="feed-status">🤱 ${[of.left && `Left ${dur(of.left)}`, of.right && `Right ${dur(of.right)}`].filter(Boolean).join(' + ')}</p>` : '';
-  if (running) return head + status + sidesDone + runningBottleBody(running) + cancelLink('cancelfeed', 'feed') + pastFab('pastfeed');
+  if (running) return head + status + sidesDone + runningBottleBody(running) + pastLink('pastfeed', 'feed') + cancelLink('cancelfeed', 'feed');
   const breastOn = isOn('breast'), bottleOn = isOn('bottle') || !breastOn;
   if (!breastOn && !sh.coloOpen) sh.bottleOpen = true;
   const next = L.nextSide(list);
@@ -116,8 +116,7 @@ export function feedBody() {
     ${breastOn && sh.showNote && opt('breast', 'latch') ? `<div class="latch" role="group" aria-label="Latch">${LATCH.map(([v, l]) => `<button class="chip ${sh.latch === v ? 'on' : ''}" data-latch="${v}">${l}</button>`).join('')}</div>` : ''}
     ${bottleOn && sh.bottleOpen ? startBottleButton() : ''}
     ${sh.coloOpen ? coloFeedSave() : ''}
-    ${of ? `<button class="save stop-feeding" data-act="stopfeeding">⏹ Stop feeding</button>${cancelLink('cancelfeed', 'feed')}` : ''}
-    ${pastFab('pastfeed')}`;
+    ${of ? `<button class="save stop-feeding" data-act="stopfeeding">⏹ Stop feeding</button>${pastLink('pastfeed', 'feed')}${cancelLink('cancelfeed', 'feed')}` : pastLink('pastfeed', 'feed')}`;
 }
 
 // Changes when the open feed changes (a side starts, pauses or switches), so the Feed card redraws.

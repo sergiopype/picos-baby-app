@@ -134,7 +134,8 @@ function soon({ list, now }) {
 // Anything ticked "🩺 Ask the doctor" (any record or item, any day, a note or not, ended or still going), or written
 // straight into the question list (a record of type 'question'), is a question until it's marked as asked (askDone).
 //   askVisit = the id of an upcoming (or today's) visit it was picked for; anything else ('' or 'none' or a visit that is
-//   over) = waiting on the question list. Nothing lands on a visit by itself: the parents pick, per visit.
+//   over) = waiting on the question list. Never picked (no askVisit at all) and a dated visit within AUTO_DAYS: it
+//   goes on that visit by itself (persona pilot, Dec 23 2026). '' = the parents chose "Not on a visit yet": it waits.
 //   Asked: askDone + askVisit = the visit it was asked at, and askAnswer = what the doctor said (optional).
 // A picked question not asked by the end of the visit day goes back to waiting ("Keep for next time" does it at once).
 // A question that came from a record carries that record's emoji ("😴 Sleep"); one written straight in has none ("Written").
@@ -165,9 +166,17 @@ export const askLine = e => `${srcOf(e)} · ${dateText(e.start, false)}${e.by ? 
 // The appointments a question can be picked for: upcoming ones plus today's (until the day is over), and the ones to book.
 const slots = (now = Date.now()) => [...upcoming(S.entries, L_startOfDay(now)).filter(u => !u.legacy),
   ...toBook().map(v => ({ at: Infinity, from: v, title: titleOf(v), location: v.location || '', confirmed: false, time: '', undated: true }))];
+export const AUTO_DAYS = 7, DAY_MS = 864e5;
+// The visit a new question goes on by itself: the first dated one from today up to AUTO_DAYS ahead.
+export const autoSlot = (ss = slots(), now = Date.now()) => ss.find(u => !u.undated && u.at - now <= AUTO_DAYS * DAY_MS) || null;
 export function visitOf(e, ss = slots()) {
-  return e.askDone ? null : ss.find(u => u.from.id === e.askVisit) || null;
+  if (e.askDone) return null;
+  if (e.askVisit == null) return autoSlot(ss);
+  return ss.find(u => u.from.id === e.askVisit) || null;
 }
+// Under 🩺 Ask the doctor on every card: where a question would go, while the tick is on.
+hooks.askHint = () => { if (!isOn('visits')) return ''; const u = autoSlot();
+  return u ? `Goes on the <b>${esc(u.title)}</b> · ${esc(whenText(u.at, u.time, false))}` : ''; };
 export const asksFor = (id, ss = slots()) => asks().filter(e => visitOf(e, ss)?.from.id === id);
 export const waiting = (ss = slots()) => asks().filter(e => !visitOf(e, ss));
 const askedAt = id => allAsks().filter(e => e.askDone && e.askVisit === id).sort((a, b) => a.start - b.start);
@@ -342,11 +351,11 @@ function listBody() {
   const vt = id => vs.find(v => v.id === id);
   return `<div class="sheet-title"><h2>Questions for the doctor<small>${w.length} waiting · ${done.length} asked</small></h2><button class="iconbtn" data-act="close" aria-label="Close">✕</button></div>
     <div class="vx-sec">Waiting <span>${w.length}</span></div>
-    <div class="vx-box">${w.map(e => `<div class="vx-q">${qLine(e)}<button class="chip vx-add" data-askfor="${e.id}">For…</button>${e.type === 'question' ? `<button class="vx-x" data-qdel="${e.id}" aria-label="Delete">✕</button>` : ''}</div>`).join('') || '<div class="empty">Nothing waiting.</div>'}</div>
+    <div class="vx-box">${w.map(e => `<div class="vx-q">${qLine(e)}<button class="chip vx-add" data-askfor="${e.id}">Add to a visit</button>${e.type === 'question' ? `<button class="vx-x" data-qdel="${e.id}" aria-label="Delete">✕</button>` : ''}</div>`).join('') || '<div class="empty">Nothing waiting.</div>'}</div>
     ${newQBox()}
     ${done.length ? `<button class="vfold dfold vx-sec" data-donefold="all" aria-expanded="${open}"><b>Asked</b><span>${done.length}</span><span class="chev">${open ? '▴' : '▾'}</span></button>
       ${open ? `<div class="vx-box">${done.map(e => `<div class="vx-q">✓ <span class="t">${esc(askText(e))}<small>${esc(vt(e.askVisit) ? `${titleOf(vt(e.askVisit))}${isUndated(vt(e.askVisit)) ? '' : ` · ${dateText(vt(e.askVisit).start, false)}`}` : askLine(e))}</small></span><button class="vx-x" data-askundo="${e.id}" aria-label="Not asked">↩</button></div>${e.askAnswer ? `<div class="vx-ans">${esc(e.askAnswer)}</div>` : ''}`).join('')}</div>` : ''}` : ''}
-    <p class="fine">"For…" puts a question on an upcoming visit from here too. Asked questions live on their visit, with the doctor's answer.</p>`;
+    <p class="fine">"Add to a visit" puts a question on an upcoming visit from here too. One you write goes on a visit in the next 7 days by itself. Asked questions live on their visit, with the doctor's answer.</p>`;
 }
 
 // The small card behind the "For…" chip: pick the appointment, or none yet.
@@ -731,7 +740,7 @@ function addQuestion() {
   if (!t) return;
   const id = db.newId(), now = Date.now(), at = S.sheet?.kind === 'askpick' ? S.sheet.visitId : '';
   const open = at && slots().some(u => u.from.id === at);
-  put('entries', id, { id, type: 'question', note: t, askDoc: true, askVisit: at || '', askDone: !!at && !open, start: now, end: now, by: S.me, createdAt: now, deleted: false });
+  put('entries', id, { id, type: 'question', note: t, askDoc: true, ...(at ? { askVisit: at } : {}), askDone: !!at && !open, start: now, end: now, by: S.me, createdAt: now, deleted: false });
   redraw();
 }
 
@@ -862,7 +871,7 @@ export default {
     if (ds.askpick) { const back = from(); openSheet('askpick', { visitId: ds.askpick, back }); return true; }
     if (ds.pickq) {
       const e = findAsk(ds.pickq), id = S.sheet.visitId, open = slots().some(u => u.from.id === id); if (!e) return true;
-      const on = e.askVisit === id && (open ? !e.askDone : e.askDone);
+      const on = open ? !e.askDone && visitOf(e)?.from.id === id : e.askDone && e.askVisit === id;
       putAsk(e, on ? { askVisit: '', askDone: false } : { askVisit: id, askDone: !open }); redraw(); return true;
     }
     if (ds.newq) { addQuestion(); return true; }
@@ -870,7 +879,7 @@ export default {
     if (ds.asked) {
       const e = findAsk(ds.asked); if (!e) return true;
       if (S.sheet?.kind === 'visit') keep();
-      const was = { askDone: !!e.askDone, askVisit: e.askVisit || '' };
+      const was = { askDone: !!e.askDone, askVisit: e.askVisit ?? null };
       putAsk(e, e.askDone ? { askDone: false } : { askDone: true, askVisit: S.sheet?.draft?.id || S.sheet?.id || e.askVisit });
       if (!e.askDone) toast('Marked as asked', [{ label: 'Undo', fn: () => putAsk(e, was) }]);
       redraw(); return true;

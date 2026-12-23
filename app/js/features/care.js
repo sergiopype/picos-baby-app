@@ -42,8 +42,10 @@ export function careStatus(last, gap, now = Date.now()) {
 // Time of day tag (Baby care settings → Extras, off): "due this evening" instead of just "due".
 const TOD = { morning: 'this morning', evening: 'this evening' };
 export const dueWord = tod => (opt('care', 'tod') && TOD[tod] ? TOD[tod] : 'due');
-const tile = (id, emoji, name, st, tod) => `<button class="wk care-${esc(id)} ${st.due ? 'due' : ''} ${st.done ? 'done' : ''}" data-care="${esc(id)}" aria-label="Log ${esc(name.toLowerCase())} now">
-      <span class="wk-e">${esc(emoji)}</span><b>${esc(name)}</b><small>${esc(st.text)}${st.due ? ` · ${dueWord(tod)}` : ''}</small></button>`;
+// In the night look nothing in Baby care reads as due: it waits for the morning (persona pilot, Dec 23 2026).
+const nightLook = () => typeof document !== 'undefined' && document.documentElement.dataset.theme === 'dark';
+const tile = (id, emoji, name, st0, tod) => { const st = nightLook() ? { ...st0, due: false } : st0; return `<button class="wk care-${esc(id)} ${st.due ? 'due' : ''} ${st.done ? 'done' : ''}" data-care="${esc(id)}" aria-label="Log ${esc(name.toLowerCase())} now">
+      <span class="wk-e">${esc(emoji)}</span><b>${esc(name)}</b><small>${esc(st.text)}${st.due ? ` · ${dueWord(tod)}` : ''}</small></button>`; };
 
 function make({ id, name, emoji, gap, about, order, past, ends }) {
   const cell = ({ list, now }) => {

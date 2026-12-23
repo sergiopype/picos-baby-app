@@ -74,7 +74,9 @@ function snooze(list) {
   toast(`Snoozed until ${hm(t)} · this phone`, [{ label: 'Undo', fn: () => { store.set('alertSnooze', JSON.stringify(was)); render(); } }]);
 }
 // Due and not logged. Vaccines and visits are not here: Coming up already has them.
-const dueNow = now => forPhone(alertsNow(now), prefs()).filter(a => a.at <= now && a.kind !== 'visit' && a.kind !== 'vaccine').sort((a, b) => b.urgent - a.urgent || a.at - b.at);
+// Baby care waits for the morning in the night look (it's never urgent at 3 AM).
+const dark = () => document.documentElement.dataset.theme === 'dark';
+const dueNow = now => forPhone(alertsNow(now), prefs()).filter(a => a.at <= now && a.kind !== 'visit' && a.kind !== 'vaccine' && !(a.kind === 'care' && dark())).sort((a, b) => b.urgent - a.urgent || a.at - b.at);
 const short = a => ({ temp: 'Temperature', feed: 'Next feed' }[a.kind] || a.detail);
 // A supplement's alert comes after its time: the time itself is the last HH:MM before the alert.
 const slotTime = (at, slot) => { const d = new Date(at), [h, m] = slot.split(':').map(Number); d.setHours(h, m, 0, 0); if (d.getTime() > at) d.setDate(d.getDate() - 1); return d.getTime(); };

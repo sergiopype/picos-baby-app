@@ -47,7 +47,8 @@ export const buzz = () => navigator.vibrate?.(25);
 // app.js fills these in, so features can redraw without importing app.js.
 export const hooks = { render: () => {}, drawSheet: () => {}, openEdit: () => {}, onSheetClose: () => {},
   // ⭐ Milestone tick under notes (set by app.js and the Milestones feature)
-  mileOn: () => false, mileOf: () => null, linkMile: () => null };
+  mileOn: () => false, mileOf: () => null, linkMile: () => null,
+  askHint: () => '' }; // 🩺 where a ticked question goes (set by Doctor visits)
 export const render = () => hooks.render();
 export const drawSheet = () => hooks.drawSheet();
 export const openEdit = (id, focusNote) => hooks.openEdit(id, focusNote);
@@ -275,7 +276,10 @@ export function sheetStart() {
 // ---------- Past records ("+ Past record") ----------
 // The round "+" with its "Past record" label, bottom right. On the Feed, Sleep and Pump cards it opens the
 // form for a record logged afterwards (no timers); on Last 24 hours it opens "Add a past record".
-export const pastFab = act => `<button class="pastfab" data-act="${act}" aria-label="Add a past record"><span class="lab">Past record</span><span class="rd">+</span></button>`;
+// Pages with records (Activity, Last 24 h): one round + bottom right. Cards (a running feed, sleep or pump) get a
+// plain link in the card instead, so nothing floats over their buttons (persona pilot, Dec 23 2026).
+export const pastFab = act => `<button class="pastfab" data-act="${act}" aria-label="Add a past record"><span class="rd">+</span></button>`;
+export const pastLink = (act, what) => `<button class="notebtn pastlink" data-act="${act}">＋ Add a past ${what}</button>`;
 // The line on top of a past-record card.
 export const pastBanner = (more = '') => `<div class="pastbanner"><span class="e">✍️</span><span>Fill in what you remember. It's saved as <span class="mi">✍️ Manual input</span>${more}</span></div>`;
 export const manualTag = e => (e?.manual ? ' <span class="mi">✍️ Manual input</span>' : '');
@@ -297,8 +301,9 @@ export function noteFold(inner, open = false, label = '+ Add a note') {
 // saving adds a milestone on the record's day, named in the "Milestone name" field that shows while it's ticked).
 export function askDocBox(on, { noteId = 'note', mile = true } = {}) {
   const sh = S.sheet || {}, showMile = mile && hooks.mileOn();
+  const hint = hooks.askHint();
   return `<div class="noteticks"><label class="check askdoc"><input type="checkbox" id="askdoc" ${on ? 'checked' : ''}><span>🩺 Ask the doctor</span></label>${showMile
-    ? `<label class="check askdoc"><input type="checkbox" id="mile" data-note="${noteId}" ${sh.mile ? 'checked' : ''}><span>⭐ Milestone</span></label>` : ''}</div>${showMile
+    ? `<label class="check askdoc"><input type="checkbox" id="mile" data-note="${noteId}" ${sh.mile ? 'checked' : ''}><span>⭐ Milestone</span></label>` : ''}</div>${hint ? `<div class="ask-hint">🩺 ${hint}</div>` : ''}${showMile
     ? `<label class="field milename"><span>Milestone name</span><input id="mile-name" value="${esc(sh.mileName || '')}" placeholder="e.g. First smile" autocomplete="off"></label>` : ''}`;
 }
 // A milestone name from a note: its first sentence, at most 6 words.

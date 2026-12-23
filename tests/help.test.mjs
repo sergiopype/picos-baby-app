@@ -76,14 +76,15 @@ for (const [view, k] of Object.entries(PAGES)) {
 // The big buttons' cards.
 for (const [act, k] of [['feed', 'feed'], ['diaper', 'diaper'], ['sleep', 'sleep']]) {
   await go('home'); await A.click(`.bar [data-act="${act}"]`); await sleep(500);
-  if (act === 'sleep') { await A.click('.bar [data-act="sleep"]'); await sleep(500); } // first tap starts the timer, the second opens the card
+  // First tap starts the timer, the second opens the card (unless the test records already have a sleep running).
+  if (act === 'sleep' && !(await visible('#sheet:not([hidden])'))) { await A.click('.bar [data-act="sleep"]'); await sleep(500); }
   await matches(k, `${act} card`);
 }
 await go('home'); await A.click('.bar [data-act="feed"]'); await sleep(300); await A.click('[data-act="bottle"]'); await sleep(300); await matches('feed', 'Feed card, bottle panel');
-// + Past record (Feed, Sleep, Last 24 hours).
+// Add a past record: the link on the Feed and Sleep cards, the round + on Last 24 hours (batch 1).
 for (const act of ['feed', 'sleep']) { await go('home'); await A.click(`.bar [data-act="${act}"]`); await sleep(400);
   if (!(await visible('#sheet:not([hidden])'))) { await A.click(`.bar [data-act="${act}"]`); await sleep(400); } // Sleep: the first tap only starts the timer
-  await A.click('#sheet .pastfab'); await sleep(400); await matches('past', `${act} card → + Past record`); }
+  await A.click('#sheet .pastlink'); await sleep(400); await matches('past', `${act} card → + Add a past …`); }
 await go('last24'); await A.click('#app .pastfab'); await sleep(400); await matches('past', 'Last 24 hours → Add a past record');
 check(await A.evaluate(async () => (await import('./js/help.js')).helpForSheet((await import('./js/core.js')).S.sheet?.kind) === 'past'), 'Past record cards open the Past record help');
 await go('activity'); await A.locator('#app [data-edit]').first().click(); await sleep(400); await matches('edit', 'Edit card');
