@@ -18,7 +18,7 @@ import { fab, hrow, qbtn, inDay } from './kit.js';
 import { S, $, esc, toast, logEntry, closeSheet, drawSheet, openSheet, render, toInput, fromInput, navRow, store, whoTag } from '../core.js';
 import { setGoal } from '../features.js';
 import { defineOptions, opt } from '../opts.js';
-import { whoAt } from '../who.js';
+import { whoAt, whoPct } from '../who.js';
 import { devBirth } from './milestones.js';
 
 export const PLACES = [['clinic', 'Clinic'], ['home', 'Home']];
@@ -190,6 +190,30 @@ function whoLines(f, x0, x1) {
   const lines = [3, 50, 97].map(p => Array.from({ length: steps + 1 }, (_, i) => { const t = x0 + (x1 - x0) * i / steps, v = whoAt(f, sex, mo(t), p); return v == null ? null : { t, v }; }).filter(Boolean));
   return lines.every(l => l.length >= 2) ? lines : null;
 }
+// Age marks along the bottom, between the first and last labels (design batch 3): weeks for the first 3 months,
+// then months, at most 3 so they never crowd. Needs the birth date.
+function ageMarks(x0, x1, X, H) {
+  const b = birthT(); if (b == null || x1 <= x0) return '';
+  const span = (x1 - x0) / L.DAY, unit = (x0 - b) / L.DAY + span < 91 ? 7 : 30.4375;
+  const step = [1, 2, 4, 6, 8, 12].map(n => n * unit).find(st => span / st <= 4) || span / 3;
+  const out = [];
+  for (let d = Math.ceil(((x0 - b) / L.DAY) / step) * step; b + d * L.DAY < x1; d += step) {
+    const t = b + d * L.DAY, x = X(t);
+    if (d <= 0 || x - X(x0) < 40 || X(x1) - x < 40) continue; // keep clear of the first and last labels
+    out.push(`<text x="${x.toFixed(1)}" y="${H - 6}" class="gg-x" text-anchor="middle">${esc(unit === 7 ? `${Math.round(d / 7)} wk` : `${Math.round(d / 30.4375)} mo`)}</text>`);
+  }
+  return out.join('');
+}
+// The line under a graph for the tapped dot: "5.1 kg · 8 wk · 45th percentile (WHO)". The percentile only with the
+// WHO lines on and Boy or Girl picked (Growth settings → Extras): the same opt-in as the lines themselves.
+const ord = n => `${n}${n % 100 >= 11 && n % 100 <= 13 ? 'th' : ['th', 'st', 'nd', 'rd'][n % 10] || 'th'}`;
+function tipLine(f, pts, fmt) {
+  const [tf, ti] = (S.ggTip || '').split(':'); if (tf !== f) return '';
+  const p = pts[+ti]; if (!p) return '';
+  const db0 = devBirth(p.t), b = db0 ? new Date(`${db0}T00:00`).getTime() : null, sex = opt('growth', 'sex');
+  const pct = opt('growth', 'who') && b != null && ['b', 'g'].includes(sex) ? whoPct(f, sex, (p.t - b) / (30.4375 * L.DAY), p.v) : null;
+  return `<p class="gg-tip">${esc(fmt(p.v))} · ${esc(axisAge(p.t))}${pct != null ? ` · <b>${ord(pct)} percentile</b> (WHO)` : ''}</p>`;
+}
 function graph(pts, conv, unit, f) {
   const W = 320, H = 150, P = { l: 34, r: 12, t: 12, b: 24 };
   const xs = pts.map(p => p.t), x0 = Math.min(...xs), x1 = Math.max(...xs), who = x1 > x0 ? whoLines(f, x0, x1) : null;
@@ -200,8 +224,10 @@ function graph(pts, conv, unit, f) {
   const grid = [0, 0.5, 1].map(f => { const v = y0 + f * (y1 - y0); return `<line x1="${P.l}" x2="${W - P.r}" y1="${Y(v)}" y2="${Y(v)}" class="gg-grid"/><text x="${P.l - 6}" y="${Y(v) + 4}" class="gg-y">${nice(v)}</text>`; }).join('');
   const path = pts.map((p, i) => `${i ? 'L' : 'M'}${X(p.t).toFixed(1)},${Y(conv(p.v)).toFixed(1)}`).join('');
   const whoP = who ? who.map((l, i) => `<path d="${l.map((p, j) => `${j ? 'L' : 'M'}${X(p.t).toFixed(1)},${Y(conv(p.v)).toFixed(1)}`).join('')}" class="gg-who ${i === 1 ? 'mid' : ''}"/>`).join('') : '';
-  const dots = pts.map(p => `<circle cx="${X(p.t).toFixed(1)}" cy="${Y(conv(p.v)).toFixed(1)}" r="4" class="gg-dot"/>`).join('');
-  const xl = `<text x="${P.l}" y="${H - 6}" class="gg-x">${esc(axisAge(x0))}</text>${x1 > x0 ? `<text x="${W - P.r}" y="${H - 6}" class="gg-x" text-anchor="end">${esc(axisAge(x1))}</text>` : ''}`;
+  // Tap a dot (design batch 3): it grows and the line under the graph says what it was. A wide clear circle is the tap area.
+  const dots = pts.map((p, i) => { const on = S.ggTip === `${f}:${i}`, cx = X(p.t).toFixed(1), cy = Y(conv(p.v)).toFixed(1);
+    return `<circle cx="${cx}" cy="${cy}" r="${on ? 6.5 : 4}" class="gg-dot ${on ? 'on' : ''}"/><circle cx="${cx}" cy="${cy}" r="24" class="gg-hit" data-gdot="${f}:${i}"/>`; }).join('');
+  const xl = `<text x="${P.l}" y="${H - 6}" class="gg-x">${esc(axisAge(x0))}</text>${x1 > x0 ? `<text x="${W - P.r}" y="${H - 6}" class="gg-x" text-anchor="end">${esc(axisAge(x1))}</text>` : ''}${ageMarks(x0, x1, X, H)}`;
   return `<svg viewBox="0 0 ${W} ${H}" class="gg-svg" role="img" aria-label="${esc(unit)} over time">${grid}${whoP}<path d="${path}" class="gg-line"/>${dots}${xl}</svg>`;
 }
 function renderCharts(app) {
@@ -210,12 +236,12 @@ function renderCharts(app) {
     const pts = ms.filter(m => m[f] != null).map(m => ({ t: m.start, v: m[f] }));
     const last = pts[pts.length - 1];
     return `<div class="panel gg"><div class="gg-head"><b>${label}</b>${last ? `<span>${esc(fmt(last.v))} · ${esc(axisAge(last.t))}</span>` : ''}</div>
-      ${pts.length >= 2 ? graph(pts, conv, unit(), f) : `<p class="fine" style="margin:6px 0 0">${pts.length ? 'One measurement so far: the graph starts with the second.' : 'No measurements yet.'}</p>`}</div>`;
+      ${pts.length >= 2 ? graph(pts, conv, unit(), f) + tipLine(f, pts, fmt) : `<p class="fine" style="margin:6px 0 0">${pts.length ? 'One measurement so far: the graph starts with the second.' : 'No measurements yet.'}</p>`}</div>`;
   };
   app.innerHTML = `<div class="screen" style="padding-bottom:40px">${pageTopG('Growth graphs', `${ms.length} measurement${ms.length === 1 ? '' : 's'}${birthT() ? ' · by age' : ''}`)}
     ${FIELDS.filter(([f]) => measured(f) || ms.some(m => m[f] != null)).map(block).join('')}
     ${opt('growth', 'who') ? `<p class="fine">${['b', 'g'].includes(opt('growth', 'sex')) && birthT() ? 'Thin lines: WHO 3rd, 50th and 97th percentiles. Every baby follows their own line; the doctor reads these.' : 'WHO lines need the birth date and Boy or Girl in Growth settings.'}</p>` : ''}
-    <p class="fine">Each dot is one measurement from the Growth page. ${birthT() ? 'Along the bottom: the baby\'s age.' : 'Add the birth date in Settings to see the baby\'s age along the bottom.'}</p>
+    <p class="fine">Each dot is one measurement from the Growth page: tap one to see it${opt('growth', 'who') ? ' with its WHO percentile' : ''}. ${birthT() ? 'Along the bottom: the baby\'s age.' : 'Add the birth date in Settings to see the baby\'s age along the bottom.'}</p>
   </div>`;
 }
 const pageTopG = (t, sub) => `<div class="topbar"><button class="iconbtn" data-nav="home" aria-label="Back">←</button><div class="grow"><h1>${esc(t)}</h1><div class="sub">${esc(sub)}</div></div></div>`;
@@ -339,6 +365,7 @@ export default {
     savegrowth: () => saveAdd(),
   },
   tap(ds) {
+    if (ds.gdot) { S.ggTip = S.ggTip === ds.gdot ? null : ds.gdot; render(); return true; }
     if (ds.gnot) { const mode = nudgeMode(); store.set('growHide', String(Date.now() + (mode === -1 ? 30 : everyDays(mode, Date.now())) * L.DAY)); render(); return true; }
     if (ds.gplace) { keepAdd(); S.sheet.draft.place = ds.gplace; drawSheet(); return true; }
     if (ds.gedit) {

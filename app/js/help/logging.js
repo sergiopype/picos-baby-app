@@ -1,5 +1,5 @@
 // Help text: the cards and features you log with. Shape and rules: see ../help.js. Element names = the app map Legend.
-const checked = 'version 108 · Dec 23';
+const checked = 'version 109 · Dec 23';
 export default {
   feed: { title: 'How the Feed card works', checked,
     what: 'Log a breast or bottle feed with a timer. The card remembers which side is next.',
@@ -62,6 +62,7 @@ export default {
       ['Where, Cover, Sound', 'Optional, one Fold each: where the baby sleeps, swaddle or sleeping bag, and the sound in the room. Each row shows your pick, or Not set. Tap a row to open it and tap a Chip to pick; it folds shut again. A new sleep starts with nothing picked, Night light unticked and Room temperature empty. To start with last time\'s choices instead, tick Start with the last sleep\'s choices in Sleep settings. Which details show is picked there too: Place only to start; tick Cover, Sound, Night light or Room temperature to add them.'],
       ['Your own places, covers and sounds', 'Sleep settings → Places, Covers, Sounds: tap a fold to open it. ＋ Add one with a name and emoji, ✎ rename, Hide, or hold ≡ and drag to change the order (Other always stays last). Both phones share the lists; records keep the name they were saved with.'],
       ['+ Add a note', 'A note on this sleep, with 🩺 Ask the doctor and ⭐ Milestone.'],
+      ['😌 Woke briefly, back asleep', 'Only if you tick "Woke briefly" button in Sleep settings → How it works (both phones, off at first). One tap notes the time and the same sleep carries on: "Woke 2× in this sleep · 11:20 PM, 1:05 AM" under it. The Pop-up has Undo. The sleep shows "woke 2×", and Night shifts counts them.'],
       ['🌤️ Baby woke up', 'Ends the sleep and saves it. The Pop-up has Undo and Edit.'],
       ['Close · keep timer running', 'Under 🌤️ Baby woke up: closes the Card. The sleep keeps running and changes are already saved. ← in the top left does the same.'],
       ['⋮', 'In the top right: opens Sleep settings on top of the Card, with ⓘ for this help. ← brings the Card back.'],
@@ -71,6 +72,7 @@ export default {
     how: [
       ['Start a sleep', ['On Today, tap Sleep.', 'The Pop-up has Undo.']],
       ['End a sleep', ['On Today, tap the Sleep button (it says Sleeping).', 'Tap 🌤️ Baby woke up at the bottom.']],
+      ['The baby stirred and went back to sleep', ['Tick "Woke briefly" button once in Sleep settings → How it works.', 'Open the Sleep card and tap 😌 Woke briefly, back asleep. The sleep keeps going.']],
       ['The baby fell asleep a while ago', ['Tap Sleep, tap it again, then a Time chip under Fell asleep earlier?']],
       ['Tapped Sleep by mistake', ['Tap the Sleep button again to open the Card.', 'Tap Cancel this sleep at the bottom, then Yes, cancel.']],
       ['Add your own place (e.g. "Grandma\'s cot")', ['Open Sleep settings (⋮).', 'Tap the Places fold, then ＋ Add a place.', 'Type the emoji and name, Save. It shows on the Sleep card on both phones.']],
