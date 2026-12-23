@@ -64,7 +64,7 @@ ms = await miles(); const d2 = ms.find(m => m.title === 'Potty hero');
 check(!!d2 && (await entry(rec.id)).mileId === d2.id, 'Ticked on the edit card: new milestone with the typed name');
 // Delete the record: its milestone goes, Undo brings both back
 await A.evaluate(async id => { const { openEdit } = await import('./js/core.js'); openEdit(id); }, rec.id); await sleep(300);
-await A.click('#sheet [data-act="delete"]'); await sleep(150); await A.click('#sheet [data-act="delete"]'); await sleep(500);
+await A.click('#sheet [data-act="delete"]'); await sleep(450); await A.click('#sheet [data-act="delete"]'); await sleep(500);
 check(!(await miles()).some(m => m.id === d2.id), 'Deleting the record deletes its milestone');
 await A.click('#toast button:has-text("Undo")'); await sleep(500);
 check((await miles()).some(m => m.id === d2.id), 'Undo brings the milestone back');

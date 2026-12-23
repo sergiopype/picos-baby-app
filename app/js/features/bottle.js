@@ -134,8 +134,9 @@ export function startBottleButton() {
 }
 // Pressing Stop freezes the timer: the moment is saved on the bottle as stoppedAt (so the other phone
 // and the home screen freeze too) and becomes the end time on Save. Back clears it and the timer carries on.
+// Stopped: how long it lasted in words ("18 min"), so it can't be read as a time of day.
 export const bottleClock = e => e.stoppedAt
-  ? `<span>${clockTimer(e.stoppedAt - e.start)}</span>`
+  ? `<span>${dur(e.stoppedAt - e.start)}</span>`
   : `<span data-timer="${e.start}">${clockTimer(Date.now() - e.start)}</span>`;
 // Formula safety (CDC): once the baby starts drinking, finish within 1 hour, then throw away what's left.
 // Amber after the hour. Only for formula bottles while they're open.

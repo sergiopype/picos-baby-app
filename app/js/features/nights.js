@@ -111,7 +111,7 @@ export function lastNights(docs, list, now = Date.now(), n = 7) {
 const times = n => `${n} time${n === 1 ? '' : 's'}`;
 function body(list, now) {
   const nights = lastNights(S.awake, list, now);
-  const [top, ...rest] = nights;
+  const [top] = nights; // last night is the top line and the table's first row, so the week's total adds up
   if (!nights.some(n => n.s)) return `<div class="panel nights"><p class="fine">Nothing yet. The morning after your first night feed, diaper or sleep, your nights show here.</p></div>`;
   const t = top.s;
   const head = !t ? 'Last night <span class="m">· nothing logged</span>'
@@ -123,12 +123,12 @@ function body(list, now) {
   return `<div class="panel nights">
     <div class="nt-last"><div class="nt-h">${head}</div>
       ${t && opt('nights', 'show') === 'who' ? `<details class="nt-each"><summary>Each of you</summary>${PEOPLE.map(each).join('')}</details>` : ''}</div>
-    <table class="nt-tab"><thead><tr><th></th><th>Up</th><th>Together</th></tr></thead><tbody>
-      ${rest.map(n => `<tr><td class="m">${esc(dayName(n.ns))}</td>${n.s ? `<td>${n.s.up}</td><td>${n.s.together}</td>` : '<td class="m">–</td><td class="m">–</td>'}</tr>`).join('')}
+    <table class="nt-tab"><thead><tr><th>Night of</th><th>Up</th><th>Together</th></tr></thead><tbody>
+      ${nights.map(n => `<tr><td class="m">${esc(dayName(n.ns))}</td>${n.s ? `<td>${n.s.up}</td><td>${n.s.together}</td>` : '<td class="m">–</td><td class="m">–</td>'}</tr>`).join('')}
     </tbody></table>
     <p class="fine nt-sum">This week, as a team: up ${times(up)}${together ? `, ${together} of them together` : ''}.</p>
   </div>
-  <p class="fine">Counted from when the app is used between 10 PM and 6 AM, around a feed, diaper or sleep. Getting up without touching the phone can't be seen.</p>`;
+  <p class="fine">Counted from when the app is used between ${esc(L.nightText())}, around a feed, diaper or sleep. Getting up without touching the phone can't be seen.</p>`;
 }
 function renderPage(app) {
   app.innerHTML = `<div class="screen" style="padding-bottom:40px">${pageTop('Night shifts', `${L.nightText()}, last 7 nights`)}${body(L.visible(all()), Date.now())}</div>`;

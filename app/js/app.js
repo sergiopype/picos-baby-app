@@ -8,7 +8,7 @@ import {
   S, store, pastFab, pastBanner, manualTag, $, esc, hooks, render, drawSheet, openSheet, closeSheet, toast, hideToast, toastAutoHide, stopToastTimer,
   toastActions, all, syncBadge, dur, clockTimer, ago, clock, toInput, fromInput, dayLabel, shortDate, whoTag, returnMilk, retakeMilk,
   readNote, askDocBox, noteFold, readMile, mileState, mileTitle, pickedTime, PEOPLE, WINDOW_DAYS, APP_VERSION, navRow,
-  h24, clockPick, hm,
+  h24, clockPick, hm, confirmBox,
 } from './core.js';
 import {
   FEATURES, GROUPS, isOn, active, setOn, gotFeatures, ownerOf, shownRecords, sheetDef, viewDef, actionFn, collect,
@@ -401,7 +401,11 @@ function editBody() {
       <small>Logged by ${d.by ? whoTag(d.by) : 'unknown'} · ${S.pending.has(d.id) ? '🔄 not synced yet' : '✓ synced'}</small></div></div>
     ${c.kinds.length ? `<div class="seg" style="margin-bottom:12px">${c.kinds.map(([k, l]) => `<button class="chip ${d.kind === k ? 'on' : ''}" data-kind="${k}">${l}</button>`).join('')}</div>` : ''}
     <label class="field"><span>${c.hasEnd ? 'Started' : 'Time'}</span><input type="datetime-local" id="ed-start" value="${toInput(d.start)}"></label>
-    ${c.hasEnd ? (d.end == null
+    ${c.hasEnd ? (d.end == null && Date.now() - d.start >= L.FORGOT && L.isBreast(d)
+      // Left running for hours: ask when it really ended (never guessed), or delete it.
+      ? `<label class="field"><span>Ended · when did it stop?</span><input type="datetime-local" id="ed-end" value=""></label>
+        <p class="fine forgot-note">This timer was left running since ${esc(dayLabel(d.start))}, ${clock(d.start)}. Pick when the feed really ended and tap Save, or Delete it if it didn't happen.</p>`
+      : d.end == null
       ? `<div class="field"><span>Ended</span><button class="btn wide" data-act="endnow">Still going · tap to stop now</button></div>`
       : `<label class="field"><span>Ended</span><input type="datetime-local" id="ed-end" value="${toInput(d.end)}"></label>`) : ''}
     ${c.extra || ''}
@@ -428,16 +432,38 @@ function readEditInputs() {
   if ($('#askdoc')) d.askDoc = $('#askdoc').checked;
 }
 
-function saveEdit() {
+// What the edit card would change on the record (after the feature's beforeSave).
+function editChanges(d, orig) {
+  const c = editConfig(d), x = { ...d };
+  c.beforeSave?.(x);
+  const changed = {};
+  if (!!x.askDoc !== !!orig.askDoc) changed.askDoc = !!x.askDoc;
+  for (const k of ['kind', 'start', 'end', 'ml', 'color', 'note', 'leftoverMl', 'window', ...(c.keys || [])]) if ((x[k] ?? null) !== (orig[k] ?? null)) changed[k] = x[k] ?? null;
+  return { x, c, changed };
+}
+// Leaving an edit card (the top left arrow or the phone's back) with changes not saved asks first, instead of dropping them quietly.
+function editDirty() {
+  if (S.sheet?.kind !== 'edit') return false;
   readEditInputs();
   const d = S.sheet.draft;
-  const orig = all().find(x => x.id === d.id) || {};
-  if (d.end != null && d.end < d.start) return toast('End is before start', []);
-  const c = editConfig(d);
-  c.beforeSave?.(d);
-  const changed = {};
-  if (!!d.askDoc !== !!orig.askDoc) changed.askDoc = !!d.askDoc;
-  for (const k of ['kind', 'start', 'end', 'ml', 'color', 'note', 'leftoverMl', 'window', ...(c.keys || [])]) if ((d[k] ?? null) !== (orig[k] ?? null)) changed[k] = d[k] ?? null;
+  const orig = all().find(x => x.id === d.id) || {}, min = t => (t == null ? t : Math.floor(t / L.MIN));
+  // The time boxes only hold minutes: a time in the same minute is not a change.
+  return Object.keys(editChanges(d, orig).changed).some(k => !(['start', 'end'].includes(k) && min(d[k]) === min(orig[k])));
+}
+const askLeave = () => confirmBox('Leave without saving your changes?', 'Leave', () => closeSheet(), { no: 'Keep editing', sub: 'Tap Save to keep them.' });
+
+function saveEdit() {
+  readEditInputs();
+  const d0 = S.sheet.draft;
+  const orig = all().find(x => x.id === d0.id) || {};
+  if (d0.end != null && d0.end < d0.start) return toast('End is before start', []);
+  // A record can't end (or start) later than now. Planned things (a visit) keep their own cards.
+  const soon = Date.now() + L.MIN;
+  if ((d0.start > soon && d0.start !== orig.start) || (d0.end != null && d0.end > soon && d0.end !== orig.end)) return toast('That time is later than now', []);
+  if (orig.end == null && d0.end == null && $('#ed-end')) return toast('Pick when it ended, or delete it', []);
+  const { x: d, c, changed } = editChanges(d0, orig);
+  if (orig.end == null && d.end != null && L.isBreast(d)) changed.open = false; // a forgotten timer, now ended
+  Object.assign(d0, d);
   if (Object.keys(changed).length) db.saveEntry(d.id, changed);
   const mile = readMile(); // ⭐ Milestone tick: add, rename or remove the linked milestone
   if (mile.on || orig.mileId) hooks.linkMile({ ...orig, ...d, mileId: orig.mileId }, mile, d.note);
@@ -755,12 +781,13 @@ document.addEventListener('click', ev => {
   for (const f of FEATURES) if (f.tap?.(ds, list, { readEditInputs })) return;
 
   switch (ds.act) {
-    case 'close': return closeSheet();
+    case 'close': return editDirty() ? askLeave() : closeSheet();
     case 'shownote': S.sheet.showNote = true; drawSheet(); return $('#note')?.focus();
     case 'endnow': readEditInputs(); S.sheet.draft.end = Date.now(); return drawSheet();
     case 'saveedit': return saveEdit();
     case 'delete':
-      if (!S.sheet.confirmDelete) { readEditInputs(); S.sheet.confirmDelete = true; return drawSheet(); }
+      if (!S.sheet.confirmDelete) { readEditInputs(); S.sheet.confirmDelete = Date.now(); return drawSheet(); }
+      if (Date.now() - S.sheet.confirmDelete < 400) return; // a double tap is not the second yes
       { const e = S.sheet.draft, id = e.id, mid = mileState(e).mile ? e.mileId : null; // its ⭐ milestone goes too
         db.saveEntry(id, { deleted: true }); if (mid) db.saveEntry(mid, { deleted: true }); returnMilk(e); closeSheet();
         return toast('Deleted', [{ label: 'Undo', fn: () => { db.saveEntry(id, { deleted: false }); if (mid) db.saveEntry(mid, { deleted: false }); retakeMilk(e); } }]); }
@@ -847,7 +874,7 @@ window.addEventListener('popstate', () => {
   // under it stays, so its history step is put back.
   const layer = backLayer();
   if (layer) { history.pushState(S.sheet ? { sheet: true } : { view: S.view }, ''); if (layer === 'step') stepBack(); return; }
-  if (S.sheet) return closeSheet(true);
+  if (S.sheet) { if (editDirty()) { history.pushState({ sheet: true }, ''); return askLeave(); } return closeSheet(true); }
   if (S.view === 'feature') { // a feature's settings go back to where they were opened from: its page, a card, or Settings → Features
     const from = S.featFrom; S.featFrom = null;
     S.view = from && !(viewDef(from) && !isOn(viewDef(from).feature.id)) ? from : from ? S.tab : 'set-features';

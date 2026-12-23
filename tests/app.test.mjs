@@ -201,7 +201,7 @@ check(await (async () => { await toAct(B); const ok = await B.locator('.row:has-
 
 // Delete with undo
 await toAct(B);
-await A.click('.row:has-text("Bottle")'); await A.click('[data-act="delete"]'); await A.click('[data-act="delete"]');
+await A.click('.row:has-text("Bottle")'); await A.click('[data-act="delete"]'); await sleep(450); await A.click('[data-act="delete"]');
 check(await B.locator('.row:has-text("Bottle · 80 ml")').waitFor({ state: 'detached', timeout: 8000 }).then(() => true, () => false), 'B: deleted bottle disappears');
 await A.click('#toast [data-toast="0"]');
 check(await has(B, 'Bottle · 80 ml'), 'B: undo brings it back');
@@ -243,7 +243,7 @@ check(await B.isVisible('[data-pin="left.min"]') && await B.isVisible('[data-pst
 // Save without choosing storage: popup, both sides' Add storage details open, nothing saved
 await B.fill('[data-pin="right.ml"]', '20'); await B.press('[data-pin="right.ml"]', 'Tab');
 await B.click('[data-act="savepump"]');
-check(await B.isVisible('.confirm-box:has-text("Choose how to store the milk")') && await B.isVisible('[data-pcont="left:0:bag"].on') && await B.isVisible('[data-pcont="right:0:bag"].on'), 'Save with no storage chosen: popup and both Add storage details open');
+check(await B.isVisible('.confirm-box:has-text("Check where the milk goes")') && await B.isVisible('[data-pcont="left:0:bag"].on') && await B.isVisible('[data-pcont="right:0:bag"].on'), 'Save with no storage chosen: popup and both Add storage details open');
 await B.screenshot({ path: shots + '/8a-pump-popup.png' });
 await B.click('[data-cf="ok"]');
 check(await B.isVisible('[data-act="savepump"]'), 'Nothing saved, still on the Pump page');

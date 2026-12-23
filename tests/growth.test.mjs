@@ -90,7 +90,7 @@ await toHealth(A);
 
 // Delete the newest: home falls back to the older one.
 await A.click('.growline'); await A.locator('.gr-row').first().click();
-await A.click('[data-act="delete"]'); await A.click('[data-act="delete"]');
+await A.click('[data-act="delete"]'); await sleep(450); await A.click('[data-act="delete"]');
 await toHealth(A);
 check(await until(async () => (await text(A, '.growline')).includes('3.90 kg') && (await text(A, '.growline')).includes('First measurement')), 'After deleting the newest, Health shows the older one');
 

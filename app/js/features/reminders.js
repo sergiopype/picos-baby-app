@@ -17,6 +17,7 @@ import { active as illNow, planOf, planName, planNext, recordsOf, lastTemp, call
 import { plan as vaccinePlan } from './vaccines.js';
 import { upcoming } from './visits.js';
 import { ownItems, careRecords } from './care.js';
+import { pooLine } from './diaper.js';
 
 // The feature each alert belongs to: switched off = no alert and no row.
 const FEAT = { med: 'illness', temp: 'illness', supp: 'supplement', vaccine: 'vaccines', visit: 'visits', care: 'careown', feed: 'breast' };
@@ -89,8 +90,8 @@ function callLine(now) {
 }
 let open = false;
 export function dueBlock(now = Date.now()) {
-  const list = dueNow(now).map(a => ({ a, z: snoozedTo(a, now) }));
-  if (!list.length) { open = false; return ''; }
+  const list = dueNow(now).map(a => ({ a, z: snoozedTo(a, now) })), poo = isOn('diaper') ? pooLine(S.entries, now) : '';
+  if (!list.length) { open = false; return poo; }
   const act = list.filter(x => !x.z), zz = list.filter(x => x.z), count = l => l.reduce((n, x) => n + x.a.n, 0);
   const title = act.length ? `${count(act)} due now` : `${count(zz)} snoozed`;
   const sub = act.length ? act.map(x => short(x.a).split(', ').map(n => n.split(' · ')[0]).join(', ')).join(', ') : `Until ${hm(Math.min(...zz.map(x => x.z)))}`;
@@ -98,7 +99,7 @@ export function dueBlock(now = Date.now()) {
     return `<div class="due-row ${z ? 'zz' : ''}" data-due="${a.kind}"><span class="ic">${own ? esc(own[1]) : icon(a.kind)}</span>
       <span class="m"><b>${esc(own ? own[2] : short(a))}</b><small>${z ? `snoozed until ${hm(z)}` : since(a, now)}</small></span>
       ${z ? '' : `<button class="due-zz" data-rmsnooze="${esc(a.k)}" aria-label="Snooze ${esc(short(a))} for 15 minutes">💤<small>15 min</small></button>`}${goBtn(a)}</div>`; };
-  return `${callLine(now)}<div class="due-now ${act.length ? '' : 'quiet'}"><button class="due-line" data-act="duefold" aria-expanded="${open}"><span class="ic">${act.length ? '🔔' : '💤'}</span>
+  return `${callLine(now)}${poo}<div class="due-now ${act.length ? '' : 'quiet'}"><button class="due-line" data-act="duefold" aria-expanded="${open}"><span class="ic">${act.length ? '🔔' : '💤'}</span>
       <span class="m"><b>${title}</b>${open && act.length ? '' : `<small>${esc(sub)}</small>`}</span><span class="chev">${open ? '▴' : '▾'}</span></button>
     ${open ? [...act, ...zz].map(row).join('') : ''}</div>`;
 }

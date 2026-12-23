@@ -50,10 +50,12 @@ const dueText = t => { const [h, m] = t.split(':').map(Number); return hm(new Da
 export function statusText(s, list, now = Date.now()) {
   const { slots, doses } = slotsOf(list, s, now), n = doses.length, want = perDay(s);
   const open = slots.filter(x => !x.dose && x.t), next = open.find(x => !L.supMissed(x, now));
-  if (!n) return `not given today${next ? ` · due ${dueText(next.t)}` : open[0] ? ` · was due ${dueText(open[0].t)}` : ''}`;
+  // A dose whose time has passed comes first, so this line says the same as "due now" on Today ("was due 6:39 PM · next 9:00 PM").
+  const late = open.find(x => L.supMissed(x, now)), when = nx => `${late ? ` · was due ${dueText(late.t)}` : ''}${next ? ` · ${late ? 'next' : nx} ${dueText(next.t)}` : ''}`;
+  if (!n) return `not given today${when('due')}`;
   const last = doses[0];
   if (want === 1) return `given ${hm(last.start)}${last.by && short(last.by) ? ` by ${short(last.by)}` : ''}`;
-  if (n < want) return `${n} of ${want} today${next ? ` · next ${dueText(next.t)}` : open[0] ? ` · was due ${dueText(open[0].t)}` : ''}`;
+  if (n < want) return `${n} of ${want} today${when('next')}`;
   return `${n} of ${want} today · last ${hm(last.start)}${short(last.by) ? ` ${short(last.by)}` : ''}`;
 }
 

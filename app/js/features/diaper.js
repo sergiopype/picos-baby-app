@@ -3,6 +3,7 @@
 
 import * as L from '../logic.js';
 import * as DT from './dtypes.js';
+import * as db from '../db.js';
 import { defineOptions, opt, setOpt } from '../opts.js';
 import { hoWhen } from '../blocks.js';
 import { S, esc, ago, agoLong, whoTag, logEntry, closeSheet, drawSheet, openSheet, timeChips, noteBlock, readNote, readAsk, readMile, sheetStart, all, toast, render } from '../core.js';
@@ -28,6 +29,18 @@ function describe(e) {
 // Pale or white stool is a reason to call the doctor (it can mean a liver problem): picking it ticks 🩺 Ask the
 // doctor by itself. A rule, not a setting.
 export const PALE = 'White';
+// Poo colours to tell the doctor about the same day (NHS, AAP). Black only after the first 4 days (before that it is meconium).
+const POO = { White: 'Pale or white poo', Red: 'Red in the poo', Black: 'Black poo' };
+const pooFlag = (e, birth = S.baby?.birth) => e.type === 'diaper' && !e.deleted && e.kind !== 'wet' && POO[e.color]
+  && !(e.color === 'Black' && birth && e.start - new Date(`${birth}T00:00`).getTime() < 4 * L.DAY);
+// Today (above what is due): one calm line for a pale, red or black poo logged in the last 24 h, until either parent taps
+// "Done". Done is saved on the diaper record, so it clears on both phones.
+export function pooLine(list = S.entries || [], now = Date.now()) {
+  const e = list.filter(x => pooFlag(x) && !x.colourSeen && x.start > now - L.DAY && x.start <= now).sort((a, b) => b.start - a.start)[0];
+  if (!e) return '';
+  return `<div class="ill-warn poo-warn"><span>🩺 ${POO[e.color]} ${agoLong(e.start)}: call your pediatrician today.</span>
+    <span class="poo-btns"><button class="btn" data-nav="contacts">📇 Contacts</button><button class="btn" data-poodone="${esc(e.id)}">✓ Done</button></span></div>`;
+}
 // Wet diaper check (an Extra, on): wet diapers to expect a day by day of life (NHS): 1 on day 1 rising to 6+ from day 5.
 // Shown for the first 8 weeks.
 export function wetGoal(birth, now = Date.now()) {
@@ -35,7 +48,8 @@ export function wetGoal(birth, now = Date.now()) {
   const day = Math.floor((L.startOfDay(now) - L.startOfDay(new Date(birth).getTime())) / L.DAY) + 1;
   return day < 1 || day > 56 ? null : Math.min(6, day <= 4 ? day : 6);
 }
-const colourChips = sh => `<div class="timeline-chips">${Object.entries(COLORS).map(([n, c]) => `<button class="chip ${sh.color === n ? 'on' : ''}" data-color="${n}"><span class="swatch" style="background:${c}"></span>${n === PALE ? 'White / pale' : n}</button>`).join('')}</div>`;
+// The colours wrap onto two rows: pale, red and black (the ones a doctor wants to hear about) are never off-screen.
+const colourChips = sh => `<div class="timeline-chips wrap">${Object.entries(COLORS).map(([n, c]) => `<button class="chip ${sh.color === n ? 'on' : ''}" data-color="${n}"><span class="swatch" style="background:${c}"></span>${n === PALE ? 'White / pale' : n}</button>`).join('')}</div>`;
 function diaperBody() {
   const sh = S.sheet, ask = opt('diaper', 'colour'), extras = opt('diaper', 'extras') || sh.moreOpen || (sh.flags || []).length;
   const colour = ask === 'never' ? '' : ask === 'fold' && !sh.colourOpen && !sh.color
@@ -87,9 +101,10 @@ export default {
     title: 'Edit diaper',
     kinds: [['wet', 'Wet'], ['dirty', 'Dirty'], ['both', 'Both']],
     hasEnd: false,
-    after: `<div class="section-label">Colour</div><div class="timeline-chips">
+    after: `<div class="section-label">Colour</div><div class="timeline-chips wrap">
       <button class="chip ${!d.color ? 'on' : ''}" data-dcolor="">None</button>
-      ${Object.entries(COLORS).map(([n, c]) => `<button class="chip ${d.color === n ? 'on' : ''}" data-dcolor="${n}"><span class="swatch" style="background:${c}"></span>${n}</button>`).join('')}</div>
+      ${Object.entries(COLORS).map(([n, c]) => `<button class="chip ${d.color === n ? 'on' : ''}" data-dcolor="${n}"><span class="swatch" style="background:${c}"></span>${n === PALE ? 'White / pale' : n}</button>`).join('')}</div>
+      ${d.kind !== 'wet' && POO[d.color] ? `<p class="fine pale">🩺 ${POO[d.color]}: call your pediatrician today.</p>` : ''}
       ${DT.lineHtml(DT.fromEntry(d) ? { ...DT.fromEntry(d) } : null, 'data-dtedit="1"')}
       <div class="section-label">Anything else?</div>${flagChips(d.flags || [], 'data-deflag')}`,
     keys: ['flags', 'dtype', 'dbrand', 'dline', 'dsize'],
@@ -126,6 +141,7 @@ export default {
   tap(ds, list, { readEditInputs }) {
     if (ds.dtedit) { readEditInputs(); DT.openPicker(); return true; }
     if (DT.tap(ds)) return true;
+    if (ds.poodone) { db.saveEntry(ds.poodone, { colourSeen: true }); toast('Done · cleared on both phones', [{ label: 'Undo', fn: () => db.saveEntry(ds.poodone, { colourSeen: false }) }]); return true; }
     if (ds.color) { S.sheet.color = S.sheet.color === ds.color ? null : ds.color; if (S.sheet.showNote) S.sheet.note = readNote(); drawSheet(); return true; }
     if (ds.dmore) { if (S.sheet.showNote) S.sheet.note = readNote(); S.sheet.moreOpen = true; drawSheet(); return true; }
     if (ds.dflag) { const f = S.sheet.flags ||= []; S.sheet.flags = f.includes(ds.dflag) ? f.filter(x => x !== ds.dflag) : [...f, ds.dflag]; if (S.sheet.showNote) S.sheet.note = readNote(); drawSheet(); return true; }

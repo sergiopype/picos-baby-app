@@ -217,7 +217,8 @@ function needStorage(sh) {
   sh.combo.open = false;
   for (const k of ['left', 'right']) if (sh.sides[k].ml > 0) sh.sides[k].open = true;
   drawSheet();
-  alertBox('Choose how to store the milk', missing.length === 2 || !pumpMode(sh) ? 'Pick the storage for Left and Right under Add storage details, or use Combine all.' : `Pick the storage for ${side(missing[0])} too.`);
+  // The storage now shows, already filled in (persona pilot: the old text read as "nothing is picked yet").
+  alertBox('Check where the milk goes', `${missing.length === 2 || !pumpMode(sh) ? 'Left and Right now show' : `${side(missing[0])} now shows`} where each bag goes, already filled in. Change anything you need, then tap Save again.`);
   return true;
 }
 // Saves the pump. After Back on the codes page, saving again updates the same records, bags and codes.
@@ -360,7 +361,8 @@ function discardSession() {
 // Pumping settings → "Pump again around" (an Extra).
 function againLine(list, now) {
   const at = opt('pumping', 'again') ? pumpAgainAt(list, opt('pumping', 'againGap'), now) : null;
-  return at ? `<span class="feed-hint">next ~${clock(at)}</span>` : '';
+  const word = L.againHint(at, now);
+  return word ? `<span class="feed-hint">${word} ~${clock(at)}</span>` : '';
 }
 // Pumping settings → Wash parts check (an Extra): a Daily check card, ticked once a day (record type 'pumpwash').
 const washedToday = (list, now) => list.find(e => e.type === 'pumpwash' && !e.deleted && e.start >= L.startOfDay(now));
@@ -403,7 +405,7 @@ function pumpButton({ list, now }) {
   const html = ps && ps.end == null
     ? `<button class="act pump running" data-act="pump"><span class="emoji">⏹️</span>Stop pump<span class="hint" data-timer="${ps.start}">${clockTimer(now - ps.start)}</span></button>`
     : ps ? `<button class="act pump running" data-act="pump"><span class="emoji">🫙</span>Finish pump<span class="hint">not saved · ${dur(ps.end - ps.start)}</span></button>`
-    : `<button class="act pump" data-act="pump"><span class="emoji">🫙</span>Pump<span class="hint">${fresh ? 'new · replaces Colostrum' : lastP ? agoLong(lastP.end ?? lastP.start) : 'starts timer'}</span>${againLine(list, now)}</button>`;
+    : `<button class="act pump" data-act="pump"><span class="emoji">🫙</span>Pump<span class="hint">${fresh ? 'new · replaces Colostrum' : lastP ? agoLong(lastP.start) : 'starts timer'}</span>${againLine(list, now)}</button>`;
   return { order: 40, html };
 }
 
