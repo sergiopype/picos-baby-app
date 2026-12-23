@@ -22,6 +22,8 @@ import { hoWhen } from '../blocks.js';
 // Settings (opts.js). Usual place and container stay this phone's (they follow the last bags saved).
 // "Total only": the Pump page has one amount (Left + Right), saved as one record, kind 'both'.
 export const options = defineOptions('pumping', [
+  { id: 'strip', part: 'show', kind: 'tick', label: 'Show the running timer on every page', def: false,
+    note: 'Off Today: one slim strip above the tab bar (or at the bottom of a page) while a pump runs, so it is not forgotten. Tap it to go back to Today.' },
   { id: 'place', part: 'rule', scope: 'P', kind: 'chips', label: 'Usually goes to', get: () => store.get('pumpPlace') || 'fridge', set: v => store.set('pumpPlace', v),
     choices: ['room', 'fridge', 'freezer'].map(v => [v, PLACE[v]]), note: 'Where a new bag starts. It follows the last bags you saved.' },
   { id: 'container', part: 'rule', scope: 'P', kind: 'chips', label: 'Usually in', get: () => store.get('pumpContainer') || 'bag', set: v => store.set('pumpContainer', v),

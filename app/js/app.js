@@ -22,7 +22,8 @@ import { units, imperial, vol, volNum, volUnit, volIn } from './units.js';
 import { installPickers, openPicker } from './picker.js';
 import { testPage, testLine, testActions } from './testbaby.js';
 import { pageOf, renderPageSettings, pageSettingsTap, infoBtn } from './pagesettings.js';
-import { featureSettings, optTap, optChange } from './opts.js';
+import { featureSettings, optTap, optChange, opt } from './opts.js';
+import { running as tummyRunning } from './features/tummy.js';
 import { ownListTap } from './ownlist.js';
 import { helpForFeaturePage } from './help.js';
 import { bigButtons, todayBlocks, healthBlocks, moreBlocks, renderArrange, layoutTap, buttonLeftOut, tabOfPage, careItems, orderIds } from './layout.js';
@@ -187,19 +188,24 @@ function stripOffTabs() {
   if (!S.fid || !S.me || S.view === 'home' || app.querySelector('.tabbar, .run-strip')) return;
   const s = timerStrip(ctxNow()); if (s) app.insertAdjacentHTML('beforeend', s);
 }
-// Off Today, a running timer shows as one slim strip above the tab bar (persona pilot, Dec 23 2026), so nobody
-// loses track of a sleep or feed. Only the newest one, with "+1" when two run. Tapping it opens that card (Sleep,
-// Feed) or goes back to Today (a pump, whose big button would stop it on one tap).
+// Off Today, a running timer can show as one slim strip above the tab bar (persona pilot, Dec 23 2026), so nobody
+// loses track of a sleep or feed. Each timer feature has its own tick, "Show the running timer on every page"
+// (Show, this phone, off to start: Sergio, Dec 24). Only the newest one, with "+1" when two run. It pulses like the
+// big button. Tapping it opens that card (Sleep, Feed) or goes back to Today (a pump or tummy time, whose button
+// would stop it on one tap).
+const stripOn = fid => isOn(fid) && !!opt(fid, 'strip');
 function timerStrip({ list, now }) {
   const runs = [];
-  const sl = isOn('sleep') && L.runningSleep(list); if (sl) runs.push({ at: sl.start, ic: '😴', label: 'Sleeping', stop: 'Woke up', act: 'data-act="sleep"', c: 'sleep' });
-  const of = (isOn('feed') || isOn('bottle')) && L.openFeed(list, now), r = of && (of.running || of.bottle);
-  if (r) runs.push({ at: r.start, ic: of.running ? '🤱' : '🍼', label: of.running ? `Feeding · ${r.kind === 'left' ? 'Left' : 'Right'}` : 'Bottle', stop: 'Stop', act: 'data-act="feed"', c: 'feed' });
-  const ps = isOn('pumping') && L.openPumpSession(list); if (ps && ps.end == null) runs.push({ at: ps.start, ic: '🫙', label: 'Pumping', stop: 'Today', act: 'data-tab="home"', c: 'pump' });
+  const sl = stripOn('sleep') && L.runningSleep(list); if (sl) runs.push({ at: sl.start, ic: '😴', label: 'Sleeping', stop: 'Woke up', act: 'data-act="sleep"', c: 'sleep' });
+  const of = (isOn('feed') || isOn('bottle')) && L.openFeed(list, now);
+  const r = !of ? null : of.running && stripOn('breast') ? of.running : of.bottle && stripOn('bottle') ? of.bottle : null;
+  if (r) { const br = r === of.running; runs.push({ at: r.start, ic: br ? '🤱' : '🍼', label: br ? `Feeding · ${r.kind === 'left' ? 'Left' : 'Right'}` : 'Bottle', stop: 'Stop', act: 'data-act="feed"', c: 'feed' }); }
+  const ps = stripOn('pumping') && L.openPumpSession(list); if (ps && ps.end == null) runs.push({ at: ps.start, ic: '🫙', label: 'Pumping', stop: 'Today', act: 'data-tab="home"', c: 'pump' });
+  const tm = stripOn('tummy') && tummyRunning(list); if (tm) runs.push({ at: tm.start, ic: '🧸', label: 'Tummy time', stop: 'Today', act: 'data-tab="home"', c: 'tummy' });
   if (!runs.length) return '';
   runs.sort((a, b) => b.at - a.at); const t = runs[0];
   return `<button class="run-strip ${t.c}" ${t.act} aria-label="${esc(t.label)}, open">
-    <span class="rs-ic" aria-hidden="true">${t.ic}</span><span class="rs-m">${esc(t.label)} <span data-timer="${t.at}">${clockTimer(now - t.at)}</span>${runs.length > 1 ? ` <small>+${runs.length - 1}</small>` : ''}</span><span class="rs-go">${esc(t.stop)} ›</span></button>`;
+    <span class="rs-ic" aria-hidden="true">${t.ic}</span><span class="rs-m">${esc(t.label)} · <b data-timer="${t.at}" data-tmin="1">${dur(now - t.at)}</b>${runs.length > 1 ? ` <small>+${runs.length - 1}</small>` : ''}</span><span class="rs-go">${esc(t.stop)} ›</span></button>`;
 }
 
 // Today = the handoff summary (one compact card: last feed, diaper, sleep, today's totals), Baby care, the
@@ -269,6 +275,7 @@ function offTabRows() {
 setInterval(() => {
   const now = Date.now();
   document.querySelectorAll('[data-timer]').forEach(el => {
+    if (el.dataset.tmin) { el.textContent = dur(now - +el.dataset.timer); return; } // the strip counts in minutes
     const txt = el.textContent.replace(/[\d:]+$/, '');
     el.textContent = txt + clockTimer(now - +el.dataset.timer);
   });

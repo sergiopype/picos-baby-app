@@ -54,12 +54,22 @@ check(nt[1] <= nt[0] && nt[0] === 1 && nt[1] === 1, `Night shifts: Up ${nt[0]}, 
 await go('home'); await A.click('[data-act="sleep"]'); await sleep(500);
 await ev(async () => (await import('./js/core.js')).closeSheet()); await sleep(200);
 await go('visits'); await sleep(300);
+check(!(await A.locator('.run-strip').count()), 'Sleep tick off (at first): no strip on Doctor visits');
+await ev(async () => { (await import('./js/opts.js')).setOpt('sleep', 'strip', true); (await import('./js/core.js')).render(); }); await sleep(300);
 check(!(await A.locator('.tabbar').count()) && await visible('.run-strip.sleep'), 'Doctor visits (no tab bar): the Sleeping strip shows at the bottom');
+const rs = await A.locator('.run-strip').evaluate(el => { const c = getComputedStyle(el); return { h: el.getBoundingClientRect().height, anim: c.animationName, ol: c.outlineStyle }; });
+check(rs.h <= 40 && rs.anim === 'run-pulse' && rs.ol === 'solid', `Compact (${Math.round(rs.h)} px) with the pulsing outline (${rs.anim})`);
 const sb = await A.locator('.run-strip').boundingBox();
 check(sb && sb.y + sb.height > 700, `It sits at the very bottom (${Math.round(sb?.y)} px)`);
 await A.click('.run-strip'); await sleep(400);
 check(await visible('#sheet [data-act="stopsleep"]'), 'Tapping it opens the Sleep card');
 await A.click('#sheet [data-act="stopsleep"]'); await sleep(500);
+await ev(async () => { (await import('./js/db.js')).saveEntry('tm-r2', { id: 'tm-r2', type: 'tummy', start: Date.now() - 4 * 60e3, end: null, by: 'Sergio', deleted: false }); }); await sleep(500);
+await go('health'); await sleep(300);
+check(!(await A.locator('.run-strip').count()), 'Tummy time running, its tick off: no strip');
+await ev(async () => { (await import('./js/opts.js')).setOpt('tummy', 'strip', true); (await import('./js/core.js')).render(); }); await sleep(300);
+check(/Tummy time · 4 min/.test(await A.locator('.run-strip.tummy').innerText().catch(() => '')), 'Tummy tick on: "Tummy time · 4 min" strip on Health');
+await ev(async () => { (await import('./js/db.js')).saveEntry('tm-r2', { id: 'tm-r2', type: 'tummy', start: Date.now() - 4 * 60e3, end: Date.now(), by: 'Sergio', deleted: false }); }); await sleep(500);
 
 // ── Pale poo: Health handoff, Health only, Done clears all, one question ──
 await ev(async () => { const db = await import('./js/db.js'); const now = Date.now(), H = 36e5;
