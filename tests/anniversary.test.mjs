@@ -36,11 +36,14 @@ check(same(keys.due, ['', '']), 'Nothing before the birth, or without a date');
 const words = await A.evaluate(async () => { const { WORDS } = await import('./js/anniversary.js'); return Object.values(WORDS); });
 check(words.length === 18 && new Set(words.map(w => w[1])).size === 18, 'Every date has its own note');
 
+const couple = await A.evaluate(async () => { const { WORDS, GENTLE } = await import('./js/anniversary.js'); return [...Object.values(WORDS).flat(), ...GENTLE].filter(t => /together|each other|two of you|both of you|yourselves|team|partner/i.test(t.replace('getting to know each other', ''))); }); // that one is you and the baby
+check(!couple.length, `The words speak to one person, not to a couple (${couple.join(' | ')})`);
+
 // ── A due date that has passed is not a birth ──
 check(!(await n('.anniv')), 'Week 1 with nothing logged yet: no card (it may still be a due date)');
 await A.evaluate(async t => (await import('./js/db.js')).saveEntry('an1', { id: 'an1', type: 'diaper', kind: 'wet', start: t, end: t, by: 'Sergio', deleted: false }), noon - 36e5);
 check(await until(() => n('.anniv')), 'After the first diaper the card is there');
-check(/1 ?week ?One week in the world! The first week is the steepest/.test(await text('.anniv')), `Its words (${await text('.anniv')})`);
+check(/1 ?week ?One week in the world! The first week is the steepest, and you got through it/.test(await text('.anniv')), `Its words (${await text('.anniv')})`);
 
 // ── Confetti: once ──
 check(await until(() => A.evaluate(() => document.getAnimations().some(a => a.effect.target?.closest('.an-conf'))), 3000), 'The confetti falls the first time');
@@ -82,6 +85,12 @@ if (await until(() => n('.ill-pin'), 4000)) {
   check(!(await n('.an-conf')) && /^3 ?months ?Three months today (Not the day|The party)/.test(await text('.anniv')), `Ill: no confetti, a gentler note (${await text('.anniv')})`);
   await A.evaluate(async () => (await import('./js/db.js')).saveItem('illnesses', 'ill1', { deleted: true })); await until(async () => !(await n('.ill-pin')));
 } else check(false, 'Illness card shows');
+
+// ── A poo colour to call about ──
+await A.evaluate(async t => (await import('./js/db.js')).saveEntry('an2', { id: 'an2', type: 'diaper', kind: 'dirty', color: 'White', start: t, end: t, by: 'Sergio', deleted: false }), noon - 18e5);
+check(await until(() => n('.poo-warn')), 'A pale poo: the "call your pediatrician" line shows');
+check(await n('.anniv.soft') === 1 && !(await n('.an-conf')), 'With it: the gentler card, no confetti');
+await A.evaluate(async () => (await import('./js/db.js')).saveEntry('an2', { deleted: true })); await until(async () => !(await n('.poo-warn')));
 
 // ── Arrange Today and Close ──
 const arr = v => A.evaluate(async v => { const c = await import('./js/core.js'); c.S.view = v; c.render(); }, v);

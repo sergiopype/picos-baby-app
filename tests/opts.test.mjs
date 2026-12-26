@@ -21,13 +21,15 @@ await A.click('[data-tab="more"]'); await A.click('[data-nav="settings"]'); awai
 const link = (await A.textContent('#invite')).trim();
 await B.goto(link.replace('localhost:5173/', 'localhost:5173/?emu=1')); await B.click('[data-setup="Ana Rita"]'); await B.locator('.now').waitFor();
 
-// Sleep settings: How it works (both phones) with Night is from / Night ends at, 8 PM – 7 AM to start.
+// Sleep settings: How it works (both phones). The night hours moved to Settings → Baby (Dec 26): a line points there.
 await page(A, 'sleep'); await sleep(300);
 const heads = await A.locator('.opt-sec .opt-h h3').allTextContents();
 check(heads.includes('How it works') && await visible(A, '.opt-sec:has(h3:text("How it works")) .opt-sc:text("Both phones")'), `Sleep settings: How it works, Both phones (${heads})`);
-check(await visible(A, '[data-opt="sleep|nightFrom|20"].on') && await visible(A, '[data-opt="sleep|nightTo|7"].on'), 'Night is from 8 PM, ends at 7 AM to start');
+check(!(await A.locator('[data-opt^="sleep|nightFrom"]').count()) && /Night hours: 8 PM – 7 AM\. Change them in Settings → Baby/.test(await A.textContent('.screen')), 'Sleep settings: no night chips, a line "Night hours: 8 PM – 7 AM. Change them in Settings → Baby."');
 check(!(await visible(A, '.opt-seg')), 'No Simple · Detailed when a page has nothing to hide');
 await A.screenshot({ path: shots + '/opts-sleep.png' });
+await A.evaluate(async () => { const c = await import('./js/core.js'); c.S.view = 'set-baby'; c.render(); }); await sleep(300);
+check(await visible(A, '.night-hours h3:text("Night hours")') && await visible(A, '.night-hours [data-opt="sleep|nightFrom|20"].on') && await visible(A, '.night-hours [data-opt="sleep|nightTo|7"].on'), 'Settings → Baby: 🌙 Night hours, 8 PM to 7 AM to start');
 await A.click('[data-opt="sleep|nightFrom|22"]'); await A.click('[data-opt="sleep|nightTo|6"]'); await sleep(300);
 check(await visible(A, '[data-opt="sleep|nightFrom|22"].on') && await A.evaluate(async () => (await import('./js/logic.js')).nightText()) === '10 PM – 6 AM', 'Picked 10 PM – 6 AM: the app\'s night moves');
 check(await until(() => B.evaluate(async () => (await import('./js/logic.js')).nightText() === '10 PM – 6 AM')), 'The other phone gets the same night');

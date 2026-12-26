@@ -1,21 +1,22 @@
-// The anniversary card on Today (Sergio, Dec 23 2026): a congratulation and a kind note for both parents, on the day
+// The anniversary card on Today (Sergio, Dec 23 2026): a congratulation and a kind note for whoever reads it, on the day
 // only: weeks 1 to 3, every month up to 11, then birthdays. Each date has its own words, the same on both phones.
 //
 // - Night hours (Sleep settings → Night is from … to …): one quiet line, so the last feed stays near the top. Tap opens it.
-// - Baby ill (or a "call your pediatrician" line showing): under the illness card, no confetti, a gentler note.
+// - Baby ill (or a "call your pediatrician" line showing, fever or poo colour): under the illness card, no confetti, a gentler note.
 // - Close puts it away on this phone only. "Add a memory" opens Add milestone with the title and the day filled in.
 // - The confetti falls once per phone and date (about 3 seconds), then rests in the corner. It never moves at night, while
 //   the baby is ill, or when the phone's animations are off.
-// - The words never compare the parents, never say what a baby "should" do, and never give a task.
+// - The words speak to one person, not to a couple (Sergio, Dec 26: some mothers lose their partner along the way): no
+//   "together", "each other" or "the two of you". They never compare the parents, never say what a baby "should" do, and never give a task.
 // Its switch is on Arrange Today, like every other block (layout.js).
 import * as L from './logic.js';
 import { S, esc, store, render } from './core.js';
 import { isOn } from './features.js';
 import { openNew } from './features/milestones.js';
 
-// key: [congratulation, note for both parents]
+// key: [congratulation, note for the parent]
 export const WORDS = {
-  w1: ['One week in the world!', 'The first week is the steepest. You got through it together.'],
+  w1: ['One week in the world!', 'The first week is the steepest, and you got through it.'],
   w2: ['Two weeks of getting to know each other!', 'Nobody feels ready for this. You showed up anyway.'],
   w3: ['Three weeks of cuddles!', "Being tired doesn't mean you're doing it wrong."],
   m1: ['One whole month!', 'A month of nights, feeds and firsts. Be proud of every one.'],
@@ -23,20 +24,20 @@ export const WORDS = {
   m3: ['Three months today!', 'Three months ago this was all new. Look how much you do now without thinking.'],
   m4: ['Four months of firsts!', 'Good enough, on a hard day, is more than enough.'],
   m5: ['Five months today!', 'The small things you do every day are the big things.'],
-  m6: ['Half a year!', 'Six months of showing up for each other. That is what a team looks like.'],
+  m6: ['Half a year!', 'Six months of showing up, day and night. That is what love looks like.'],
   m7: ['Seven months today!', 'Leaning on other people is part of looking after your family.'],
   m8: ['Eight months today!', 'Some days are just about getting to bedtime. Those days count too.'],
-  m9: ['Nine months in the world!', 'A baby has grown, and so have the two of you.'],
+  m9: ['Nine months in the world!', 'A baby has grown, and so have you.'],
   m10: ['Ten months today!', "There are no perfect parents. To this baby, you're home."],
   m11: ['Eleven months today!', 'Almost a year. Think back to the first night, and how far you have come.'],
-  y1: ['Happy first birthday!', 'One whole year. Celebrate yourselves today as well.'],
+  y1: ['Happy first birthday!', 'One whole year. Celebrate yourself today as well.'],
   y2: ['Happy second birthday!', 'Two years of love in a thousand ordinary days.'],
   y3: ['Happy third birthday!', 'Three years of small moments. They all add up.'],
   more: ['Happy birthday!', 'Another year of small moments. They all add up.'], // 4 years and up
 };
 // While the baby is ill: one of these, by date.
 export const GENTLE = ['Not the day you planned, and that is all right. You are taking good care of your baby.',
-  'The party can wait. Looking after each other today is plenty.'];
+  'The party can wait. Looking after your baby, and yourself, is plenty.'];
 const NUM = ['', 'One', 'Two', 'Three', 'Four', 'Five', 'Six', 'Seven', 'Eight', 'Nine', 'Ten', 'Eleven'];
 const UNIT = { w: 'week', m: 'month', y: 'year' };
 
@@ -101,7 +102,7 @@ export function annivParty() {
   if (!box?.animate || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
   const id = el.dataset.party, now = Date.now(), r = el.getBoundingClientRect();
   if (fall?.id !== id) {
-    if (store.get('annivSeen') === id || document.hidden || S.sheet || r.top > innerHeight - 260 || r.bottom < 60) return; // seen already, or not in view yet
+    if (store.get('annivSeen') === id || document.hidden || S.sheet || document.querySelector('.confirm') || r.top > innerHeight - 260 || r.bottom < 60) return; // seen already, or not in view yet
     store.set('annivSeen', id);
     fall = { id, at: now, bits: Array.from({ length: REST.length + FALLING }, (_, i) => newBit(i < REST.length)) };
   }

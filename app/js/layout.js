@@ -192,7 +192,7 @@ export function todayBlocks(ctx, parts) {
   for (const id of ids) {
     const card = id !== 'illness' && pick(id);
     if (card) { g.add(card.html); continue; }
-    if (id === 'anniv') { if (!ill) g.put(parts.anniv(/class="[^"]*due-call/.test(parts.due))); continue; }
+    if (id === 'anniv') { if (!ill) g.put(parts.anniv(/class="[^"]*(due-call|poo-warn)/.test(parts.due))); continue; }
     if (id === 'handoff') g.put(parts.handoff + ill);
     else if (id === 'care') g.put(view === 'list' ? careList(ctx) : parts.care || '');
     else g.put(parts[id] || '');

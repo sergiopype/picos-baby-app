@@ -294,9 +294,9 @@ function pastCard(v) {
       <div class="vx-part vx-btns"><button class="btn" data-visit="${v.id}">Open</button><button class="btn" data-booknext="${v.id}">📅 Book next</button></div>` : ''}</div>`;
 }
 function qBar() {
-  const w = waiting().length;
-  return `<button class="vx-bar" data-asklist="1"><span class="ic">🩺</span><span class="m"><b>${w ? `${plural(w, 'question')} waiting` : 'Questions for the doctor'}</b>
-    <small>${w ? 'Pick them on a visit, or keep them for later' : 'Tick 🩺 Ask the doctor on any record, or write one here'}</small></span><span class="go">Open ›</span></button>`;
+  const n = asks().length, w = waiting().length;
+  return `<button class="vx-bar" data-asklist="1"><span class="ic">🩺</span><span class="m"><b>${n ? `${plural(n, 'question')} to ask` : 'Questions for the doctor'}</b>
+    <small>${n ? (w ? `${w} not on a visit yet` : 'All on a visit') : 'Tick 🩺 Ask the doctor on any record, or write one here'}</small></span><span class="go">Open ›</span></button>`;
 }
 
 // To book, Later and Past fold to one row each; each phone remembers what was left open.
@@ -346,19 +346,28 @@ function pickBody() {
 }
 
 // ---------- Question list ----------
+// Every open question, each with a small box saying where it goes (Sergio, Dec 26, mockup v2): "🩺 On the 2-month
+// check · Dec 28" or "⏸ Waiting", and Change › / Pick a visit › under it. Delete (red, small) only on a question
+// typed here; one that comes from a record goes when 🩺 is unticked on that record.
+function qWhere(e, ss) {
+  const u = visitOf(e, ss);
+  return u ? `<button class="qw on" data-askfor="${e.id}"><span>🩺 On the <b>${esc(u.title)}</b> · ${esc(u.undated ? 'To book' : whenText(u.at, u.time, false))}</span><span class="ch">Change ›</span></button>`
+    : `<button class="qw" data-askfor="${e.id}"><span>⏸ Waiting · no visit in the next ${AUTO_DAYS} days</span><span class="ch">Pick a visit ›</span></button>`;
+}
 function listBody() {
-  const w = waiting(), done = allAsked(), open = !!(S.doneOpen ||= {}).all, vs = visits();
+  const ss = slots(), open = asks(), done = allAsked(), more = !!(S.doneOpen ||= {}).all, vs = visits();
   const vt = id => vs.find(v => v.id === id);
-  return `<div class="sheet-title"><h2>Questions for the doctor<small>${w.length} waiting · ${done.length} asked</small></h2><button class="iconbtn" data-act="close" aria-label="Close">✕</button></div>
-    <div class="vx-sec">Waiting <span>${w.length}</span></div>
-    <div class="vx-box">${w.map(e => `<div class="vx-q">${qLine(e)}<button class="chip vx-add" data-askfor="${e.id}">Add to a visit</button>${e.type === 'question' ? `<button class="vx-x" data-qdel="${e.id}" aria-label="Delete">✕</button>` : ''}</div>`).join('') || '<div class="empty">Nothing waiting.</div>'}</div>
+  return `<div class="sheet-title"><h2>Questions for the doctor<small>${open.length} to ask · ${done.length} asked</small></h2><button class="iconbtn" data-act="close" aria-label="Close">✕</button></div>
+    <div class="vx-sec">To ask <span>${open.length}</span></div>
+    <div class="vx-box">${open.map(e => `<div class="vx-qq"><div class="qt">${esc(askText(e))}</div>
+      <div class="qm"><span>${esc(askLine(e))}</span>${e.type === 'question' ? `<button class="qdel" data-qdel="${e.id}">Delete</button>` : ''}</div>${qWhere(e, ss)}</div>`).join('') || '<div class="empty">Nothing to ask yet.</div>'}</div>
     ${newQBox()}
-    ${done.length ? `<button class="vfold dfold vx-sec" data-donefold="all" aria-expanded="${open}"><b>Asked</b><span>${done.length}</span><span class="chev">${open ? '▴' : '▾'}</span></button>
-      ${open ? `<div class="vx-box">${done.map(e => `<div class="vx-q">✓ <span class="t">${esc(askText(e))}<small>${esc(vt(e.askVisit) ? `${titleOf(vt(e.askVisit))}${isUndated(vt(e.askVisit)) ? '' : ` · ${dateText(vt(e.askVisit).start, false)}`}` : askLine(e))}</small></span><button class="vx-x" data-askundo="${e.id}" aria-label="Not asked">↩</button></div>${e.askAnswer ? `<div class="vx-ans">${esc(e.askAnswer)}</div>` : ''}`).join('')}</div>` : ''}` : ''}
-    <p class="fine">"Add to a visit" puts a question on an upcoming visit from here too. One you write goes on a visit in the next 7 days by itself. Asked questions live on their visit, with the doctor's answer.</p>`;
+    ${done.length ? `<button class="vfold dfold vx-sec" data-donefold="all" aria-expanded="${more}"><b>Asked</b><span>${done.length}</span><span class="chev">${more ? '▴' : '▾'}</span></button>
+      ${more ? `<div class="vx-box">${done.map(e => `<div class="vx-q">✓ <span class="t">${esc(askText(e))}<small>${esc(vt(e.askVisit) ? `${titleOf(vt(e.askVisit))}${isUndated(vt(e.askVisit)) ? '' : ` · ${dateText(vt(e.askVisit).start, false)}`}` : askLine(e))}</small></span><button class="vx-x" data-askundo="${e.id}" aria-label="Not asked">↩</button></div>${e.askAnswer ? `<div class="vx-ans">${esc(e.askAnswer)}</div>` : ''}`).join('')}</div>` : ''}` : ''}
+    <p class="fine">A question goes on the next visit within ${AUTO_DAYS} days by itself. Tap Change to move it to another visit or keep it waiting. Delete removes a question you wrote; one from a record goes when you untick 🩺 there.</p>`;
 }
 
-// The small card behind the "For…" chip: pick the appointment, or none yet.
+// The small card behind the "For…" chip (and Change ›): pick the appointment, or none yet.
 function forBody() {
   const e = findAsk(S.sheet.askId), cur = e && visitOf(e)?.from.id, ss = slots();
   return `<div class="sheet-title"><h2>Which appointment?</h2><button class="iconbtn" data-act="close" aria-label="Close">✕</button></div>
