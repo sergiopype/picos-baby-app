@@ -1942,14 +1942,16 @@ button.opt-h.opt-fold { width: 100%; text-align: left; padding: 0; min-height: 4
 
 /* Running timer strip off Today (persona pilot, Dec 23 2026): one slim bar above the tab bar. */
 .run-strip { position: fixed; z-index: 6; left: 8px; right: 8px; bottom: calc(var(--tabbar-h) + 8px + env(safe-area-inset-bottom)); max-width: 544px; margin: 0 auto;
-  display: flex; align-items: center; gap: 10px; min-height: 48px; padding: 6px 8px 6px 14px; border: 0; border-radius: var(--r-xl, 14px);
-  background: var(--c, var(--sleep)); color: var(--on-accent, #fff); font: inherit; font-weight: 700; font-size: var(--fs-text); box-shadow: 0 4px 14px rgba(0,0,0,.18); text-align: left; }
-.run-strip.sleep { --c: var(--sleep); } .run-strip.feed { --c: var(--feed); } .run-strip.pump { --c: var(--pump); }
-.run-strip .rs-ic { font-size: 20px; } .run-strip .rs-m { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  display: flex; align-items: center; gap: 8px; min-height: 34px; padding: 3px 4px 3px 10px; border: 0; border-radius: 12px;
+  background: var(--c, var(--sleep)); color: var(--on-accent, #fff); font: inherit; font-weight: 700; font-size: var(--fs-small); box-shadow: 0 4px 14px rgba(0,0,0,.18); text-align: left;
+  outline: 2px solid var(--text); outline-offset: 2px; animation: run-pulse 2s ease-in-out infinite; } /* compact + the big button's pulse (Sergio, Dec 24) */
+.run-strip.sleep { --c: var(--sleep); } .run-strip.feed { --c: var(--feed); } .run-strip.pump { --c: var(--pump); } .run-strip.tummy { --c: var(--warn); }
+.run-strip .rs-ic { font-size: 16px; } .run-strip .rs-m { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .run-strip .rs-m small { font-weight: 600; opacity: .85; }
-.run-strip .rs-go { flex: none; padding: 8px 12px; border-radius: var(--r-m, 10px); background: rgba(255,255,255,.22); font-size: var(--fs-small); }
-.screen:has(~ .run-strip) { padding-bottom: calc(var(--tabbar-h) + 80px + env(safe-area-inset-bottom)) !important; }
-body:has(.run-strip) .fab, body:has(.run-strip) .pastfab { bottom: calc(var(--tabbar-h) + 72px + env(safe-area-inset-bottom)) !important; }
+.run-strip .rs-go { flex: none; padding: 4px 10px; border-radius: 9px; background: rgba(255,255,255,.22); font-size: 12px; }
+@media (prefers-reduced-motion: reduce) { .run-strip { animation: none; } }
+.screen:has(~ .run-strip) { padding-bottom: calc(var(--tabbar-h) + 64px + env(safe-area-inset-bottom)) !important; }
+body:has(.run-strip) .fab, body:has(.run-strip) .pastfab { bottom: calc(var(--tabbar-h) + 58px + env(safe-area-inset-bottom)) !important; }
 /* Where a ticked question goes (Doctor visits auto-add, Dec 23 2026): shows only while 🩺 is ticked. */
 .ask-hint { display: none; margin: 4px 0 10px; padding: 10px 12px; border-radius: var(--r-m, 12px); background: color-mix(in srgb, var(--sleep) 10%, var(--card)); font-size: var(--fs-small); line-height: 1.4; }
 .noteticks:has(#askdoc:checked) + .ask-hint { display: block; }
@@ -2007,3 +2009,9 @@ body:has(.run-strip) .fab, body:has(.run-strip) .pastfab { bottom: calc(var(--ta
 .gg-hit { fill: transparent; cursor: pointer; }
 .gg-dot.on { fill: var(--diaper); }
 .gg-tip { margin: 6px 0 0; font-size: var(--fs-body); }
+
+/* Round 2 (Dec 23): the running-timer strip on pages without a tab bar sits at the very bottom. */
+body:not(:has(.tabbar)) .run-strip { bottom: calc(8px + env(safe-area-inset-bottom)); }
+body:not(:has(.tabbar)) .screen:has(~ .run-strip) { padding-bottom: calc(64px + env(safe-area-inset-bottom)) !important; }
+body:not(:has(.tabbar)):has(.run-strip) .fab, body:not(:has(.tabbar)):has(.run-strip) .pastfab { bottom: calc(58px + env(safe-area-inset-bottom)) !important; }
+body:not(:has(.tabbar)):has(.run-strip):not(:has(#sheet:not([hidden]))) #toast { bottom: calc(58px + env(safe-area-inset-bottom)); }

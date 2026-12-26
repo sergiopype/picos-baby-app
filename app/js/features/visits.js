@@ -388,7 +388,10 @@ function visitQs(d, lk = false) {
 // ---------- Locked visit card ----------
 // Tapping a visit opens it locked: a summary of the details (tap it to change them), then what can change any time:
 // vaccines, questions and notes, each saved as you go. On the visit day: ✓ Visit done at the bottom.
-const vacTag = r => (r.status === 'overdue' ? '<span class="vx-st od">Overdue</span>' : r.status === 'soon' ? '<span class="vx-st du">Due now</span>'
+// "Due soon" (within the Vaccines settings' days) shows its date, like Coming up and the Vaccines page (persona round 2:
+// "Due now" here, "in 5 days · Dec 28" there). Due today or overdue says so.
+const vacSoon = r => (r.days != null && r.days <= 0 ? 'Due today' : `Due ${dateText(r.due, false)}`);
+const vacTag = r => (r.status === 'overdue' ? '<span class="vx-st od">Overdue</span>' : r.status === 'soon' ? `<span class="vx-st du">${esc(vacSoon(r))}</span>`
   : r.due ? `<span class="vx-st lt">Due ${esc(dateText(r.due, false))}</span>` : '');
 const liveVisit = () => visits().find(x => x.id === S.sheet?.id);
 function visitVacs(v, lk = false) {
@@ -625,7 +628,7 @@ function vacBlock(d, future) {
   if (!rows.length) return d.kind === 'vaccines' ? `<div class="vacpick"><div class="flabel">💉 Vaccines at this visit</div><p class="fine">Add the vaccines you choose on the Vaccines page, then tick them here.</p></div>` : '';
   const on = new Set(d.vacIds || []);
   return `<div class="vacpick"><div class="flabel">💉 ${future ? 'Vaccines at this visit' : 'Vaccines given'} <small>· from your list</small></div>
-    ${rows.map(r => `<label class="check"><input type="checkbox" data-vacpick="${r.id}" ${on.has(r.id) || r.dose ? 'checked' : ''} ${r.dose ? 'disabled' : ''}><span>${esc(r.name)}<small class="muted" style="display:block">${r.dose ? 'Given at this visit' : r.status === 'overdue' ? 'Overdue' : r.status === 'soon' ? 'Due now' : r.due ? `Due ${dateText(r.due)}` : ''}</small></span></label>`).join('')}
+    ${rows.map(r => `<label class="check"><input type="checkbox" data-vacpick="${r.id}" ${on.has(r.id) || r.dose ? 'checked' : ''} ${r.dose ? 'disabled' : ''}><span>${esc(r.name)}<small class="muted" style="display:block">${r.dose ? 'Given at this visit' : r.status === 'overdue' ? 'Overdue' : r.status === 'soon' ? vacSoon(r) : r.due ? `Due ${dateText(r.due)}` : ''}</small></span></label>`).join('')}
     <p class="fine">${future ? 'They show as planned for this visit. Open the visit after it and Save to mark them given.' : 'Saving marks the ticked ones as given, with this visit\'s date and place.'}</p></div>`;
 }
 
@@ -742,6 +745,9 @@ function addQuestion() {
   const open = at && slots().some(u => u.from.id === at);
   put('entries', id, { id, type: 'question', note: t, askDoc: true, ...(at ? { askVisit: at } : {}), askDone: !!at && !open, start: now, end: now, by: S.me, createdAt: now, deleted: false });
   redraw();
+  // Say where it went (persona round 2: with no word, "Nothing waiting" stayed on screen and it was added twice).
+  const u = at ? slots().find(x => x.from.id === at) : autoSlot();
+  toast(u ? `Question added to the ${u.title}` : 'Question saved · waiting for a visit', [{ label: 'Undo', fn: () => put('entries', id, { deleted: true }) }]);
 }
 
 // Doctor visits settings → Usual doctor (both phones): a new visit starts with them; Ask each time = empty.

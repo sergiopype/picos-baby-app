@@ -11,6 +11,8 @@ import { defineOptions, opt } from '../opts.js';
 // Settings (opts.js). "Just tap the side" logs a finished feed with its side and no timer (manual: the time
 // isn't noted). The cluster rule lives in logic.js (L.FEED). Latch chips sit inside "+ Add a note".
 export const options = defineOptions('breast', [
+  { id: 'strip', part: 'show', kind: 'tick', label: 'Show the running timer on every page', def: false,
+    note: 'Off Today: one slim strip above the tab bar (or at the bottom of a page) while a breastfeed runs, so it is not forgotten. Tap it to open the Feed card.' },
   { id: 'next', part: 'show', kind: 'tick', label: 'Which side is next', def: true, note: 'On the handoff line and the Feed card.' },
   { id: 'sidemin', part: 'show', kind: 'tick', label: 'Minutes per side', def: 'd', note: '"Left 12 · Right 8" on the handoff line. Off: just the sides.' },
   { id: 'mode', part: 'rule', kind: 'chips', label: 'Breastfeeding', def: 'timer', choices: [['timer', 'Timer'], ['tap', 'Just tap the side']],

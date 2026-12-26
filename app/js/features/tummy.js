@@ -74,6 +74,8 @@ function toggle(list) {
 
 // Settings (shared pattern, opts.js): the daily goal, stored where it always was (features doc, goal.tummy).
 const options = defineOptions('tummy', [
+  { id: 'strip', part: 'show', kind: 'tick', label: 'Show the running timer on every page', def: false,
+    note: 'Off Today: one slim strip above the tab bar (or at the bottom of a page) while tummy time runs, so it is not forgotten. Tap it to go back to Today.' },
   { id: 'look', part: 'show', kind: 'chips', label: 'Card style', def: 'line', choices: [['line', 'Progress line'], ['ring', 'Ring'], ['until', 'Only until done']],
     note: 'How the Tummy time card looks. Only until done: the card goes once the goal is reached.' },
   { id: 'goal', part: 'rule', kind: 'chips', label: 'Daily goal', get: () => S.features?.goal?.tummy || 0, set: v => setGoal('tummy', v),

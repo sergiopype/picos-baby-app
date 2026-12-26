@@ -1,5 +1,5 @@
 // Help text: the tabs and the record lists. Shape and rules: see ../help.js. Element names = the app map Legend.
-const checked = 'version 97 · Dec 20', arrangeChecked = 'version 101 · Dec 22', todayChecked = 'version 107 · Dec 23';
+const checked = 'version 97 · Dec 20', arrangeChecked = 'version 101 · Dec 22', todayChecked = 'version 110 · Dec 24';
 export default {
   today: { title: 'How Today works', checked: todayChecked,
     what: 'Your home screen for the shift: what happened last, what\'s due, and one tap to log a feed, diaper, sleep or pump.',
@@ -25,7 +25,7 @@ export default {
       ['Hide, move or resize things', ['Tap ⋮.', 'Drag ≡ to move a block, switch a block off to hide it, pick Tiles or List and the text size.', 'Tap Done.']],
       ['Show only some Baby care tiles', ['Tap ⋮.', 'Tap ▾ next to Baby care.', 'Untick what you don\'t need on Today (at least one stays), then Done.']],
     ],
-    know: ['Everything you log shows on both phones.', 'Going back is the same everywhere: ← in the top left of every page and Card (the title stays on top while you scroll), and a button at the bottom in thumb reach: Cancel next to Save, ← Back, or Close · keep timer running on a running timer. The phone\'s back button closes only what is on top (the picker, an "Are you sure" box, a step inside a Card).', 'Arrange is per phone: each parent can set up Today their own way. Unticked or switched-off things keep their records.', 'The night look (dim and warm) turns on by itself in the night hours (Sleep settings → Night is from … to …, 8 PM to 7 AM to start); change the look in Settings → Appearance. In the night look the big buttons and warning cards are dimmer, and the red call line shows once, at the top.', 'Off Today, a running sleep, feed or pump shows as a slim strip above the tab bar with its timer (the newest one, +1 if two run). Tap it to open its Card (a pump goes back to Today).'],
+    know: ['Everything you log shows on both phones.', 'Going back is the same everywhere: ← in the top left of every page and Card (the title stays on top while you scroll), and a button at the bottom in thumb reach: Cancel next to Save, ← Back, or Close · keep timer running on a running timer. The phone\'s back button closes only what is on top (the picker, an "Are you sure" box, a step inside a Card).', 'Arrange is per phone: each parent can set up Today their own way. Unticked or switched-off things keep their records.', 'The night look (dim and warm) turns on by itself in the night hours (Sleep settings → Night is from … to …, 8 PM to 7 AM to start); change the look in Settings → Appearance. In the night look the big buttons and warning cards are dimmer, and the red call line shows once, at the top.', 'Off Today, a running sleep, feed, pump or tummy time can show as a slim pulsing strip with its minutes (the newest one, +1 if two run): above the tab bar, or at the very bottom of pages without one (Doctor visits, settings…). Each one has its own tick in its settings → Show: "Show the running timer on every page" (this phone, off at first). Tap the strip to open its Card (a pump or tummy time goes back to Today).', 'A quick double tap counts as one tap, so a second tap can\'t undo what the first one saved, switch a colour back off or confirm a delete. The Pop-up\'s buttons wait a moment before they take a tap. − / + and the time wheels still take quick taps.'],
   },
   health: { title: 'How Health works', checked: arrangeChecked,
     what: 'Everything for the pediatrician in one tab: what happened in the last 24 hours, what\'s due, and every health record.',
@@ -78,13 +78,13 @@ export default {
     ],
     know: ['Deleting here deletes it on both phones and in the Notion copy.', 'Records of a switched-off feature are hidden, not deleted.', 'Pull down at the top to go back.'],
   },
-  last24: { title: 'How Last 24 hours works', checked: 'version 107 · Dec 23',
+  last24: { title: 'How Last 24 hours works', checked: 'version 110 · Dec 23',
     what: 'What happened since this time yesterday, so a parent starting a shift can catch up in a few seconds.',
     parts: [
       ['Top bar', '← goes back to where you came from (Today or Health). Under the title: how many records, since when, and the Sync line. ⋮ opens Happened today settings, with ⓘ for help.'],
       ['Filter', 'Show only some types or one parent.'],
       ['Counts strip', 'At the top: feeds (and minutes of breastfeeding), ml bottle, ml pumped, wet / dirty diapers and sleep for the whole 24 hours. Under it: the longest sleep and when the last feed was.'],
-      ['Parts of the day', 'Records sit in white cards: Now (anything still running), This evening, This afternoon, This morning, Last night (the night hours from Sleep settings, 8 PM to 7 AM to start, one card across midnight) and the same for yesterday. With 12 records or fewer they are grouped only by Today and Yesterday.'],
+      ['Parts of the day', 'Records sit in white cards: Now (anything still running), This evening, This afternoon, This morning, Last night (the night hours from Sleep settings, 8 PM to 7 AM to start, one card across midnight; each card shows its hours, and the evening and morning ones end and start with the night) and the same for yesterday. With 12 records or fewer they are grouped only by Today and Yesterday.'],
       ['Record row', 'One slim line per record, newest first: icon, what it was (details in grey), then ✍️ if it was added afterwards, 📝 for a note, the Who tag, and the time on the right. The thin strip on the left is the Today colour: orange feed, green diaper, blue sleep, pink pump. Tap a row to fix or delete it.'],
       ['Health only', 'Opened from the Health handoff, the page shows only health records (supplements, temperatures and medicines, growth, visits, vaccines). Tap 🩺 Health only ✕ to see everything.'],
       ['+ Past record', 'The round + at the bottom right: opens Add a past record, to log anything that already happened.'],

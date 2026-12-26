@@ -21,6 +21,8 @@ import * as FT from './ftypes.js';
 // Settings (opts.js). Bottle usually / Usual amount set where the card starts; "Just the amount" saves a finished
 // bottle in one tap; the left-over question can be hidden (then the whole bottle counts as drunk).
 export const options = defineOptions('bottle', [
+  { id: 'strip', part: 'show', kind: 'tick', label: 'Show the running timer on every page', def: false,
+    note: 'Off Today: one slim strip above the tab bar (or at the bottom of a page) while a bottle runs, so it is not forgotten. Tap it to open the Feed card.' },
   { id: 'leftover', part: 'show', kind: 'tick', label: '"Left over" question', def: 'd', note: 'Asked when a bottle stops. Off: the whole bottle counts as drunk.' },
   // Persona pilot (Dec 23): the 3 AM formula bottle took 11 taps. One row on top makes it 1, only for those who want it.
   { id: 'same', part: 'show', kind: 'tick', label: '"Same as last bottle" row', def: false,

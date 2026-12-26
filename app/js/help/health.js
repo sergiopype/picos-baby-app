@@ -49,7 +49,7 @@ export default {
     ],
     know: ['Plain lines at first. Percentiles only show if you switch on the WHO lines: every baby follows their own curve, so ask your pediatrician how the baby is tracking.'],
   },
-  visits: { title: 'How Doctor visits works', checked: 'version 107 · Dec 23',
+  visits: { title: 'How Doctor visits works', checked: 'version 110 · Dec 23',
     what: 'Upcoming appointments and past visits in one place, with the questions to ask and the vaccines due.',
     parts: [
       ['Doctor visits settings', 'Usual doctor (a new visit starts with them, or Ask each time). Extras: Bring the report (📄 Pediatrician report since the last visit on an upcoming visit, on), Visit types (your own types and a filter on this page, off) and Add to phone calendar (📅 on an upcoming visit: a file your calendar opens, with a reminder the day before; off).'],
@@ -77,7 +77,7 @@ export default {
     how: [
       ['Plan a visit before it\'s booked', ['Tap ＋ and leave the date empty.', 'Pick Check-up (or another type), a Title and an Aim for (e.g. 2 months), then Save: it goes under To book.', 'Open it to pick vaccines and questions, or add notes.']],
       ['Book it once you have a date', ['Open the visit under To book.', 'Tap 📅 Set date, pick the day and time, then Save. Tick Confirmed once the clinic confirms.']],
-      ['Prepare questions', ['Tick 🩺 Ask the doctor on any note in the app.', 'Within 7 days of a visit they go on it by themselves. Otherwise tap Open on the visit, then ＋ Add and choose them, or write a new one. Or use Add to a visit on the questions list.']],
+      ['Prepare questions', ['Tick 🩺 Ask the doctor on any note in the app.', 'Within 7 days of a visit they go on it by themselves. Otherwise tap Open on the visit, then ＋ Add and choose them, or write a new one. Or use Add to a visit on the questions list. When you write one, the Pop-up says where it went ("Question added to the 2-month check", or saved and waiting).', 'Vaccines on a visit show their due date ("Due Dec 28"), the same as Coming up and the Vaccines page.']],
       ['On the visit day', ['Tap Open on the Next visit Card.', 'Tick Asked? on each question (and write the answer), and Given? on each vaccine.', 'Tap ✓ Visit done.']],
       ['Note a prescription', ['Open the visit, then 💊 Prescribed ＋ Add.', 'Tap ＋ Add on the ones at home, or type the name of one you need to buy.', 'Tap 💊 Give it to set its dose and how long.']],
       ['Add what the doctor said later', ['Open the past visit (Doctor visits, or Activity).', 'Tap ✏️ Edit visit.', 'Tap the medicine under 💊 Prescribed, fill in the instructions, Done.', 'Add notes or answers if you remember more, then Save.']],

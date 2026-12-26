@@ -88,12 +88,12 @@ export function nightSummary(docs, list, ns, people = PEOPLE, now = Date.now()) 
     out.people[p] = { up: ups[p].length, used: pts.length > 0, longest };
     if (pts.length) out.any = true;
   }
-  const [a, b] = people;
-  out.together = (ups[a] || []).filter(x => (ups[b] || []).some(y => x.from - GAP <= y.to && y.from - GAP <= x.to)).length;
-  // Team wake-ups: everyone's wake-ups, with ones within 15 min of each other counted once.
-  const all = people.flatMap(p => ups[p] || []).sort((x, y) => x.from - y.from), merged = [];
-  for (const r of all) { const m = merged[merged.length - 1]; if (m && r.from - GAP <= m.to) m.to = Math.max(m.to, r.to); else merged.push({ ...r }); }
+  // Team wake-ups: everyone's wake-ups, with ones within 15 min of each other counted once. A team wake-up is
+  // "together" when both of you were up in it, so Together can never be more than Up (persona round 2: "Up 8, Together 10").
+  const all = people.flatMap(p => (ups[p] || []).map(r => ({ ...r, who: p }))).sort((x, y) => x.from - y.from), merged = [];
+  for (const r of all) { const m = merged[merged.length - 1]; if (m && r.from - GAP <= m.to) { m.to = Math.max(m.to, r.to); m.who.add(r.who); } else merged.push({ from: r.from, to: r.to, who: new Set([r.who]) }); }
   out.up = merged.length;
+  out.together = people.length > 1 ? merged.filter(m => m.who.size > 1).length : 0;
   // "Woke briefly, back asleep" taps on the sleeps of this night (Sleep settings → Woke briefly button).
   out.brief = recs.filter(e => e.type === 'sleep').flatMap(e => (Array.isArray(e.wakes) ? e.wakes : [])).filter(inside).length;
   if (tasks.length || out.brief) out.any = true;

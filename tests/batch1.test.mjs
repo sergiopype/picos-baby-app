@@ -28,7 +28,9 @@ check(/S = Sergio/.test(await text('.handoff .ho-key')) && !/AR =/.test(await te
 await A.click('[data-act="sleep"]'); await sleep(500); await home();
 check(!(await A.locator('.run-strip').count()), 'No strip on Today (the big button shows it)');
 await A.click('[data-tab="health"]'); await sleep(300);
-check(await visible('.run-strip.sleep') && /Sleeping \d/.test(await text('.run-strip')), 'Health: the strip says Sleeping with its timer');
+check(!(await A.locator('.run-strip').count()), 'Health: no strip while the Sleep tick is off (off at first)');
+await A.evaluate(async () => { (await import('./js/opts.js')).setOpt('sleep', 'strip', true); (await import('./js/core.js')).render(); }); await sleep(300);
+check(await visible('.run-strip.sleep') && /Sleeping · \d+ min/.test(await text('.run-strip')), 'Health, tick on: the strip says Sleeping · N min');
 await A.click('.run-strip'); await sleep(400);
 check(await A.evaluate(async () => (await import('./js/core.js')).S.sheet?.kind === 'sleep'), 'Tapping the strip opens the Sleep card');
 

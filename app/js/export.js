@@ -30,6 +30,8 @@ export function csvOf(rows) {
   const line = r => cols.map(k => q(k === 'minutes' ? (r.end > r.start ? String(Math.round((r.end - r.start) / 6e4)) : '') : cell(k, r[k]))).join(',');
   return '\ufeff' + [cols.join(','), ...rows.map(line)].join('\r\n');
 }
+let skipped = 0; // Test baby records left out of the last download (the pop-up says so)
+export const testLeftOut = () => skipped;
 const keep = r => !r.deleted && !r.demo && !String(r.id || '').startsWith('demo-');
 // files: [{ name, text }] → the zip as a Blob ("stored", no compression: every phone and computer opens it).
 const CRC = (() => { const t = new Uint32Array(256); for (let n = 0; n < 256; n++) { let c = n; for (let k = 0; k < 8; k++) c = c & 1 ? 0xedb88320 ^ (c >>> 1) : c >>> 1; t[n] = c >>> 0; } return t; })();
@@ -55,7 +57,8 @@ export function zip(files, when = new Date()) {
 export async function everything(read = db.readAll) {
   const files = [], byType = {};
   let n = 0;
-  for (const e of (await read('entries')).filter(keep)) (byType[e.type || 'other'] ||= []).push(e);
+  const entries = await read('entries'); skipped = entries.filter(r => !r.deleted && !keep(r)).length;
+  for (const e of entries.filter(keep)) (byType[e.type || 'other'] ||= []).push(e);
   for (const [t, rows] of Object.entries(byType).sort()) { rows.sort((a, b) => (a.start || 0) - (b.start || 0)); files.push({ name: `${TYPES[t] || t}.csv`, text: csvOf(rows) }); n += rows.length; }
   for (const [c, name] of COLS) {
     const rows = (await read(c)).filter(keep); if (!rows.length) continue;

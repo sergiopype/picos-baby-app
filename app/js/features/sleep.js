@@ -171,6 +171,8 @@ function sleepButton({ list, now }) {
 // Settings (opts.js). "Night is from … to …" is one setting for the whole app (both phones): Sleep's day or night,
 // Daily rhythm, Night shifts, the Last 24 hours groups and the night look all use it (L.NIGHT).
 const options = defineOptions('sleep', [
+  { id: 'strip', part: 'show', kind: 'tick', label: 'Show the running timer on every page', def: false,
+    note: 'Off Today: one slim strip above the tab bar (or at the bottom of a page) while a sleep runs, so it is not forgotten. Tap it to open the Sleep card.' },
   { id: 'nightFrom', part: 'rule', kind: 'chips', label: 'Night is from', def: L.NIGHT_DEFAULT.from, choices: [19, 20, 21, 22].map(h => [h, L.hourText(h)]),
     note: 'One night for the whole app: a new sleep is Day or Night by it, and Daily rhythm, Night shifts, Last 24 hours and the night look use it too.' },
   { id: 'nightTo', part: 'rule', kind: 'chips', label: 'Night ends at', def: L.NIGHT_DEFAULT.to, choices: [5, 6, 7, 8].map(h => [h, L.hourText(h)]) },
