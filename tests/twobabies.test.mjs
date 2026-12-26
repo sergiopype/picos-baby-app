@@ -62,7 +62,7 @@ check(es.length === 2, 'Undo takes both away');
 // ── A sleep for both ──
 await A.click('.bar [data-act="sleep"]'); await sleep(500);
 await A.click('#toast button:has-text("Leo")'); await sleep(400);
-check((await raw('entries')).filter(e => e.type === 'sleep' && e.end == null).length === 2, 'A sleep: "＋ Leo" on the pop-up starts his too');
+check((await raw('entries')).filter(e => e.type === 'sleep' && e.end == null).length === 2, 'A sleep: "Leo too" on the pop-up starts his too');
 await A.click('[data-act="babies"]'); await sleep(200);
 check((await A.locator('.bb-tile:has-text("Asleep")').count()) === 2, 'The big buttons show both asleep');
 await A.click('.bb-tile:has-text("Leo")'); await sleep(400);
@@ -120,6 +120,34 @@ await B.goto(`${URL0}#join=${fid}`); await B.click('[data-setup="Ana Rita"]'); a
 check((await text('.topbar h1', B)) === 'Mia' && await shown('.bb-head', B), 'The other phone sees both babies');
 await toBaby('Leo', B); await B.click('.bar [data-act="diaper"]'); await sleep(200); await B.click('[data-diaper="both"]'); await sleep(900);
 check((await S('S => S.baby.name')) === 'Mia' && !(await S('S => S.entries.some(e => e.by === "Ana Rita")')), "Each phone keeps its own baby: B's record for Leo doesn't show on Mia");
+// Both start Leo's sleep at the same moment
+await toBaby('Leo'); await S("S => { S.view = S.tab = 'home'; }"); await toBaby('Leo', B);
+await A.evaluate(async () => { const db = await import('./js/db.js'), c = await import('./js/core.js'); for (const e of c.S.entries) if (e.type === 'sleep' && e.end == null) db.saveEntry(e.id, { end: Date.now() }); });
+await sleep(700);
+await Promise.all([A.click('.bar [data-act="sleep"]'), B.click('.bar [data-act="sleep"]')]); await sleep(1000);
+const running = async () => (await raw('entries')).filter(e => e.type === 'sleep' && e.end == null && e.baby).length;
+console.log(`INFO  both phones start a sleep for Leo at once: ${await running()} running`);
+for (const p of [A, B]) await p.evaluate(async () => (await import('./js/core.js')).closeSheet());
+await sleep(400);
+// Dad's diaper on the wrong baby, fixed on mum's phone; dad's phone stays where it was
+await toBaby('Mia'); await A.click('.bar [data-act="diaper"]'); await sleep(200); await A.click('[data-diaper="dirty"]'); await sleep(700);
+const wrong = await S("S => S.entries.filter(e => e.type === 'diaper' && e.kind === 'dirty' && !e.deleted).sort((a, b) => b.start - a.start)[0].id");
+await toBaby('Mia', B); await B.evaluate(async id => (await import('./js/core.js')).openEdit(id), wrong); await sleep(300);
+await B.click('.sheet-title .forb'); await sleep(200); await B.click('.bb-pick button:has-text("Leo")'); await sleep(900);
+check((await S('S => S.baby.name')) === 'Mia' && !(await S('(S, id) => S.entries.some(e => e.id === id)', wrong)), "Mum moves dad's diaper to Leo: dad's phone stays on Mia, without it");
+check((await S('S => S.milk.map(m => m.left).join()', null, B)) === (await S('S => S.milk.map(m => m.left).join()')), 'Both phones agree on the milk stock');
+// A weight that is the other baby's
+await A.evaluate(async () => { const db = await import('./js/db.js'), c = await import('./js/core.js'), leo = c.S.babies[1].id, w = (id, g, b) => db.saveEntry(id, { type: 'growth', weightG: g, start: Date.now() - 9 * 864e5, end: Date.now(), baby: b, by: 'Sergio', deleted: false }); w('w1', 6300, ''); w('w2', 3200, leo); });
+await toBaby('Leo'); await A.evaluate(async () => { const f = await import('./js/features.js'); f.actionFn('addgrowth')(); }); await sleep(300);
+await A.fill('#sheet input[inputmode="decimal"] >> nth=0', '6.35'); await A.click('[data-act="savegrowth"]'); await sleep(300);
+check(/Is this Leo's weight/.test(await text('body > .confirm').catch(() => '')), "Mia's weight typed for Leo: it asks first");
+await A.click('[data-cf="no"]'); await A.click('#sheet .navback'); await sleep(400);
+// Medicine and one-tap pop-ups always say whose
+await A.evaluate(async () => { const db = await import('./js/db.js'), c = await import('./js/core.js'), e = c.all().find(x => x.type === 'diaper'); db.saveEntry(e.id, { note: 'x' }); c.toast('Something saved', []); });
+check(/^Leo · Something saved/.test(await text('#toast .msg')), 'Every pop-up about a record says whose it is');
+await sleep(50); await A.evaluate(async () => { const db = await import('./js/db.js'), c = await import('./js/core.js'); db.saveItem('supplies', 's1', { bought: true }); c.toast('Wipes got it', []); });
+check(/^Wipes/.test(await text('#toast .msg')), 'A household pop-up names no baby');
+await toBaby('Mia'); await view('home');
 // ── Remove ──
 await view('set-baby', B); await B.click('[data-act="babydel"]'); await B.click('[data-cf="yes"]'); await sleep(900);
 check(!(await A.locator('.bb-head').count()) && (await text('.topbar h1', B).catch(() => '')) !== '', 'Removed on one phone: the switch goes on both');

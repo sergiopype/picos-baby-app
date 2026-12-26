@@ -17,7 +17,7 @@
 
 import * as db from '../db.js';
 import * as L from '../logic.js';
-import { S, $, esc, toast, render, drawSheet, openSheet, closeSheet, confirmBox, all, readNote, readAsk, shortDate } from '../core.js';
+import { S, $, esc, toast, render, drawSheet, openSheet, closeSheet, confirmBox, all, readNote, readAsk, shortDate, hooks } from '../core.js';
 import { opt } from '../opts.js';
 
 export const STAGES = [['1', '1 · First infant milk'], ['2', '2 · Follow-on'], ['3', '3 · Growing up'], ['special', 'Special']];
@@ -41,6 +41,8 @@ export const kindName = k => nameOf(KINDS, k);
 const mineKey = f => (S.baby?.id ? `${f}_${S.baby.id}` : f);
 export const picked = t => t[mineKey('pickedAt')] || 0;
 export const isHidden = t => !!t[mineKey('hidden')];
+// The other babies using it now, for the lists: " · Mia's now".
+const alsoOf = t => hooks.otherBabies().map(id => hooks.withBaby(id, () => (current()?.id === t.id ? S.baby?.name || 'Baby' : ''))).filter(Boolean).map(n => ` · ${esc(n)}'s now`).join('');
 export const types = (list = S.ftypes || []) => list.filter(t => !t.deleted);
 export const shownTypes = (list = S.ftypes || []) => types(list).filter(t => !isHidden(t)).sort((a, b) => picked(b) - picked(a));
 export const stopped = (list = S.ftypes || []) => types(list).filter(isHidden).sort((a, b) => picked(b) - picked(a));
@@ -104,7 +106,7 @@ function pickerBody() {
     const bits = [here ? (edit ? 'on this bottle' : 'using now') : n ? `${n} bottle${n === 1 ? '' : 's'} this week` : 'not used this week', nameOf(FORMS, t.form).toLowerCase(),
       t.form !== 'rtf' && t.scoopMl ? `1 scoop per ${t.scoopMl} ml` : ''].filter(Boolean).join(' · ');
     const tin = tinOn() && t.openedAt ? `<br><span class="ft-tinrow ${tinState(t)}">${tinText(t)}</span>` : '';
-    return `<div class="dt-row ${here ? 'on' : ''}"><button class="dt-pick" data-ftpick="${t.id}"><b>${esc(typeLabel(t))}</b><small>${bits}${tin}</small></button>
+    return `<div class="dt-row ${here ? 'on' : ''}"><button class="dt-pick" data-ftpick="${t.id}"><b>${esc(typeLabel(t))}</b><small>${bits}${alsoOf(t)}${tin}</small></button>
       ${here ? '<span class="dt-tick">✓</span>' : `<button class="dt-small" data-fthide="${t.id}">Stopped</button>`}</div>`;
   };
   const cur = current();
@@ -112,7 +114,7 @@ function pickerBody() {
     <div class="dt-list">${shownTypes().map(row).join('') || '<p class="fine" style="margin:0 0 10px">Nothing saved yet. Add the formula you use: brand and stage, once.</p>'}</div>
     <button class="dt-add" data-act="ftnew">+ Add a new formula</button>
     ${!edit && tinOn() && cur ? `<button class="btn wide ft-opened" data-act="fttin">🥫 Opened a new tin${cur.form === 'rtf' ? ' or bottle' : ''}</button>` : ''}
-    <p class="fine">${edit ? 'Changes this one bottle only.' : 'Tap one: it\'s saved on every formula bottle from now on, on both phones, until you pick another.'}</p>
+    <p class="fine">${edit ? 'Changes this one bottle only.' : `Tap one: it's saved on every formula bottle ${S.babies.length > 1 ? `of ${esc(S.baby?.name || 'this baby')} ` : ''}from now on, on both phones, until you pick another.`}</p>
     ${edit || !types().length ? '' : `<div class="dt-manage"><button class="dt-managebtn" data-act="ftmanage"><b>Edit or delete formulas</b><span class="go">›</span></button>
       <p class="fine">Formulas are edited in the Supplies list, like diaper types. Back brings you here.</p></div>`}`;
 }

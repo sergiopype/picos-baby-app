@@ -29,7 +29,8 @@ export const HOUSE_TYPES = ['pump', 'pumpsession', 'pumpwash', 'colostrum']; // 
 let baby = '';
 const babyOfId = new Map(); // record id → its baby, for every record seen, so a later change never moves it
 const mine = (d, b = baby) => HOUSE_TYPES.includes(d.type) || (d.baby || '') === b;
-const learn = (name, list) => { for (const d of list) babyOfId.set(`${name}/${d.id}`, d.baby || ''); };
+const house = new Set(); // records of the household seen in the same lists
+const learn = (name, list) => { for (const d of list) { const k = `${name}/${d.id}`; babyOfId.set(k, d.baby || ''); if (HOUSE_TYPES.includes(d.type)) house.add(k); } };
 const feeds = new Map(); // open lists: key ('entries', 'type:care', 'supplements'…) → { raw, cb }
 function babyFeed(key, name, q, cb) {
   const f = { raw: null, cb }; feeds.set(key, f);
@@ -76,6 +77,9 @@ export function newFamilyId() {
   return Array.from(bytes, b => chars[b % chars.length]).join('');
 }
 
+// The babies whose records were just written, for the pop-up that follows in the same moment (core.js toast).
+let touched = new Set();
+export const justTouched = () => [...touched];
 function write(name, id, fields) {
   const data = { ...fields, updatedAt: Date.now(), syncedAt: serverTimestamp() };
   // A new record gets the baby on screen. A record seen before keeps its own, even if the screen has switched since.
@@ -84,6 +88,10 @@ function write(name, id, fields) {
     if (baby) data.baby = baby;
     babyOfId.set(key, baby);
   } else if ('baby' in fields) babyOfId.set(key, fields.baby || '');
+  if (BABY_COLS.includes(name) && babyOfId.has(key) && !house.has(key) && !HOUSE_TYPES.includes(fields.type)) {
+    if (!touched.size) queueMicrotask(() => { touched = new Set(); });
+    touched.add(babyOfId.get(key));
+  }
   // Not awaited on purpose: the promise only settles once the cloud confirms.
   setDoc(doc(col(name), id), data, { merge: true }).catch(err => console.error('write failed', err));
 }

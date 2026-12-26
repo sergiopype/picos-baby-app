@@ -76,7 +76,7 @@ function diaperBody() {
       <div class="choices three diaper-go" style="--c:var(--diaper)">
         <button class="big-choice suggested" data-diaper="wet"><span class="emoji">💧</span>Wet<small>saves now</small></button>
         <button class="big-choice suggested" data-diaper="dirty"><span class="emoji">💩</span>Dirty<small>saves now</small></button>
-        <button class="big-choice suggested" data-diaper="both"><span class="emoji">💧💩</span>Both<small>saves now</small></button>
+        <button class="big-choice suggested" data-diaper="both"><span class="emoji">💧💩</span>${S.babies.length > 1 ? 'Wet + dirty' : 'Both'}<small>saves now</small></button>
       </div>`;
 }
 

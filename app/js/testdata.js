@@ -146,7 +146,7 @@ export function makeTestData(now = Date.now(), AGE = DAYS, twin = 0) { // twin: 
   const R2 = seeded(20261213), chance2 = p => R2() < p;
   const DT = { nb: ['Pampers', 'NB', 0], p1: ['Pampers', '1', 14], h1: ['Huggies', '1', 30], p2: ['Pampers', '2', 42], p3: ['Pampers', '3', 100] };
   out.diapertypes = Object.entries(DT).filter(([, [, , d]]) => d <= AGE).map(([k, [brand, size, d]]) => tag({ id: `demo-dt-${k}`, brand, line: '', size,
-    hidden: k === 'nb' && AGE > 14, pickedAt: k === 'p1' ? at(34, 8) : at(d, 8), createdAt: at(d, 8), by: k === 'h1' ? SG : AR }));
+    hidden: k === 'nb' && AGE > 14, pickedAt: k === 'p1' && AGE >= 34 ? at(34, 8) : at(d, 8), createdAt: at(d, 8), by: k === 'h1' ? SG : AR }));
   const dtOn = d => (d < 14 ? 'nb' : d >= 30 && d <= 33 ? 'h1' : d < 42 ? 'p1' : d < 100 ? 'p2' : 'p3');
   const dtFields = d => { const k = dtOn(d), [brand, size] = DT[k]; return { dtype: `demo-dt-${k}`, dbrand: brand, dline: '', dsize: size }; };
 

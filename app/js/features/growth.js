@@ -15,7 +15,7 @@ import { weight, length, imperial } from '../units.js';
 import * as L from '../logic.js';
 import * as db from '../db.js';
 import { fab, hrow, qbtn, inDay } from './kit.js';
-import { S, $, esc, toast, logEntry, closeSheet, drawSheet, openSheet, render, toInput, fromInput, navRow, store, whoTag } from '../core.js';
+import { S, $, esc, toast, logEntry, closeSheet, drawSheet, openSheet, render, toInput, fromInput, navRow, store, whoTag, confirmBox, hooks } from '../core.js';
 import { setGoal } from '../features.js';
 import { defineOptions, opt } from '../opts.js';
 import { whoAt, whoPct } from '../who.js';
@@ -298,6 +298,13 @@ export function startFor(date, now = Date.now()) {
   return fromInput(`${date}T12:00`);
 }
 
+// With several babies: a weight far from this baby's last one and nearer to another's is probably the other's.
+function otherWeight(g) {
+  const lastOf = () => measurements(S.entries).find(x => x.weightG)?.weightG, was = lastOf();
+  if (!g || !was || Math.abs(g - was) < was * .2) return null;
+  for (const id of hooks.otherBabies()) { const o = hooks.withBaby(id, () => ({ w: lastOf(), n: S.baby?.name || 'the other baby' })); if (o.w && Math.abs(g - o.w) < Math.abs(g - was)) return { me: S.baby?.name || 'this baby', was, other: o.n }; }
+  return null;
+}
 function saveAdd() {
   keepAdd();
   const d = S.sheet.draft;
@@ -306,6 +313,8 @@ function saveAdd() {
   if (Number.isNaN(lengthCm)) return toast(`Length looks wrong. Type it in ${U().l}, e.g. ${U().lEg}`, []);
   if (Number.isNaN(headCm)) return toast(`Head size looks wrong. Type it in ${U().l}, e.g. ${U().hEg}`, []);
   if (weightG == null && lengthCm == null && headCm == null) return toast('Type at least one number', []);
+  const mix = !d.sure && otherWeight(weightG);
+  if (mix) return confirmBox(`Is this ${mix.me}'s weight?`, `Yes, it's ${mix.me}'s`, () => { d.sure = true; saveAdd(); }, { no: 'Go back', sub: `${mix.me} was ${kg(mix.was)} last time. It's much closer to ${mix.other}'s. To change baby, tap the name at the top of the card.` });
   closeSheet();
   const m = { weightG, lengthCm, headCm };
   logEntry({ type: 'growth', start: startFor(d.date), ...m, place: d.place }, { toastText: `Saved · ${summary(m)}`, extra: () => [] });

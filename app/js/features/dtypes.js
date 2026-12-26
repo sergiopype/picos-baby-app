@@ -14,7 +14,7 @@
 
 import * as db from '../db.js';
 import * as L from '../logic.js';
-import { S, $, esc, toast, render, drawSheet, openSheet, closeSheet, confirmBox, all, readNote, readAsk, onBaby } from '../core.js';
+import { S, $, esc, toast, render, drawSheet, openSheet, closeSheet, confirmBox, all, readNote, readAsk, onBaby, hooks } from '../core.js';
 import { goalOf, setGoal } from '../features.js';
 
 export const SIZES = ['NB', '1', '2', '3', '4', '5', '6'];
@@ -32,6 +32,8 @@ export const fromEntry = e => (e?.dbrand ? { brand: e.dbrand, line: e.dline || '
 const mineKey = f => (S.baby?.id ? `${f}_${S.baby.id}` : f);
 export const picked = t => t[mineKey('pickedAt')] || 0;
 export const isHidden = t => !!t[mineKey('hidden')];
+// The other babies using it now, for the lists: " · Mia's now".
+const alsoOf = t => hooks.otherBabies().map(id => hooks.withBaby(id, () => (current()?.id === t.id ? S.baby?.name || 'Baby' : ''))).filter(Boolean).map(n => ` · ${esc(n)}'s now`).join('');
 export const types = (list = S.dtypes || []) => list.filter(t => !t.deleted);
 export const shownTypes = (list = S.dtypes || []) => types(list).filter(t => !isHidden(t)).sort((a, b) => picked(b) - picked(a));
 export const outgrown = (list = S.dtypes || []) => types(list).filter(isHidden).sort((a, b) => picked(b) - picked(a));
@@ -75,13 +77,13 @@ function pickerBody() {
   const row = t => {
     const n = usedThisWeek(t.id), here = t.id === on;
     return `<div class="dt-row ${here ? 'on' : ''}"><button class="dt-pick" data-dtpick="${t.id}"><b>${esc(typeLabel(t))}</b>
-      <small>${here ? (edit ? 'on this change' : 'using now') : n ? `${n} change${n === 1 ? '' : 's'} this week` : 'not used this week'}</small></button>
+      <small>${here ? (edit ? 'on this change' : 'using now') : n ? `${n} change${n === 1 ? '' : 's'} this week` : 'not used this week'}${alsoOf(t)}</small></button>
       ${here ? '<span class="dt-tick">✓</span>' : `<button class="dt-small" data-dthide="${t.id}">Outgrown</button>`}</div>`;
   };
   return `<div class="sheet-title"><h2>Diaper used</h2><button class="iconbtn" data-act="dtback" aria-label="Back">✕</button></div>
     <div class="dt-list">${shownTypes().map(row).join('') || '<p class="fine" style="margin:0 0 10px">Nothing saved yet. Add the diaper you use: brand and size, once.</p>'}</div>
     <button class="dt-add" data-act="dtnew">+ Add a new type</button>
-    <p class="fine">${edit ? 'Changes this one record only.' : 'Tap one: it\'s saved on every change from now on, on both phones, until you pick another.'}</p>
+    <p class="fine">${edit ? 'Changes this one record only.' : `Tap one: it's saved on every change ${S.babies.length > 1 ? `of ${esc(S.baby?.name || 'this baby')} ` : ''}from now on, on both phones, until you pick another.`}</p>
     ${edit || !types().length ? '' : `<div class="dt-manage"><button class="dt-managebtn" data-act="dtmanage"><b>Edit or delete diaper types</b><span class="go">›</span></button>
       <p class="fine">Diaper types are edited in the Supplies list. Back brings you here.</p></div>`}`;
 }

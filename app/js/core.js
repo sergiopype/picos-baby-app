@@ -51,7 +51,7 @@ export const hooks = { render: () => {}, drawSheet: () => {}, openEdit: () => {}
   // ⭐ Milestone tick under notes (set by app.js and the Milestones feature)
   mileOn: () => false, mileOf: () => null, linkMile: () => null,
   // More than one baby (set by babies.js)
-  babyOnLog: () => ({ name: '', actions: [], undo: () => {} }), switchBaby: () => {}, withBaby: (id, fn) => fn(), otherBabies: () => [],
+  babyOnLog: () => ({ both: '', actions: [], undo: () => {} }), toastBaby: () => '', switchBaby: () => {}, withBaby: (id, fn) => fn(), otherBabies: () => [],
   askHint: () => '' }; // 🩺 where a ticked question goes (set by Doctor visits)
 export const render = () => hooks.render();
 export const drawSheet = () => hooks.drawSheet();
@@ -158,7 +158,7 @@ export function logEntry(fields, { toastText, undo = true, extra = [], alsoUndo 
   buzz();
   // With several babies: whose record it is goes first in the pop-up, and "Both babies" saves a copy for each.
   const more = hooks.babyOnLog(e, !!(S.sheet?.both || S.bothTick));
-  if (more.name) toastText = `${more.name} · ${toastText}`;
+  if (more.both) toastText = `${more.both} · ${toastText}`;
   const actions = [];
   if (undo) actions.push({ label: 'Undo', fn: () => { db.saveEntry(id, { deleted: true }); more.undo(); if (e.mileId) db.saveEntry(e.mileId, { deleted: true }); returnMilk(e); alsoUndo?.(); } });
   actions.push(...extra(id), ...more.actions);
@@ -203,6 +203,7 @@ export let toastActions = [];
 let toastAt = 0;
 export const toastFresh = () => (!navigator.webdriver || !!window.__tapGuard) && performance.now() - toastAt < 450;
 export function toast(text, actions = []) {
+  const who = hooks.toastBaby(text); if (who) text = `${who} · ${text}`; // with several babies every pop-up about a record says whose
   const el = $('#toast');
   toastActions = actions;
   el.innerHTML = `<span class="msg">${esc(text)}</span>${actions.map((a, i) => `<button data-toast="${i}">${esc(a.label)}</button>`).join('')}`;

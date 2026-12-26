@@ -14,7 +14,7 @@ import * as L from './logic.js';
 import { S, store, esc, render, drawSheet, closeSheet, toast, hooks, all, dur, ago, onBaby, buzz } from './core.js';
 import { isOn, sheetDef, actionFn, ownerOf } from './features.js';
 import { stamp as diaperStamp } from './features/dtypes.js';
-import { dueNow } from './features/reminders.js';
+import { dueForLine } from './features/reminders.js';
 
 export const CHARS = [['🦊', '#fbdcbf'], ['🐻', '#cfe0fb'], ['🐰', '#e6d8f7'], ['🐼', '#d5ecdd'], ['🦁', '#fbeab0']];
 const free = () => CHARS.map(c => c[0]).find(c => !S.babies.some(b => charOf(b) === c)) || '🐻';
@@ -94,9 +94,9 @@ export function statusOf(id, now = Date.now()) {
     if (of) out.push(`🍼 Feeding ${dur(now - of.start)}`);
     if (sl) out.push(`😴 Asleep ${dur(now - sl.start)}`);
     if (!of && last) { const a = ago(last.start); out.push(`🍼 Fed ${a === 'just now' ? a : `${a} ago`}`); }
-    const due = dueNow(now).filter(a => a.kind !== 'feed').reduce((n, a) => n + a.n, 0);
-    if (due) out.push(`🔔 ${due} due now`);
-    return { lines: out, feeding: !!of, due };
+    const { n: due, top } = dueForLine(now); // without what is snoozed on this phone
+    if (due) out.push(top ? `${top}${due > 1 ? ` + ${due - 1} due` : ''}` : `🔔 ${due} due now`);
+    return { lines: out, feeding: !!of, due, urgent: !!top };
   });
 }
 const wants = b => { const s = statusOf(b.id); return s.due > 0 || s.feeding; };
@@ -109,10 +109,11 @@ export function headHtml(title, sub) {
   const mark = others().some(wants);
   return `<button class="bb-head" data-act="babies" aria-haspopup="true" aria-label="${esc(nameOf(S.baby))}. Change baby${mark ? ', something is due or running for the other baby' : ''}">${avatar(S.baby)}<span class="grow"><h1>${title}</h1><span class="sub">${sub}</span></span><i class="bb-ar">${CHEV}${mark ? '<u></u>' : ''}</i></button>`;
 }
-// One slim line on Today per other baby that is feeding or has something due, so nothing hides behind the switch.
+// One slim line on Today per other baby: awake or asleep, the last feed, and what is due (medicine by name), so
+// nothing hides behind the switch and one look covers both. A tap goes to that baby.
 export function otherLines(now = Date.now()) {
-  return multi() ? others().map(b => ({ b, s: statusOf(b.id, now) })).filter(({ s }) => s.feeding || s.due)
-    .map(({ b, s }) => `<button class="bb-line" data-babygo="${b.id}">${avatar(b, 'xs')}<span class="m"><b>${esc(nameOf(b))}</b> · ${s.lines.filter(l => /Feeding|due now/.test(l)).join(' · ')}</span><span class="chev">›</span></button>`).join('') : '';
+  return multi() ? others().map(b => ({ b, s: statusOf(b.id, now) }))
+    .map(({ b, s }) => `<button class="bb-line ${s.urgent ? 'urgent' : ''}" data-babygo="${b.id}">${avatar(b, 'xs')}<span class="m"><b>${esc(nameOf(b))}</b> · ${s.lines.length ? s.lines.map(esc).join(' · ') : 'nothing logged yet'}</span><span class="chev">›</span></button>`).join('') : '';
 }
 
 // ---------- The drop-down ----------
@@ -165,7 +166,7 @@ export function decorateBaby() {
   if (!head || !mode || head.querySelector('.forb')) return;
   const sh = S.sheet;
   head.insertAdjacentHTML('beforeend', mode === 'fixed' ? `<span class="forb fixed">${avatar(S.baby, 'sm')}<span>${esc(nameOf(S.baby))}</span></span>`
-    : chip(sh.both ? `<span class="bb-pair">${S.babies.map(b => avatar(b, 'sm')).join('')}</span>` : `${avatar(S.baby, 'sm')}<span>${esc(nameOf(S.baby))}</span>`, 'data-act="babypick"', sh.both ? `${everyWord()}. Change` : `For ${nameOf(S.baby)}. Change`));
+    : chip(sh.both ? `<span class="bb-pair">${S.babies.map(b => avatar(b, 'sm')).join('')}</span><span>${everyWord().split(' ')[0]}</span><i class="bb-ar">${CHEV}</i>` : `${avatar(S.baby, 'sm')}<span>${esc(nameOf(S.baby))}</span><i class="bb-ar">${CHEV}</i>`, 'data-act="babypick"', sh.both ? `${everyWord()}. Change` : `For ${nameOf(S.baby)}. Change`));
   if (!sh.babyOpen || document.querySelector('#sheet .bb-pick')) return;
   const cell = (inner, name, on, attr) => `<button class="${on ? 'on' : ''}" aria-pressed="${on}" ${attr}>${inner}<b>${esc(name)}</b></button>`;
   const cells = S.babies.map(b => cell(avatar(b), nameOf(b), !sh.both && b.id === curId(), `data-babyfor="${b.id}"`));
@@ -180,7 +181,7 @@ function move(list, to) {
   const from = curId(), ids = list.flatMap(e => [e.id, ...(e.mileId ? [e.mileId] : [])]);
   const set = b => { for (const id of ids) db.saveEntry(id, { baby: b }); };
   set(to); switchBaby(to); buzz();
-  toast(`Moved to ${nameOf(byId(to))}`, [{ label: 'Undo', fn: () => { if (S.sheet) closeSheet(); set(from); switchBaby(from); } }]);
+  toast(`Moved to ${nameOf(byId(to))} · now on ${nameOf(byId(to))}`, [{ label: 'Undo', fn: () => { if (S.sheet) closeSheet(); set(from); switchBaby(from); } }]);
 }
 function pickFor(id) {
   const sh = S.sheet, mode = chipMode(sh); if (!sh) return;
@@ -192,7 +193,8 @@ function pickFor(id) {
   if (id === curId()) return drawSheet();
   if (mode === 'move') { const e = all().find(x => x.id === sh.draft.id) || sh.draft; move([e], id); return S.sheet && drawSheet(); }
   if (mode === 'go') { // a running timer: over to the other baby's own
-    const kind = sh.kind; closeSheet(); switchBaby(id);
+    const kind = sh.kind, was = nameOf(S.baby); closeSheet(); switchBaby(id);
+    toast(`Now on ${nameOf(S.baby)} · ${was}'s ${kind} keeps running`, []);
     const run = kind === 'feed' || L.runningSleep(all());
     return run && setTimeout(() => actionFn(kind)?.(), 80); // after the card's own history step
   }
@@ -210,23 +212,26 @@ function copyTo(e, id) {
   if (e.type === 'diaper' && e.dbrand !== 'Cloth') { for (const k of ['dtype', 'dbrand', 'dline', 'dsize']) delete n[k]; Object.assign(n, withBaby(id, () => diaperStamp())); }
   db.saveEntry(n.id, n); return n.id;
 }
+// Whose record a pop-up is about: the baby whose record was written just before it. '' = more than one, or none.
+hooks.toastBaby = text => { const t = multi() ? db.justTouched() : []; return t.length === 1 && byId(t[0]) && !S.babies.some(b => text.includes(nameOf(b))) && !text.startsWith(everyWord()) ? nameOf(byId(t[0])) : ''; };
 hooks.babyOnLog = (e, both) => {
-  if (!multi() || houseType(e.type)) return { name: '', actions: [], undo: () => {} };
+  if (!multi() || houseType(e.type)) return { both: '', actions: [], undo: () => {} };
   const made = both ? others().map(b => copyTo(e, b.id)) : [], other = others()[0];
   const busy = id => withBaby(id, () => (e.type === 'sleep' && L.runningSleep(all())) || (e.type === 'tummy' && e.end == null && all().some(x => x.type === 'tummy' && x.end == null)));
   const add = !both && S.babies.length === 2 && SHARE.includes(e.type) && !busy(other.id);
-  return { name: both ? everyWord() : nameOf(S.baby), undo: () => made.forEach(id => db.saveEntry(id, { deleted: true })),
-    actions: add ? [{ label: `＋ ${nameOf(other)}`, fn: () => { const id = copyTo(e, other.id); render(); toast(`Saved for ${nameOf(other)} too`, [{ label: 'Undo', fn: () => db.saveEntry(id, { deleted: true }) }]); } }] : [] };
+  return { both: both ? everyWord() : '', undo: () => made.forEach(id => db.saveEntry(id, { deleted: true })),
+    actions: add ? [{ label: `${nameOf(other)} too`, fn: () => { const id = copyTo(e, other.id); render(); toast(`Saved for ${nameOf(other)} too`, [{ label: 'Undo', fn: () => db.saveEntry(id, { deleted: true }) }]); } }] : [] };
 };
 
 // ---------- Settings → Baby, and Add a baby ----------
 let pickChar = null; // the character tapped on the page, until Save
-const charRow = cur => `<div class="section-label">Pick a character</div><div class="bb-chars">${CHARS.map(([c, bg]) => `<button class="${c === cur ? 'on' : ''}" data-babychar="${c}" aria-label="Character ${c}" aria-pressed="${c === cur}" style="background:${bg}">${c}</button>`).join('')}</div>`;
+const taken = (c, id) => S.babies.some(b => b.id !== id && charOf(b) === c);
+const charRow = (cur, id) => `<div class="section-label">Pick a character</div><div class="bb-chars">${CHARS.map(([c, bg]) => `<button class="${c === cur ? 'on' : ''}" data-babychar="${c}" ${taken(c, id) ? 'disabled' : ''} aria-label="Character ${c}${taken(c, id) ? ', taken' : ''}" aria-pressed="${c === cur}" style="background:${bg}">${c}</button>`).join('')}</div>`;
 const fields = b => `<label class="field"><span>Name or nickname</span><input id="s-name" value="${esc(b?.name || '')}" autocomplete="off"></label>
       <label class="field"><span>Birth date (or due date)</span><input id="s-birth" type="date" value="${esc(b?.birth || '')}"></label>`;
 export function babyPage() {
   const seg = multi() ? `<div class="bb-pick" style="--n:${Math.min(3, S.babies.length)}">${S.babies.map(b => `<button class="${b.id === curId() ? 'on' : ''}" data-babygo="${b.id}" data-stay="1">${avatar(b)}<b>${esc(nameOf(b))}</b></button>`).join('')}</div>` : '';
-  return `${seg}<div class="panel">${fields(S.baby)}${multi() ? charRow(pickChar || charOf(S.baby)) : ''}
+  return `${seg}<div class="panel">${fields(S.baby)}${multi() ? charRow(pickChar || charOf(S.baby), curId()) : ''}
       <button class="btn primary wide" data-act="savebaby">Save</button></div>
       <div class="list"><button class="li" data-nav="set-addbaby"><span class="ic">👶</span><span class="m"><b>＋ Add a baby</b><small>Twins or a new sibling: own records, same family</small></span><span class="chev">›</span></button></div>
       ${curId() ? `<button class="dellink bb-del" data-act="babydel">Remove ${esc(nameOf(S.baby))}</button>` : ''}`;
@@ -265,6 +270,7 @@ export const babyActions = {
   },
 };
 export function babyTap(ds) {
+  if (ds.forbaby != null) { switchBaby(ds.forbaby); return false; } // a row about one baby that opens a page: first that baby, then the page
   if (ds.babyclose != null) { closeDrop(); return true; }
   if (ds.babygo != null) { const go = () => { switchBaby(ds.babygo); if (!ds.stay) window.scrollTo(0, 0); }; pickChar = null; closeDrop(); go(); return true; }
   if (ds.babyfor != null) { pickFor(ds.babyfor); return true; }
@@ -301,9 +307,10 @@ document.head.insertAdjacentHTML('beforeend', `<style id="babies-css">
 .bb-tile > u { position: absolute; right: 8px; top: 8px; width: 24px; height: 24px; border-radius: 50%; background: var(--text); color: var(--bg); text-decoration: none; font: 800 14px/24px var(--font-body); }
 .bb-tiles.rows { grid-template-columns: 1fr; } .rows .bb-tile { flex-direction: row; text-align: left; padding: 10px 44px 10px 12px; gap: 14px; } .rows .bb-av.big { width: 52px; height: 52px; font-size: 32px; }
 .bb-add { display: block; margin: 8px auto 0; min-height: 44px; }
-.forb { flex: none; margin-left: auto; display: flex; align-items: center; gap: 7px; min-height: 44px; max-width: 128px; background: var(--card); color: var(--text); border: 0; border-radius: 999px; padding: 4px 13px 4px 6px; font: 800 var(--fs-small)/1.2 var(--font-body); }
+.forb { flex: none; margin-left: auto; display: flex; align-items: center; gap: 7px; min-height: 44px; max-width: 150px; background: var(--card); color: var(--text); border: 0; border-radius: 999px; padding: 4px 13px 4px 6px; font: 800 var(--fs-small)/1.2 var(--font-body); }
 .forb > span:not(.bb-av):not(.bb-pair) { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .topbar .forb { padding: 4px 6px; gap: 1px; } .forb .bb-ar { width: 22px; height: 22px; background: none; } .forb .bb-ar svg { width: 18px; height: 18px; }
 .topbar .bb-sub { display: block !important; max-height: 2.7em; overflow: hidden; line-height: 1.3; }
+.topbar:has(.filterbtn) .forb .bb-ar { display: none; } .sheet-title .forb { max-width: 124px; }
 .forb.fixed { background: none; padding-right: 4px; }
 .forb + .dotsbtn, .topbar .forb + .dotsbtn { margin-left: 8px !important; } .topbar .filterbtn + .forb { margin-left: 8px; }
 .bb-pair { display: flex; justify-content: center; } .bb-pair .bb-av + .bb-av { margin-left: -12px; }
@@ -311,8 +318,11 @@ document.head.insertAdjacentHTML('beforeend', `<style id="babies-css">
 .bb-pick p { color: var(--muted); font-size: var(--fs-small); }
 .bb-pick > button:not(.bb-move) { display: flex; flex-direction: column; align-items: center; gap: 5px; min-width: 0; background: var(--card); color: var(--text); border: 2.5px solid transparent; border-radius: 14px; padding: 10px 4px; }
 .bb-pick > button.on { border-color: var(--text) !important; } .bb-pick b { font-size: var(--fs-small); overflow-wrap: anywhere; }
-.bb-move { min-height: 44px; background: none; border: 0; color: var(--text); font: 700 var(--fs-small)/1.3 var(--font-body); text-decoration: underline; }
-.bb-line { width: 100%; min-height: 44px; display: flex; align-items: center; gap: 10px; margin: 0 0 10px; padding: 7px 12px; background: var(--card); color: var(--text); border: 0; border-radius: 14px; text-align: left; font-size: var(--fs-small); } .bb-line .m { flex: 1; min-width: 0; }
-.bb-chars { display: flex; justify-content: space-between; gap: 6px; margin-bottom: 14px; } .bb-chars button { width: 52px; height: 52px; border-radius: 50%; border: 3px solid transparent; font-size: 30px; line-height: 1; padding: 0; opacity: .75; } .bb-chars .on { border-color: var(--text); opacity: 1; }
+.bb-move { min-height: 48px; background: var(--card); border: 1.5px solid var(--line); border-radius: 12px; padding: 6px 10px; color: var(--text); font: 700 var(--fs-small)/1.3 var(--font-body); }
+.bb-line { width: 100%; min-height: 44px; display: flex; align-items: center; gap: 10px; margin: 0 0 10px; padding: 7px 12px; background: var(--card); color: var(--text); border: 0; border-radius: 14px; text-align: left; font-size: var(--fs-small); } .bb-line .m { flex: 1; min-width: 0; line-height: 1.35; } .bb-line.urgent { box-shadow: inset 0 0 0 2px var(--feed); }
+.tab-screen .topbar:has(.bb-head) { position: sticky; top: 0; z-index: 5; background: var(--bg); margin-left: -16px; margin-right: -16px; padding-left: 16px; padding-right: 16px; }
+html.page-slim .tab-screen .topbar:has(.bb-head) { padding-top: 4px; padding-bottom: 4px; border-bottom: 1px solid var(--line); } html.page-slim .bb-head .sub { display: none; } html.page-slim .bb-head h1 { font-size: var(--fs-title); }
+html.page-slim .bb-head .bb-av { width: 34px; height: 34px; font-size: 20px; }
+.bb-chars { display: flex; justify-content: space-between; gap: 6px; margin-bottom: 14px; } .bb-chars button { width: 52px; height: 52px; border-radius: 50%; border: 3px solid transparent; font-size: 30px; line-height: 1; padding: 0; opacity: .75; } .bb-chars button:disabled { opacity: .25; filter: grayscale(1); } .bb-chars .on { border-color: var(--text); opacity: 1; }
 .bb-del { display: block; margin: 18px auto 0; }
 </style>`);

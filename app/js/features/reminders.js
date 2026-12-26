@@ -59,7 +59,7 @@ function gather(now) {
 // Each alert's key starts with its baby (nothing for the first one), so two babies' care items never clear each other.
 export const alertsNow = (now = Date.now()) => { const l = buildAlerts(gather(now), now), id = S.baby?.id; return id ? l.map(a => ({ ...a, k: parts(a).map(k => `${id}~${k}`).join('+') })) : l; };
 // The other babies' too, for the pop-up: what is due must not hide behind the switch.
-const everyAlert = now => [...alertsNow(now), ...hooks.otherBabies().flatMap(id => hooks.withBaby(id, () => alertsNow(now).map(a => ({ ...a, baby: id, title: `${S.baby?.name || 'Baby'} · ${a.title}` }))))];
+const everyAlert = now => [...alertsNow(now).map(a => (S.babies.length > 1 ? { ...a, baby: S.baby?.id || '', title: `${S.baby?.name || 'Baby'} · ${a.title}` } : a)), ...hooks.otherBabies().flatMap(id => hooks.withBaby(id, () => alertsNow(now).map(a => ({ ...a, baby: id, title: `${S.baby?.name || 'Baby'} · ${a.title}` }))))];
 
 // ---------- Due now: the line on Today and the pop-up ----------
 // Today shows one slim line while something is due; a tap unfolds a row for each, with the button that logs it and 💤.
@@ -80,6 +80,11 @@ function snooze(list) {
 // Baby care waits for the morning in the night look (it's never urgent at 3 AM).
 const dark = () => document.documentElement.dataset.theme === 'dark';
 export const dueNow = now => forPhone(alertsNow(now), prefs()).filter(a => a.at <= now && a.kind !== 'visit' && a.kind !== 'vaccine' && !(a.kind === 'care' && dark())).sort((a, b) => b.urgent - a.urgent || a.at - b.at);
+// For the line about the baby that isn't on screen: how much is due (not snoozed here) and the urgent one by name.
+export function dueForLine(now = Date.now()) {
+  const l = dueNow(now).filter(a => a.kind !== 'feed' && !snoozedTo(a, now)), top = l.find(a => a.urgent);
+  return { n: l.reduce((n, a) => n + a.n, 0), top: top ? `${icon(top.kind)} ${short(top).split(', ')[0]} due` : '' };
+}
 const short = a => ({ temp: 'Temperature', feed: 'Next feed' }[a.kind] || a.detail);
 // A supplement's alert comes after its time: the time itself is the last HH:MM before the alert.
 const slotTime = (at, slot) => { const d = new Date(at), [h, m] = slot.split(':').map(Number); d.setHours(h, m, 0, 0); if (d.getTime() > at) d.setDate(d.getDate() - 1); return d.getTime(); };
@@ -91,7 +96,7 @@ const goBtn = a => { const [l, at] = GO[a.kind] || ['Done', `data-care="own:${es
 // The red "call your pediatrician" line always comes above any reminder.
 function callLine(now) {
   const ill = isOn('illness') ? illNow() : null, t = ill && lastTemp(recordsOf(ill.id, S.entries)), adv = t && now - t.start < L.DAY ? callAdvice(t.tempC, now) : '';
-  return adv ? `<button class="ill-warn red due-call" data-nav="illness">${esc(adv)}</button>` : '';
+  return adv ? `<button class="ill-warn red due-call" data-nav="illness">${S.babies.length > 1 ? `${esc(S.baby?.name || 'Baby')}: ` : ''}${esc(adv)}</button>` : '';
 }
 let open = false;
 export function dueBlock(now = Date.now()) {
@@ -155,19 +160,20 @@ const dayWord = (t, now) => { const n = Math.round((L.startOfDay(t) - L.startOfD
   return n === 0 ? 'Today' : n === 1 ? 'Tomorrow' : new Date(t).toLocaleDateString([], { weekday: 'short', day: 'numeric', month: 'short' }); };
 const icon = k => KINDS.find(x => x[0] === k)[1];
 let more = false;
+const who = a => (a.baby == null ? '' : `data-forbaby="${esc(a.baby)}"`); // the page it opens is that baby's
 
 function nextUp(now) {
   // Repeating ones (daily vitamins) show once here: their next time.
   // Already due and not logged yet comes first, in amber.
-  const mine = forPhone(alertsNow(now), prefs()), due = mine.filter(a => a.at <= now && a.kind !== 'visit' && a.kind !== 'vaccine');
+  const mine = forPhone(everyAlert(now), prefs()), sorted = mine.sort((a, b) => a.at - b.at), due = sorted.filter(a => a.at <= now && a.kind !== 'visit' && a.kind !== 'vaccine');
   const seen = new Set(), list = mine.filter(a => a.at > now).filter(a => {
     if (a.kind !== 'supp' && a.kind !== 'care') return true;
     const id = a.k.replace(/\d{4}-\d{2}-\d{2}/g, ''); if (seen.has(id)) return false; seen.add(id); return true; });
   if (!list.length && !due.length) return '<div class="panel"><p class="fine" style="margin:0">Nothing coming up. Alerts appear here by themselves from supplements with a time, treatments, vaccines and visits with a date.</p></div>';
-  const rows = (more ? list : list.slice(0, 5)).map(a => `<button class="li rm-next ${a.ring == null ? 'silent' : ''}" data-nav="${a.view}"><span class="ic">${icon(a.kind)}</span>
+  const rows = (more ? list : list.slice(0, 5)).map(a => `<button class="li rm-next ${a.ring == null ? 'silent' : ''}" ${who(a)} data-nav="${a.view}"><span class="ic">${icon(a.kind)}</span>
       <span class="m"><b>${a.demo ? 'Test · ' : ''}${esc(a.title)}</b><small>${a.detail ? `${esc(a.detail)}<br>` : ''}${a.ring == null ? `${dayWord(a.at, now)}, ${hm(a.at)} · 🔕 silent, in quiet hours`
         : `${dayWord(a.ring, now)}, ${hm(a.ring)}${a.ring !== a.at ? ' · waits for the morning' : ''}`}</small></span><span class="chev">›</span></button>`).join('');
-  const dueRows = due.map(a => `<button class="li rm-next rm-due" data-nav="${a.view}"><span class="ic">${icon(a.kind)}</span>
+  const dueRows = due.map(a => `<button class="li rm-next rm-due" ${who(a)} data-nav="${a.view}"><span class="ic">${icon(a.kind)}</span>
       <span class="m"><b>${a.demo ? 'Test · ' : ''}${esc(a.title)}</b><small>${a.detail ? `${esc(a.detail)}<br>` : ''}Due since ${hm(a.at)}${dayWord(a.at, now) === 'Today' ? '' : ' yesterday'}</small></span><span class="chev">›</span></button>`).join('');
   return `<div class="list">${dueRows}${rows}</div>${list.length > 5 ? `<button class="notebtn" data-act="rmmore">${more ? 'Show less' : `Show all ${list.length}`}</button>` : ''}`;
 }

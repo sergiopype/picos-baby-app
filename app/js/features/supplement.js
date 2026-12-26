@@ -364,7 +364,7 @@ export default {
       const ids = S.sheet.picks || []; closeSheet();
       const made = ids.map(id => S.supplements.find(x => x.id === id)).filter(Boolean)
         .map(s => logEntry({ type: 'supplement', supId: s.id, name: nameOf(s), dose: s.dose || '' }, { undo: false, extra: () => [] }));
-      toast(`${made.length} given`, [{ label: 'Undo', fn: () => made.forEach(id => db.saveEntry(id, { deleted: true })) }]);
+      toast(`${made.length === 1 ? nameOf(made[0]) : made.length} given`, [{ label: 'Undo', fn: () => made.forEach(id => db.saveEntry(id, { deleted: true })) }]);
     },
     savesup: () => saveSetup(),
     delsup: () => {

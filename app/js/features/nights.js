@@ -120,7 +120,7 @@ function body(list, now) {
   const t = top.s;
   const head = !t ? 'Last night <span class="m">· nothing logged</span>'
     : !t.up ? 'Last night was calm: nobody had to get up 🌙'
-    : `Last night the baby needed you <b>${times(t.up)}</b>${t.together ? ` <span class="m">· <b>${t.together}</b> together 💛</span>` : ''}`;
+    : `Last night ${S.babies.length > 1 ? 'the babies' : 'the baby'} needed you <b>${times(t.up)}</b>${t.together ? ` <span class="m">· <b>${t.together}</b> together 💛</span>` : ''}`;
   const briefTop = t?.brief ? ` <span class="m">· woke briefly ${times(t.brief)}, back asleep</span>` : '';
   const each = p => { const x = t?.people[p];
     return `<div class="nt-p"><span class="nt-n">${whoTag(p)}</span> ${!x?.used ? '<span class="m">no app use</span>' : `up ${times(x.up)} <span class="m">· longest sleep ${esc(dur(x.longest))}</span>`}</div>`; };
