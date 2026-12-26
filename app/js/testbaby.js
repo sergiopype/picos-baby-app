@@ -10,11 +10,13 @@
 import * as db from './db.js';
 import { S, esc, toast, confirmBox, render, store, hm } from './core.js';
 import { itemsOf } from './ownlist.js';
-import { makeTestData, storyFor, COLLECTIONS, TEST_ON, TEST_OPTS, TEST_LISTS, BABY_NAME, AGES, DAYS, onFor } from './testdata.js';
+import { switchBaby } from './babies.js';
+import { makeSecond, BABY2, SECOND, makeTestData, storyFor, COLLECTIONS, TEST_ON, TEST_OPTS, TEST_LISTS, BABY_NAME, AGES, DAYS, onFor } from './testdata.js';
 
 let info; // meta/testdata once read: { loaded, loadedAt, birth, age, prev… }; undefined = not read yet
 let busy = '';
 let age = DAYS; // the age picked on the page (this visit)
+let second = ''; // a second test baby: '' none, 'twin' the same age, 'new' 2 weeks old
 
 async function readInfo() {
   try { info = (await db.readMeta('testdata')) || { loaded: false }; } catch { info = { loaded: false }; }
@@ -39,6 +41,8 @@ export function testPage() {
       supplements, growth, vaccines, doctor visits with questions, illnesses, milestones, allergies, baby care, tummy time, contacts and night shifts.</p>
       <div class="section-label">How old is the test baby today?</div>
       <div class="timeline-chips">${AGES.map(x => `<button class="chip ${x.age === a.age ? 'on' : ''}" data-act="testage" data-age="${x.age}">${esc(x.label)}</button>`).join('')}</div>
+      <div class="section-label">A second baby?</div>
+      <div class="timeline-chips">${SECOND.filter(([k]) => k !== 'new' || a.age > 14).map(([k, l]) => `<button class="chip ${k === second ? 'on' : ''}" data-act="testsecond" data-second="${k}">${esc(l)}</button>`).join('')}</div>
       <p class="fine">${esc(a.about)} Each age also has things due right now, timed from when you tap Load: see "What happened when" once it's loaded.</p>
       <p>It switches on every feature${a.age >= 170 ? '' : ' except Solid food'} and every Extra that starts off, and sets the baby's name and birth date to the test baby's.
       <b>Remove test data</b> takes all of it away again and puts your name, birth date, switches and settings back.</p>
@@ -91,7 +95,7 @@ function load() {
       const milkCounter = await db.readMeta('milk').catch(() => null);
       const settings = testSettings();
       const prev = {
-        prevBaby: { name: S.baby?.name ?? '', birth: S.baby?.birth ?? '' },
+        prevBaby: { name: S.babies[0]?.name ?? '', birth: S.babies[0]?.birth ?? '' },
         prevOn: Object.fromEntries(TEST_ON.map(k => [k, S.features?.on?.[k] ?? null])),
         prevOpt: settings.map(([fid, key]) => [fid, key, S.features?.opt?.[fid]?.[key] ?? null]).map(([fid, key, v]) => ({ fid, key, v })),
         prevCounter: { L: milkCounter?.L ?? 0, R: milkCounter?.R ?? 0, LR: milkCounter?.LR ?? 0 },
@@ -99,8 +103,16 @@ function load() {
       db.saveMeta('testdata', { loaded: true, loadedAt: now, birth, age, ...prev });
       const docs = [];
       for (const [col, list] of Object.entries(out)) for (const d of list) docs.push({ col, id: d.id, fields: d });
+      const two = second && (second === 'twin' || age > 14) ? makeSecond(now, second === 'twin' ? age : 14) : null;
+      if (two) {
+        const have = new Set(docs.map(d => `${d.col}/${d.id}`));
+        for (const [col, list] of Object.entries(two.out)) for (const d of list) if (!have.has(`${col}/${d.id}`)) docs.push({ col, id: d.id, fields: d });
+        const using = two.out.diapertypes.filter(d => !d.hidden).sort((x, y) => y.pickedAt - x.pickedAt)[0]; // the size this baby wears
+        if (using) docs.push({ col: 'diapertypes', id: using.id, fields: { [`pickedAt_${BABY2.id}`]: using.pickedAt } });
+      }
       await db.saveMany(docs, (done, total) => { busy = `Loading test data… ${done.toLocaleString()} of ${total.toLocaleString()}`; render(); });
       db.saveBaby({ name: BABY_NAME, birth });
+      if (two) { const { id, ...b } = BABY2; db.saveOtherBaby(id, { ...b, birth: two.birth, createdAt: now, deleted: false, demo: true }); }
       writeOn(onFor(age));
       writeOpts(settings);
       db.saveMeta('milk', { L: Math.max(counter.L, prev.prevCounter.L), R: Math.max(counter.R, prev.prevCounter.R), LR: Math.max(counter.LR, prev.prevCounter.LR) });
@@ -124,13 +136,14 @@ function remove() {
     busy = 'Removing test data…'; render();
     try {
       const items = [];
-      for (const col of COLLECTIONS) for (const id of await db.demoIds(col)) {
+      for (const col of [...COLLECTIONS, 'babies']) for (const id of await db.demoIds(col)) {
         items.push({ col, id });
         // Supplies adds expired or running-out items by itself ("low_med_…", "low_sup_…"): take the test ones away too.
         if (col === 'medicines' || col === 'supplements') items.push({ col: 'supplies', id: `low_${col === 'medicines' ? 'med' : 'sup'}_${id.replace(/\W+/g, '_')}` });
       }
       await db.deleteMany(items, (done, total) => { busy = `Removing test data… ${done.toLocaleString()} of ${total.toLocaleString()}`; render(); });
       const p = info || {};
+      if (S.baby?.id === BABY2.id) switchBaby('');
       if (p.prevBaby) db.saveBaby(p.prevBaby);
       if (p.prevOn) writeOn(p.prevOn);
       if (p.prevOpt) writeOpts(p.prevOpt.map(({ fid, key, v }) => [fid, key, v]));
@@ -149,4 +162,4 @@ function remove() {
 }
 
 const pickAge = ds => { age = +ds.age || DAYS; render(); };
-export const testActions = { testload: load, testremove: remove, testage: pickAge };
+export const testActions = { testload: load, testremove: remove, testage: pickAge, testsecond: ds => { second = ds.second; render(); } };

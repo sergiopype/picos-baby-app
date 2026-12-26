@@ -105,6 +105,8 @@ export function nightSummary(docs, list, ns, people = PEOPLE, now = Date.now()) 
 // and how many were together, then the 6 nights before. Who was up, and each one's longest sleep, only behind
 // "Each of you" (closed by default), in plain neutral wording.
 const dayName = ns => new Date(ns).toLocaleDateString([], { weekday: 'short', day: 'numeric' });
+// A night up is a night up, whichever baby it was for.
+const everyone = list => (S.babies.length > 1 ? db.everyBaby() : list);
 export function lastNights(docs, list, now = Date.now(), n = 7) {
   let last = nightStartOf(now - 12 * L.HOUR);
   if (now < last + L.nightHours() * L.HOUR) last -= L.DAY; // tonight isn't over yet
@@ -112,7 +114,7 @@ export function lastNights(docs, list, now = Date.now(), n = 7) {
 }
 const times = n => `${n} time${n === 1 ? '' : 's'}`;
 function body(list, now) {
-  const nights = lastNights(S.awake, list, now);
+  const nights = lastNights(S.awake, everyone(list), now);
   const [top] = nights; // last night is the top line and the table's first row, so the week's total adds up
   if (!nights.some(n => n.s)) return `<div class="panel nights"><p class="fine">Nothing yet. The morning after your first night feed, diaper or sleep, your nights show here.</p></div>`;
   const t = top.s;
@@ -139,7 +141,7 @@ function renderPage(app) {
 }
 // The row's note: last night in a few words.
 function row({ list, now }) {
-  const t = lastNights(S.awake, list, now, 1)[0].s;
+  const t = lastNights(S.awake, everyone(list), now, 1)[0].s;
   const note = !t ? 'Your nights, as a team' : !t.up ? 'Last night was calm' : `Last night: up ${times(t.up)}${t.together ? ` · ${t.together} together` : ''}`;
   return { order: 30, html: navRow('nights', '🌙', 'Night shifts', note) };
 }

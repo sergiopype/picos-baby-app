@@ -57,7 +57,7 @@ export function anniversary(birth = S.baby?.birth, now = Date.now()) {
 // Settings has one field for the birth date or the due date. In the first weeks the baby may not be here yet, so the
 // weekly cards wait for a first feed, diaper or sleep.
 const born = a => a.key[0] !== 'w' || (S.entries || []).some(e => !e.deleted && ['feed', 'diaper', 'sleep'].includes(e.type));
-const stamp = a => `${S.baby.birth}:${a.key}`; // a corrected birth date starts afresh
+const stamp = a => `${S.baby.id ? `${S.baby.id}:` : ''}${S.baby.birth}:${a.key}`; // a corrected birth date starts afresh
 
 let openAtNight = ''; // the stamp of the line that was tapped open
 export function anniversaryBlock({ ill = false, now = Date.now() } = {}) {

@@ -17,7 +17,7 @@ export const store = {
 export const S = {
   fid: store.get('family'),
   me: store.get('me'),
-  baby: null,
+  baby: null, babies: [], // the baby on screen, and every baby of the family (babies.js)
   entries: [], older: [], olderFrom: null,
   pending: new Set(),
   contacts: [], contactsPending: new Set(),
@@ -42,12 +42,16 @@ export const S = {
 
 export const $ = sel => document.querySelector(sel);
 export const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+// Run when another baby comes on screen (babies.js): a feature that keeps loaded records outside S clears them here.
+export const onBaby = [];
 export const buzz = () => navigator.vibrate?.(25);
 
 // app.js fills these in, so features can redraw without importing app.js.
 export const hooks = { render: () => {}, drawSheet: () => {}, openEdit: () => {}, onSheetClose: () => {},
   // ⭐ Milestone tick under notes (set by app.js and the Milestones feature)
   mileOn: () => false, mileOf: () => null, linkMile: () => null,
+  // More than one baby (set by babies.js)
+  babyOnLog: () => ({ name: '', actions: [], undo: () => {} }), switchBaby: () => {}, withBaby: (id, fn) => fn(), otherBabies: () => [],
   askHint: () => '' }; // 🩺 where a ticked question goes (set by Doctor visits)
 export const render = () => hooks.render();
 export const drawSheet = () => hooks.drawSheet();
@@ -152,9 +156,12 @@ export function logEntry(fields, { toastText, undo = true, extra = [], alsoUndo 
   if (fields.mile?.on && hooks.linkMile(e, fields.mile)) toastText += ' · ⭐ milestone added'; // ⭐ Milestone tick
   if (e.uses?.length) for (const u of e.uses) db.adjustMilk(u.id, -u.ml);
   buzz();
+  // With several babies: whose record it is goes first in the pop-up, and "Both babies" saves a copy for each.
+  const more = hooks.babyOnLog(e, !!(S.sheet?.both || S.bothTick));
+  if (more.name) toastText = `${more.name} · ${toastText}`;
   const actions = [];
-  if (undo) actions.push({ label: 'Undo', fn: () => { db.saveEntry(id, { deleted: true }); if (e.mileId) db.saveEntry(e.mileId, { deleted: true }); returnMilk(e); alsoUndo?.(); } });
-  actions.push(...extra(id));
+  if (undo) actions.push({ label: 'Undo', fn: () => { db.saveEntry(id, { deleted: true }); more.undo(); if (e.mileId) db.saveEntry(e.mileId, { deleted: true }); returnMilk(e); alsoUndo?.(); } });
+  actions.push(...extra(id), ...more.actions);
   if (tail) toastText += tail() || '';
   if (e.type !== 'pump' && e.type !== 'pumpsession' && e.type !== 'colostrum') actions.push({ label: 'Note', fn: () => openEdit(id, true) });
   toast(toastText, actions);
@@ -250,6 +257,7 @@ export function closeSheet(fromBack = false) {
   if (!S.sheet) return;
   hooks.onSheetClose(S.sheet); // lets the feature save anything still typed
   if (S.sheet.past) { S.pastTick = true; queueMicrotask(() => { S.pastTick = false; }); } // a card that saves as it closes still marks its record
+  if (S.sheet.both) { S.bothTick = true; queueMicrotask(() => { S.bothTick = false; }); }
   S.sheet = null;
   $('#sheet').hidden = true; document.documentElement.classList.remove('sheet-open');
   if (!fromBack) { S.ignorePop = true; history.back(); }

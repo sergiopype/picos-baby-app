@@ -9,7 +9,7 @@
 
 import * as db from '../db.js';
 import * as L from '../logic.js';
-import { S, esc, render, all, shortDate, navRow, pad } from '../core.js';
+import { S, esc, render, all, shortDate, navRow, pad, onBaby } from '../core.js';
 import { chips, pageTop } from './kit.js';
 import { isOn } from '../features.js';
 import { defineOptions, opt } from '../opts.js';
@@ -79,6 +79,7 @@ export function periodStats(list, n, now = Date.now(), endDay = L.startOfDay(now
 
 // ---------- Loading older days ----------
 let loading = false, failed = false;
+onBaby.push(() => { failed = false; });
 async function ensureLoaded(from) {
   if (loading || (failed && db.loadPaused()) || S.olderFrom == null || from >= S.olderFrom) return;
   loading = true; failed = false;

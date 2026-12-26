@@ -17,6 +17,35 @@ import { firebaseConfig } from '../config.js';
 let db = null;
 let fid = null;
 
+// ---------- More than one baby ----------
+// A family holds its babies. The first baby has no id (''): its records look exactly like they did when there was
+// only one, so nothing old changes. Every other baby has an id, and its records carry it in the field `baby`.
+// What belongs to the household (milk, pumping, supplies, medicines, contacts) has no baby: everybody sees it.
+//
+// The filter sits here, so no feature has to know about it: a feature asks for its records as before and gets the
+// ones of the baby on screen. Switching hands every open list out again, filtered for the other baby.
+const BABY_COLS = ['entries', 'supplements', 'vaccines', 'allergies', 'illnesses'];
+export const HOUSE_TYPES = ['pump', 'pumpsession', 'pumpwash', 'colostrum']; // records in "entries" that belong to the household
+let baby = '';
+const babyOfId = new Map(); // record id → its baby, for every record seen, so a later change never moves it
+const mine = (d, b = baby) => HOUSE_TYPES.includes(d.type) || (d.baby || '') === b;
+const learn = (name, list) => { for (const d of list) babyOfId.set(`${name}/${d.id}`, d.baby || ''); };
+const feeds = new Map(); // open lists: key ('entries', 'type:care', 'supplements'…) → { raw, cb }
+function babyFeed(key, name, q, cb) {
+  const f = { raw: null, cb }; feeds.set(key, f);
+  const stop = onSnapshot(q, { includeMetadataChanges: true }, snap => { f.raw = toList(snap); learn(name, f.raw.list); hand(f); });
+  return () => { stop(); if (feeds.get(key) === f) feeds.delete(key); };
+}
+const hand = f => { if (f.raw) f.cb({ ...f.raw, list: f.raw.list.filter(d => mine(d)) }); };
+export function setBaby(id) { if ((id || '') === baby) return; baby = id || ''; for (const f of [...feeds.values()]) hand(f); }
+// One open list as another baby sees it (what the drop-down says about the baby that isn't on screen).
+export const listFor = (key, id) => (feeds.get(key)?.raw?.list || []).filter(d => mine(d, id));
+// The live week of the whole household, whoever the baby.
+export const everyBaby = () => (feeds.get('entries')?.raw?.list || []).filter(d => !d.deleted);
+// The other babies: families/<id>/babies/<baby id> { name, birth, char, deleted }.
+export const newBabyId = () => doc(col('babies')).id;
+export const saveOtherBaby = (id, fields) => write('babies', id, fields);
+
 export function usingEmulator() {
   return new URLSearchParams(location.search).has('emu') || firebaseConfig.projectId.startsWith('REPLACE');
 }
@@ -49,13 +78,19 @@ export function newFamilyId() {
 
 function write(name, id, fields) {
   const data = { ...fields, updatedAt: Date.now(), syncedAt: serverTimestamp() };
+  // A new record gets the baby on screen. A record seen before keeps its own, even if the screen has switched since.
+  const key = `${name}/${id}`;
+  if (BABY_COLS.includes(name) && !('baby' in fields) && !babyOfId.has(key) && !(name === 'entries' && (!fields.type || HOUSE_TYPES.includes(fields.type)))) {
+    if (baby) data.baby = baby;
+    babyOfId.set(key, baby);
+  } else if ('baby' in fields) babyOfId.set(key, fields.baby || '');
   // Not awaited on purpose: the promise only settles once the cloud confirms.
   setDoc(doc(col(name), id), data, { merge: true }).catch(err => console.error('write failed', err));
 }
 
 export const saveEntry = (id, fields) => write('entries', id, fields);
 export const saveContact = (id, fields) => write('contacts', id, fields);
-export const saveBaby = fields => write('meta', 'baby', fields);
+export const saveBaby = fields => write('meta', 'baby', fields); // the first baby
 // Which features are switched on, for the whole family (V2). V1 never reads this record.
 export const saveFeatures = fields => write('meta', 'features', fields);
 export const saveMilk = (id, fields) => write('milk', id, fields);
@@ -70,6 +105,7 @@ export const newVaccineId = () => doc(col('vaccines')).id;
 export const saveItem = (name, id, fields) => write(name, id, fields);
 export const newItemId = name => doc(col(name)).id;
 export function watchCol(name, cb) {
+  if (BABY_COLS.includes(name)) return babyFeed(name, name, col(name), cb);
   return onSnapshot(col(name), { includeMetadataChanges: true }, snap => cb(toList(snap)));
 }
 
@@ -124,8 +160,7 @@ function toList(snap) {
 }
 
 export function watchEntries(sinceMs, cb) {
-  return onSnapshot(query(col('entries'), where('start', '>=', sinceMs)),
-    { includeMetadataChanges: true }, snap => cb(toList(snap)));
+  return babyFeed('entries', 'entries', query(col('entries'), where('start', '>=', sinceMs)), cb);
 }
 
 // Older days (beyond the live week) come from the cloud. With no signal Firestore quietly answers from
@@ -135,10 +170,13 @@ let loadFailedAt = 0;
 addEventListener('online', () => { loadFailedAt = 0; });
 export const loadPaused = () => Date.now() - loadFailedAt < 30000; // after a failure, wait before retrying
 export async function loadEntries(fromMs, toMs) {
+  const b = baby;
   const snap = await getDocs(query(col('entries'), where('start', '>=', fromMs), where('start', '<', toMs)));
   if (snap.metadata.fromCache) { loadFailedAt = Date.now(); throw new Error('offline'); }
-  return toList(snap).list;
+  if (b !== baby) throw new Error('switched'); // the other baby is on screen by now
+  return ownList(snap);
 }
+const ownList = snap => { const { list } = toList(snap); learn('entries', list); return list.filter(d => mine(d)); };
 
 // Every diaper that has a "Diaper used" type, from any day (the Diaper brands card on Reports).
 // Settings → Data & privacy → Download everything: one whole collection, from the cloud (needs signal).
@@ -149,10 +187,12 @@ export async function readAll(name) {
 }
 export async function loadTyped() { return loadWith('dtype'); }
 // Every record (all time) whose `field` is set, e.g. 'dtype' (diaper used) or 'ftype' (formula used).
-export async function loadWith(field) {
-  const snap = await getDocs(query(col('entries'), where(field, '>', '')));
+export async function loadWith(field, every = false) { // every: of all the babies
+  const b = baby, snap = await getDocs(query(col('entries'), where(field, '>', '')));
   if (snap.metadata.fromCache) throw new Error('offline');
-  return toList(snap).list;
+  if (every) { const { list } = toList(snap); learn('entries', list); return list; }
+  if (b !== baby) throw new Error('switched');
+  return ownList(snap);
 }
 
 export function watchContacts(cb) {
@@ -160,26 +200,26 @@ export function watchContacts(cb) {
 }
 
 export function watchVaccines(cb) {
-  return onSnapshot(col('vaccines'), { includeMetadataChanges: true }, snap => cb(toList(snap)));
+  return watchCol('vaccines', cb);
 }
 
 export function watchSupplements(cb) {
-  return onSnapshot(col('supplements'), { includeMetadataChanges: true }, snap => cb(toList(snap)));
+  return watchCol('supplements', cb);
 }
 
 // Every growth measurement ever (check-ups are weeks apart, older than the live week). Growth feature.
 export function watchGrowth(cb) {
-  return onSnapshot(query(col('entries'), where('type', '==', 'growth')), { includeMetadataChanges: true }, snap => cb(toList(snap)));
+  return watchType('growth', cb);
 }
 
 // Every record of one type ever (e.g. 'care': baths are days apart, older than the live week). Baby care.
 export function watchType(type, cb) {
-  return onSnapshot(query(col('entries'), where('type', '==', type)), { includeMetadataChanges: true }, snap => cb(toList(snap)));
+  return babyFeed(`type:${type}`, 'entries', query(col('entries'), where('type', '==', type)), cb);
 }
 
 // Notes ticked "Ask the doctor", from any day (Doctor visits page and Pediatrician report).
 export function watchAsk(cb) {
-  return onSnapshot(query(col('entries'), where('askDoc', '==', true)), snap => cb(toList(snap)));
+  return babyFeed('ask', 'entries', query(col('entries'), where('askDoc', '==', true)), cb);
 }
 
 // Night shifts: the awake marks of recent nights (night = "YYYY-MM-DD" of the evening, so text order = date order).

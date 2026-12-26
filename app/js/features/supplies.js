@@ -19,7 +19,7 @@
 // shows in Activity, reports or Notion. Its page is a row on More; the switch in Settings hides it, items stay.
 
 import * as db from '../db.js';
-import { S, $, esc, toast, render, store, openSheet, closeSheet, drawSheet } from '../core.js';
+import { S, $, esc, toast, render, store, openSheet, closeSheet, drawSheet, onBaby, hooks } from '../core.js';
 import { isOn } from '../features.js';
 import * as DT from './dtypes.js';
 import * as FT from './ftypes.js';
@@ -92,6 +92,7 @@ function addLinked(link, name, cat) {
 // means it's done. A new item gets a fixed id from its link, so both phones adding it at once make one item.
 const LOW_DAYS = 3;
 let lowAt = 0;
+onBaby.push(() => { lowAt = 0; }); // the other baby's supplements
 export function autoLow(now = Date.now()) {
   if (!S.fid || opt('supplies', 'auto') === false || !isOn('supplies') || now - lowAt < 60e3 || !S.supplies) return [];
   lowAt = now;
@@ -131,6 +132,14 @@ function bought(x, n) {
 }
 
 // Under "Diapers": the brand and size used lately (Diaper used line), so whoever shops buys the right one.
+// Whose it is now: "using now", or with several babies who uses it ("Mia, Leo"). Put away = by every baby.
+const usersOf = (T, t) => [S.baby?.id || '', ...hooks.otherBabies()].filter(id => hooks.withBaby(id, () => T.current()?.id === t.id));
+const away = (T, t) => T.isHidden(t) && !usersOf(T, t).length;
+function inUse(T, t, cur, gone) {
+  if (S.babies.length > 1) { const u = usersOf(T, t); if (u.length) return `<span class="sup-pill">${esc(S.babies.filter(b => u.includes(b.id)).map(b => b.name || 'Baby').join(', '))} now</span>`; }
+  else if (t.id === cur) return '<span class="sup-pill">using now</span>';
+  return T.isHidden(t) ? `<span class="sup-pill old">${gone}</span>` : '';
+}
 const diaperHint = name => { if (!/^diapers?$|^nappies$/i.test(name.trim()) || !DT.lineOn()) return ''; const h = DT.buyHint(); return h ? `<small class="sup-hint">🧷 ${esc(h)}</small>` : ''; };
 
 const plus = (on, attr, name) => on ? `<button class="sup-plus on" data-supoff="${on.id}" aria-label="${esc(name)} is on the list">✓</button>`
@@ -150,20 +159,20 @@ function folds() {
     if (cat === 'Diapers') {
       const cur = DT.current()?.id, ts = [...DT.shownTypes(), ...DT.outgrown()];
       for (const t of ts) {
-        const on = onList(`dt:${t.id}`), n = DT.usedThisWeek(t.id);
+        const on = onList(`dt:${t.id}`), n = DT.usedThisWeek(t.id, db.everyBaby());
         if (on) listed++;
-        rows.push(row(`data-dtform="${t.id}"`, `${esc(DT.typeLabel(t))}${t.id === cur ? '<span class="sup-pill">using now</span>' : t.hidden ? '<span class="sup-pill old">outgrown</span>' : ''}`,
-          sub(n ? `${n} change${n === 1 ? '' : 's'} this week` : '', on && 'on the list'), plus(on, `data-supdt="${t.id}"`, DT.typeLabel(t)), t.hidden ? ' old' : ''));
+        rows.push(row(`data-dtform="${t.id}"`, `${esc(DT.typeLabel(t))}${inUse(DT, t, cur, 'outgrown')}`,
+          sub(n ? `${n} change${n === 1 ? '' : 's'} this week` : '', on && 'on the list'), plus(on, `data-supdt="${t.id}"`, DT.typeLabel(t)), away(DT, t) ? ' old' : ''));
       }
       if (ts.length) note = 'Diaper types come from the Diaper card. Tap one to edit or delete it.';
     }
     if (cat === 'Feeding') { // formulas (Formula used, ftypes.js), like diaper types
       const cur = FT.current()?.id, ts = [...FT.shownTypes(), ...FT.stopped()];
       for (const t of ts) {
-        const on = onList(`ft:${t.id}`), n = FT.usedThisWeek(t.id);
+        const on = onList(`ft:${t.id}`), n = FT.usedThisWeek(t.id, db.everyBaby());
         if (on) listed++;
-        rows.push(row(`data-ftopenform="${t.id}"`, `🥫 ${esc(FT.typeLabel(t))}${t.id === cur ? '<span class="sup-pill">using now</span>' : t.hidden ? '<span class="sup-pill old">stopped</span>' : ''}`,
-          sub(n ? `${n} bottle${n === 1 ? '' : 's'} this week` : '', on && 'on the list'), plus(on, `data-supft="${t.id}"`, FT.typeLabel(t)), t.hidden ? ' old' : ''));
+        rows.push(row(`data-ftopenform="${t.id}"`, `🥫 ${esc(FT.typeLabel(t))}${inUse(FT, t, cur, 'stopped')}`,
+          sub(n ? `${n} bottle${n === 1 ? '' : 's'} this week` : '', on && 'on the list'), plus(on, `data-supft="${t.id}"`, FT.typeLabel(t)), away(FT, t) ? ' old' : ''));
       }
       if (ts.length) note = 'Formulas come from the Feed card (Bottle → Formula). Tap one to edit or delete it.';
     }

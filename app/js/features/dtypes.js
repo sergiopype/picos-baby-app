@@ -14,7 +14,7 @@
 
 import * as db from '../db.js';
 import * as L from '../logic.js';
-import { S, $, esc, toast, render, drawSheet, openSheet, closeSheet, confirmBox, all, readNote, readAsk } from '../core.js';
+import { S, $, esc, toast, render, drawSheet, openSheet, closeSheet, confirmBox, all, readNote, readAsk, onBaby } from '../core.js';
 import { goalOf, setGoal } from '../features.js';
 
 export const SIZES = ['NB', '1', '2', '3', '4', '5', '6'];
@@ -27,11 +27,16 @@ export const shortLabel = t => t ? `${t.brand}${t.line ? ` ${t.line}` : ''} ${t.
 // The same, read from a diaper record's copy.
 export const fromEntry = e => (e?.dbrand ? { brand: e.dbrand, line: e.dline || '', size: e.dsize } : null);
 
+// The list is the household's; which one is in use, and which are put away, is each baby's own (fields pickedAt_<baby id>
+// and hidden_<baby id>; the first baby has the plain ones). With several babies one is only "in use" once it's picked.
+const mineKey = f => (S.baby?.id ? `${f}_${S.baby.id}` : f);
+export const picked = t => t[mineKey('pickedAt')] || 0;
+export const isHidden = t => !!t[mineKey('hidden')];
 export const types = (list = S.dtypes || []) => list.filter(t => !t.deleted);
-export const shownTypes = (list = S.dtypes || []) => types(list).filter(t => !t.hidden).sort((a, b) => (b.pickedAt || 0) - (a.pickedAt || 0));
-export const outgrown = (list = S.dtypes || []) => types(list).filter(t => t.hidden).sort((a, b) => (b.pickedAt || 0) - (a.pickedAt || 0));
+export const shownTypes = (list = S.dtypes || []) => types(list).filter(t => !isHidden(t)).sort((a, b) => picked(b) - picked(a));
+export const outgrown = (list = S.dtypes || []) => types(list).filter(isHidden).sort((a, b) => picked(b) - picked(a));
 // The type in use: the shown type picked last (null when none is saved or all are put away).
-export const current = (list = S.dtypes || []) => shownTypes(list)[0] || null;
+export const current = (list = S.dtypes || []) => shownTypes(list).find(t => S.babies.length < 2 || picked(t)) || null;
 // Brands typed before, newest first, each once (chips on the New diaper type card).
 export function brands(list = S.dtypes || []) {
   const seen = new Set(), out = [];
@@ -63,7 +68,7 @@ export function openPicker() {
 }
 const isEdit = sh => sh?.back?.kind === 'edit';
 const goBack = back => openSheet(back.kind, back);
-export const usedThisWeek = id => (S.entries || []).filter(e => e.type === 'diaper' && !e.deleted && e.dtype === id).length;
+export const usedThisWeek = (id, list = S.entries || []) => list.filter(e => e.type === 'diaper' && !e.deleted && e.dtype === id).length;
 
 function pickerBody() {
   const sh = S.sheet, edit = isEdit(sh), on = edit ? sh.back.draft.dtype : current()?.id;
@@ -101,8 +106,8 @@ function pick(id) {
 }
 function setPicked(t) {
   const at = Date.now();
-  t.pickedAt = at; // shows at once; the database copy follows
-  db.saveItem('diapertypes', t.id, { pickedAt: at, hidden: false });
+  t[mineKey('pickedAt')] = at; t[mineKey('hidden')] = false; // shows at once; the database copy follows
+  db.saveItem('diapertypes', t.id, { [mineKey('pickedAt')]: at, [mineKey('hidden')]: false });
 }
 
 // ---------- New diaper type ----------
@@ -129,14 +134,14 @@ function saveNew() {
   const at = Date.now(), same = types().find(t => norm(t.brand) === norm(brand) && norm(t.line) === norm(line) && t.size === d.size);
   let t = same;
   if (!t) {
-    t = { id: db.newItemId('diapertypes'), brand, line, size: d.size, hidden: false, pickedAt: at, createdAt: at, deleted: false, by: S.me };
+    t = { id: db.newItemId('diapertypes'), brand, line, size: d.size, hidden: false, pickedAt: S.baby?.id ? 0 : at, createdAt: at, deleted: false, by: S.me };
     S.dtypes = [...(S.dtypes || []), t]; // shows at once
     const { id, ...fields } = t; db.saveItem('diapertypes', id, fields);
   }
   const root = sh.root, edit = root.kind === 'edit';
   if (edit) Object.assign(root.draft, { dtype: t.id, dbrand: t.brand, dline: t.line || '', dsize: t.size });
   else setPicked(t);
-  if (same?.hidden) db.saveItem('diapertypes', t.id, { hidden: false });
+  if (same && isHidden(same)) db.saveItem('diapertypes', t.id, { [mineKey('hidden')]: false });
   goBack(root);
   toast(same ? `${shortLabel(t)} is already saved${edit ? '' : ': using it now'}` : `${shortLabel(t)} saved`, same ? [] : [{ label: 'Undo', fn: () => {
     db.saveItem('diapertypes', t.id, { deleted: true });
@@ -149,7 +154,7 @@ function saveNew() {
 // Supplies list item. Delete keeps the changes but takes the brand off them, so they stop counting on Reports.
 export function openForm(id) {
   const t = types().find(x => x.id === id);
-  if (t) openSheet('dtform', { id, draft: { brand: t.brand, line: t.line || '', size: t.size, hidden: !!t.hidden } });
+  if (t) openSheet('dtform', { id, draft: { brand: t.brand, line: t.line || '', size: t.size, hidden: isHidden(t) } });
 }
 function formBody() {
   const d = S.sheet.draft;
@@ -166,8 +171,8 @@ function formBody() {
 // Every diaper record of one type: the live week plus older ones from the cloud (the live week only when offline).
 async function recordsOf(id) {
   const byId = new Map();
-  try { for (const e of await db.loadTyped()) byId.set(e.id, e); } catch { /* offline: the live week only */ }
-  for (const e of all()) if (e.type === 'diaper') byId.set(e.id, e);
+  try { for (const e of await db.loadWith('dtype', true)) byId.set(e.id, e); } catch { /* offline: the live week only */ }
+  for (const e of [...db.everyBaby(), ...all()]) if (e.type === 'diaper') byId.set(e.id, e);
   hist.at = 0; // Reports reads again
   return [...byId.values()].filter(e => !e.deleted && e.dtype === id);
 }
@@ -181,7 +186,7 @@ async function saveForm() {
   const twin = types().find(x => x.id !== t.id && norm(x.brand) === norm(brand) && norm(x.line) === norm(line) && x.size === d.size);
   if (twin) return toast(`${shortLabel(twin)} is already saved`, []);
   const renamed = norm(brand) !== norm(t.brand) || norm(line) !== norm(t.line) || d.size !== t.size || brand !== t.brand || line !== (t.line || '');
-  const now = { brand, line, size: d.size, hidden: !!d.hidden };
+  const now = { brand, line, size: d.size, [mineKey('hidden')]: !!d.hidden };
   Object.assign(t, now); // shows at once
   db.saveItem('diapertypes', t.id, now);
   closeSheet();
@@ -240,11 +245,12 @@ function rashAsk() {
 // ---------- Reports: Diaper brands ----------
 // Diapers older than the live week come from the cloud once when Reports opens (only those with a type).
 let hist = { list: [], at: 0, loading: false };
+onBaby.push(() => { hist = { list: [], at: 0, loading: false }; });
 function loadHistory() {
   if (hist.loading || Date.now() - hist.at < 5 * L.MIN) return;
-  hist.loading = true;
-  db.loadTyped().then(list => { hist = { list, at: Date.now(), loading: false }; if (S.view === 'reports') render(); })
-    .catch(() => { hist = { ...hist, at: Date.now(), loading: false }; });
+  const own = hist; own.loading = true;
+  db.loadTyped().then(list => { if (own !== hist) return; hist = { list, at: Date.now(), loading: false }; if (S.view === 'reports') render(); })
+    .catch(() => { if (own === hist) hist = { ...hist, at: Date.now(), loading: false }; });
 }
 const typedAll = () => { const byId = new Map(); for (const e of [...hist.list, ...all()]) byId.set(e.id, e); return L.visible([...byId.values()]).filter(e => e.type === 'diaper' && e.dtype); };
 
@@ -334,8 +340,8 @@ export function tap(ds) {
   if (ds.dthide) {
     const t = types().find(x => x.id === ds.dthide);
     if (t) confirmBox(`Put ${typeLabel(t)} away as outgrown? It leaves this list. Its changes stay on Reports, and you can bring it back from the Supplies list.`, 'Outgrown', () => {
-      t.hidden = true; db.saveItem('diapertypes', t.id, { hidden: true }); if (S.sheet?.kind === 'dtypes') drawSheet();
-      toast(`${shortLabel(t)} put away as outgrown`, [{ label: 'Undo', fn: () => { t.hidden = false; db.saveItem('diapertypes', t.id, { hidden: false }); if (S.sheet?.kind === 'dtypes') drawSheet(); } }]);
+      const hk = mineKey('hidden'); t[hk] = true; db.saveItem('diapertypes', t.id, { [hk]: true }); if (S.sheet?.kind === 'dtypes') drawSheet();
+      toast(`${shortLabel(t)} put away as outgrown`, [{ label: 'Undo', fn: () => { t[hk] = false; db.saveItem('diapertypes', t.id, { [hk]: false }); if (S.sheet?.kind === 'dtypes') drawSheet(); } }]);
     });
     return true;
   }

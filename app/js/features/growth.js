@@ -353,7 +353,7 @@ export default {
       note: 'First 3 weeks: "312 g to go to birth weight" from the first weight (day 1 or 2). Most babies are back by day 10 to 14.' },
     { id: 'who', part: 'extra', kind: 'switch', label: 'WHO percentile lines', def: false,
       note: 'Thin 3rd, 50th and 97th lines on the growth graphs, up to 2 years. Every baby follows their own curve: a guide for talking with the doctor, not a score.' },
-    { id: 'sex', part: 'extra', kind: 'chips', label: 'Lines for', def: '', sub: true, when: () => !!opt('growth', 'who'), choices: [['b', 'Boy'], ['g', 'Girl']],
+    { id: 'sex', baby: true, part: 'extra', kind: 'chips', label: 'Lines for', def: '', sub: true, when: () => !!opt('growth', 'who'), choices: [['b', 'Boy'], ['g', 'Girl']],
       note: 'WHO lines differ for boys and girls.' },
   ]), // its line on the Health tab (first, like the mockup)
   watch: () => db.watchGrowth(({ list }) => { S.growth = list; render(); }),

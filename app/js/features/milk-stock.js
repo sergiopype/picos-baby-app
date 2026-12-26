@@ -163,7 +163,8 @@ function discardMilk() {
 
 // ---------- Settings ----------
 // Average breast milk drunk from bottles a day, over the last 7 full days (0 = no bottles yet).
-export function dailyBottleMl(list = L.visible(all()), now = Date.now()) {
+// The milk is the household's, so every baby's bottles count.
+export function dailyBottleMl(list = L.visible(S.babies.length > 1 ? db.everyBaby() : all()), now = Date.now()) {
   const from = L.startOfDay(now) - 7 * L.DAY, to = L.startOfDay(now);
   const ml = list.filter(e => e.type === 'bottle' && e.start >= from && e.start < to && !isOther(e)).reduce((a, e) => a + (e.ml || 0), 0);
   return ml / 7;

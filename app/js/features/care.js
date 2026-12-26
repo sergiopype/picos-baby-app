@@ -214,6 +214,6 @@ defineOptions('care', [
     note: 'Only when due keeps the Baby care block empty until something needs doing.' },
   { id: 'own', part: 'extra', kind: 'html', def: [], html: ownListHtml },
   { id: 'teeth', part: 'extra', kind: 'switch', label: 'Suggest teeth care', def: true, note: 'When ⭐ First tooth is saved, a 🦷 tile in Baby care offers a Brush teeth item (twice a day). Switch off for no thanks.' },
-  { id: 'teethDone', part: 'extra', kind: 'html', def: false, html: () => '' },
+  { id: 'teethDone', baby: true, part: 'extra', kind: 'html', def: false, html: () => '' },
   { id: 'tod', part: 'extra', kind: 'switch', label: 'Time of day tag', def: false, note: 'Each item gets Any · Morning · Evening; a due tile says "this evening".' },
 ]);

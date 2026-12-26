@@ -27,11 +27,11 @@ export const options = defineOptions('bottle', [
   // Persona pilot (Dec 23): the 3 AM formula bottle took 11 taps. One row on top makes it 1, only for those who want it.
   { id: 'same', part: 'show', kind: 'tick', label: '"Same as last bottle" row', def: false,
     note: 'One line on top of the Feed card: "Last: Formula · 120 ml" and Start. Breast milk opens the bag list with the same amount.' },
-  { id: 'milk', part: 'rule', kind: 'chips', label: 'Bottle usually', def: 'breast', choices: [['breast', 'Breast milk'], ['other', 'Formula'], ['ask', 'Ask each time']],
+  { id: 'milk', baby: true, part: 'rule', kind: 'chips', label: 'Bottle usually', def: 'breast', choices: [['breast', 'Breast milk'], ['other', 'Formula'], ['ask', 'Ask each time']],
     note: 'What the Bottle part of the Feed card picks first. Formula skips the bag list.' },
   { id: 'mode', part: 'rule', kind: 'chips', label: 'Bottle', def: 'timer', choices: [['timer', 'Timer'], ['amount', 'Just the amount']],
     note: 'Just the amount: saves the amount and the time in one tap, no start and stop.' },
-  { id: 'usual', part: 'rule', kind: 'chips', label: 'Usual amount', def: 0, choices: () => [[0, 'Last bottle'], ...[60, 90, 120].map(n => [n, vol(n)])],
+  { id: 'usual', baby: true, part: 'rule', kind: 'chips', label: 'Usual amount', def: 0, choices: () => [[0, 'Last bottle'], ...[60, 90, 120].map(n => [n, vol(n)])],
     note: 'Where the amount starts. Change it as the baby grows.' },
   // Formula (Dec 20 2026): the formulas themselves are saved like diaper types (ftypes.js); these say what shows.
   { id: 'fline', part: 'rule', sec: 'formula', kind: 'switch', label: '"Formula used" line', def: true,

@@ -18,6 +18,7 @@
 //   scope   'P' this phone (stored on the phone) or 'B' both phones (the family's features doc, field "opt").
 //           Default: 'P' for show, 'B' for rule and extra.
 //   get/set for settings that were stored somewhere else before this pattern (Baby care "How often"…).
+//   baby    true: every baby has its own value (more than one baby, babies.js).
 //   when    () => false hides the row (e.g. only while a feature is on).
 // Read a value anywhere with opt(featureId, id).
 //
@@ -44,13 +45,16 @@ export function setMode(fid, m) {
   for (const o of optionsOf(fid)) if (o.def === 'd') store.set(`opt.${fid}.${o.id}`, ''); // back to what the mode says
 }
 
+// baby: true = each baby has its own value (the due date, the usual bottle). The first baby uses the plain field.
+const keyOf = o => (o.baby && S.baby?.id ? `${o.id}_${S.baby.id}` : o.id);
+
 function stored(fid, o) {
   if (scopeOf(o) === 'P') {
     const raw = store.get(`opt.${fid}.${o.id}`);
     if (raw == null || raw === '') return undefined;
     try { return JSON.parse(raw); } catch { return undefined; }
   }
-  return S.features?.opt?.[fid]?.[o.id];
+  return S.features?.opt?.[fid]?.[keyOf(o)];
 }
 const defOf = (fid, o) => (o.def === 'd' ? !simple(fid) : typeof o.def === 'function' ? o.def() : o.def);
 
@@ -69,9 +73,9 @@ export function setOpt(fid, id, v) {
   if (o.set) { o.set(v); return; }
   if (scopeOf(o) === 'P') { store.set(`opt.${fid}.${id}`, JSON.stringify(v)); return; }
   const all = S.features?.opt || {};
-  S.features = { ...S.features, opt: { ...all, [fid]: { ...(all[fid] || {}), [id]: v } } };
+  S.features = { ...S.features, opt: { ...all, [fid]: { ...(all[fid] || {}), [keyOf(o)]: v } } };
   store.set('features', JSON.stringify(S.features));
-  db.saveFeatures({ opt: { [fid]: { [id]: v } } });
+  db.saveFeatures({ opt: { [fid]: { [keyOf(o)]: v } } });
   syncNight();
 }
 
@@ -92,7 +96,7 @@ const SCOPE = { P: 'This phone', B: 'Both phones' };
 
 function rowHtml(fid, o, partScope) {
   if (o.when && !o.when()) return '';
-  const v = opt(fid, o.id), tag = scopeOf(o) !== partScope ? ` <span class="opt-sc">${SCOPE[scopeOf(o)]}</span>` : '';
+  const v = opt(fid, o.id), tag = scopeOf(o) !== partScope ? ` <span class="opt-sc">${SCOPE[scopeOf(o)]}</span>` : o.baby && S.babies.length > 1 ? ` <span class="opt-sc">${esc(S.baby?.name || 'Baby')}</span>` : '';
   const note = o.note ? `<small>${typeof o.note === 'function' ? o.note() : esc(o.note)}</small>` : '';
   const label = `<span class="opt-l"><b>${esc(o.label)}</b>${tag}${note}</span>`;
   if (o.kind === 'note') return `<p class="fine opt-note">${typeof o.label === 'function' ? o.label() : esc(o.label)}</p>`;

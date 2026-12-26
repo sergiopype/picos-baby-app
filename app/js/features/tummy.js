@@ -23,7 +23,8 @@ export function ageGoal(birth, now = Date.now()) {
   const days = Math.floor((L.startOfDay(now) - new Date(`${birth}T00:00`).getTime()) / L.DAY);
   return days < 30 ? 10 : days < 61 ? 20 : 30;
 }
-export const goalNow = (now = Date.now()) => goalOf('tummy', ageGoal(S.baby?.birth, now));
+const goalKey = () => (S.baby?.id ? `tummy_${S.baby.id}` : 'tummy'); // each baby its own
+export const goalNow = (now = Date.now()) => goalOf(goalKey(), ageGoal(S.baby?.birth, now));
 
 export const running = list => list.find(e => e.type === 'tummy' && e.end == null) || null;
 
@@ -78,7 +79,7 @@ const options = defineOptions('tummy', [
     note: 'Off Today: one slim strip above the tab bar (or at the bottom of a page) while tummy time runs, so it is not forgotten. Tap it to go back to Today.' },
   { id: 'look', part: 'show', kind: 'chips', label: 'Card style', def: 'line', choices: [['line', 'Progress line'], ['ring', 'Ring'], ['until', 'Only until done']],
     note: 'How the Tummy time card looks. Only until done: the card goes once the goal is reached.' },
-  { id: 'goal', part: 'rule', kind: 'chips', label: 'Daily goal', get: () => S.features?.goal?.tummy || 0, set: v => setGoal('tummy', v),
+  { id: 'goal', part: 'rule', kind: 'chips', label: 'Daily goal', get: () => S.features?.goal?.[goalKey()] || 0, set: v => setGoal(goalKey(), v),
     choices: () => [[0, `By age (${ageGoal(S.baby?.birth)} min now)`], ...GOAL_OPTIONS.map(n => [n, `${n} min`])],
     note: `The Tummy time card on Today counts the minutes and says how many are left. By age: 10 min a day in the first month
       (2–3 short sessions of 3–5 minutes, AAP), 20 min at 1–2 months, then 30 min (WHO: at least 30 minutes a day before crawling).
