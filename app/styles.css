@@ -2015,6 +2015,15 @@ body:not(:has(.tabbar)) .run-strip { bottom: calc(8px + env(safe-area-inset-bott
 body:not(:has(.tabbar)) .screen:has(~ .run-strip) { padding-bottom: calc(64px + env(safe-area-inset-bottom)) !important; }
 body:not(:has(.tabbar)):has(.run-strip) .fab, body:not(:has(.tabbar)):has(.run-strip) .pastfab { bottom: calc(58px + env(safe-area-inset-bottom)) !important; }
 body:not(:has(.tabbar)):has(.run-strip):not(:has(#sheet:not([hidden]))) #toast { bottom: calc(58px + env(safe-area-inset-bottom)); }
+/* Questions for the doctor (Dec 26, mockup v2): each open question with where it goes, Change › under it, a small red Delete */
+.vx-qq { padding: 10px 0; border-top: 1px solid var(--line); } .vx-qq:first-child { border-top: 0; }
+.vx-qq .qt { font-size: var(--fs-body); }
+.vx-qq .qm { display: flex; align-items: center; gap: 8px; color: var(--muted); font-size: var(--fs-sm); margin-top: 2px; } .vx-qq .qm > span { flex: 1; min-width: 0; }
+.vx-qq .qdel { flex: none; min-height: 32px; padding: 0 2px 0 10px; background: none; border: 0; color: var(--danger); font: inherit; font-weight: 700; font-size: var(--fs-sm); }
+.vx-qq .qw { display: block; width: 100%; margin-top: 8px; border: 0; border-radius: 12px; padding: 8px 12px; text-align: left; font: inherit; font-size: var(--fs-small);
+  background: var(--card-2); color: var(--text); }
+.vx-qq .qw.on { background: color-mix(in srgb, var(--sleep) 12%, var(--card)); color: var(--sleep); }
+.vx-qq .qw .ch { display: block; margin-top: 4px; font-weight: 700; }
 
 /* ---------- Anniversary card on Today (anniversary.js) ---------- */
 .anniv { position: relative; overflow: hidden; background: color-mix(in srgb, #f6b93b 17%, var(--card)); border-radius: var(--r-2xl); box-shadow: var(--shadow-card); padding: 14px; margin-bottom: 14px; }

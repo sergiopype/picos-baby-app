@@ -143,7 +143,7 @@ export default {
   about: 'When the baby sleeps and feeds across the day, for 7 or 30 days, with the trends.',
   options: defineOptions('rhythm', [
     ...[['feeds', 'Feeds', true], ['sleep', 'Sleep', true], ['diapers', 'Diapers', 'd'], ['pumps', 'Pumping', 'd']].map(([id, label, def]) => ({ id: `s_${id}`, part: 'show', kind: 'tick', label, def })),
-    { id: 'night', part: 'rule', kind: 'note', label: () => `Night is ${L.nightText()}: it comes from Sleep settings, so every page agrees.` },
+    { id: 'night', part: 'rule', kind: 'note', label: () => `Night is ${L.nightText()}: it comes from Settings → Baby, so every page agrees.` },
   ]),
   reportrow: () => ({ order: 5, html: navRow('rhythm', '🕒', 'Daily rhythm', 'When the baby sleeps and feeds, 7 or 30 days') }),
   views: { rhythm: renderPage },

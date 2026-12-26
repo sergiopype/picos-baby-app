@@ -1,5 +1,5 @@
 // Help text: the cards and features you log with. Shape and rules: see ../help.js. Element names = the app map Legend.
-const checked = 'version 110 · Dec 24';
+const checked = 'version 111 · Dec 26';
 export default {
   feed: { title: 'How the Feed card works', checked,
     what: 'Log a breast or bottle feed with a timer. The card remembers which side is next.',
@@ -60,7 +60,7 @@ export default {
       ['Sleep button', 'On Today. The first tap starts the sleep, and the button then shows Sleeping with the time counting. Tap it again to open this Card.'],
       ['Timer', 'Next to the title: how long the baby has been asleep.'],
       ['Fell asleep earlier?', 'Time chips: move the start back 5, 10 or 15 min, or Pick a time.'],
-      ['Day or Night', 'Whether this is a nap or night sleep. It is picked for you from the start time (Night is from … to … in Sleep settings) until you change it.'],
+      ['Day or Night', 'Whether this is a nap or night sleep. It is picked for you from the start time (the night hours in Settings → Baby) until you change it.'],
       ['Where, Cover, Sound', 'Optional, one Fold each: where the baby sleeps, swaddle or sleeping bag, and the sound in the room. Each row shows your pick, or Not set. Tap a row to open it and tap a Chip to pick; it folds shut again. A new sleep starts with nothing picked, Night light unticked and Room temperature empty. To start with last time\'s choices instead, tick Start with the last sleep\'s choices in Sleep settings. Which details show is picked there too: Place only to start; tick Cover, Sound, Night light or Room temperature to add them.'],
       ['Your own places, covers and sounds', 'Sleep settings → Places, Covers, Sounds: tap a fold to open it. ＋ Add one with a name and emoji, ✎ rename, Hide, or hold ≡ and drag to change the order (Other always stays last). Both phones share the lists; records keep the name they were saved with.'],
       ['+ Add a note', 'A note on this sleep, with 🩺 Ask the doctor and ⭐ Milestone.'],
@@ -78,7 +78,7 @@ export default {
       ['The baby fell asleep a while ago', ['Tap Sleep, tap it again, then a Time chip under Fell asleep earlier?']],
       ['Tapped Sleep by mistake', ['Tap the Sleep button again to open the Card.', 'Tap Cancel this sleep at the bottom, then Yes, cancel.']],
       ['Add your own place (e.g. "Grandma\'s cot")', ['Open Sleep settings (⋮).', 'Tap the Places fold, then ＋ Add a place.', 'Type the emoji and name, Save. It shows on the Sleep card on both phones.']],
-      ['Change when night starts', ['Open Sleep settings (⋮ on a Sleep page, or Settings → Features → Sleep).', 'Under How it works, pick Night is from and Night ends at. Both phones and the whole app follow.']],
+      ['Change when night starts', ['Open Settings → 👶 Baby.', 'Under 🌙 Night hours, pick Night is from and Night ends at. Both phones and the whole app follow. Sleep settings shows the hours with a pointer here.']],
     ],
     know: ['The other phone sees the sleep running.', 'Tap a picked Chip again to clear it.', 'The long-press 😴 icon shortcut does the same as the Sleep button.', 'Wake window hint (Sleep settings → Extras, from 3 months): how long the baby has been awake, against the usual range for the age. A hint, never an alarm.'],
   },
