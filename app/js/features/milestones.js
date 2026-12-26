@@ -110,8 +110,8 @@ export function ageAt(t, birth = S.baby?.birth) {
   const days = Math.round((d - b) / L.DAY);
   if (days < 0) return 'before birth';
   if (days < 14) return days === 1 ? '1 day' : `${days} days`;
-  if (days < 91) return `${Math.floor(days / 7)} weeks`;
-  let m = (d.getFullYear() - b.getFullYear()) * 12 + d.getMonth() - b.getMonth() - (d.getDate() < b.getDate() ? 1 : 0);
+  let m = L.monthsOld(birth, d);
+  if (m < 3) return `${Math.floor(days / 7)} weeks`; // up to the 3-month day (89 to 92 days)
   if (m < 24) return m === 12 ? '1 year' : m > 12 ? `1 year ${m - 12} month${m === 13 ? '' : 's'}` : `${m} months`;
   const y = Math.floor(m / 12); m %= 12;
   return `${y} years${m ? ` ${m} month${m === 1 ? '' : 's'}` : ''}`;
@@ -226,7 +226,7 @@ function save() {
   const start = startFor(d.date);
   logEntry({ type: 'milestone', start, end: start, note: d.note.trim(), more: { key, title, age: ageAt(start) } }, { toastText: `⭐ ${title}`, extra: () => [] });
 }
-const openNew = (title = '') => openSheet('mile', { draft: { title, date: today(), note: '' }, confirmDelete: false });
+export const openNew = (title = '') => openSheet('mile', { draft: { title, date: today(), note: '' }, confirmDelete: false });
 const openMile = m => openSheet('mile', { draft: { ...m, date: dayOf(m.start), note: m.note || '' }, confirmDelete: false });
 
 export default {

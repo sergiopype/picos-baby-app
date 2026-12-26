@@ -75,6 +75,7 @@ its page, its settings, and how its records look in Activity. `app/js/features.j
 | `app/js/opts.js`, `pagesettings.js`, `ownlist.js` | The shared pattern behind every settings page |
 | `app/js/layout.js`, `corner.js`, `nav.js` | Arrange pages, the ⋮ button, and the one way to go back |
 | `app/js/help.js`, `app/js/help/` | The help text for every page |
+| `app/js/anniversary.js` | The anniversary card on Today: dates, words, confetti |
 | `app/js/alertrules.js` | What is due, and when (used by Reminders) |
 | `app/js/testdata.js`, `testbaby.js` | 🧪 Test baby: made-up records to try the app with |
 | `app/js/core.js` | Shared helpers every feature uses (formatting, logging a record, cards, the pop-up) |
