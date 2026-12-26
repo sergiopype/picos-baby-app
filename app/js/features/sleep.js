@@ -8,7 +8,7 @@ import * as L from '../logic.js';
 import { openPicker } from '../picker.js';
 import { defineOptions, opt } from '../opts.js';
 import { listOption, shownItems, nameOf } from '../ownlist.js';
-import { S, $, esc, dur, ago, clock, clockTimer, whoTag, buzz, toast, logEntry, closeSheet, drawSheet, openSheet, openEdit, noteBlock, readNote, readAsk, readMile, hooks, all, pastLink, cancelLink, cancelRecords } from '../core.js';
+import { S, $, esc, initials, dur, ago, clock, clockTimer, whoTag, buzz, toast, logEntry, closeSheet, drawSheet, openSheet, openEdit, noteBlock, readNote, readAsk, readMile, hooks, all, pastLink, cancelLink, cancelRecords } from '../core.js';
 
 // The app's own sleep options: [stored value, label, emoji]. Labels also go to Notion as-is. Parents add their own,
 // rename, hide and order them on Sleep settings (ownlist.js: Places, Covers, Sounds); an own one is stored by name.
@@ -47,6 +47,22 @@ function stopSleep() {
     { label: 'Undo', fn: () => db.saveEntry(running.id, { end: null }) },
     { label: 'Edit', fn: () => openEdit(running.id) },
   ]);
+}
+// Both parents tapped Sleep at about the same moment: two sleeps run for one baby. Keep the one that started first (with
+// any detail picked on the other) and take the other away. Both phones pick the same one, so it settles by itself.
+export function oneSleep(list) {
+  const on = list.filter(e => e.type === 'sleep' && e.end == null && !e.deleted).sort((a, b) => a.start - b.start || (a.id < b.id ? -1 : 1)), keep = on[0];
+  const twins = on.slice(1).filter(e => e.start - keep.start < 5 * L.MIN);
+  if (!twins.length) return list;
+  const add = {};
+  for (const e of twins) {
+    for (const f of [...L.SLEEP_FIELDS, 'tempC', 'note']) if ((keep[f] == null || keep[f] === '') && add[f] == null && e[f]) add[f] = e[f];
+    if (S.sheet?.runningId === e.id) S.sheet.runningId = keep.id;
+    db.saveEntry(e.id, { deleted: true });
+    if (e.by === S.me) toast(`${initials(keep.by)} started this sleep too · one timer kept`, []);
+  }
+  if (Object.keys(add).length) db.saveEntry(keep.id, add);
+  return list.filter(e => !twins.includes(e)).map(e => (e === keep ? { ...e, ...add } : e));
 }
 // Sleep settings → "Woke briefly" button (both phones, off at first; persona pilot, Dec 23): a short wake that settles
 // again is noted on the same sleep (wakes = the times), instead of ending it or typing a note. Night shifts counts them.

@@ -98,7 +98,7 @@ const L_DAY = 864e5;
 const L_startOfDay = t => { const d = new Date(t); d.setHours(0, 0, 0, 0); return d.getTime(); };
 // Past = marked done (✓ Visit done, or "Already happened" when it was added), or dated before today. A visit dated today
 // and not done is today's visit (Next visit, Coming up) until midnight, whatever its time.
-const past = (list = S.entries, now = Date.now()) => visits(list).filter(v => !isUndated(v) && (v.done || atOf(v) < L_startOfDay(now)));
+export const past = (list = S.entries, now = Date.now()) => visits(list).filter(v => !isUndated(v) && (v.done || atOf(v) < L_startOfDay(now)));
 const whenText = (at, time, year = true) => `${dateText(at, year)}${time ? ` at ${time}` : ''}`;
 const pill = c => `<span class="vpill ${c ? 'ok' : ''}">${c ? 'Confirmed' : 'Planned'}</span>`;
 const tbPill = v => `<span class="vpill ${bookSoon(v) ? 'soon' : 'tb'}">To book</span>`;

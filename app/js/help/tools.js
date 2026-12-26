@@ -108,7 +108,7 @@ export default {
   pedreport: { title: 'How the Pediatrician report works', checked,
     what: 'A summary to bring to a check-up: feeds, sleep, diapers, growth, health records and questions.',
     parts: [
-      ['Period', 'Last 7 days, Last 30 days or Since last visit.'],
+      ['Period', 'Last 7 days, Last 30 days or Since last visit (a visit still to come today doesn\'t count as the last one).'],
       ['Report', 'The baby\'s age and every switched-on feature with records: averages per day, latest growth, allergies, illnesses, medicines, vaccines and questions to ask.'],
       ['Share as text', 'Sends it as a message (WhatsApp, email…).'],
       ['Print or PDF', 'Opens the phone\'s print screen, where you can also save a PDF.'],

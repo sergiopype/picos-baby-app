@@ -14,7 +14,7 @@ import {
 import {
   FEATURES, GROUPS, isOn, active, setOn, gotFeatures, ownerOf, shownRecords, sheetDef, viewDef, actionFn, collect,
 } from './features.js';
-import { readTemp, optLabel } from './features/sleep.js';
+import { readTemp, optLabel, oneSleep } from './features/sleep.js';
 import { pooFlag } from './features/diaper.js';
 import { isOther, keepFeedInputs } from './features/bottle.js';
 import { feedSig } from './features/feeding.js';
@@ -89,7 +89,7 @@ function start() {
   const since = L.startOfDay() - (WINDOW_DAYS - 1) * L.DAY - 12 * L.HOUR;
   S.olderFrom = since;
   unsub = [
-    db.watchEntries(since, ({ list, pending }) => { S.entries = list; S.pending = pending; render(); runShortcut(); feedReopen(); if (S.sheet?.kind === 'feed' && ((L.runningBottle(all())?.id ?? null) !== (S.sheet.runningId ?? null) || feedSig(all()) !== S.sheet.sig)) { S.sheet.sig = feedSig(all()); keepFeedInputs(); if (!L.runningBottle(all())) { S.sheet.runningId = null; S.sheet.stopping = false; } drawSheet(); } }),
+    db.watchEntries(since, ({ list, pending }) => { S.entries = oneSleep(list); S.pending = pending; render(); if (S.sheet?.kind === 'supgive') drawSheet(); runShortcut(); feedReopen(); if (S.sheet?.kind === 'feed' && ((L.runningBottle(all())?.id ?? null) !== (S.sheet.runningId ?? null) || feedSig(all()) !== S.sheet.sig)) { S.sheet.sig = feedSig(all()); keepFeedInputs(); if (!L.runningBottle(all())) { S.sheet.runningId = null; S.sheet.stopping = false; } drawSheet(); } }),
     db.watchContacts(({ list, pending }) => { S.contacts = list; S.contactsPending = pending; if (S.view === 'contacts') render(); }),
     db.watchBaby(b => { S.baby = b; render(); }),
     db.watchMilk(({ list, pending }) => { S.milk = list; S.milkPending = pending; if (S.sheet?.kind === 'feed' && (S.sheet.bottleOpen || S.sheet.coloOpen) && !S.sheet.runningId && document.activeElement?.id !== 'note') { keepFeedInputs(); drawSheet(); } render(); }),

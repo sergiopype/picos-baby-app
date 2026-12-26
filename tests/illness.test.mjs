@@ -148,6 +148,7 @@ check(await visible(A, '[data-act="ilgiveother"]') && await visible(A, '[data-of
 await A.click('[data-ilgivedose="0"]');
 check(((await A.locator('#gv-dose').boundingBox())?.width || 0) > 200 && await visible(A, '.gv-dosebox:has-text("Dose this time")'), 'Change: a full-width "Dose this time" box');
 await A.fill('#gv-dose', '3 ml'); await A.click('[data-act="ilgiveconfirm"]');
+check((await text(A, '.confirm')).includes('Too early for Paracetamol'), 'Early: it asks before saving'); await A.click('[data-cf="yes"]');
 check((await text(A, '#toast')).includes('Paracetamol given'), 'Still saves: "Paracetamol given"');
 await B.click('[data-tab="home"]'); await B.locator('.tab.on[data-tab="home"]').waitFor();
 { const ok = await until(async () => (await B.locator(".illcard").count()) && /Paracetamol\s*next at/.test(await text(B, ".illcard"))); if (!ok) await B.screenshot({ path: shots + "/fail-b.png", fullPage: true }); check(ok, "Other phone, Today: Paracetamol next at"); } await toHealth(B);
