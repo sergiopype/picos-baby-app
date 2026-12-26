@@ -158,7 +158,7 @@ export default {
   about: 'A page under Reports: how often the baby got you up, and how often together, last 7 nights. No taps: it notices when the app is used at night.',
   reportrow: row,
   views: { nights: renderPage },
-  settings: () => `<p class="fine">Between ${L.nightText().replace(' – ', ' and ')} (Night is from … to … on the Sleep settings), each phone notes the minutes its app is open and being touched. Nothing runs in the background.
+  settings: () => `<p class="fine">Between ${L.nightText().replace(' – ', ' and ')} (Night hours on Settings → Baby), each phone notes the minutes its app is open and being touched. Nothing runs in the background.
     A wake-up counts when a feed, diaper, sleep or other record was logged within 15 minutes. If you get up without touching your phone, it can't know.
     These notes stay in your private database and are not copied to Notion.</p>`,
   watch: () => [db.watchAwake(nightKey(nightStartOf(Date.now() - 8 * L.DAY)), ({ list }) => { S.awake = list; if (S.view === 'reports' || S.view === 'nights') render(); }), listen()],

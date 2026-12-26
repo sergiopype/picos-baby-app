@@ -180,7 +180,7 @@ function page(app) {
     <div class="section-label">Next up</div>${nextUp(now)}
     <div class="section-label">Tell me about</div><div class="panel">${KINDS.filter(([k]) => shown(k)).map(row).join('')}</div>
     <div class="section-label">Quiet hours</div><div class="panel"><div class="opt-row"><span class="ic">🌙</span><span class="opt-l"><b>${L.nightText()}</b><small>Only medicine doses, temperature checks and the next feed can ring. The rest waits until ${L.hourText(L.NIGHT.to)}; a night supplement stays silent.</small></span>${sw(p.quiet, 'Quiet hours', 'data-rmquiet="1"')}</div>
-      <p class="fine" style="margin:8px 0 0">The hours are the app's night: change them in Sleep settings.</p></div>
+      <p class="fine" style="margin:8px 0 0">The hours are the app's night: change them in Settings → Baby.</p></div>
     <p class="fine center">For a medicine where the exact time matters, set a phone alarm too.</p>
   </div>`;
 }

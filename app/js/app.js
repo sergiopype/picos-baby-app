@@ -22,7 +22,7 @@ import { units, imperial, vol, volNum, volUnit, volIn } from './units.js';
 import { installPickers, openPicker } from './picker.js';
 import { testPage, testLine, testActions } from './testbaby.js';
 import { pageOf, renderPageSettings, pageSettingsTap, infoBtn } from './pagesettings.js';
-import { featureSettings, optTap, optChange, opt } from './opts.js';
+import { featureSettings, optTap, optChange, opt, optionRows } from './opts.js';
 import { running as tummyRunning } from './features/tummy.js';
 import { ownListTap } from './ownlist.js';
 import { helpForFeaturePage } from './help.js';
@@ -36,7 +36,7 @@ import { decorate } from './corner.js'; // ⋮ in the top right corner of every 
 import { handoffRows, totalsCtx, totalsShown, totalsLabel, soonHtml, activityOpensOn, summaryLine, whoKey } from './blocks.js'; // ❓ How this page works: entry points add themselves after each draw
 
 // ---------- Day and night look ----------
-// 'auto' (default): light by day, the dim warm night look during the night hours (Sleep settings → Night is from … to …).
+// 'auto' (default): light by day, the dim warm night look during the night hours (Settings → Baby → Night hours).
 // 'phone': follow the phone's own light/dark setting. 'light' / 'night': always that look.
 // Stored per phone. The old 'theme' setting only carries over "always dark".
 export const LOOKS = [['auto', 'Auto'], ['phone', 'Match phone'], ['light', 'Always light'], ['night', 'Always night']];
@@ -335,7 +335,7 @@ const healthAf = () => ({ ...afDefaults(), types: HEALTH_TYPES.filter(k => activ
 const L24_RUNS = ['feed', 'sleep', 'tummy', 'pump'];
 const l24Running = e => e.end == null && L24_RUNS.includes(e.type);
 const L24_COLOR = { feed: 'feed', diaper: 'diaper', sleep: 'sleep', pump: 'pump', colostrum: 'colo' };
-// The parts of the day follow the night hours from Sleep settings (L.NIGHT, 8 PM – 7 AM by default), like Daily rhythm
+// The parts of the day follow the night hours from Settings → Baby (L.NIGHT, 8 PM – 7 AM by default), like Daily rhythm
 // and Night shifts (persona round 2: this list said 10 PM – 6 AM while they said 8 PM – 7 AM).
 const hh24 = h => `${String(h % 24).padStart(2, '0')}:00`;
 const l24Span = (a, b) => [`${L.hourText(a)} – ${L.hourText(b)}`, `${hh24(a)} – ${hh24(b)}`];
@@ -564,7 +564,7 @@ function tabBarPanel() {
 // Settings = an overview list; each row opens its own page (view "set-<id>"). Opens from the ⚙️ gear
 // at the top right of every tab and page.
 const SET_PAGES = [
-  ['baby', '👶', 'Baby', () => `${esc(S.baby?.name || 'Name')} · birth or due date`],
+  ['baby', '👶', 'Baby', () => `${esc(S.baby?.name || 'Name')} · birth or due date · night hours`],
   ['family', '👨‍👩‍👧', 'Family & sharing', () => `This phone: ${S.me} · add the other phone`],
   ['features', '🧩', 'Features', () => `${FEATURES.filter(f => f.toggle !== false && isOn(f.id)).length} of ${FEATURES.filter(f => f.toggle !== false).length} on · what shows in the app`],
   // ✨ Personalize (Dec 16) = the old Layout, Appearance and General on one page, all just for this phone.
@@ -605,7 +605,8 @@ function renderSetPage(app, id) {
   const body = {
     baby: () => `<div class="panel"><label class="field"><span>Name</span><input id="s-name" value="${esc(S.baby?.name || '')}"></label>
       <label class="field"><span>Birth date (or due date)</span><input id="s-birth" type="date" value="${esc(S.baby?.birth || '')}"></label>
-      <button class="btn primary wide" data-act="savebaby">Save</button></div><div class="list">${later('📷 Photo · a second baby', 'Coming later')}</div>`,
+      <button class="btn primary wide" data-act="savebaby">Save</button></div>
+      <div class="panel opt-sec night-hours"><div class="opt-h"><h3>🌙 Night hours</h3><span class="opt-sc">Both phones</span></div>${optionRows('sleep', ['nightFrom', 'nightTo'])}</div><div class="list">${later('📷 Photo · a second baby', 'Coming later')}</div>`,
     family: () => `<div class="panel"><h3>This phone belongs to</h3>${seg('me', PEOPLE.map(p => [p, p]), S.me)}</div>
       <div class="panel"><h3>Add the other phone</h3>
       <p>Send this link to the other phone and open it in Chrome. Anyone with the link can see and add entries, so only share it between the two of you.</p>

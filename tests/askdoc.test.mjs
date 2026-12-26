@@ -117,7 +117,7 @@ check(all.every(([, v]) => v === null), '✕ on the visit: they all wait on the 
 await A.evaluate(() => { localStorage.setItem('picos.visitsLater', '1'); localStorage.setItem('picos.visitsPast', '1'); }); // Later and Past open (they fold by default)
 await nav('visits'); await sleep(400);
 await A.screenshot({ path: `${shots}/askdoc-visits.png`, fullPage: true });
-check((await A.textContent('.vx-bar')).includes(`${all.length} questions waiting`), 'Doctor visits: "N questions waiting" bar on top');
+check((await A.textContent('.vx-bar')).includes(`${all.length} questions to ask`), 'Doctor visits: "N questions to ask" bar on top');
 check(!(await visible('.vx.hero [data-askpick]')) && await visible('.vx.hero .vx-open'), 'Next visit Card is read-only: no ＋ Add on it, only Open at the bottom');
 check(await visible('.vx.k-vaccines:not(.hero)'), 'The vaccines visit is under Later');
 await A.click('.vx.hero .vx-open'); await sleep(300); await A.click('#sheet [data-askpick="v1"]'); await sleep(300);

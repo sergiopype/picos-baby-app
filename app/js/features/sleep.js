@@ -173,9 +173,11 @@ function sleepButton({ list, now }) {
 const options = defineOptions('sleep', [
   { id: 'strip', part: 'show', kind: 'tick', label: 'Show the running timer on every page', def: false,
     note: 'Off Today: one slim strip above the tab bar (or at the bottom of a page) while a sleep runs, so it is not forgotten. Tap it to open the Sleep card.' },
-  { id: 'nightFrom', part: 'rule', kind: 'chips', label: 'Night is from', def: L.NIGHT_DEFAULT.from, choices: [19, 20, 21, 22].map(h => [h, L.hourText(h)]),
+  // The night hours are drawn on Settings → Baby (Sergio, Dec 26: a general setting); a line here points there.
+  { id: 'nightAt', part: 'rule', kind: 'note', label: () => `Night hours: ${L.nightText()}. Change them in Settings → Baby.` },
+  { id: 'nightFrom', part: 'rule', elsewhere: true, kind: 'chips', label: 'Night is from', def: L.NIGHT_DEFAULT.from, choices: [19, 20, 21, 22].map(h => [h, L.hourText(h)]),
     note: 'One night for the whole app: a new sleep is Day or Night by it, and Daily rhythm, Night shifts, Last 24 hours and the night look use it too.' },
-  { id: 'nightTo', part: 'rule', kind: 'chips', label: 'Night ends at', def: L.NIGHT_DEFAULT.to, choices: [5, 6, 7, 8].map(h => [h, L.hourText(h)]) },
+  { id: 'nightTo', part: 'rule', elsewhere: true, kind: 'chips', label: 'Night ends at', def: L.NIGHT_DEFAULT.to, choices: [5, 6, 7, 8].map(h => [h, L.hourText(h)]) },
   { id: 'dnote', part: 'rule', kind: 'note', label: 'Details to log (both of you log the same):' },
   ...DETAILS.map(([f, l, def]) => ({ id: `d_${f}`, part: 'rule', kind: 'tick', label: l, def })),
   { id: 'woke', part: 'rule', kind: 'tick', label: '"Woke briefly" button', def: false,

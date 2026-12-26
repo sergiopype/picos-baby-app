@@ -76,7 +76,7 @@ export function setOpt(fid, id, v) {
 }
 
 // ---------- One night for the whole app ----------
-// "Night is from … to …" lives on the Sleep settings page and is used by Sleep (day or night), Daily rhythm,
+// "Night is from … to …" lives on Settings → Baby (Dec 26; stored with Sleep's settings) and is used by Sleep (day or night), Daily rhythm,
 // Night shifts, Last 24 hours and the night look. logic.js keeps the hours (L.NIGHT).
 // Breast settings → "Feeds close together" works the same way (L.FEED, used by every feed count).
 export function syncNight() {
@@ -130,7 +130,7 @@ export function optionsHtml(fid) {
   const secs = SECS[fid] || PARTS.map(([key, title, scope]) => ({ key, title, scope }));
   return seg + secs.map(({ key, title, scope: sc, fold }) => {
     const open = !fold || store.get(`optfold.${fid}.${key}`) === '1';
-    const rows = list.filter(o => (o.sec || o.part) === key).map(o => rowHtml(fid, o, sc)).join('');
+    const rows = list.filter(o => (o.sec || o.part) === key && !o.elsewhere).map(o => rowHtml(fid, o, sc)).join('');
     if (!rows) return '';
     const head = fold
       ? `<button class="opt-h opt-fold" data-optfold="${fid}|${key}" aria-expanded="${open}"><h3>${title}</h3><span class="opt-sc">${SCOPE[sc]}</span><span class="opt-chev">${open ? '▴' : '▾'}</span></button>`
@@ -159,6 +159,9 @@ export function optTap(ds) {
 }
 
 const clampStep = (o, n) => Math.min(o.max ?? Infinity, Math.max(o.min ?? 0, Math.round(Number.isFinite(n) ? n : o.def)));
+
+// Some rows live on another page (elsewhere: true), e.g. the night hours on Settings → Baby (Dec 26): drawn there by id.
+export const optionRows = (fid, ids) => ids.map(id => spec(fid, id)).filter(Boolean).map(o => rowHtml(fid, o, scopeOf(o))).join('');
 
 // A feature's settings page body: its options, then anything else it draws itself (settings()).
 export const featureSettings = f => optionsHtml(f.id) + (f.settings?.() || '');
