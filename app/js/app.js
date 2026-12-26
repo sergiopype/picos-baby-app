@@ -31,6 +31,8 @@ import { applyTextSize, textSizePanel, textSizeTap, textSizeName } from './texts
 import { downloadEverything, testLeftOut } from './export.js';
 import { helpList } from './help.js';
 import { reminderLink, remindersLine, dueBlock } from './features/reminders.js';
+import { ageAt } from './features/milestones.js';
+import { anniversaryBlock, annivActions, annivParty } from './anniversary.js';
 import { backLayer, stepBack } from './nav.js';
 import { decorate } from './corner.js'; // ⋮ in the top right corner of every page, tab and card
 import { handoffRows, totalsCtx, totalsShown, totalsLabel, soonHtml, activityOpensOn, summaryLine, whoKey } from './blocks.js'; // ❓ How this page works: entry points add themselves after each draw
@@ -68,8 +70,8 @@ function babyAge(birth) {
   const days = Math.floor((L.startOfDay() - b) / L.DAY);
   if (days < 0) return `due in ${-days} day${days === -1 ? '' : 's'}`;
   if (days < 14) return `${days} day${days === 1 ? '' : 's'} old`;
-  if (days < 84) return `${Math.floor(days / 7)} weeks ${days % 7 ? `${days % 7} d` : ''} old`;
-  return `${Math.floor(days / 30.44)} months old`;
+  if (L.monthsOld(birth) < 3) return `${Math.floor(days / 7)} weeks${days % 7 ? ` ${days % 7} d` : ''} old`;
+  return `${ageAt(Date.now(), birth)} old`; // calendar months, so it says 3 months on the 3-month day
 }
 
 // How a record shows in Activity: its feature decides.
@@ -222,12 +224,14 @@ function renderHome(app) {
       <div class="sub">${syncBadge()}${S.baby?.birth ? `<span>· ${esc(babyAge(S.baby.birth))}</span>` : ''}</div></div></div>
     ${todayBlocks(ctx, {
       due: dueBlock(ctx.now),
+      anniv: ill => anniversaryBlock({ ill, now: ctx.now }),
       handoff: (rows => `<div class="section-label">Happened today <span class="sl-hint">tap for the last 24 h ›</span></div>
         <div class="now handoff" role="button" tabindex="0" aria-label="Open the last 24 hours">${summaryLine(ctx)}${rows}${today}${whoKey(rows)}</div>`)(handoffRows(ctx)),
       care: care ? `<div class="section-label">Baby care <span class="sl-hint">tap to log</span></div><div class="weekly">${care}</div>` : '',
       soon: soon ? `<div class="section-label">Coming up</div><div class="reminds">${soon}</div>` : '' })}
   </div>
   ${dock(ctx, true)}`;
+  annivParty();
 }
 
 // Health = records for the doctor: the Health handoff (last 24 h and what's due), Coming up, then each health
@@ -856,6 +860,7 @@ document.addEventListener('click', ev => {
   if (ds.kind) { readEditInputs(); S.sheet.draft.kind = ds.kind; if (L.isBreast(S.sheet.draft) && S.sheet.draft.end === S.sheet.draft.start) S.sheet.draft.end = S.sheet.draft.start + 10 * L.MIN; return drawSheet(); }
   for (const f of FEATURES) if (f.tap?.(ds, list, { readEditInputs })) return;
 
+  if (annivActions[ds.act]) return annivActions[ds.act]();
   switch (ds.act) {
     case 'close': return editDirty() ? askLeave() : closeSheet();
     case 'shownote': S.sheet.showNote = true; drawSheet(); return $('#note')?.focus();

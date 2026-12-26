@@ -2024,3 +2024,25 @@ body:not(:has(.tabbar)):has(.run-strip):not(:has(#sheet:not([hidden]))) #toast {
   background: var(--card-2); color: var(--text); }
 .vx-qq .qw.on { background: color-mix(in srgb, var(--sleep) 12%, var(--card)); color: var(--sleep); }
 .vx-qq .qw .ch { display: block; margin-top: 4px; font-weight: 700; }
+
+/* ---------- Anniversary card on Today (anniversary.js) ---------- */
+.anniv { position: relative; overflow: hidden; background: color-mix(in srgb, #f6b93b 17%, var(--card)); border-radius: var(--r-2xl); box-shadow: var(--shadow-card); padding: 14px; margin-bottom: 14px; }
+.anniv.soft { background: var(--card); margin-top: 12px; }
+.an-top { display: flex; gap: 12px; align-items: center; }
+.an-n { flex: none; width: 62px; height: 62px; border-radius: 50%; background: var(--card); display: flex; flex-direction: column; align-items: center; justify-content: center; line-height: 1; box-shadow: 0 0 0 3px color-mix(in srgb, #f6b93b 60%, var(--card)); }
+.anniv.soft .an-n { box-shadow: 0 0 0 2px var(--line); }
+.an-n b { font: 800 calc(27px * var(--text-scale))/1 var(--font-num); }
+.an-n small { font-size: var(--fs-sm); font-weight: 700; color: var(--muted); margin-top: 3px; }
+.anniv h3 { font: var(--w-head) var(--fs-title)/1.25 var(--font-head); margin: 0; flex: 1; min-width: 0; }
+.anniv:not(.soft) h3 { padding-right: 34px; }
+.anniv p { margin: 10px 0 12px; font-size: var(--fs-text); line-height: 1.4; }
+.an-btns { display: flex; gap: 8px; }
+.an-btns .btn { flex: 1; min-height: 44px; margin: 0; padding: 6px 8px; font-size: var(--fs-body); background: var(--card); }
+.anniv.soft .btn { background: var(--card-2); }
+.an-conf { position: absolute; inset: 0; pointer-events: none; }
+.an-conf i { position: absolute; width: 7px; height: 3.8px; border-radius: 1px; }
+.an-conf i.dot { width: 5.5px; height: 5.5px; border-radius: 50%; }
+.anniv-line { display: flex; align-items: center; gap: 10px; width: 100%; min-height: 48px; padding: 8px 14px; margin-bottom: 12px; text-align: left; background: var(--card); border: 1px solid var(--line); border-radius: var(--r-2xl); font-size: var(--fs-text); }
+.ill-pin + .anniv-line { margin-top: 12px; }
+.anniv-line b { flex: 1; }
+.anniv-line small { color: var(--muted); font-size: var(--fs-small); }

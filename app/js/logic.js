@@ -167,6 +167,11 @@ export function dayTotals(list, from, to, now = Date.now()) {
 }
 
 // The start of the day after the one that starts at "from" (a day can be 23 or 25 hours with summer time).
+// Whole calendar months since a birth date ('2026-09-23'). Born on the 31st: a shorter month turns on its last day.
+export function monthsOld(birth, t = Date.now()) {
+  const b = new Date(`${birth}T00:00`), d = new Date(t), last = new Date(d.getFullYear(), d.getMonth() + 1, 0).getDate();
+  return (d.getFullYear() - b.getFullYear()) * 12 + d.getMonth() - b.getMonth() - (d.getDate() < Math.min(b.getDate(), last) ? 1 : 0);
+}
 export const nextDay = from => startOfDay(from + DAY + 2 * HOUR);
 
 export const todayTotals = (list, now = Date.now()) => { const from = startOfDay(now); return dayTotals(list, from, nextDay(from), now); };
