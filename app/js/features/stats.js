@@ -43,9 +43,11 @@ const tummyMin = (list, from, to, now) => Math.round(list.filter(e => e.type ===
 
 // The numbers behind the card (kept apart from the HTML so they can be tested).
 // days: the last 7 (oldest first). full: finished days since the first record. avg / yesterday / before per metric.
-export function weekStats(list, now = Date.now(), week = opt('stats', 'days') === 'week') {
+export function weekStats(list, now = Date.now(), week = opt('stats', 'days') === 'week', birth = S.baby?.birth) {
   const n = week ? ((new Date(now).getDay() + 6) % 7) + 1 : 7; // This week: Monday = 1 day
-  const days = L.lastDays(list, n, now);
+  // No bars for the days before the baby was born (persona round 3: "0 feeds" on them).
+  const b0 = birth ? new Date(`${birth}T00:00`).getTime() : NaN, born = b0 <= now ? L.startOfDay(b0) : -Infinity; // a due date ahead: all 7
+  const days = L.lastDays(list, n, now).filter(d => d.start >= born);
   for (const d of days) d.totals.tummyMin = tummyMin(list, d.start, L.nextDay(d.start), now);
   const first = list.reduce((m, e) => Math.min(m, e.start), Infinity);
   const firstDay = first === Infinity ? Infinity : L.startOfDay(first);

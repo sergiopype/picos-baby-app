@@ -119,7 +119,10 @@ function renderPage(app) {
   ensureLoaded(back);
   const list = L.visible(all()), cur = periodStats(list, n, now);
   let prevEnd = today; for (let i = 0; i < n; i++) prevEnd = L.startOfDay(prevEnd - 2 * L.HOUR);
-  const prev = periodStats(list, n, now, prevEnd);
+  // The days before are compared only once they are all on the phone (persona round 3: "↑ 5h33 night sleep" while
+  // they were still loading, then "↓ 42 min").
+  const prevReady = !loading && (S.olderFrom == null || S.olderFrom <= back);
+  const prev = prevReady ? periodStats(list, n, now, prevEnd) : {};
   const one = x => String(Math.round(x * 10) / 10);
   const sleepOn = isOn('sleep'), feedOn = isOn('breast') || isOn('bottle');
   app.innerHTML = `<div class="screen" style="padding-bottom:40px">${pageTop('Daily rhythm', `Last ${n} days`)}

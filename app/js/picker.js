@@ -134,7 +134,28 @@ function onTap(ev) {
   draw();
 }
 // Every date/time input in the app opens this card instead of the phone's picker.
+// What the date and time boxes show. The phone draws them in its language's order, so an English phone in Dubai
+// showed "12/27/2026" (persona round 3). Sergio (Dec 27): follow the region, dd/mm/yyyy by default. Month first only
+// for a US phone that is also on an American time zone. The box keeps its real value; only the text on it changes
+// (data-shown, drawn by styles.css over the phone's own text).
+const monthFirst = () => {
+  try { const loc = new Intl.Locale(navigator.language || 'en'), tz = Intl.DateTimeFormat().resolvedOptions().timeZone || '';
+    return ['US', 'PH', 'FM', 'MH', 'PW'].includes(loc.maximize().region) && /^(America|Pacific|US)\//.test(tz); } catch { return false; }
+};
+export const dayNum = d => (monthFirst() ? `${pad(d.getMonth() + 1)}/${pad(d.getDate())}/${d.getFullYear()}` : `${pad(d.getDate())}/${pad(d.getMonth() + 1)}/${d.getFullYear()}`);
+export function shownText(type, v) {
+  if (!v) return '';
+  const d = parse(type, v); if (isNaN(d)) return '';
+  return type === 'date' ? dayNum(d) : type === 'time' ? hm(d) : `${dayNum(d)}, ${hm(d)}`;
+}
+const label = i => { if (i?.tagName === 'INPUT' && TYPES.includes(i.type)) { const t = shownText(i.type, i.value); i.classList.toggle('pk-l', !!t); if (t) i.dataset.shown = t; } };
+function labelAll(root = document) { (root.querySelectorAll ? root.querySelectorAll('input') : []).forEach(label); }
+
 export function installPickers() {
+  labelAll();
+  new MutationObserver(ms => { for (const m of ms) for (const n of m.addedNodes) if (n.nodeType === 1) { label(n); labelAll(n); } })
+    .observe(document.body, { childList: true, subtree: true });
+  for (const ev of ['input', 'change']) document.addEventListener(ev, e => label(e.target), true);
   const grab = ev => {
     const i = ev.target.closest?.('input'); if (!i || !TYPES.includes(i.type) || i.disabled) return;
     ev.preventDefault(); if (ev.type === 'click' && !P) { i.blur(); openPicker(i); }

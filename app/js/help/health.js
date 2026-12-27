@@ -5,7 +5,7 @@ export default {
   supplements: { title: 'How Supplements works', checked: 'version 101 · Dec 22',
     what: 'Vitamins and drops given every day (Vitamin D, iron…), with a Give button so both parents know if today\'s dose is done. The medicine itself lives in the Medicine cabinet; only the dose and schedule are set here.',
     parts: [
-      ['Supplements card', 'On Today, in Daily checks: each supplement with a Give button that turns green once today\'s doses are given ("1 of 2 given"). If a dose was given in the last hour, or today\'s are all in (maybe on the other phone), it asks before saving a second one.'],
+      ['Supplements card', 'On Today, in Daily checks: each supplement with a Give button that turns green once the doses due so far are given ("1 of 2", then "✓ Next 9:00 PM" while a later dose is still to come). If a dose was given in the last hour, or today\'s are all in (maybe on the other phone), it asks before saving a second one.'],
       ['This page', 'Every dose of the day under 🌅 Morning (until 12 PM), 🌇 Evening (from 12 PM until the night), 🌙 Night (the night hours in Settings → Baby) or 🕑 Any time (no Due time). One given twice a day shows in both groups. Give logs that dose; ✓ Given opens it, to fix a wrong tap. Tap a supplement to change or pause it; ＋ adds a new one.'],
       ['Now and Next', 'The current group is on top with the Now tag. Once it is done, the next one with something to give takes its place with the Next tag. An earlier dose not given stays right under it in amber ("was due 9:00 AM"); finished groups go last.'],
       ['Paused and ended', 'Folded at the bottom: tap to open it, tap a supplement to bring it back.'],
@@ -99,7 +99,7 @@ export default {
       ['Add the first vaccines', ['Tap ＋.', 'Tap the recommended ones your clinic gives, or type your own, then Add.']],
       ['Mark one given', ['Tap ✓ Mark given, check the date, tap ✓ Mark given.']],
     ],
-    know: ['Due dates come from the birth date (Settings) or the exact date you set.', 'Due in the next 14 days or overdue: they show under Coming up on Today.', 'Clinics differ: check the ages with your pediatrician.'],
+    know: ['Due dates come from the birth date (Settings) or the exact date you set.', 'Due in the next 14 days or overdue: they show under Coming up on Today.', 'Doses of one vaccine keep their distance: while dose 1 is not given, dose 2 waits ("8 days after MenB, dose 1") and stays off Coming up; if dose 1 is given late, dose 2 moves by as much.', 'Clinics differ: check the ages with your pediatrician.'],
   },
   illness: { title: 'How Illness works', checked: 'version 104 · Dec 22',
     what: 'When the baby is unwell, this keeps every temperature and medicine in one place. Either parent can see what was given and when, and you can show it to the doctor.',

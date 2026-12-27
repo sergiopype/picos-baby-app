@@ -124,7 +124,7 @@ await A.click('.vx.hero .vx-open'); await sleep(300); await A.click('#sheet [dat
 check((await A.locator('#sheet [data-pickq].vx-add').count()) === all.length, 'Pick card: every waiting question with ＋ Add');
 const [q1, q2] = [all[0][2], all[1][2]];
 await A.click(`#sheet [data-pickq="${q1}"]`); await sleep(400); await A.click(`#sheet [data-pickq="${q2}"]`); await sleep(400);
-check(await visible(`#sheet [data-pickq="${q1}"].vx-added`) && await visible('#sheet .vx-done:has-text("2 picked")'), '＋ Add → ✓ Added, "Done · 2 picked"');
+check(await visible(`#sheet [data-pickq="${q1}"].vx-added`) && await visible('#sheet .vx-done:has-text("Done · back to")'), '＋ Add → ✓ Added; Done says where it goes back to (round 3)');
 await A.fill('#vq-new', 'Can we travel by plane?'); await A.click('#sheet [data-newq]'); await sleep(600);
 check(await has('Can we travel by plane?', '6-month check-up'), 'A question written in the pick card goes on this visit');
 await A.click('#sheet .vx-done'); await sleep(400);

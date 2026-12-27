@@ -171,7 +171,7 @@ function nextUp(now) {
         : `${dayWord(a.ring, now)}, ${hm(a.ring)}${a.ring !== a.at ? ' · waits for the morning' : ''}`}</small></span><span class="chev">›</span></button>`).join('');
   const dueRows = due.map(a => `<button class="li rm-next rm-due" ${who(a)} data-nav="${a.view}"><span class="ic">${icon(a.kind)}</span>
       <span class="m"><b>${a.demo ? 'Test · ' : ''}${esc(a.title)}</b><small>${a.detail ? `${esc(a.detail)}<br>` : ''}Due since ${hm(a.at)}${dayWord(a.at, now) === 'Today' ? '' : ' yesterday'}</small></span><span class="chev">›</span></button>`).join('');
-  return `<div class="list">${dueRows}${rows}</div>${list.length > 5 ? `<button class="notebtn" data-act="rmmore">${more ? 'Show less' : `Show all ${list.length}`}</button>` : ''}`;
+  return `<div class="list">${dueRows}${rows}</div>${list.length > 5 ? `<button class="notebtn" data-act="rmmore">${more ? 'Show less' : `Show all ${list.length + due.length}`}</button>` : ''}`;
 }
 const sw = (on, label, attr) => `<button class="switch ${on ? 'on' : ''}" role="switch" aria-checked="${on}" aria-label="${esc(label)}" ${attr}><span></span></button>`;
 

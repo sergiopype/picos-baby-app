@@ -24,7 +24,7 @@ const flagChips = (on, attr) => `<div class="seg dflags">${flagList().map(([k, l
 function describe(e) {
   const k = KIND[e.kind] || 'Diaper';
   const fl = (e.flags || []).map(flagLabel);
-  return { ic: '🧷', what: `${k}${e.color ? ` · ${e.color}` : ''}${fl.length ? ` · ${fl.join(', ')}` : ''}` };
+  return { ic: '🧷', what: `${k}${e.color && e.kind !== 'wet' ? ` · ${e.color}` : ''}${fl.length ? ` · ${fl.join(', ')}` : ''}` };
 }
 
 // Pale or white stool is a reason to call the doctor (it can mean a liver problem): picking it ticks 🩺 Ask the

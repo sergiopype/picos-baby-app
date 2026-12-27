@@ -79,7 +79,7 @@ export default {
       ['The baby fell asleep a while ago', ['Tap Sleep, tap it again, then a Time chip under Fell asleep earlier?']],
       ['Tapped Sleep by mistake', ['Tap the Sleep button again to open the Card.', 'Tap Cancel this sleep at the bottom, then Yes, cancel.']],
       ['Add your own place (e.g. "Grandma\'s cot")', ['Open Sleep settings (⋮).', 'Tap the Places fold, then ＋ Add a place.', 'Type the emoji and name, Save. It shows on the Sleep card on both phones.']],
-      ['Change when night starts', ['Open Settings → 👶 Baby.', 'Under 🌙 Night hours, pick Night is from and Night ends at. Both phones and the whole app follow. Sleep settings shows the hours with a pointer here.']],
+      ['Change when night starts', ['Open Settings → 👶 Baby.', 'Under 🌙 Night hours, pick Night is from (7 PM to 11 PM) and Night ends at. Both phones and the whole app follow. Sleep settings shows the hours with a pointer here.']],
     ],
     know: ['The other phone sees the sleep running.', 'Tap a picked Chip again to clear it.', 'The long-press 😴 icon shortcut does the same as the Sleep button.', 'Wake window hint (Sleep settings → Extras, from 3 months): how long the baby has been awake, against the usual range for the age. A hint, never an alarm.'],
   },
