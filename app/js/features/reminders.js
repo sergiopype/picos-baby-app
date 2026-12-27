@@ -7,7 +7,7 @@
 // - Nothing rings yet: reaching a closed app needs something outside the phone to send the alerts (parked by Sergio,
 //   Dec 22). The page says so. That sender will need the list and each phone's switches in the database.
 import * as L from '../logic.js';
-import { S, esc, store, render, hm, all, navRow, toast } from '../core.js';
+import { S, esc, store, render, hm, all, navRow, toast, hooks } from '../core.js';
 import { isOn, actionFn } from '../features.js';
 import { opt, setOpt, optionsOf } from '../opts.js';
 import { infoBtn } from '../pagesettings.js';
@@ -56,7 +56,10 @@ function gather(now) {
   }
   return d;
 }
-export const alertsNow = (now = Date.now()) => buildAlerts(gather(now), now);
+// Each alert's key starts with its baby (nothing for the first one), so two babies' care items never clear each other.
+export const alertsNow = (now = Date.now()) => { const l = buildAlerts(gather(now), now), id = S.baby?.id; return id ? l.map(a => ({ ...a, k: parts(a).map(k => `${id}~${k}`).join('+') })) : l; };
+// The other babies' too, for the pop-up: what is due must not hide behind the switch.
+const everyAlert = now => [...alertsNow(now).map(a => (S.babies.length > 1 ? { ...a, baby: S.baby?.id || '', title: `${S.baby?.name || 'Baby'} · ${a.title}` } : a)), ...hooks.otherBabies().flatMap(id => hooks.withBaby(id, () => alertsNow(now).map(a => ({ ...a, baby: id, title: `${S.baby?.name || 'Baby'} · ${a.title}` }))))];
 
 // ---------- Due now: the line on Today and the pop-up ----------
 // Today shows one slim line while something is due; a tap unfolds a row for each, with the button that logs it and 💤.
@@ -76,7 +79,12 @@ function snooze(list) {
 // Due and not logged. Vaccines and visits are not here: Coming up already has them.
 // Baby care waits for the morning in the night look (it's never urgent at 3 AM).
 const dark = () => document.documentElement.dataset.theme === 'dark';
-const dueNow = now => forPhone(alertsNow(now), prefs()).filter(a => a.at <= now && a.kind !== 'visit' && a.kind !== 'vaccine' && !(a.kind === 'care' && dark())).sort((a, b) => b.urgent - a.urgent || a.at - b.at);
+export const dueNow = now => forPhone(alertsNow(now), prefs()).filter(a => a.at <= now && a.kind !== 'visit' && a.kind !== 'vaccine' && !(a.kind === 'care' && dark())).sort((a, b) => b.urgent - a.urgent || a.at - b.at);
+// For the line about the baby that isn't on screen: how much is due (not snoozed here) and the urgent one by name.
+export function dueForLine(now = Date.now()) {
+  const l = dueNow(now).filter(a => a.kind !== 'feed' && !snoozedTo(a, now)), top = l.find(a => a.urgent);
+  return { n: l.reduce((n, a) => n + a.n, 0), top: top ? `${icon(top.kind)} ${short(top).split(', ')[0]} due` : '' };
+}
 const short = a => ({ temp: 'Temperature', feed: 'Next feed' }[a.kind] || a.detail);
 // A supplement's alert comes after its time: the time itself is the last HH:MM before the alert.
 const slotTime = (at, slot) => { const d = new Date(at), [h, m] = slot.split(':').map(Number); d.setHours(h, m, 0, 0); if (d.getTime() > at) d.setDate(d.getDate() - 1); return d.getTime(); };
@@ -108,14 +116,14 @@ function tick() {
   if (document.hidden || !S.fid || !S.me || !S.entries) return;
   const now = Date.now();
   if (pop) { // logged meanwhile (on either phone), or left alone for a while: it goes, the line on Today stays
-    const live = new Set(alertsNow(now).flatMap(parts));
+    const live = new Set(everyAlert(now).flatMap(parts));
     if (now > pop.until || !pop.list.some(a => parts(a).some(k => live.has(k)))) hidePop();
     return;
   }
   if (S.sheet || S.dragging || document.querySelector('.confirm, .pk')) return; // never over something being logged
   const seen = loadMap('alertSeen'), zz = loadMap('alertSnooze');
   // Its time on this phone: later when snoozed; never while silent in quiet hours.
-  const list = forPhone(alertsNow(now), prefs()).filter(a => a.ring != null).filter(a => { const t = Math.max(a.ring, ...parts(a).map(k => zz[k] || 0));
+  const list = forPhone(everyAlert(now), prefs()).filter(a => a.ring != null).filter(a => { const t = Math.max(a.ring, ...parts(a).map(k => zz[k] || 0));
     return t <= now && t > now - FRESH && parts(a).some(k => !(seen[k] >= t)); });
   if (!list.length) return;
   for (const a of list) for (const k of parts(a)) seen[k] = now;
@@ -132,6 +140,7 @@ document.addEventListener('visibilitychange', () => { if (!document.hidden) setT
 // Open: the card that logs it; a care item, or several at once, opens Today with the rows unfolded.
 function openPop() {
   const { list } = pop || { list: [] }, one = list.length === 1 && list[0]; hidePop();
+  if (list.length && list.every(a => a.baby != null && a.baby === list[0].baby)) hooks.switchBaby(list[0].baby); // it's the other baby's
   if (one && (one.kind === 'visit' || one.kind === 'vaccine')) return go(one.view);
   const act = one && GO[one.kind]?.[1].match(/"(.*)"/)[1];
   if (act) return actionFn(act)?.();
@@ -147,19 +156,20 @@ const dayWord = (t, now) => { const n = Math.round((L.startOfDay(t) - L.startOfD
   return n === 0 ? 'Today' : n === 1 ? 'Tomorrow' : new Date(t).toLocaleDateString([], { weekday: 'short', day: 'numeric', month: 'short' }); };
 const icon = k => KINDS.find(x => x[0] === k)[1];
 let more = false;
+const who = a => (a.baby == null ? '' : `data-forbaby="${esc(a.baby)}"`); // the page it opens is that baby's
 
 function nextUp(now) {
   // Repeating ones (daily vitamins) show once here: their next time.
   // Already due and not logged yet comes first, in amber.
-  const mine = forPhone(alertsNow(now), prefs()), due = mine.filter(a => a.at <= now && a.kind !== 'visit' && a.kind !== 'vaccine');
+  const mine = forPhone(everyAlert(now), prefs()), sorted = mine.sort((a, b) => a.at - b.at), due = sorted.filter(a => a.at <= now && a.kind !== 'visit' && a.kind !== 'vaccine');
   const seen = new Set(), list = mine.filter(a => a.at > now).filter(a => {
     if (a.kind !== 'supp' && a.kind !== 'care') return true;
     const id = a.k.replace(/\d{4}-\d{2}-\d{2}/g, ''); if (seen.has(id)) return false; seen.add(id); return true; });
   if (!list.length && !due.length) return '<div class="panel"><p class="fine" style="margin:0">Nothing coming up. Alerts appear here by themselves from supplements with a time, treatments, vaccines and visits with a date.</p></div>';
-  const rows = (more ? list : list.slice(0, 5)).map(a => `<button class="li rm-next ${a.ring == null ? 'silent' : ''}" data-nav="${a.view}"><span class="ic">${icon(a.kind)}</span>
+  const rows = (more ? list : list.slice(0, 5)).map(a => `<button class="li rm-next ${a.ring == null ? 'silent' : ''}" ${who(a)} data-nav="${a.view}"><span class="ic">${icon(a.kind)}</span>
       <span class="m"><b>${a.demo ? 'Test · ' : ''}${esc(a.title)}</b><small>${a.detail ? `${esc(a.detail)}<br>` : ''}${a.ring == null ? `${dayWord(a.at, now)}, ${hm(a.at)} · 🔕 silent, in quiet hours`
         : `${dayWord(a.ring, now)}, ${hm(a.ring)}${a.ring !== a.at ? ' · waits for the morning' : ''}`}</small></span><span class="chev">›</span></button>`).join('');
-  const dueRows = due.map(a => `<button class="li rm-next rm-due" data-nav="${a.view}"><span class="ic">${icon(a.kind)}</span>
+  const dueRows = due.map(a => `<button class="li rm-next rm-due" ${who(a)} data-nav="${a.view}"><span class="ic">${icon(a.kind)}</span>
       <span class="m"><b>${a.demo ? 'Test · ' : ''}${esc(a.title)}</b><small>${a.detail ? `${esc(a.detail)}<br>` : ''}Due since ${hm(a.at)}${dayWord(a.at, now) === 'Today' ? '' : ' yesterday'}</small></span><span class="chev">›</span></button>`).join('');
   return `<div class="list">${dueRows}${rows}</div>${list.length > 5 ? `<button class="notebtn" data-act="rmmore">${more ? 'Show less' : `Show all ${list.length}`}</button>` : ''}`;
 }

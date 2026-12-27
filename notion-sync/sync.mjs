@@ -89,7 +89,7 @@ const setField = (path, field, value) =>
 // ---------- Notion helpers ----------
 async function notion(method, path, body, tries = 4) {
   for (let i = 0; ; i++) {
-    const r = await fetch(NOTION + path, { method, body: JSON.stringify(body), headers: {
+    const r = await fetch(NOTION + path, { method, ...(body && { body: JSON.stringify(body) }), headers: {
       authorization: `Bearer ${NOTION_TOKEN}`, 'notion-version': '2025-09-03', 'content-type': 'application/json' } });
     if (r.ok) { await sleep(350); return r.json(); } // Notion allows ~3 requests a second
     if ((r.status === 429 || r.status >= 500) && i < tries) { await sleep(1000 * 2 ** i); continue; }
@@ -255,6 +255,39 @@ function contactToNotion(c) {
     Notes: txt([c.location && `📍 ${c.location}`, c.note].filter(Boolean).join('\n')) } }; // 📍 Location (Dec 10) rides in Notes
 }
 
+// ---------- More than one baby ----------
+// With one baby nothing changes. From the second baby on, each record of a baby says whose it is in a "Baby" column,
+// which this job adds to a Notion database the first time it's needed. If Notion refuses the column, the name goes in
+// front of the record's title instead. Milk, pumping and contacts belong to the household: no name.
+const HOUSE = new Set(['pump', 'colostrum']);
+let babies = null; // baby id ('' = the first one) -> name; null = only one baby
+async function loadBabies() {
+  const more = await fs('GET', '/babies?pageSize=50').then(r => (r.documents || []).map(d => ({ ...fromDoc(d), id: d.name.split('/').pop() })));
+  const real = more.filter(b => !b.demo);
+  if (!real.length) return null;
+  const first = await fs('GET', '/meta/baby').then(fromDoc).catch(() => ({}));
+  return new Map([['', first.name || 'Baby'], ...real.map(b => [b.id, b.name || 'Baby'])]);
+}
+const hasColumn = new Map(); // data source -> true once its Baby column is there, false when Notion refused it
+async function babyColumn(ds) {
+  if (!hasColumn.has(ds)) hasColumn.set(ds, await (async () => {
+    try {
+      const { properties = {} } = await notion('GET', `/v1/data_sources/${ds}`);
+      if (properties.Baby) return properties.Baby.type === 'select';
+      await notion('PATCH', `/v1/data_sources/${ds}`, { properties: { Baby: { select: {} } } });
+      return true;
+    } catch (e) { console.log(`No Baby column (${e.message.slice(0, 80)}): the name goes in the title`); return false; }
+  })());
+  return hasColumn.get(ds);
+}
+async function addBaby(it, ds, props) {
+  if (!babies || HOUSE.has(it.type)) return props;
+  const name = babies.get(it.baby || '') || 'Baby';
+  if (await babyColumn(ds)) return { ...props, Baby: sel(own(name)) };
+  const k = Object.keys(props).find(x => props[x]?.title);
+  return k ? { ...props, [k]: title(`${name} · ${props[k].title[0].text.content}`) } : props;
+}
+
 // ---------- One collection ----------
 async function syncCollection(collectionId, toNotion, isReady, state) {
   const cursorField = `${collectionId}Cursor`;
@@ -275,7 +308,7 @@ async function syncCollection(collectionId, toNotion, isReady, state) {
       } else if (!isReady(it)) {
         skipped++;
       } else {
-        const { ds, props } = toNotion(it);
+        const { ds, props: plain } = toNotion(it), props = collectionId === 'entries' ? await addBaby(it, ds, plain) : plain;
         if (it.notionId) {
           await notion('PATCH', `/v1/pages/${it.notionId}`, { properties: props, in_trash: false });
         } else {
@@ -301,6 +334,7 @@ const hasTimer = e => e.type === 'sleep' || e.type === 'tummy' || (e.type === 'f
 // Questions written straight into the Doctor visits question list stay in the app (they're not a record of the baby).
 // "Colostrum is gone" is a switch in the app, not a record of the baby: it stays in the app too.
 const entryReady = e => e.type !== 'pumpsession' && e.type !== 'question' && !(e.type === 'colostrum' && e.kind === 'done') && typeof e.start === 'number' && (!hasTimer(e) || e.end != null);
+babies = await loadBabies();
 await syncCollection('entries', entryToNotion, entryReady, state);
 await syncCollection('contacts', contactToNotion, c => !!c.name, state);
 await syncCollection('milk', milkToNotion, p => typeof p.pumpedAt === 'number' && !!p.code, state);

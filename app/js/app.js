@@ -12,7 +12,7 @@ import {
   h24, clockPick, hm, confirmBox,
 } from './core.js';
 import {
-  FEATURES, GROUPS, isOn, active, setOn, gotFeatures, ownerOf, shownRecords, sheetDef, viewDef, actionFn, collect,
+  FEATURES, GROUPS, isOn, active, setOn, gotFeatures, ownerOf, shownRecords, sheetDef, viewDef, actionFn, collect, HOUSE_FEATURES,
 } from './features.js';
 import { readTemp, optLabel, oneSleep } from './features/sleep.js';
 import { pooFlag } from './features/diaper.js';
@@ -34,6 +34,7 @@ import { reminderLink, remindersLine, dueBlock } from './features/reminders.js';
 import { ageAt } from './features/milestones.js';
 import { anniversaryBlock, annivActions, annivParty } from './anniversary.js';
 import { backLayer, stepBack } from './nav.js';
+import { babySwitches, watchBabies, startBaby, forgetBaby, headHtml, otherLines, babyPage, addPage, babyActions, babyTap, dropOpen, closeDrop, pageLeft, multi, nameOf } from './babies.js';
 import { decorate } from './corner.js'; // ⋮ in the top right corner of every page, tab and card
 import { handoffRows, totalsCtx, totalsShown, totalsLabel, soonHtml, activityOpensOn, summaryLine, whoKey } from './blocks.js'; // ❓ How this page works: entry points add themselves after each draw
 
@@ -87,11 +88,12 @@ function start() {
   // From the evening before the oldest day (12 h more), so a sleep that started before its midnight is loaded too and
   // Reports' oldest full day isn't short of its night (round 2: "14h 40m sleep a day" vs Daily rhythm's 15h 20m).
   const since = L.startOfDay() - (WINDOW_DAYS - 1) * L.DAY - 12 * L.HOUR;
-  S.olderFrom = since;
+  S.olderFrom = S.since = since;
+  startBaby();
   unsub = [
-    db.watchEntries(since, ({ list, pending }) => { S.entries = oneSleep(list); S.pending = pending; render(); if (S.sheet?.kind === 'supgive') drawSheet(); runShortcut(); feedReopen(); if (S.sheet?.kind === 'feed' && ((L.runningBottle(all())?.id ?? null) !== (S.sheet.runningId ?? null) || feedSig(all()) !== S.sheet.sig)) { S.sheet.sig = feedSig(all()); keepFeedInputs(); if (!L.runningBottle(all())) { S.sheet.runningId = null; S.sheet.stopping = false; } drawSheet(); } }),
+    db.watchEntries(since, ({ list, pending }) => { S.entries = oneSleep(list); S.pending = pending; if (S.switching) return; render(); if (S.sheet?.kind === 'supgive') drawSheet(); runShortcut(); feedReopen(); if (S.sheet?.kind === 'feed' && ((L.runningBottle(all())?.id ?? null) !== (S.sheet.runningId ?? null) || feedSig(all()) !== S.sheet.sig)) { S.sheet.sig = feedSig(all()); keepFeedInputs(); if (!L.runningBottle(all())) { S.sheet.runningId = null; S.sheet.stopping = false; } drawSheet(); } }),
     db.watchContacts(({ list, pending }) => { S.contacts = list; S.contactsPending = pending; if (S.view === 'contacts') render(); }),
-    db.watchBaby(b => { S.baby = b; render(); }),
+    ...watchBabies(),
     db.watchMilk(({ list, pending }) => { S.milk = list; S.milkPending = pending; if (S.sheet?.kind === 'feed' && (S.sheet.bottleOpen || S.sheet.coloOpen) && !S.sheet.runningId && document.activeElement?.id !== 'note') { keepFeedInputs(); drawSheet(); } render(); }),
     db.watchMilkCounter(),
     db.watchFeatures(f => { gotFeatures(f); if (!S.sheet) render(); }),
@@ -147,7 +149,7 @@ const ctxNow = () => { const list = shownRecords(all()), now = Date.now(); retur
 // A tab only shows when something is in it (Health needs a switched-on health feature).
 const tabShown = id => id !== 'health' || !!collect('health', ctxNow());
 
-hooks.render = function renderApp() { if (S.dragging) return; renderView(); stripOffTabs(); decorate(); }; // not while a row is being dragged (Arrange Today)
+hooks.render = function renderApp() { if (S.dragging || S.switching) return; renderView(); stripOffTabs(); decorate(); }; // not while a row is being dragged (Arrange Today)
 // Top right corner: ⋮ on every page, tab and card (corner.js, Sergio 2026-12-17). It opens the settings of what you
 // are looking at, with the ⓘ help beside the settings title.
 function renderView() {
@@ -220,10 +222,9 @@ function renderHome(app) {
   const today = `<div class="tile today"><div class="label">${totalsLabel()}</div><div class="today-grid">${totals}</div></div>`;
   const care = careItems(ctx).map(c => c.html).join(''), soon = soonHtml(ctx); // Baby care: only the ticked tiles (Arrange Today ▾)
   app.innerHTML = `<div class="screen tab-screen">
-    <div class="topbar"><div class="grow"><h1>${esc(S.baby?.name || 'Baby')}</h1>
-      <div class="sub">${syncBadge()}${S.baby?.birth ? `<span>· ${esc(babyAge(S.baby.birth))}</span>` : ''}</div></div></div>
+    <div class="topbar">${headHtml(esc(S.baby?.name || 'Baby'), `${syncBadge()}${S.baby?.birth ? `<span>· ${esc(babyAge(S.baby.birth))}</span>` : ''}`)}</div>
     ${todayBlocks(ctx, {
-      due: dueBlock(ctx.now),
+      due: otherLines(ctx.now) + dueBlock(ctx.now),
       anniv: ill => anniversaryBlock({ ill, now: ctx.now }),
       handoff: (rows => `<div class="section-label">Happened today <span class="sl-hint">tap for the last 24 h ›</span></div>
         <div class="now handoff" role="button" tabindex="0" aria-label="Open the last 24 hours">${summaryLine(ctx)}${rows}${today}${whoKey(rows)}</div>`)(handoffRows(ctx)),
@@ -239,7 +240,7 @@ function renderHome(app) {
 function renderHealth(app) {
   const ctx = ctxNow(), soon = soonHtml(ctx);
   app.innerHTML = `<div class="screen tab-screen">
-    <div class="topbar">${isTab('health') ? '' : '<button class="iconbtn" data-nav="home" aria-label="Back">←</button>'}<div class="grow"><h1>Health</h1><div class="sub">Records for the pediatrician</div></div></div>
+    <div class="topbar">${isTab('health') ? '' : '<button class="iconbtn" data-nav="home" aria-label="Back">←</button>'}${headHtml('Health', multi() ? esc([nameOf(S.baby), babyAge(S.baby?.birth)].filter(Boolean).join(' · ')) : 'Records for the pediatrician')}</div>
     ${healthBlocks(ctx, { soon: soon ? `<div class="section-label">Coming up</div><div class="reminds">${soon}</div>` : '' })}
   </div>
   ${dock(ctx)}`;
@@ -598,19 +599,17 @@ function featuresPanel() {
       <span class="feat-emoji">${f.emoji}</span><span class="feat-text"><b>${esc(f.name)} <span class="chev">›</span></b><small>${esc(f.about || '')}</small></span></button>
       <button class="switch ${isOn(f.id) ? 'on' : ''}" role="switch" aria-checked="${isOn(f.id)}" aria-label="${esc(f.name)} on or off" data-feat="${f.id}"><span></span></button></div>`;
   const byId = id => FEATURES.find(f => f.id === id && f.toggle !== false);
-  return `<div class="panel features"><p style="margin-top:0">Switch features on or off for both phones. Tap a name for that feature's settings. Switching one off only hides it: its records are kept and come back when you switch it on again.</p>
+  return `<div class="panel features">${babySwitches()}<p style="margin-top:0">Switch features on or off for both phones. Tap a name for that feature's settings. Switching one off only hides it: its records are kept and come back when you switch it on again.</p>
       ${NEW_GROUPS.map(([g, ids]) => `<div class="section-label">${g}</div>${ids.map(byId).filter(Boolean).map(row).join('')}${g === 'Logs' ? later('📔 Baby journal', 'Coming later') : ''}`).join('')}</div>`;
 }
 
 function renderSetPage(app, id) {
   if (['layout', 'appearance', 'general'].includes(id)) id = 'personalize'; // the three old pages live on Personalize now
-  const [, ic, title] = SET_PAGES.find(x => x[0] === id) || [];
+  const [, ic, title] = id === 'addbaby' ? [, '👶', 'Add a baby'] : SET_PAGES.find(x => x[0] === id) || [];
   const seg = (attr, opts, cur) => `<div class="seg">${opts.map(([v, l]) => `<button class="chip ${cur === v ? 'on' : ''}" data-${attr}="${v}">${l}</button>`).join('')}</div>`;
   const body = {
-    baby: () => `<div class="panel"><label class="field"><span>Name</span><input id="s-name" value="${esc(S.baby?.name || '')}"></label>
-      <label class="field"><span>Birth date (or due date)</span><input id="s-birth" type="date" value="${esc(S.baby?.birth || '')}"></label>
-      <button class="btn primary wide" data-act="savebaby">Save</button></div>
-      <div class="panel opt-sec night-hours"><div class="opt-h"><h3>🌙 Night hours</h3><span class="opt-sc">Both phones</span></div>${optionRows('sleep', ['nightFrom', 'nightTo'])}</div><div class="list">${later('📷 Photo · a second baby', 'Coming later')}</div>`,
+    baby: () => `${babyPage()}<div class="panel opt-sec night-hours"><div class="opt-h"><h3>🌙 Night hours</h3><span class="opt-sc">Both phones</span></div>${optionRows('sleep', ['nightFrom', 'nightTo'])}</div><div class="list">${later('📷 Photo', 'Coming later')}</div>`,
+    addbaby: () => addPage(),
     family: () => `<div class="panel"><h3>This phone belongs to</h3>${seg('me', PEOPLE.map(p => [p, p]), S.me)}</div>
       <div class="panel"><h3>Add the other phone</h3>
       <p>Send this link to the other phone and open it in Chrome. Anyone with the link can see and add entries, so only share it between the two of you.</p>
@@ -665,11 +664,11 @@ function renderFeaturePage(app) {
 
 // The backup has every record, whichever features are switched on.
 function exportCsv() {
-  const rows = [['type', 'kind', 'start', 'end', 'minutes', 'ml', 'color', 'note', 'logged_by',
+  const rows = [[...(multi() ? ['baby'] : []), 'type', 'kind', 'start', 'end', 'minutes', 'ml', 'color', 'note', 'logged_by',
     'day_night', 'cover', 'location', 'sound', 'night_light', 'room_temp_c', 'pump_code', 'bottle_source', 'milk_used',
     'bottle_target_ml', 'bottle_prepared_ml', 'bottle_leftover_ml', 'time_of_day', 'weight_g', 'length_cm', 'head_cm', 'measured_at', 'diaper_used', 'diaper_extras', 'formula_used']];
   for (const e of all()) {
-    rows.push([e.type, e.kind || '', new Date(e.start).toISOString(), e.end ? new Date(e.end).toISOString() : '',
+    rows.push([...(multi() ? [db.HOUSE_TYPES.includes(e.type) ? '' : nameOf(S.baby)] : []), e.type, e.kind || '', new Date(e.start).toISOString(), e.end ? new Date(e.end).toISOString() : '',
       e.end ? Math.round((e.end - e.start) / L.MIN) : '', e.ml ?? '', e.color || '', e.note || '', e.by || '',
       e.period || '', optLabel('cover', e.cover), optLabel('location', e.location), optLabel('sound', e.sound),
       e.type === 'sleep' && e.nightLight != null ? (e.nightLight ? 'yes' : 'no') : '', e.tempC ?? '',
@@ -707,6 +706,7 @@ function finishSetup(person) {
     db.connect(S.fid);
     db.saveBaby({ name, birth });
   }
+  if (S.fid !== store.get('family')) forgetBaby();
   S.me = person;
   store.set('family', S.fid); store.set('me', person);
   history.replaceState(null, '', location.pathname + location.search);
@@ -792,7 +792,9 @@ document.addEventListener('click', ev => {
   if (ds.opennote != null) { if (S.sheet) S.sheet.noteOpen = true; const f = t.nextElementSibling; t.remove(); if (f) { f.hidden = false; f.querySelector('textarea, input')?.focus(); } return; }
   if (ds.setup) return finishSetup(ds.setup);
   if (ds.nav === 'activity' || (ds.tab === 'reports' && S.view !== 'reports')) S.af = { ...afDefaults(), types: ds.nav === 'activity' ? activityOpensOn() : [] }; // filters start fresh every time (Activity settings → Opens on)
-  if (ds.tab || ds.nav) S.sel = null;
+  if (babyTap(ds)) return;
+  if (ds.tab || ds.nav) { S.sel = null; pageLeft(); }
+  if (ds.nav && dropOpen()) { closeDrop(true); history.replaceState({ view: ds.nav }, ''); S.stack = isTab(S.view) ? [] : [...(S.stack || []), S.view]; S.view = ds.nav; window.scrollTo(0, 0); return render(); }
   if (ds.tab) return goTab(ds.tab);
   if (ds.ftype) { S.af.health = false; const ty = S.af.types; S.af.types = ty.includes(ds.ftype) ? ty.filter(x => x !== ds.ftype) : [...ty, ds.ftype]; return render(); }
   if (ds.fall != null) { S.af.health = false; S.af.types = []; return render(); }
@@ -838,7 +840,7 @@ document.addEventListener('click', ev => {
     const on = !isOn(ds.feat), name = FEATURES.find(f => f.id === ds.feat).name; setOn(ds.feat, on);
     // All 4 big-button places taken: say so, and offer Arrange Today to swap one.
     if (on && buttonLeftOut(ds.feat, ctxNow())) toast(`${name} on · its button isn't on Today yet`, [{ label: 'Arrange', fn: () => { S.stack = [...(S.stack || []), S.view]; history.pushState({ view: 'arrange' }, ''); S.view = 'arrange'; window.scrollTo(0, 0); render(); } }]);
-    else toast(`${name} ${on ? 'on' : 'off'}`, []);
+    else toast(`${S.babies.length > 1 && !HOUSE_FEATURES.includes(ds.feat) ? `${S.baby?.name || 'Baby'} · ` : ''}${name} ${on ? 'on' : 'off'}`, []);
     return render();
   }
   if (layoutTap(ds, ctxNow())) return;
@@ -861,6 +863,7 @@ document.addEventListener('click', ev => {
   for (const f of FEATURES) if (f.tap?.(ds, list, { readEditInputs })) return;
 
   if (annivActions[ds.act]) return annivActions[ds.act]();
+  if (babyActions[ds.act]) return babyActions[ds.act]();
   switch (ds.act) {
     case 'close': return editDirty() ? askLeave() : closeSheet();
     case 'shownote': S.sheet.showNote = true; drawSheet(); return $('#note')?.focus();
@@ -872,14 +875,13 @@ document.addEventListener('click', ev => {
       { const e = S.sheet.draft, id = e.id, mid = mileState(e).mile ? e.mileId : null; // its ⭐ milestone goes too
         db.saveEntry(id, { deleted: true }); if (mid) db.saveEntry(mid, { deleted: true }); returnMilk(e); closeSheet();
         return toast('Deleted', [{ label: 'Undo', fn: () => { db.saveEntry(id, { deleted: false }); if (mid) db.saveEntry(mid, { deleted: false }); retakeMilk(e); } }]); }
-    case 'savebaby': db.saveBaby({ name: $('#s-name').value.trim(), birth: $('#s-birth').value }); return toast('Saved', []);
     case 'share': return navigator.share ? navigator.share({ title: 'Baby log', url: inviteLink() }).catch(() => {}) : navigator.clipboard?.writeText(inviteLink()).then(() => toast('Link copied', []));
     case 'copy': return navigator.clipboard?.writeText(inviteLink()).then(() => toast('Link copied', []));
     case 'csv': return exportCsv();
     case 'dlall': if (S.dlBusy) return; S.dlBusy = true; render();
       return downloadEverything().then(n => toast(`Downloaded ${n.toLocaleString()} records${testLeftOut() ? ' · Test baby records left out' : ''}`, []), () => toast('Needs signal: try again when you are online', []))
         .finally(() => { S.dlBusy = false; render(); });
-    case 'testload': case 'testremove': case 'testage': return testActions[ds.act](ds);
+    case 'testload': case 'testremove': case 'testage': case 'testsecond': return testActions[ds.act](ds);
     case 'older': return loadOlder();
     case 'filters': S.af.open = !S.af.open; return render();
     case 'fclear': S.af = { ...afDefaults(), open: S.af.open }; return render();
@@ -954,6 +956,7 @@ function goTab(id) {
 // Android back button closes the top layer (picker, box, step), then sheets, then pages (back to their tab), then tabs (back to Today).
 window.addEventListener('popstate', () => {
   if (S.ignorePop) { S.ignorePop = false; return; }
+  if (dropOpen()) return closeDrop(true); // the list of babies
   // Only the top layer closes (nav.js): the picker, an "Are you sure" box or a step inside a card. The card or page
   // under it stays, so its history step is put back.
   const layer = backLayer();

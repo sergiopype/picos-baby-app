@@ -12,7 +12,7 @@ import { vol } from '../units.js';
 import * as db from '../db.js';
 import * as L from '../logic.js';
 import * as FT from './ftypes.js';
-import { S, esc, toast, render, all, dur, navRow } from '../core.js';
+import { S, esc, toast, render, all, dur, navRow, onBaby } from '../core.js';
 import { dateText, chips, pageTop } from './kit.js';
 import { isOn } from '../features.js';
 import { defineOptions, opt } from '../opts.js';
@@ -36,14 +36,16 @@ export function periodOf(kind, now = Date.now(), lastVisit = pastVisits(S.entrie
 
 // Older records loaded for the report (beyond what the phone already has).
 let extra = { from: Infinity, list: [], failed: false };
+onBaby.push(() => { extra = { from: Infinity, list: [], failed: false }; });
 async function ensureLoaded(from) {
   const have = Math.min(S.olderFrom ?? Infinity, extra.from);
   if (from >= have || extra.loading || (extra.failed && db.loadPaused())) return;
-  extra.loading = true;
+  const own = extra; own.loading = true;
   try {
     const more = await db.loadEntries(from, have);
+    if (own !== extra) return; // another baby is on screen by now
     extra = { from, list: [...extra.list, ...more], failed: false };
-  } catch { extra = { ...extra, failed: true }; }
+  } catch { if (own !== extra) return render(); extra = { ...extra, failed: true }; }
   extra.loading = false;
   render();
 }

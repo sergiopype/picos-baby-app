@@ -112,8 +112,8 @@ const q15 = t => Math.floor(t / (15 * MIN)) * 15 * MIN; // rounded down to a qua
 
 // ---------- The generator ----------
 // Returns every document to write, by collection, plus the baby and the pump-code counters.
-export function makeTestData(now = Date.now(), AGE = DAYS) {
-  const R = seeded(20261211);
+export function makeTestData(now = Date.now(), AGE = DAYS, twin = 0) { // twin: other random numbers, for the second baby
+  const R = seeded(20261211 + twin * 77);
   const rnd = (a, b) => a + R() * (b - a);
   const irnd = (a, b) => Math.round(rnd(a, b));
   const pick = arr => arr[Math.floor(R() * arr.length)];
@@ -146,7 +146,7 @@ export function makeTestData(now = Date.now(), AGE = DAYS) {
   const R2 = seeded(20261213), chance2 = p => R2() < p;
   const DT = { nb: ['Pampers', 'NB', 0], p1: ['Pampers', '1', 14], h1: ['Huggies', '1', 30], p2: ['Pampers', '2', 42], p3: ['Pampers', '3', 100] };
   out.diapertypes = Object.entries(DT).filter(([, [, , d]]) => d <= AGE).map(([k, [brand, size, d]]) => tag({ id: `demo-dt-${k}`, brand, line: '', size,
-    hidden: k === 'nb' && AGE > 14, pickedAt: k === 'p1' ? at(34, 8) : at(d, 8), createdAt: at(d, 8), by: k === 'h1' ? SG : AR }));
+    hidden: k === 'nb' && AGE > 14, pickedAt: k === 'p1' && AGE >= 34 ? at(34, 8) : at(d, 8), createdAt: at(d, 8), by: k === 'h1' ? SG : AR }));
   const dtOn = d => (d < 14 ? 'nb' : d >= 30 && d <= 33 ? 'h1' : d < 42 ? 'p1' : d < 100 ? 'p2' : 'p3');
   const dtFields = d => { const k = dtOn(d), [brand, size] = DT[k]; return { dtype: `demo-dt-${k}`, dbrand: brand, dline: '', dsize: size }; };
 
@@ -684,6 +684,23 @@ export function makeTestData(now = Date.now(), AGE = DAYS) {
 
   // Pump-code counters, so the next real pump continues after the test codes.
   return { birth, babyName: BABY_NAME, out, counter: { L: seq.L, R: seq.R, LR: seq.LR }, day0, age: AGE };
+}
+
+// ---------- A second test baby ----------
+// The same generator with other random numbers: a twin (same day) or a newborn next to an older one. Only what is the
+// baby's own is kept (the milk, the supplies and the contacts are the first one's, shared). Ids start with demo-b2-.
+export const BABY2 = { id: 'demo-baby2', name: 'Baby Two', char: '🐻' };
+export const SECOND = [['', 'None'], ['twin', 'A twin'], ['new', 'A newborn (2 weeks)']];
+export function makeSecond(now, age) {
+  const { birth, out } = makeTestData(now, age, 1), HOUSE = ['pump', 'pumpsession', 'pumpwash', 'colostrum'];
+  const own = ['entries', 'supplements', 'vaccines', 'allergies', 'illnesses'], kept = {};
+  for (const c of own) kept[c] = out[c].filter(d => !HOUSE.includes(d.type));
+  const ids = new Set(own.flatMap(c => kept[c].map(d => d.id)));
+  const swap = v => (typeof v === 'string' ? ids.has(v) ? v.replace('demo-', 'demo-b2-') : v : Array.isArray(v) ? v.map(swap)
+    : v && typeof v === 'object' ? Object.fromEntries(Object.entries(v).map(([k, x]) => [swap(k), swap(x)])) : v);
+  for (const c of own) kept[c] = kept[c].map(d => ({ ...swap(d), ...(d.uses ? { uses: [] } : {}), baby: BABY2.id })); // its bottles took nothing from the shared bags
+  for (const c of ['medicines', 'contacts', 'diapertypes', 'formulatypes']) kept[c] = out[c]; // shared: the same documents, only the missing ones are written
+  return { birth, out: kept };
 }
 
 // Collections that hold test records (Remove looks in each for demo: true).

@@ -89,14 +89,27 @@ export function isOn(id) {
   const f = FEATURES.find(x => x.id === id);
   if (!f) return false;
   if (f.toggle === false) return true;
-  return S.features?.on?.[id] ?? f.defaultOn ?? false;
+  return ofBaby(id, onFor()) ?? f.defaultOn ?? false;
 }
+// With several babies each has its own switches (solids for the older one only); what belongs to the household has one.
+// The first baby's are in "on"; another baby's own ones in "onB.<baby id>", and what isn't there follows the first baby.
+export const HOUSE_FEATURES = ['pumping', 'colostrum', 'milkstock', 'contacts', 'supplies', 'cabinet', 'reminders', 'nights'];
+const onFor = () => (S.baby ? S.baby.id || '' : store.get('baby') || '');
+const ofBaby = (id, baby) => (baby && !HOUSE_FEATURES.includes(id) ? S.features?.onB?.[baby]?.[id] : undefined) ?? S.features?.on?.[id];
 export const active = () => FEATURES.filter(f => isOn(f.id));
 
 export function setOn(id, on) {
-  S.features = { ...S.features, on: { ...S.features.on, [id]: on } };
+  const baby = onFor(), fields = {};
+  if (HOUSE_FEATURES.includes(id) || !baby) {
+    // The babies that followed the first one keep what they had.
+    const keep = HOUSE_FEATURES.includes(id) ? [] : (S.babies || []).filter(b => b.id && S.features?.onB?.[b.id]?.[id] == null);
+    if (keep.length) { const was = isOn(id); fields.onB = Object.fromEntries(keep.map(b => [b.id, { [id]: was }])); }
+    fields.on = { [id]: on };
+  } else fields.onB = { [baby]: { [id]: on } };
+  const onB = { ...S.features.onB }; for (const b in fields.onB) onB[b] = { ...onB[b], ...fields.onB[b] };
+  S.features = { ...S.features, on: { ...S.features.on, ...fields.on }, onB };
   store.set('features', JSON.stringify(S.features));
-  db.saveFeatures({ on: { [id]: on } });
+  db.saveFeatures(fields);
 }
 
 // A feature's gap in days (Baby care: how often before it shows "due"), shared like the switches.
@@ -117,7 +130,7 @@ export function setGoal(id, n) {
 
 // Called when the other phone (or this one) changes a switch.
 export function gotFeatures(doc) {
-  S.features = { on: { ...(doc?.on || {}) }, gap: { ...(doc?.gap || {}) }, goal: { ...(doc?.goal || {}) }, opt: { ...(doc?.opt || {}) } };
+  S.features = { on: { ...(doc?.on || {}) }, onB: { ...(doc?.onB || {}) }, gap: { ...(doc?.gap || {}) }, goal: { ...(doc?.goal || {}) }, opt: { ...(doc?.opt || {}) } };
   store.set('features', JSON.stringify(S.features));
   syncNight();
 }

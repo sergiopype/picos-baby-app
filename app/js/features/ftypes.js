@@ -17,7 +17,7 @@
 
 import * as db from '../db.js';
 import * as L from '../logic.js';
-import { S, $, esc, toast, render, drawSheet, openSheet, closeSheet, confirmBox, all, readNote, readAsk, shortDate } from '../core.js';
+import { S, $, esc, toast, render, drawSheet, openSheet, closeSheet, confirmBox, all, readNote, readAsk, shortDate, hooks } from '../core.js';
 import { opt } from '../opts.js';
 
 export const STAGES = [['1', '1 · First infant milk'], ['2', '2 · Follow-on'], ['3', '3 · Growing up'], ['special', 'Special']];
@@ -36,10 +36,17 @@ export const typeLabel = t => t ? [t.brand, t.name, stageText(t.stage)].filter(B
 export const shortLabel = t => t ? [t.brand, t.name, t.stage && t.stage !== 'special' ? t.stage : ''].filter(Boolean).join(' ') : '';
 export const kindName = k => nameOf(KINDS, k);
 
+// The list is the household's; which one is in use, and which are put away, is each baby's own (fields pickedAt_<baby id>
+// and hidden_<baby id>; the first baby has the plain ones). With several babies one is only "in use" once it's picked.
+const mineKey = f => (S.baby?.id ? `${f}_${S.baby.id}` : f);
+export const picked = t => t[mineKey('pickedAt')] || 0;
+export const isHidden = t => !!t[mineKey('hidden')];
+// The other babies using it now, for the lists: " · Mia's now".
+const alsoOf = t => hooks.otherBabies().map(id => hooks.withBaby(id, () => (current()?.id === t.id ? S.baby?.name || 'Baby' : ''))).filter(Boolean).map(n => ` · ${esc(n)}'s now`).join('');
 export const types = (list = S.ftypes || []) => list.filter(t => !t.deleted);
-export const shownTypes = (list = S.ftypes || []) => types(list).filter(t => !t.hidden).sort((a, b) => (b.pickedAt || 0) - (a.pickedAt || 0));
-export const stopped = (list = S.ftypes || []) => types(list).filter(t => t.hidden).sort((a, b) => (b.pickedAt || 0) - (a.pickedAt || 0));
-export const current = (list = S.ftypes || []) => shownTypes(list)[0] || null;
+export const shownTypes = (list = S.ftypes || []) => types(list).filter(t => !isHidden(t)).sort((a, b) => picked(b) - picked(a));
+export const stopped = (list = S.ftypes || []) => types(list).filter(isHidden).sort((a, b) => picked(b) - picked(a));
+export const current = (list = S.ftypes || []) => shownTypes(list).find(t => S.babies.length < 2 || picked(t)) || null;
 export function brands(list = S.ftypes || []) {
   const seen = new Set(), out = [];
   for (const t of [...types(list)].sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0))) if (!seen.has(norm(t.brand))) { seen.add(norm(t.brand)); out.push(t.brand); }
@@ -51,7 +58,7 @@ export const lineOn = () => opt('bottle', 'fline') !== false;
 export function stamp(t = current()) {
   return t && lineOn() ? { ftype: t.id, fname: typeLabel(t), fkind: t.kind || '' } : {};
 }
-export const usedThisWeek = id => (S.entries || []).filter(e => e.type === 'feed' && e.kind === 'bottle' && !e.deleted && e.ftype === id).length;
+export const usedThisWeek = (id, list = S.entries || []) => list.filter(e => e.type === 'feed' && e.kind === 'bottle' && !e.deleted && e.ftype === id).length;
 
 // "About 2 scoops" for an amount (half scoops), from the formula's own scoop size. null: not powder / switched off.
 export function scoops(ml, t = current()) {
@@ -99,7 +106,7 @@ function pickerBody() {
     const bits = [here ? (edit ? 'on this bottle' : 'using now') : n ? `${n} bottle${n === 1 ? '' : 's'} this week` : 'not used this week', nameOf(FORMS, t.form).toLowerCase(),
       t.form !== 'rtf' && t.scoopMl ? `1 scoop per ${t.scoopMl} ml` : ''].filter(Boolean).join(' · ');
     const tin = tinOn() && t.openedAt ? `<br><span class="ft-tinrow ${tinState(t)}">${tinText(t)}</span>` : '';
-    return `<div class="dt-row ${here ? 'on' : ''}"><button class="dt-pick" data-ftpick="${t.id}"><b>${esc(typeLabel(t))}</b><small>${bits}${tin}</small></button>
+    return `<div class="dt-row ${here ? 'on' : ''}"><button class="dt-pick" data-ftpick="${t.id}"><b>${esc(typeLabel(t))}</b><small>${bits}${alsoOf(t)}${tin}</small></button>
       ${here ? '<span class="dt-tick">✓</span>' : `<button class="dt-small" data-fthide="${t.id}">Stopped</button>`}</div>`;
   };
   const cur = current();
@@ -107,7 +114,7 @@ function pickerBody() {
     <div class="dt-list">${shownTypes().map(row).join('') || '<p class="fine" style="margin:0 0 10px">Nothing saved yet. Add the formula you use: brand and stage, once.</p>'}</div>
     <button class="dt-add" data-act="ftnew">+ Add a new formula</button>
     ${!edit && tinOn() && cur ? `<button class="btn wide ft-opened" data-act="fttin">🥫 Opened a new tin${cur.form === 'rtf' ? ' or bottle' : ''}</button>` : ''}
-    <p class="fine">${edit ? 'Changes this one bottle only.' : 'Tap one: it\'s saved on every formula bottle from now on, on both phones, until you pick another.'}</p>
+    <p class="fine">${edit ? 'Changes this one bottle only.' : `Tap one: it's saved on every formula bottle ${S.babies.length > 1 ? `of ${esc(S.baby?.name || 'this baby')} ` : ''}from now on, on both phones, until you pick another.`}</p>
     ${edit || !types().length ? '' : `<div class="dt-manage"><button class="dt-managebtn" data-act="ftmanage"><b>Edit or delete formulas</b><span class="go">›</span></button>
       <p class="fine">Formulas are edited in the Supplies list, like diaper types. Back brings you here.</p></div>`}`;
 }
@@ -131,8 +138,8 @@ function pick(id) {
 }
 function setPicked(t) {
   const at = Date.now();
-  t.pickedAt = at;
-  db.saveItem('formulatypes', t.id, { pickedAt: at, hidden: false });
+  t[mineKey('pickedAt')] = at; t[mineKey('hidden')] = false;
+  db.saveItem('formulatypes', t.id, { [mineKey('pickedAt')]: at, [mineKey('hidden')]: false });
 }
 function openedTin() {
   const t = current();
@@ -180,7 +187,7 @@ function saveNew() {
   let t = twin;
   if (!t) {
     t = { id: db.newItemId('formulatypes'), brand: d.brand, name: d.name, stage: d.stage || '', form: d.form, scoopMl: d.form === 'rtf' ? null : d.scoopMl,
-      kind: d.kind || '', openedAt: 0, hidden: false, pickedAt: at, createdAt: at, deleted: false, by: S.me };
+      kind: d.kind || '', openedAt: 0, hidden: false, pickedAt: S.baby?.id ? 0 : at, createdAt: at, deleted: false, by: S.me };
     S.ftypes = [...(S.ftypes || []), t];
     const { id, ...rest } = t; db.saveItem('formulatypes', id, rest);
   }
@@ -195,7 +202,7 @@ function saveNew() {
 // the Pediatrician report) and its Supplies item. Delete keeps the bottles but takes the formula's name off them.
 export function openForm(id) {
   const t = types().find(x => x.id === id);
-  if (t) openSheet('ftedit', { id, draft: { brand: t.brand, name: t.name || '', stage: t.stage || '', form: t.form || 'powder', scoopMl: t.scoopMl || SCOOP.def, kind: t.kind || '', hidden: !!t.hidden } });
+  if (t) openSheet('ftedit', { id, draft: { brand: t.brand, name: t.name || '', stage: t.stage || '', form: t.form || 'powder', scoopMl: t.scoopMl || SCOOP.def, kind: t.kind || '', hidden: isHidden(t) } });
 }
 function formBody() {
   const d = S.sheet.draft;
@@ -209,8 +216,8 @@ function formBody() {
 }
 async function recordsOf(id) {
   const byId = new Map();
-  try { for (const e of await db.loadWith('ftype')) byId.set(e.id, e); } catch { /* offline: the live week only */ }
-  for (const e of all()) if (e.type === 'feed') byId.set(e.id, e);
+  try { for (const e of await db.loadWith('ftype', true)) byId.set(e.id, e); } catch { /* offline: the live week only */ }
+  for (const e of [...db.everyBaby(), ...all()]) if (e.type === 'feed') byId.set(e.id, e);
   return [...byId.values()].filter(e => !e.deleted && e.ftype === id);
 }
 async function saveForm() {
@@ -221,7 +228,7 @@ async function saveForm() {
   const twin = types().find(x => x.id !== t.id && same(x, d));
   if (twin) return toast(`${shortLabel(twin)} is already saved`, []);
   const was = typeLabel(t), wasKind = t.kind || '';
-  const now = { brand: d.brand, name: d.name, stage: d.stage || '', form: d.form, scoopMl: d.form === 'rtf' ? null : d.scoopMl, kind: d.kind || '', hidden: !!d.hidden };
+  const now = { brand: d.brand, name: d.name, stage: d.stage || '', form: d.form, scoopMl: d.form === 'rtf' ? null : d.scoopMl, kind: d.kind || '', [mineKey('hidden')]: !!d.hidden };
   Object.assign(t, now);
   db.saveItem('formulatypes', t.id, now);
   closeSheet();
@@ -298,8 +305,8 @@ export function tap(ds) {
   if (ds.fthide) {
     const t = types().find(x => x.id === ds.fthide);
     if (t) confirmBox(`Stopped using ${typeLabel(t)}? It leaves this list. Its bottles are kept, and you can bring it back from the Supplies list.`, 'Stopped', () => {
-      t.hidden = true; db.saveItem('formulatypes', t.id, { hidden: true }); if (S.sheet?.kind === 'ftypes') drawSheet();
-      toast(`${shortLabel(t)} put away`, [{ label: 'Undo', fn: () => { t.hidden = false; db.saveItem('formulatypes', t.id, { hidden: false }); if (S.sheet?.kind === 'ftypes') drawSheet(); } }]);
+      const hk = mineKey('hidden'); t[hk] = true; db.saveItem('formulatypes', t.id, { [hk]: true }); if (S.sheet?.kind === 'ftypes') drawSheet();
+      toast(`${shortLabel(t)} put away`, [{ label: 'Undo', fn: () => { t[hk] = false; db.saveItem('formulatypes', t.id, { [hk]: false }); if (S.sheet?.kind === 'ftypes') drawSheet(); } }]);
     });
     return true;
   }

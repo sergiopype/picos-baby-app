@@ -2,6 +2,7 @@
 // spreadsheet (CSV) per kind, in one zip file. The quick CSV next to it stays (last week only). Records the parents
 // deleted and 🧪 Test baby records are left out. Reads each collection once from the cloud, so it needs signal.
 import * as db from './db.js';
+import { S } from './core.js';
 
 // Where everything lives. Records (feeds, diapers, sleep, visits…) are split by type, one file each.
 const COLS = [['milk', 'milk-stock'], ['contacts', 'contacts'], ['vaccines', 'vaccines-list'], ['supplements', 'supplements-list'],
@@ -10,7 +11,7 @@ const COLS = [['milk', 'milk-stock'], ['contacts', 'contacts'], ['vaccines', 'va
 const TYPES = { feed: 'feeds', diaper: 'diapers', sleep: 'sleep', pump: 'pumping', pumpsession: 'pumping-sessions', growth: 'growth',
   care: 'baby-care', tummy: 'tummy-time', play: 'play', solid: 'solid-food', supplement: 'supplement-doses', vaccine: 'vaccines-given',
   visit: 'doctor-visits', illness: 'illness-records', allergy: 'allergy-records', vaccineplan: 'vaccine-plans', pumpwash: 'pump-washes', question: 'questions-for-the-doctor', milestone: 'milestones', colostrum: 'colostrum' };
-const FIRST = ['type', 'kind', 'start', 'end', 'minutes', 'by'];
+const FIRST = ['baby_name', 'type', 'kind', 'start', 'end', 'minutes', 'by'];
 const isTime = (k, v) => typeof v === 'number' && v > 1e12 && v < 1e13 && /^(start|end)$|At$/.test(k);
 const local = t => { const d = new Date(t); return new Date(t - d.getTimezoneOffset() * 6e4).toISOString().slice(0, 16).replace('T', ' '); };
 function cell(k, v) {
@@ -21,7 +22,16 @@ function cell(k, v) {
   return String(v);
 }
 // One CSV: a column for every field any of the rows has, the usual ones first. Excel reads it as UTF-8 (the BOM).
+// With several babies a column says whose record it is, by name (household things stay empty).
+let names = null; // baby id → name, only with several babies
+const OWN = ['vaccines', 'supplements', 'allergies', 'illnesses'];
+function withName({ _c, baby, ...r }) {
+  if (!names) return r;
+  const own = OWN.includes(_c) || (_c === 'entries' && !db.HOUSE_TYPES.includes(r.type));
+  return own ? { ...r, baby_name: names[baby || ''] || '' } : r;
+}
 export function csvOf(rows) {
+  rows = rows.map(withName);
   const keys = new Set(); rows.forEach(r => Object.keys(r).forEach(k => keys.add(k)));
   ['id', 'deleted', 'demo', 'syncedAt', 'notionId'].forEach(k => keys.delete(k));
   const hasMin = rows.some(r => r.end != null && r.start != null && r.end > r.start);
@@ -54,8 +64,10 @@ export function zip(files, when = new Date()) {
   return new Blob([...parts, ...dir, end], { type: 'application/zip' });
 }
 // Everything, as the files for the zip, plus how many records went in.
-export async function everything(read = db.readAll) {
-  const files = [], byType = {};
+export async function everything(read0 = db.readAll) {
+  const files = [], byType = {}, babies = (S.babies || []);
+  names = babies.length > 1 ? Object.fromEntries(babies.map(b => [b.id, b.name || 'Baby'])) : null;
+  const read = names ? async c => (await read0(c)).map(r => ({ ...r, _c: c })) : read0;
   let n = 0;
   const entries = await read('entries'); skipped = entries.filter(r => !r.deleted && !keep(r)).length;
   for (const e of entries.filter(keep)) (byType[e.type || 'other'] ||= []).push(e);

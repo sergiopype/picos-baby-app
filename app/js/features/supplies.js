@@ -19,12 +19,12 @@
 // shows in Activity, reports or Notion. Its page is a row on More; the switch in Settings hides it, items stay.
 
 import * as db from '../db.js';
-import { S, $, esc, toast, render, store, openSheet, closeSheet, drawSheet } from '../core.js';
+import { S, $, esc, toast, render, store, openSheet, closeSheet, drawSheet, hooks } from '../core.js';
 import { isOn } from '../features.js';
 import * as DT from './dtypes.js';
 import * as FT from './ftypes.js';
 import { status as medStatus, expiryText, supTag, addMedicine, editMedicine } from './cabinet.js';
-import { setups as supSetups, ended as supEnded, daysLeft } from './supplement.js';
+import { setups as supSetups, ended as supEnded, daysLeft, buyLink } from './supplement.js';
 import { defineOptions, opt } from '../opts.js';
 import { listRow } from './kit.js';
 
@@ -87,7 +87,7 @@ function addLinked(link, name, cat) {
   if (old) db.saveItem('supplies', old.id, { bought: false, boughtAt: null, addedAt: Date.now(), name });
   else db.saveItem('supplies', db.newItemId('supplies'), { name, cat, link, bought: false, boughtAt: null, addedAt: Date.now(), deleted: false });
 }
-// "Add by itself when low" (Extras, on): a supplement with 3 days or less left in its bottle ("Drops left" on) and an
+// "Add by itself when low" (Extras, on): a supplement with 3 days or less left in its bottle ("Show days left" on) and an
 // expired medicine go on To buy without a tap, once: bought after the bottle started (or after the medicine expired)
 // means it's done. A new item gets a fixed id from its link, so both phones adding it at once make one item.
 const LOW_DAYS = 3;
@@ -96,9 +96,11 @@ export function autoLow(now = Date.now()) {
   if (!S.fid || opt('supplies', 'auto') === false || !isOn('supplies') || now - lowAt < 60e3 || !S.supplies) return [];
   lowAt = now;
   const want = [];
-  if (isOn('supplement')) for (const sp of supSetups().filter(x => !x.paused && !supEnded(x))) {
-    const d = daysLeft(sp); if (d != null && d <= LOW_DAYS) want.push([`sup:${sp.id}`, sp.name, MED, sp.bottleFrom || sp.createdAt || 0]);
-  }
+  // Every baby's supplements, whoever is on screen; a bottle they share is listed once.
+  const lowSups = () => { if (isOn('supplement')) for (const sp of supSetups().filter(x => !x.paused && !supEnded(x))) {
+    const d = daysLeft(sp), link = buyLink(sp); if (d != null && d <= LOW_DAYS && !want.some(w => w[0] === link)) want.push([link, sp.name, MED, sp.bottleFrom || sp.createdAt || 0]);
+  } };
+  lowSups(); for (const id of hooks.otherBabies()) hooks.withBaby(id, lowSups);
   if (isOn('cabinet')) for (const m of meds()) if (medStatus(m, now) === 'expired') {
     const [y, mo] = (m.expiry || '').split('-').map(Number); want.push([`med:${m.id}`, m.name, MED, y ? new Date(y, mo, 1).getTime() : 0]);
   }
@@ -124,13 +126,21 @@ function bought(x, n) {
   db.saveItem('supplies', x.id, { bought: true, boughtAt: Date.now() });
   const undo = { label: 'Undo', fn: () => db.saveItem('supplies', x.id, { bought: false, boughtAt: null }) };
   const [k, id] = (x.link || '').split(':'), cab = isOn('cabinet');
-  const medId = k === 'med' ? id : k === 'sup' ? (S.supplements || []).find(y => y.id === id)?.medId : '';
+  const medId = k === 'med' ? id : k === 'sup' ? [S.baby?.id || '', ...hooks.otherBabies()].map(b => hooks.withBaby(b, () => (S.supplements || []).find(y => y.id === id)?.medId)).find(Boolean) : '';
   if (cab && medId && (S.medicines || []).some(m => m.id === medId && !m.deleted)) return toast(`${n} ✓ got it`, [undo, { label: 'New expiry', fn: () => editMedicine(medId) }]);
   if (cab && !x.link && shownCat(x) === MED) return toast(`${n} ✓ got it`, [undo, { label: 'Add to cabinet', fn: () => addMedicine({ name: x.name, supplyId: x.id }) }]);
   toast(`${n} ✓ got it`, [undo]);
 }
 
 // Under "Diapers": the brand and size used lately (Diaper used line), so whoever shops buys the right one.
+// Whose it is now: "using now", or with several babies who uses it ("Mia, Leo"). Put away = by every baby.
+const usersOf = (T, t) => [S.baby?.id || '', ...hooks.otherBabies()].filter(id => hooks.withBaby(id, () => T.current()?.id === t.id));
+const away = (T, t) => T.isHidden(t) && !usersOf(T, t).length;
+function inUse(T, t, cur, gone) {
+  if (S.babies.length > 1) { const u = usersOf(T, t); if (u.length) return `<span class="sup-pill">${esc(S.babies.filter(b => u.includes(b.id)).map(b => b.name || 'Baby').join(', '))} now</span>`; }
+  else if (t.id === cur) return '<span class="sup-pill">using now</span>';
+  return T.isHidden(t) ? `<span class="sup-pill old">${gone}</span>` : '';
+}
 const diaperHint = name => { if (!/^diapers?$|^nappies$/i.test(name.trim()) || !DT.lineOn()) return ''; const h = DT.buyHint(); return h ? `<small class="sup-hint">🧷 ${esc(h)}</small>` : ''; };
 
 const plus = (on, attr, name) => on ? `<button class="sup-plus on" data-supoff="${on.id}" aria-label="${esc(name)} is on the list">✓</button>`
@@ -150,20 +160,20 @@ function folds() {
     if (cat === 'Diapers') {
       const cur = DT.current()?.id, ts = [...DT.shownTypes(), ...DT.outgrown()];
       for (const t of ts) {
-        const on = onList(`dt:${t.id}`), n = DT.usedThisWeek(t.id);
+        const on = onList(`dt:${t.id}`), n = DT.usedThisWeek(t.id, db.everyBaby());
         if (on) listed++;
-        rows.push(row(`data-dtform="${t.id}"`, `${esc(DT.typeLabel(t))}${t.id === cur ? '<span class="sup-pill">using now</span>' : t.hidden ? '<span class="sup-pill old">outgrown</span>' : ''}`,
-          sub(n ? `${n} change${n === 1 ? '' : 's'} this week` : '', on && 'on the list'), plus(on, `data-supdt="${t.id}"`, DT.typeLabel(t)), t.hidden ? ' old' : ''));
+        rows.push(row(`data-dtform="${t.id}"`, `${esc(DT.typeLabel(t))}${inUse(DT, t, cur, 'outgrown')}`,
+          sub(n ? `${n} change${n === 1 ? '' : 's'} this week` : '', on && 'on the list'), plus(on, `data-supdt="${t.id}"`, DT.typeLabel(t)), away(DT, t) ? ' old' : ''));
       }
       if (ts.length) note = 'Diaper types come from the Diaper card. Tap one to edit or delete it.';
     }
     if (cat === 'Feeding') { // formulas (Formula used, ftypes.js), like diaper types
       const cur = FT.current()?.id, ts = [...FT.shownTypes(), ...FT.stopped()];
       for (const t of ts) {
-        const on = onList(`ft:${t.id}`), n = FT.usedThisWeek(t.id);
+        const on = onList(`ft:${t.id}`), n = FT.usedThisWeek(t.id, db.everyBaby());
         if (on) listed++;
-        rows.push(row(`data-ftopenform="${t.id}"`, `🥫 ${esc(FT.typeLabel(t))}${t.id === cur ? '<span class="sup-pill">using now</span>' : t.hidden ? '<span class="sup-pill old">stopped</span>' : ''}`,
-          sub(n ? `${n} bottle${n === 1 ? '' : 's'} this week` : '', on && 'on the list'), plus(on, `data-supft="${t.id}"`, FT.typeLabel(t)), t.hidden ? ' old' : ''));
+        rows.push(row(`data-ftopenform="${t.id}"`, `🥫 ${esc(FT.typeLabel(t))}${inUse(FT, t, cur, 'stopped')}`,
+          sub(n ? `${n} bottle${n === 1 ? '' : 's'} this week` : '', on && 'on the list'), plus(on, `data-supft="${t.id}"`, FT.typeLabel(t)), away(FT, t) ? ' old' : ''));
       }
       if (ts.length) note = 'Formulas come from the Feed card (Bottle → Formula). Tap one to edit or delete it.';
     }
@@ -281,7 +291,7 @@ const options = defineOptions('supplies', [
   { id: 'bought', part: 'show', kind: 'chips', label: 'Bought items', def: 'hide', choices: [['hide', 'Hide'], ['bottom', 'Keep at bottom']],
     note: 'Keep at bottom: bought in the last 3 days stays under To buy, with ＋ to put it back' },
   { id: 'auto', part: 'extra', kind: 'switch', label: 'Add by itself when low', def: true,
-    note: `A supplement with ${LOW_DAYS} days or less left ("Drops left" on) and an expired medicine go on To buy` },
+    note: `A supplement with ${LOW_DAYS} days or less left ("Show days left" on) and an expired medicine go on To buy` },
   { id: 'shop', part: 'extra', kind: 'switch', label: 'Where to buy', def: false, note: 'A shop per item, on Edit item' },
 ]);
 

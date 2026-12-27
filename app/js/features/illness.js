@@ -220,7 +220,7 @@ const toCall = (recs, now) => recs.filter(e => e.kind === 'temp' && !e.deleted &
 const pediatrician = () => (S.contacts || []).find(c => !c.deleted && c.role === 'Pediatrician' && c.phone) || null;
 const callBtn = () => { const p = pediatrician(); return p ? `<a class="btn vx-call" href="tel:${esc(p.phone.replace(/[^\d+]/g, ''))}">📞 Call ${esc(p.name)}</a>` : ''; };
 const calledBtn = l => `<button class="btn" data-ilcalled="${esc(l.map(e => e.id).join(','))}">✓ Called</button>`;
-const callWords = (l, now) => `${tempText(l[0].tempC)} at ${clock(l[0].start)}. ${callAdvice(l[0].tempC, now)}`;
+const callWords = (l, now) => `${S.babies?.length > 1 ? `${S.baby?.name || 'Baby'}: ` : ''}${tempText(l[0].tempC)} at ${clock(l[0].start)}. ${callAdvice(l[0].tempC, now)}`;
 // The red line on Today, above anything due, like the poo colour line.
 // plain = words only, for the pop-up.
 export function callLine(now = Date.now(), plain = false) {

@@ -40,7 +40,8 @@ check(await until(async () => (await ents('supplement')).length === 3), 'Yes, a 
 // ── 2. Both tap Sleep at once ──
 await go('home'); await go('home', B); await sleep(6000);
 await Promise.all([A, B].map(p => p.click('.bar [data-act="sleep"]')));
-check(await until(async () => (await ents('sleep')).length === 1 && (await ents('sleep', B)).length === 1), 'Both tap Sleep: one timer on both phones');
+// Each phone sees only its own timer until they sync, so wait for the same one on both.
+check(await until(async () => { const [a, b] = [await ents('sleep'), await ents('sleep', B)]; return a.length === 1 && b.length === 1 && a[0].id === b[0].id; }), 'Both tap Sleep: one timer on both phones');
 await sleep(800); const [sa, sb] = [(await ents('sleep'))[0], (await ents('sleep', B))[0]];
 check(sa?.id && sa.id === sb?.id && sa.end == null, 'It is the same one, still running');
 await save(sa.id, { end: Date.now() }); await sleep(300);

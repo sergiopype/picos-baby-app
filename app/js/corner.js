@@ -14,6 +14,7 @@ import { S, esc } from './core.js';
 import { FEATURES, viewDef, ownerOf } from './features.js';
 import { rowSettings, pageOf } from './pagesettings.js';
 import { decorateNav } from './nav.js';
+import { decorateBaby } from './babies.js';
 
 // Three dots, drawn so they look the same on every phone.
 export const DOTS_SVG = '<svg class="dots-ic" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="5" r="2.3" fill="currentColor"/><circle cx="12" cy="12" r="2.3" fill="currentColor"/><circle cx="12" cy="19" r="2.3" fill="currentColor"/></svg>';
@@ -56,6 +57,7 @@ const btn = (attr, name) => `<button class="iconbtn dotsbtn" ${attr} aria-label=
 export function decorate() {
   if (!S.fid || !S.me) return;
   decorateNav(); // ← top left, frozen header, bottom buttons (nav.js) first, so ⋮ goes last
+  decorateBaby(); // whose page or card it is, with more than one baby (babies.js)
   const top = document.querySelector('#app .topbar');
   if (top && !top.classList.contains('selbar') && !top.querySelector('.dotsbtn')) {
     const t = pageTarget(S.view);
