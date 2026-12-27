@@ -87,7 +87,7 @@ function addLinked(link, name, cat) {
   if (old) db.saveItem('supplies', old.id, { bought: false, boughtAt: null, addedAt: Date.now(), name });
   else db.saveItem('supplies', db.newItemId('supplies'), { name, cat, link, bought: false, boughtAt: null, addedAt: Date.now(), deleted: false });
 }
-// "Add by itself when low" (Extras, on): a supplement with 3 days or less left in its bottle ("Drops left" on) and an
+// "Add by itself when low" (Extras, on): a supplement with 3 days or less left in its bottle ("Show days left" on) and an
 // expired medicine go on To buy without a tap, once: bought after the bottle started (or after the medicine expired)
 // means it's done. A new item gets a fixed id from its link, so both phones adding it at once make one item.
 const LOW_DAYS = 3;
@@ -291,7 +291,7 @@ const options = defineOptions('supplies', [
   { id: 'bought', part: 'show', kind: 'chips', label: 'Bought items', def: 'hide', choices: [['hide', 'Hide'], ['bottom', 'Keep at bottom']],
     note: 'Keep at bottom: bought in the last 3 days stays under To buy, with ＋ to put it back' },
   { id: 'auto', part: 'extra', kind: 'switch', label: 'Add by itself when low', def: true,
-    note: `A supplement with ${LOW_DAYS} days or less left ("Drops left" on) and an expired medicine go on To buy` },
+    note: `A supplement with ${LOW_DAYS} days or less left ("Show days left" on) and an expired medicine go on To buy` },
   { id: 'shop', part: 'extra', kind: 'switch', label: 'Where to buy', def: false, note: 'A shop per item, on Edit item' },
 ]);
 

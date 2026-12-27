@@ -139,7 +139,7 @@ function give(id, slot = '') {
 // ---------- Manage page ----------
 // Each one: its schedule, then its stock line from the cabinet ("🧴 Drops · 400 IU · expires Mar 2027"); an expired
 // bottle turns that line amber with "＋ To buy" (only on this page: Today's Give card doesn't change).
-// Drops left (Supplement settings → Extras, off): "About 12 days left" from the doses in a bottle (set on the
+// Show days left (Supplement settings → Extras, off): "About 12 days left" from the doses in a bottle (set on the
 // supplement) minus the doses given since it was opened; 5 days or less = amber with "＋ To buy".
 // Babies who take the same medicine from the cabinet share its bottle: everyone's doses count, and so do everyone's
 // doses a day. The phone keeps the last week live; the days before that count as given on schedule.
@@ -209,7 +209,7 @@ function doseHtml({ s, slot, stock }, now, tiles) {
     ${tiles ? `<span class="sp-e">${e}</span>` : `<span class="ictile">${e}</span>`}
     <span class="m"><b>${esc(nameOf(s))}</b><small>${esc(s.dose || 'No dose set')}</small><small>${when}</small>${stock}</span>${btn}</div>`;
 }
-// Under the name only when it needs something: Drops left (an Extra), an expired bottle, or gone from the cabinet.
+// Under the name only when it needs something: Show days left (an Extra), an expired bottle, or gone from the cabinet.
 const stockAlert = s => leftHtml(s) + (cabOn() && s.medId && (!medById(s.medId) || medStatus(medById(s.medId)) === 'expired') ? cabStock(s) : '');
 function renderPage(app) {
   const now = Date.now(), tiles = opt('supplement', 'view') === 'tiles', act = active(), rest = setups().filter(s => s.paused || ended(s));
@@ -348,7 +348,7 @@ export default {
     { id: 'who', part: 'show', kind: 'tick', label: 'Who gave it (initials)', def: true, note: '"given 8:12 AM by S". It\'s what stops a double dose.' },
     { id: 'tnote', part: 'rule', kind: 'note', label: 'Each supplement keeps its own dose, times a day, due time and Until: tap it on the Supplements page.' },
     { id: 'suggest', part: 'extra', kind: 'switch', label: 'Suggestions when adding', def: true, note: 'Vitamin D 400 IU a day (AAP, for breastfed babies) as a one-tap suggestion.' },
-    { id: 'left', part: 'extra', kind: 'switch', label: 'Drops left', def: false, note: '"About 12 days left" from the doses in a bottle; 5 days or less offers ＋ To buy.' },
+    { id: 'left', part: 'extra', kind: 'switch', label: 'Show days left', def: false, note: '"About 12 days left" from the doses in a bottle; 5 days or less offers ＋ To buy.' },
   ]),
   about: 'Daily vitamins and drops (e.g. Vitamin D): one tap to give, so nobody doubles a dose.',
   owns: e => e.type === 'supplement',
