@@ -39,7 +39,7 @@
     "test:twobabies": "node tests/twobabies.test.mjs",
     "test:anniversary": "node tests/anniversary.test.mjs",
     "test:reminders": "node tests/reminders.test.mjs",
-    "test:persona": "node tests/persona.test.mjs && node tests/batch1.test.mjs && node tests/batch2.test.mjs && node tests/batch3.test.mjs && node tests/round2.test.mjs && node tests/dec26.test.mjs",
+    "test:persona": "node tests/persona.test.mjs && node tests/batch1.test.mjs && node tests/batch2.test.mjs && node tests/batch3.test.mjs && node tests/round2.test.mjs && node tests/dec26.test.mjs && node tests/dec27.test.mjs",
     "test:timechips": "node tests/timechips.test.mjs",
     "test:flightnotes": "node tests/flightnotes.test.mjs",
     "test:supplies": "node tests/supplies.test.mjs",

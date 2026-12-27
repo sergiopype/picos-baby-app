@@ -18,7 +18,7 @@
 import { temp, tempNum, tempIn, tempUnit } from '../units.js';
 import * as db from '../db.js';
 import * as L from '../logic.js';
-import { S, $, esc, toast, closeSheet, drawSheet, openSheet, render, logEntry, clock, toInput, fromInput, askDocBox, readMile, mileState, hooks, timeChips, sheetStart, store } from '../core.js';
+import { S, $, esc, toast, closeSheet, drawSheet, openSheet, render, logEntry, clock, toInput, fromInput, askDocBox, readMile, mileState, hooks, timeChips, sheetStart, store, initials, confirmBox } from '../core.js';
 import { today, dayOf, dateText, daysFromNow, agoText, allOf, chips, healthRow, pageTop, delBtn, hrow, qbtn, listRow, inDay } from './kit.js';
 import { items as cabinetItems, status as medStatus, addMedicine, medById, useOf, USES, stockLine, latestRx, everyOf } from './cabinet.js';
 import { isOn } from '../features.js';
@@ -191,7 +191,7 @@ function todayCard({ list, now }) {
   return { order: 5, html: `<div class="dc illcard ${ts.some(x => x.due) ? 'due' : ''}"><button class="ill-open" data-nav="illness">
       <span class="dc-e">🤒</span><span class="ill-mid"><span class="dc-t">${esc(ill.name)}</span><span class="dc-s">Day ${dayNum(ill, now)} · since ${esc(sinceDay(ill))}</span></span>
       <span class="ill-pill"><span class="dc-st ${fever ? 'fever' : 'ok'}">${t ? `🌡️ ${tempText(t.tempC)}` : 'No temp yet'}</span>${t ? `<small>at ${clock(t.start)}${dayOf(t.start) !== dayOf(now) ? ` · ${esc(dateText(t.start, false))}` : ''}</small>` : ''}</span></button>
-    ${timingHtml(ts)}${t && now - t.start < L.DAY && callAdvice(t.tempC, now) ? `<div class="ill-warn red">${esc(callAdvice(t.tempC, now))}</div>` : ''}
+    ${timingHtml(ts)}${(l => (l.length ? `<div class="ill-warn red">${esc(callWords(l, now))}</div>` : ''))(toCall(recordsOf(ill.id, list), now))}
     <div class="ill-acts"><button class="btn" data-act="addtemp">🌡️ Temp</button><button class="btn" data-act="illgive">💊 Medicine</button></div></div>` };
 }
 
@@ -214,11 +214,25 @@ export function callAdvice(c, now = Date.now()) {
   if (c >= 39 && under6Months(now)) return `3 to 6 months with ${tempNum(39)} ${tempUnit()} or more: call your pediatrician.`;
   return '';
 }
+// Temperatures of the last 24 h that need a call and that nobody has marked "✓ Called" yet, newest first. A lower reading
+// afterwards doesn't take the line away: only ✓ Called does (on both phones), or a day going by.
+const toCall = (recs, now) => recs.filter(e => e.kind === 'temp' && !e.deleted && !e.called && now - e.start < L.DAY && e.start <= now && callAdvice(e.tempC, now)).sort((a, b) => b.start - a.start);
 const pediatrician = () => (S.contacts || []).find(c => !c.deleted && c.role === 'Pediatrician' && c.phone) || null;
 const callBtn = () => { const p = pediatrician(); return p ? `<a class="btn vx-call" href="tel:${esc(p.phone.replace(/[^\d+]/g, ''))}">📞 Call ${esc(p.name)}</a>` : ''; };
-function callBanner(t, now) {
-  const adv = t && now - t.start < L.DAY ? callAdvice(t.tempC, now) : '';
-  return adv ? `<div class="vx-part ill-call"><b>${esc(adv)}</b>${callBtn() || '<small>Add your pediatrician in Contacts for a Call button.</small>'}</div>` : '';
+const calledBtn = l => `<button class="btn" data-ilcalled="${esc(l.map(e => e.id).join(','))}">✓ Called</button>`;
+const callWords = (l, now) => `${S.babies?.length > 1 ? `${S.baby?.name || 'Baby'}: ` : ''}${tempText(l[0].tempC)} at ${clock(l[0].start)}. ${callAdvice(l[0].tempC, now)}`;
+// The red line on Today, above anything due, like the poo colour line.
+// plain = words only, for the pop-up.
+export function callLine(now = Date.now(), plain = false) {
+  const ill = isOn('illness') ? active() : null, l = ill ? toCall(recordsOf(ill.id, S.entries), now) : []; if (!l.length) return '';
+  if (plain) return `<div class="ill-warn red due-call">${esc(callWords(l, now))}</div>`;
+  const p = pediatrician();
+  return `<div class="ill-warn red poo-warn due-call"><button class="call-t" data-nav="illness">${esc(callWords(l, now))}</button>
+    <span class="poo-btns">${p ? `<a class="btn" href="tel:${esc(p.phone.replace(/[^\d+]/g, ''))}">📞 Call</a>` : '<button class="btn" data-nav="contacts">📇 Contacts</button>'}${calledBtn(l)}</span></div>`;
+}
+function callBanner(recs, now) {
+  const l = toCall(recs, now);
+  return l.length ? `<div class="vx-part ill-call"><b>${esc(callWords(l, now))}</b>${calledBtn(l)}${callBtn() || '<small>Add your pediatrician in Contacts for a Call button.</small>'}</div>` : '';
 }
 
 // Feeds and wet diapers in the last 24 h, against the average day before the illness started (days kept on the phone).
@@ -258,7 +272,7 @@ function activeCard(ill, now) {
       <small>since ${esc(dateText(new Date(`${ill.startDay}T12:00`).getTime(), false))}</small>
       ${ill.symptoms?.length ? `<span class="vx-mini">${ill.symptoms.map(s => `<span>${esc(symName(s))}</span>`).join('')}</span>` : ''}</span>
       <span class="vx-big"><small>Day</small><b>${n}</b></span></button>
-    ${callBanner(t, now)}
+    ${callBanner(recs, now)}
     ${vpart('🌡️', 'Temperature', peak != null && temps.length > 1 ? `highest ${esc(tempText(peak))}` : '',
       t ? `<div class="ill-now ${isFever(t.tempC) ? 'fever' : ''}"><b>${esc(tempText(t.tempC))}</b><span>${esc(clock(t.start))}${t.site ? ` · ${esc(siteName(t.site))}` : ''}${dayOf(t.start) !== dayOf(now) ? ` · ${esc(dateText(t.start, false))}` : ''}</span></div>${spark(temps.slice(0, 12).reverse())}` : '<small class="muted">No temperature yet.</small>',
       '') }
@@ -316,11 +330,10 @@ function renderPage(app) {
   const taken = new Set(illnesses().flatMap(i => recordsOf(i.id).map(e => e.id))), loose = records().filter(e => !taken.has(e.id)).slice(0, 12); // outside every illness
   const months = []; for (const i of past) { const t = new Date(`${i.startDay}T12:00`), m = t.toLocaleDateString([], { month: 'long', ...(t.getFullYear() !== new Date(now).getFullYear() ? { year: 'numeric' } : {}) });
     (months.at(-1)?.[0] === m ? months.at(-1)[1] : (months.push([m, []]), months.at(-1)[1])).push(i); }
-  const lt = lastTemp(loose);
   app.innerHTML = `<div class="screen vx-page" style="padding-bottom:40px">${pageTop('Illness', ill ? `${ill.name} · day ${dayNum(ill, now)}` : 'Nothing active', ill ? '' : 'addill')}
     ${ill ? `${activeCard(ill, now)}<div class="vx-sec">Temperatures and medicines</div>${byDay(recordsOf(ill.id)) || '<div class="empty">Nothing yet. Add a temperature or a medicine.</div>'}`
     : `<div class="vx-sec">Quick check</div>
-      <div class="vx k-ill"><div class="vx-part vx-btns" style="border-top:0"><button class="btn" data-act="addtemp">🌡️ Temperature</button><button class="btn" data-act="addmedgiven">💊 Medicine</button></div>${callBanner(lt, now)}</div>
+      <div class="vx k-ill"><div class="vx-part vx-btns" style="border-top:0"><button class="btn" data-act="addtemp">🌡️ Temperature</button><button class="btn" data-act="addmedgiven">💊 Medicine</button></div>${callBanner(loose, now)}</div>
       ${loose.length ? `<div class="vx-sec">Quick checks</div>${byDay(loose)}` : ''}`}
     ${past.length ? `<button class="vfold vx-sec vx-fold ill-pastfold" data-illpastfold="1" aria-expanded="${pastOpen()}"><b>Past illnesses</b><small>${past.length} · last ${esc(shortDate(new Date(`${past[0].startDay}T12:00`).getTime()))}</small><span class="chev">${pastOpen() ? '▴' : '▾'}</span></button>
       ${pastOpen() ? months.map(([m, is]) => `<div class="vx-month">${esc(m)}</div>${is.map(pastCard).join('')}`).join('') : ''}` : ''}
@@ -421,6 +434,11 @@ function recSave() {
     const m = S.medicines.find(x => !x.deleted && x.name === name);
     more = { kind: 'med', medName: name, dose: d.dose.trim(), medId: m?.id || '', everyH: d.everyH ?? lastEvery(name) ?? null };
   }
+  if (more.kind === 'med' && !d.id && !d.sure) {
+    const near = tooEarly(more.medName, records().filter(e => e.kind === 'med' && e.medName === more.medName), more.everyH, start);
+    if (near) return askEarly([near], () => { d.sure = true; recSave(); });
+  }
+  if (more.kind === 'temp' && d.id && records().find(e => e.id === d.id)?.tempC !== more.tempC) more.called = false; // a corrected number counts anew
   const mile = readMile();
   closeSheet();
   const askDoc = !!d.askDoc;
@@ -576,10 +594,26 @@ function openGive() {
   const ts = timings(ill, S.entries);
   openSheet('illgive', { illId: ill.id, picks: plan.map((p, i) => (ts.find(x => x.plan === p)?.due ? i : -1)).filter(i => i >= 0), doses: {}, editDose: null, startOffset: null });
 }
+// A dose less than its "Give every" away from another one (this phone may show an old time: the other parent can have
+// given it since). Returns { name, dose, h } or null. 10 minutes of slack, so a dose a moment early isn't asked about.
+function tooEarly(name, doses, everyH, start) {
+  const near = doses.filter(e => !e.deleted).sort((a, b) => Math.abs(a.start - start) - Math.abs(b.start - start))[0], h = everyH || near?.everyH;
+  return near && h && Math.abs(near.start - start) < h * L.HOUR - 10 * L.MIN ? { name, dose: near, h } : null;
+}
+function askEarly(list, onOk) {
+  const line = x => `${x.name}: ${givenAt(x.dose)}. Every ${x.h} h means next at ${clock(x.dose.start + x.h * L.HOUR)}.`;
+  confirmBox(`Too early for ${list.map(x => x.name).join(' and ')}?`, 'Give anyway', onOk, { sub: `${list.map(line).join(' ')} Give it only if the doctor said so. If it was already given, Give anyway records it.`, no: 'Go back' });
+}
+const givenAt = e => { const by = initials(e.by); return `last given at ${clock(e.start)}${by ? ` by ${by}` : ''}`; };
 function giveConfirm() {
   giveKeep();
   const sh = S.sheet, ill = illnesses().find(i => i.id === sh.illId), plan = planOf(ill), start = Math.min(sheetStart(), Date.now());
   if (!ill || !sh.picks.length) return;
+  if (!sh.sure) {
+    const recs = recordsOf(ill.id, S.entries), early = sh.picks.map(i => plan[i]).filter(Boolean).map(p => tooEarly(planName(p), recs.filter(e => isDose(p, e)), p.everyH, start)).filter(Boolean);
+    if (early.length) drawSheet(); // the card shows the other parent's dose too
+    if (early.length) return askEarly(early, () => { sh.sure = true; giveConfirm(); });
+  }
   closeSheet();
   const made = sh.picks.map(i => plan[i]).filter(Boolean).map((p, k) => {
     const i = sh.picks[k], dose = String(sh.doses[i] ?? p.dose ?? '').trim();
@@ -682,6 +716,7 @@ export default {
     return true;
   },
   tap(ds) {
+    if (ds.ilcalled) { const ids = ds.ilcalled.split(','), set = v => ids.forEach(id => db.saveEntry(id, { called: v })); set(true); toast('Called · cleared on both phones', [{ label: 'Undo', fn: () => set(false) }]); return true; }
     if (ds.illpastfold) { store.set('illPast', pastOpen() ? '0' : '1'); render(); return true; }
     if (ds.illopen) { const o = S.illOpen ||= {}; o[ds.illopen] = !o[ds.illopen]; render(); return true; }
     if (ds.iltemp != null) { illKeep(); S.sheet.draft.tempEveryH = +ds.iltemp; drawSheet(); return true; }

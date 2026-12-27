@@ -18,7 +18,7 @@
 import * as L from '../logic.js';
 import * as db from '../db.js';
 import { fab, hrow, qbtn, listRow, inDay, today, dateText } from './kit.js';
-import { S, $, esc, clock, hm, toast, logEntry, closeSheet, drawSheet, openSheet, render, initials, hooks } from '../core.js';
+import { S, $, esc, clock, hm, toast, logEntry, closeSheet, drawSheet, openSheet, render, initials, ago, confirmBox, hooks } from '../core.js';
 import { isOn } from '../features.js';
 import { defineOptions, opt } from '../opts.js';
 import { addToBuy } from './supplies.js';
@@ -116,8 +116,22 @@ function cardHtml({ list, now }) {
 }
 
 // The "which were given?" card: a tick per supplement still due today; given ones show who and when.
+// The other parent may have given it while this phone had the card open: before a dose is saved, look again. Asked when
+// all of today's doses are in, or the last one was given under an hour ago. '' = nothing to ask.
+function againText(s, now = Date.now()) {
+  const doses = dosesToday(S.entries, s, now), last = doses[0];
+  if (!last || !(doses.length >= perDay(s) || now - last.start < L.HOUR)) return '';
+  const a = ago(last.start), by = initials(last.by);
+  return `${nameOf(s)} was given ${a === 'just now' ? a : `${a} ago`}${by ? ` by ${by}` : ''}.`;
+}
+function askAgain(list, onOk) {
+  const said = list.map(s => againText(s)).filter(Boolean);
+  if (!said.length) return onOk();
+  confirmBox(said.join(' '), 'Yes, a second dose', onOk, { sub: said.length > 1 ? 'Did you give these again?' : 'Did you give it again?', no: 'No, go back' });
+}
 function giveBody() {
-  const sh = S.sheet, list = S.entries, now = Date.now(), on = new Set(sh.picks || []);
+  const sh = S.sheet, list = S.entries, now = Date.now(), open = active().filter(s => dosesToday(list, s, now).length < perDay(s)).map(s => s.id);
+  const on = new Set(sh.picks = (sh.picks || []).filter(id => open.includes(id))); // given on the other phone meanwhile: no longer to tick
   const rows = active().map(s => {
     const doses = dosesToday(list, s, now), done = doses.length >= perDay(s);
     return `<label class="check givepick ${done ? 'done' : ''}"><input type="checkbox" data-givepick="${s.id}" ${done || on.has(s.id) ? 'checked' : ''} ${done ? 'disabled' : ''}>
@@ -133,7 +147,7 @@ function giveBody() {
 function give(id, slot = '') {
   const s = S.supplements.find(x => x.id === id);
   if (!s) return;
-  logEntry({ type: 'supplement', supId: s.id, name: nameOf(s), dose: s.dose || '', ...(slot ? { more: { slot } } : {}) }, { toastText: `${nameOf(s)} given`, extra: () => [] });
+  askAgain([s], () => logEntry({ type: 'supplement', supId: s.id, name: nameOf(s), dose: s.dose || '', ...(slot ? { more: { slot } } : {}) }, { toastText: `${nameOf(s)} given`, extra: () => [] }));
 }
 
 // ---------- Manage page ----------
@@ -379,10 +393,12 @@ export default {
     suprest: () => { S.supRest = !S.supRest; render(); },
     supgive: () => openSheet('supgive', { picks: [] }),
     supconfirm: () => {
-      const ids = S.sheet.picks || []; closeSheet();
-      const made = ids.map(id => S.supplements.find(x => x.id === id)).filter(Boolean)
+      const list = (S.sheet.picks || []).map(id => S.supplements.find(x => x.id === id)).filter(Boolean);
+      if (!list.length) return drawSheet();
+      askAgain(list, () => { closeSheet();
+      const made = list
         .map(s => logEntry({ type: 'supplement', supId: s.id, name: nameOf(s), dose: s.dose || '' }, { undo: false, extra: () => [] }));
-      toast(`${made.length === 1 ? nameOf(made[0]) : made.length} given`, [{ label: 'Undo', fn: () => made.forEach(id => db.saveEntry(id, { deleted: true })) }]);
+      toast(list.length === 1 ? `${nameOf(list[0])} given` : `${made.length} given`, [{ label: 'Undo', fn: () => made.forEach(id => db.saveEntry(id, { deleted: true })) }]); });
     },
     savesup: () => saveSetup(),
     delsup: () => {
