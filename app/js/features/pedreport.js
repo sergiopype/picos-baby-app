@@ -21,14 +21,14 @@ import { measurements, summary as growthSummary, changeLine } from './growth.js'
 import { plan as vacPlan, doses as vacDoses } from './vaccines.js';
 import { illnesses, records as illRecs, tempText, isFever, SYMPTOMS } from './illness.js';
 import { milestones, ageAt } from './milestones.js';
-import { visits, nextAppointment, asks, askLine, askText, visitOf, rxText } from './visits.js';
+import { past as pastVisits, nextAppointment, asks, askLine, askText, visitOf, rxText } from './visits.js';
 import { setups as supSetups } from './supplement.js';
 import { meals as solidMeals, foods as solidFoods, reactionText } from './solids.js';
 
 const r1 = n => Math.round(n * 10) / 10;
 
 // ---------- The period ----------
-export function periodOf(kind, now = Date.now(), lastVisit = visits()[0]) {
+export function periodOf(kind, now = Date.now(), lastVisit = pastVisits(S.entries, now)[0]) { // a visit still to come today isn't the last one
   if (kind === 'visit' && lastVisit) return { kind, from: lastVisit.start, label: `Since the last visit (${dateText(lastVisit.start)})` };
   const n = kind === '30' ? 30 : 7, from = L.startOfDay(now) - (n - 1) * L.DAY;
   return { kind: String(n), from, label: `Last ${n} days (${dateText(from, false)} – ${dateText(now)})` };
@@ -135,7 +135,7 @@ export function build(kind = S.pedPeriod || opt('pedreport', 'period'), now = Da
   if (isOn('milestones')) add('⭐', 'New milestones', milestones(list).filter(inP).reverse().map(m => `${m.title}, ${dateText(m.start, false)}${ageAt(m.start) ? ` (at ${ageAt(m.start)})` : ''}`));
 
   if (isOn('visits')) {
-    const last = visits(list)[0], next = nextAppointment(list, now);
+    const last = pastVisits(list, now)[0], next = nextAppointment(list, now);
     add('🩺', 'Doctor visits', [last && `Last: ${last.title || 'Visit'} on ${dateText(last.start)}${last.doctor ? ` with ${last.doctor}` : ''}${last.note ? `. ${last.note}` : ''}${rxText(last) ? `. Prescribed: ${rxText(last)}` : ''}`,
       next && `Next appointment: ${dateText(next.at)}${next.time ? ` at ${next.time}` : ''}`].filter(Boolean));
   }
@@ -152,7 +152,7 @@ export function reportText(r = build()) {
 
 // ---------- The page ----------
 function renderPage(app) {
-  const hasVisit = isOn('visits') && visits().length > 0, want = S.pedPeriod || opt('pedreport', 'period'), kind = want === 'visit' && !hasVisit ? '7' : want;
+  const hasVisit = isOn('visits') && pastVisits().length > 0, want = S.pedPeriod || opt('pedreport', 'period'), kind = want === 'visit' && !hasVisit ? '7' : want;
   const r = build(kind);
   ensureLoaded(r.from);
   const periods = [['7', 'Last 7 days'], ['30', 'Last 30 days'], ...(hasVisit ? [['visit', 'Since last visit']] : [])];

@@ -1938,6 +1938,7 @@ button.opt-h.opt-fold { width: 100%; text-align: left; padding: 0; min-height: 4
 @media (prefers-reduced-motion: reduce) { .rm-pop { animation: none; } }
 /* Pale, red or black poo: one calm line on Today until Done (diaper.js pooLine) */
 .poo-warn { display: flex; flex-direction: column; gap: 8px; margin: 0 0 10px; background: var(--warn); }
+.poo-warn.due-call { display: flex; background: var(--danger); } .due-call .call-t { background: none; border: 0; padding: 0; color: inherit; font: inherit; text-align: left; min-height: 44px; } .poo-warn .poo-btns a.btn { display: flex; align-items: center; justify-content: center; text-decoration: none; }
 .poo-warn .poo-btns { display: flex; gap: 8px; } .poo-warn .poo-btns .btn { flex: 1; min-height: 44px; background: rgba(255,255,255,.22); color: inherit; border: 0; }
 
 /* Running timer strip off Today (persona pilot, Dec 23 2026): one slim bar above the tab bar. */
@@ -1963,7 +1964,7 @@ body:has(.run-strip) .fab, body:has(.run-strip) .pastfab { bottom: calc(var(--ta
 [data-theme="dark"] .act { background: color-mix(in srgb, var(--c) 55%, var(--card)); color: var(--text); box-shadow: none; }
 [data-theme="dark"] .act .emoji { opacity: .8; }
 [data-theme="dark"] .ill-warn { background: color-mix(in srgb, var(--warn) 50%, var(--card)); color: var(--text); }
-[data-theme="dark"] .ill-warn.red { background: color-mix(in srgb, var(--danger) 55%, var(--card)); }
+[data-theme="dark"] .ill-warn.red, [data-theme="dark"] .poo-warn.due-call { background: color-mix(in srgb, var(--danger) 55%, var(--card)); }
 .screen:has(.due-call) .illcard .ill-warn.red { display: none; }
 /* Diaper colours: the "tell your doctor" row, and the folded Anything else? row (Dec 23 2026). */
 .colour-warn-lab { font-size: var(--fs-small); font-weight: 700; color: var(--warn-text, #8a5a00); margin: 2px 0 6px; }

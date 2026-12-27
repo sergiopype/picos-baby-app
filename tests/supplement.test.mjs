@@ -55,7 +55,7 @@ await A.screenshot({ path: shots + '/sup-home-due.png' });
 await B.click('[data-give]');
 check(await until(async () => (await A.textContent('.suprow')).match(/1 of 2 today · (next|was due) (9:00|21:00)/)), 'A sees "1 of 2 today · next 9:00 PM" after B gives');
 check(!(await visible(A, '.suprow.done')), 'Not green yet with 1 of 2');
-await A.click('[data-give]');
+await A.click('[data-give]'); await A.click('[data-cf="yes"]'); // just given on the other phone: it asks first
 check(await until(() => visible(A, '.suprow.done')), 'Second dose: the line turns green');
 check(await until(() => visible(B, '.suprow.done')), 'Green on the other phone too');
 check((await A.textContent('.suprow')).includes('Given'), 'Done: the button reads ✓ Given');

@@ -13,7 +13,7 @@ import { opt, setOpt, optionsOf } from '../opts.js';
 import { infoBtn } from '../pagesettings.js';
 import { KINDS, buildAlerts, forPhone } from '../alertrules.js';
 import { setups, ended, nameOf } from './supplement.js';
-import { active as illNow, planOf, planName, planNext, recordsOf, lastTemp, callAdvice } from './illness.js';
+import { active as illNow, planOf, planName, planNext, recordsOf, lastTemp, callLine } from './illness.js';
 import { plan as vaccinePlan } from './vaccines.js';
 import { upcoming } from './visits.js';
 import { ownItems, careRecords } from './care.js';
@@ -86,14 +86,10 @@ const since = (a, now) => { const slot = a.k.split('+')[0].match(/\d{1,2}:\d{2}$
 const GO = { med: ['Give', 'data-act="illgive"'], temp: ['Check', 'data-act="addtemp"'], supp: ['Give', 'data-act="supgive"'], feed: ['Feed', 'data-act="feed"'] };
 const goBtn = a => { const [l, at] = GO[a.kind] || ['Done', `data-care="own:${esc(parts(a)[0].split(':')[1])}"`]; return `<button class="due-go" ${at}>${l}</button>`; };
 // The red "call your pediatrician" line always comes above any reminder.
-function callLine(now) {
-  const ill = isOn('illness') ? illNow() : null, t = ill && lastTemp(recordsOf(ill.id, S.entries)), adv = t && now - t.start < L.DAY ? callAdvice(t.tempC, now) : '';
-  return adv ? `<button class="ill-warn red due-call" data-nav="illness">${esc(adv)}</button>` : '';
-}
 let open = false;
 export function dueBlock(now = Date.now()) {
   const list = dueNow(now).map(a => ({ a, z: snoozedTo(a, now) })), poo = isOn('diaper') ? pooLine(S.entries, now) : '';
-  if (!list.length) { open = false; return poo; }
+  if (!list.length) { open = false; return callLine(now) + poo; }
   const act = list.filter(x => !x.z), zz = list.filter(x => x.z), count = l => l.reduce((n, x) => n + x.a.n, 0);
   const title = act.length ? `${count(act)} due now` : `${count(zz)} snoozed`;
   const sub = act.length ? act.map(x => short(x.a).split(', ').map(n => n.split(' · ')[0]).join(', ')).join(', ') : `Until ${hm(Math.min(...zz.map(x => x.z)))}`;
@@ -126,7 +122,7 @@ function tick() {
   saveMap('alertSeen', seen);
   const one = list.length === 1 ? list[0] : null, el = document.createElement('div');
   el.className = 'rm-pop'; el.setAttribute('role', 'alert');
-  el.innerHTML = `${list.some(a => a.kind === 'med' || a.kind === 'temp') ? callLine(now).replace('<button', '<div').replace('</button>', '</div>').replace('data-nav="illness"', '') : ''}
+  el.innerHTML = `${list.some(a => a.kind === 'med' || a.kind === 'temp') ? callLine(now, true) : ''}
     <div class="rm-pop-t"><span class="ic">${one ? icon(one.kind) : '🔔'}</span><span class="m"><b>${list.some(a => a.demo) ? 'Test · ' : ''}${one ? esc(one.title) : `${list.reduce((n, a) => n + a.n, 0)} due now`}</b><small>${esc(one ? one.detail : list.map(a => a.detail || a.title).join(', '))}</small></span></div>
     <div class="btn-row"><button class="btn" data-act="rmpopzz">💤 Snooze 15 min</button><button class="btn primary" data-act="rmpopopen">Open</button></div>`;
   document.body.append(el); pop = { el, list, until: now + L.MIN };
