@@ -72,10 +72,10 @@ await save('m1', { type: 'illness', kind: 'med', medName: 'Paracetamol', dose: '
 await until(async () => (await ents('illness', B)).some(e => e.id === 'm1'));
 await B.click('[data-act="ilgiveconfirm"]'); await sleep(300);
 check(/Too early for Paracetamol/.test(await text('.confirm', B)) && /by AR/.test(await text('.confirm', B)), 'A dose given on the other phone meanwhile: this one asks first'); await shot('medicine', B);
-check(/last \d/.test(await text('#sheet .givepick', B)) && !/can be given now/.test(await text('#sheet .givepick', B)), 'The card behind it is up to date too');
+check((await text('[data-cf="yes"]', B)).trim() === 'Give anyway', 'The button says Give anyway'); check(/last \d/.test(await text('#sheet .givepick', B)) && !/can be given now/.test(await text('#sheet .givepick', B)), 'The card behind it is up to date too');
 await B.click('[data-cf="no"]'); await sleep(200);
 const meds = async () => (await ents('illness')).filter(e => e.kind === 'med').length;
 check(await meds() === 1, 'Go back: nothing saved');
 await B.click('[data-act="ilgiveconfirm"]'); await B.click('[data-cf="yes"]');
-check(await until(async () => await meds() === 2), 'Save anyway: saved');
+check(await until(async () => await meds() === 2), 'Give anyway: saved');
 await browser.close(); console.log(fails ? `${fails} FAILED` : 'ALL PASSED'); process.exit(fails ? 1 : 0);

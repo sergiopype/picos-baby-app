@@ -602,7 +602,7 @@ function tooEarly(name, doses, everyH, start) {
 }
 function askEarly(list, onOk) {
   const line = x => `${x.name}: ${givenAt(x.dose)}. Every ${x.h} h means next at ${clock(x.dose.start + x.h * L.HOUR)}.`;
-  confirmBox(`Too early for ${list.map(x => x.name).join(' and ')}?`, 'Save anyway', onOk, { sub: `${list.map(line).join(' ')} Save it if the doctor said so, or if it was already given.`, no: 'Go back' });
+  confirmBox(`Too early for ${list.map(x => x.name).join(' and ')}?`, 'Give anyway', onOk, { sub: `${list.map(line).join(' ')} Give it only if the doctor said so. If it was already given, Give anyway records it.`, no: 'Go back' });
 }
 const givenAt = e => { const by = initials(e.by); return `last given at ${clock(e.start)}${by ? ` by ${by}` : ''}`; };
 function giveConfirm() {
