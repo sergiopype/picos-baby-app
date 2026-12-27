@@ -168,6 +168,7 @@ export function decorateBaby() {
   }
   const head = document.querySelector('#sheet:not([hidden]) .sheet-title'), mode = chipMode(S.sheet);
   if (!head || !mode || head.querySelector('.forb')) return;
+  head.classList.toggle('bb-long', (head.querySelector('h2')?.textContent || '').split(/\s+/).some(w => w.length > 9)); // "Add measurement": room for the long word beside the name
   const sh = S.sheet;
   head.insertAdjacentHTML('beforeend', mode === 'fixed' ? `<span class="forb fixed">${avatar(S.baby, 'sm')}<span>${esc(nameOf(S.baby))}</span></span>`
     : chip(sh.both ? `<span class="bb-pair">${S.babies.map(b => avatar(b, 'sm')).join('')}</span><span>${everyWord().split(' ')[0]}</span><i class="bb-ar">${CHEV}</i>` : `${avatar(S.baby, 'sm')}<span>${esc(nameOf(S.baby))}</span><i class="bb-ar">${CHEV}</i>`, 'data-act="babypick"', sh.both ? `${everyWord()}. Change` : `For ${nameOf(S.baby)}. Change`));
@@ -314,7 +315,7 @@ document.head.insertAdjacentHTML('beforeend', `<style id="babies-css">
 .forb { flex: none; margin-left: auto; display: flex; align-items: center; gap: 7px; min-height: 44px; max-width: 150px; background: var(--card); color: var(--text); border: 0; border-radius: 999px; padding: 4px 13px 4px 6px; font: 800 var(--fs-small)/1.2 var(--font-body); }
 .forb > span:not(.bb-av):not(.bb-pair) { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .topbar .forb { padding: 4px 6px; gap: 1px; } .forb .bb-ar { width: 22px; height: 22px; background: none; } .forb .bb-ar svg { width: 18px; height: 18px; }
 .topbar .bb-sub { display: block !important; max-height: 2.7em; overflow: hidden; line-height: 1.3; }
-.topbar:has(.filterbtn) .forb .bb-ar { display: none; } .sheet-title .forb { max-width: 124px; }
+.topbar:has(.filterbtn) .forb .bb-ar { display: none; } .sheet-title .forb { max-width: 124px; } .bb-long h2 { font-size: var(--fs-body); min-width: 0; } .bb-long .forb .bb-ar { display: none; } .bb-long .forb { max-width: 108px; padding-right: 10px; }
 .forb.fixed { background: none; padding-right: 4px; }
 .forb + .dotsbtn, .topbar .forb + .dotsbtn { margin-left: 8px !important; } .topbar .filterbtn + .forb { margin-left: 8px; }
 .bb-pair { display: flex; justify-content: center; } .bb-pair .bb-av + .bb-av { margin-left: -12px; }
