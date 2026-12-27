@@ -63,6 +63,24 @@ export function deltaText(field, d) {
   return field === 'weightG' ? `${sign(d)}${Math.abs(d)} g` : `${sign(d)}${Number(Math.abs(d).toFixed(1))} cm`;
 }
 // "4.12 kg · 55 cm · head 37.5 cm"
+// "~50th percentile" for a measurement (WHO, up to 2 years, corrected age when born early), once Boy or Girl is set
+// in Settings → Baby (persona round 3: two runs couldn't find a percentile anywhere). null when it can't be told.
+const ordn = n => `${n}${n % 100 >= 11 && n % 100 <= 13 ? 'th' : ['th', 'st', 'nd', 'rd'][n % 10] || 'th'}`;
+export function pctOf(m, f = 'weightG') {
+  const sex = opt('growth', 'sex'), v = m?.[f]; if (!['b', 'g'].includes(sex) || v == null) return null;
+  const db0 = devBirth(m.start), b = db0 ? new Date(`${db0}T00:00`).getTime() : null; if (b == null) return null;
+  const field = { weightG: 'weightG', lengthCm: 'lengthCm', headCm: 'headCm' }[f];
+  const p = whoPct(field, sex, (m.start - b) / (30.4375 * L.DAY), v);
+  return p == null ? null : Math.max(1, Math.min(99, Math.round(p)));
+}
+// "Weight ~45th · length ~60th percentile (WHO)", or ''.
+export function pctLine(m) {
+  const parts = [['weightG', 'Weight'], ['lengthCm', 'length'], ['headCm', 'head']].map(([f, l]) => [l, pctOf(m, f)]).filter(x => x[1] != null);
+  if (!parts.length) return '';
+  const words = parts.map(([l, p], i) => `${i ? l.toLowerCase() : l[0].toUpperCase() + l.slice(1)} ~${ordn(p)}`);
+  return `${words.join(' · ')} percentile (WHO)`;
+}
+
 export function summary(m) {
   return [m.weightG != null && kg(m.weightG), m.lengthCm != null && cm(m.lengthCm), m.headCm != null && `head ${cm(m.headCm)}`]
     .filter(Boolean).join(' · ') || 'No numbers';
@@ -157,7 +175,7 @@ function grCard(ms, i) {
   const place = m.place ? `<span class="tg">${m.place === 'home' ? '🏠' : '🏥'} ${esc(placeName(m.place))}</span>` : '';
   return `<button class="gx gr-row ${i === 0 ? 'latest' : ''}" data-gedit="${m.id}">${i === 0 && ms.length > 1 ? '<div class="gx-latest">Latest</div>' : ''}
     <div class="gx-top"><span class="gx-date">${esc(new Date(m.start).toLocaleDateString([], { day: 'numeric', month: 'short', ...(new Date(m.start).getFullYear() !== new Date().getFullYear() ? { year: 'numeric' } : {}) }))}${age ? ` <small>· ${age}</small>` : ''}</span>${place}${whoTag(m.by)}</div>
-    ${hero}${mini ? `<div class="gx-mini">${mini}</div>` : ''}${m.note ? `<div class="note">${esc(m.note)}</div>` : ''}</button>`;
+    ${hero}${mini ? `<div class="gx-mini">${mini}</div>` : ''}${pctLine(m) ? `<div class="gx-pct">${esc(pctLine(m))}</div>` : ''}${m.note ? `<div class="note">${esc(m.note)}</div>` : ''}</button>`;
 }
 function renderPage(app) {
   const ms = measurements(S.entries);
@@ -240,7 +258,7 @@ function renderCharts(app) {
   };
   app.innerHTML = `<div class="screen" style="padding-bottom:40px">${pageTopG('Growth graphs', `${ms.length} measurement${ms.length === 1 ? '' : 's'}${birthT() ? ' · by age' : ''}`)}
     ${FIELDS.filter(([f]) => measured(f) || ms.some(m => m[f] != null)).map(block).join('')}
-    ${opt('growth', 'who') ? `<p class="fine">${['b', 'g'].includes(opt('growth', 'sex')) && birthT() ? 'Thin lines: WHO 3rd, 50th and 97th percentiles. Every baby follows their own line; the doctor reads these.' : 'WHO lines need the birth date and Boy or Girl in Growth settings.'}</p>` : ''}
+    ${opt('growth', 'who') ? `<p class="fine">${['b', 'g'].includes(opt('growth', 'sex')) && birthT() ? 'Thin lines: WHO 3rd, 50th and 97th percentiles. Every baby follows their own line; the doctor reads these.' : 'WHO lines need the birth date and Boy or Girl in Settings → Baby.'}</p>` : ''}
     <p class="fine">Each dot is one measurement from the Growth page: tap one to see it${opt('growth', 'who') ? ' with its WHO percentile' : ''}. ${birthT() ? 'Along the bottom: the baby\'s age.' : 'Add the birth date in Settings to see the baby\'s age along the bottom.'}</p>
   </div>`;
 }
@@ -362,8 +380,9 @@ export default {
       note: 'First 3 weeks: "312 g to go to birth weight" from the first weight (day 1 or 2). Most babies are back by day 10 to 14.' },
     { id: 'who', part: 'extra', kind: 'switch', label: 'WHO percentile lines', def: false,
       note: 'Thin 3rd, 50th and 97th lines on the growth graphs, up to 2 years. Every baby follows their own curve: a guide for talking with the doctor, not a score.' },
-    { id: 'sex', baby: true, part: 'extra', kind: 'chips', label: 'Lines for', def: '', sub: true, when: () => !!opt('growth', 'who'), choices: [['b', 'Boy'], ['g', 'Girl']],
-      note: 'WHO lines differ for boys and girls.' },
+    // Boy or Girl lives on Settings → Baby (persona round 3, Sergio: yes): one answer for the lines and the percentiles.
+    { id: 'sex', baby: true, part: 'extra', elsewhere: true, kind: 'chips', label: 'Boy or girl', def: '', choices: [['b', 'Boy'], ['g', 'Girl']],
+      note: 'For the growth percentiles and the WHO lines, which differ for boys and girls.' },
   ]), // its line on the Health tab (first, like the mockup)
   watch: () => db.watchGrowth(({ list }) => { S.growth = list; render(); }),
   views: { growth: renderPage, growthcharts: renderCharts },

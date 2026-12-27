@@ -41,8 +41,16 @@ export const GENTLE = ['Not the day you planned, and that is all right. You are 
 const NUM = ['', 'One', 'Two', 'Three', 'Four', 'Five', 'Six', 'Seven', 'Eight', 'Nine', 'Ten', 'Eleven'];
 const UNIT = { w: 'week', m: 'month', y: 'year' };
 
-// Today's anniversary, or null: { key, n, unit: 'months', title, note, plain }. plain = the quiet title ("Three months today").
+// The anniversary card shows for 2 days (persona round 3, Sergio: yes): on the day, and the day after as "yesterday",
+// so a parent who opens the app a day late still sees it. Closing it on either day closes it (same stamp).
 export function anniversary(birth = S.baby?.birth, now = Date.now()) {
+  const a = onDay(birth, now); if (a) return a;
+  const y = onDay(birth, L.startOfDay(now) - 12 * L.HOUR); if (!y) return null;
+  const late = t => (/today/.test(t) ? t.replace('today', 'yesterday') : /birthday/.test(t) ? t.replace(/!?$/, ' for yesterday!') : t.replace('!', ', as of yesterday!'));
+  return { ...y, late: true, title: late(y.title), note: y.note.replace(' today as well', ' as well'), plain: late(y.plain).replace('!', '') };
+}
+// That day's anniversary, or null: { key, n, unit: 'months', title, note, plain }. plain = the quiet title ("Three months today").
+function onDay(birth = S.baby?.birth, now = Date.now()) {
   if (!birth) return null;
   const days = Math.round((L.startOfDay(now) - new Date(`${birth}T00:00`).getTime()) / L.DAY);
   if (!(days > 0)) return null;

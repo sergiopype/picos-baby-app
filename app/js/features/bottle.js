@@ -11,10 +11,10 @@ import * as db from '../db.js';
 import * as L from '../logic.js';
 import {
   S, $, esc, dur, clock, clockTimer, shortDate, untilText, buzz, toast, logEntry, closeSheet, drawSheet, openSheet,
-  openEdit, sheetStart, noteBlock, readNote, readAsk, readMile, mileState, hooks, all, PLACE, defrostClass, fromInput,
+  openEdit, sheetStart, noteBlock, readNote, readAsk, readMile, mileState, hooks, all, PLACE, defrostClass, fromInput, confirmBox, store,
 } from '../core.js';
 import { feedTile, feedButton, feedsToday, feedBody } from './feeding.js';
-import { defineOptions, opt } from '../opts.js';
+import { defineOptions, opt, setOpt } from '../opts.js';
 import { isOn } from '../features.js';
 import * as FT from './ftypes.js';
 
@@ -26,7 +26,7 @@ export const options = defineOptions('bottle', [
   { id: 'leftover', part: 'show', kind: 'tick', label: '"Left over" question', def: 'd', note: 'Asked when a bottle stops. Off: the whole bottle counts as drunk.' },
   // Persona pilot (Dec 23): the 3 AM formula bottle took 11 taps. One row on top makes it 1, only for those who want it.
   { id: 'same', part: 'show', kind: 'tick', label: '"Same as last bottle" row', def: false,
-    note: 'One line on top of the Feed card: "Last: Formula · 120 ml" and Start. Breast milk opens the bag list with the same amount.' },
+    note: 'One line on top of the Feed card: "Same as last · 120 ml" and Start. Breast milk opens the bag list with the same amount. Off: it still shows by itself after 3 bottles in a row that were the same (Hide it there).' },
   { id: 'milk', baby: true, part: 'rule', kind: 'chips', label: 'Bottle usually', def: 'breast', choices: [['breast', 'Breast milk'], ['other', 'Formula'], ['ask', 'Ask each time']],
     note: 'What the Bottle part of the Feed card picks first. Formula skips the bag list.' },
   { id: 'mode', part: 'rule', kind: 'chips', label: 'Bottle', def: 'timer', choices: [['timer', 'Timer'], ['amount', 'Just the amount']],
@@ -94,12 +94,31 @@ export const feedSheet = { body: () => feedBody(), keep: () => keepFeedInputs(),
 export function lastBottle(list = all()) {
   return list.find(e => L.isBottle(e) && !e.deleted && e.end != null && (e.preparedMl ?? e.ml) > 0) || null;
 }
+// Persona round 3 (Sergio: yes): the row also shows by itself once the last 3 bottles were the same (same milk, same
+// amount), with a small Hide (this phone). The amount comes first: the formula's name cut it off.
+const bottleKey = e => `${isOther(e) ? `f:${e.ftype || e.fname || ''}` : 'b'}:${e.preparedMl ?? e.ml}`;
+export function sameRun(list = all()) {
+  const last3 = list.filter(e => L.isBottle(e) && !e.deleted && e.end != null && (e.preparedMl ?? e.ml) > 0).slice(0, 3);
+  return last3.length === 3 && last3.every(e => bottleKey(e) === bottleKey(last3[0]));
+}
 export function sameRow() {
-  if (!opt('bottle', 'same') || !isOn('bottle')) return '';
+  if (!isOn('bottle')) return '';
+  const ticked = !!opt('bottle', 'same'), auto = !ticked && !store.get('sameHidden') && sameRun();
+  if (!ticked && !auto) return '';
   const e = lastBottle(); if (!e) return '';
   const ml = e.preparedMl ?? e.ml, other = isOther(e), name = other ? (FT.current() ? FT.typeLabel(FT.current()) : e.fname || 'Formula') : 'Breast milk';
   const go = !other ? 'Pick bags ›' : opt('bottle', 'mode') === 'amount' ? '💾 Save' : '▶ Start';
-  return `<div class="same-row"><span class="m">↻ Last: ${esc(name)} · ${vol(ml)}</span><button class="btn primary" data-act="samebottle">${go}</button></div>`;
+  return `<div class="same-row" title="${esc(name)}"><span class="m">↻ Same as last · ${vol(ml)}</span><button class="btn primary" data-act="samebottle">${go}</button></div>
+    ${auto ? '<p class="fine same-why">Shown because your last 3 bottles were the same. <button class="linkbtn" data-act="samehide">Hide</button></p>' : ''}`;
+}
+// Ask once (this phone): Milk stock and Pumping both off, bottles still start on Breast milk → offer Formula (both phones).
+function askFormula() {
+  if (!isOn('bottle') || isOn('pumping') || isOn('milkstock') || opt('bottle', 'milk') !== 'breast' || store.get('formulaAsked')) return;
+  store.set('formulaAsked', 1);
+  confirmBox('Milk stock and Pumping are off. Start bottles on Formula from now on?', 'Yes, Formula', () => {
+    setOpt('bottle', 'milk', 'other');
+    if (S.sheet?.kind === 'feed') { S.sheet.source = 'other'; drawSheet(); }
+  }, { sub: 'For both phones. You can still pick Breast milk on any bottle.', no: 'Not now' });
 }
 function sameBottle() {
   const e = lastBottle(); if (!e) return;
@@ -285,7 +304,8 @@ export default {
   // A running bottle opens its card instead of the edit card.
   openRecord: e => (e.end == null ? (openSheet('feed', { source: usualSource(), picks: [], showNote: null }), true) : false),
   actions: {
-    feed: () => openSheet('feed', { source: usualSource(), picks: [], bottleOpen: false, showNote: null, target: opt('bottle', 'usual') || undefined }),
+    feed: () => { openSheet('feed', { source: usualSource(), picks: [], bottleOpen: false, showNote: null, target: opt('bottle', 'usual') || undefined }); askFormula(); },
+    samehide: () => { store.set('sameHidden', 1); drawSheet(); toast('Hidden on this phone · turn it on in Bottle feeding settings', []); },
     bottle: () => { keepFeedInputs(); S.sheet.bottleOpen = !S.sheet.bottleOpen; if (S.sheet.bottleOpen) S.sheet.coloOpen = false; drawSheet(); },
     startbottle: () => startBottle(),
     samebottle: () => sameBottle(),

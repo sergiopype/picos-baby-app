@@ -3,7 +3,7 @@
 
 import * as db from '../db.js';
 import * as L from '../logic.js';
-import { S, side, dur, buzz, toast, logEntry, closeSheet, drawSheet, sheetStart, readNote, readAsk, readMile, clock, all, cancelRecords } from '../core.js';
+import { S, side, dur, buzz, toast, logEntry, closeSheet, drawSheet, sheetStart, readNote, readAsk, readMile, clock, all, cancelRecords, confirmBox, openEdit } from '../core.js';
 import { feedTile, feedButton, feedsToday } from './feeding.js';
 import { feedEdit, feedSheet } from './bottle.js';
 import { defineOptions, opt } from '../opts.js';
@@ -45,10 +45,18 @@ const latchFields = sh => {
 
 // "Stop feeding" on the Feed card: ends the side that's running and closes the feed (every part loses open).
 // The note typed on the card goes on the feed's first part.
-function stopFeeding() {
+// A side left running over 45 min (persona round 3: 58 min saved as 58 min): Stop asks first. "It ended earlier"
+// saves it and opens that side's record to set the end.
+export const LONG_SIDE = 45;
+function stopFeeding(ask = true) {
   const of = L.openFeed(all());
   if (!of) return closeSheet();
-  const now = Date.now(), note = S.sheet?.showNote ? readNote() : '', was = of.running;
+  const now = Date.now(), was = of.running;
+  if (ask && was && now - was.start > LONG_SIDE * L.MIN) {
+    return confirmBox(`${was.kind === 'left' ? 'Left' : 'Right'} has run ${dur(now - was.start)}. Did the feed end earlier?`, 'It ended earlier',
+      () => { stopFeeding(false); openEdit(was.id); }, { no: `No, save ${dur(now - was.start)}`, onNo: () => stopFeeding(false) });
+  }
+  const note = S.sheet?.showNote ? readNote() : '';
   for (const e of of.parts) db.saveEntry(e.id, { open: false, ...(e.end == null ? { end: now } : {}) });
   if (note && !of.parts[0].note) db.saveEntry(of.parts[0].id, { note });
   const lf = latchFields(S.sheet); if (lf.latch) db.saveEntry(of.parts[0].id, lf);

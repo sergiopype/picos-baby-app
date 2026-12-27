@@ -26,7 +26,7 @@ await A.click('[data-act="feed"]'); await sleep(300);
 check(!(await A.locator('#sheet .same-row').count()), 'Off at first: no row on the Feed card');
 await ev(async () => { (await import('./js/opts.js')).setOpt('bottle', 'same', true); });
 await home(); await A.click('[data-act="feed"]'); await sleep(300);
-check(await visible('#sheet .same-row') && /Last: .*120 ml/.test(await text('#sheet .same-row')), `Ticked: one line with the last bottle (${await text('#sheet .same-row')})`);
+check(await visible('#sheet .same-row') && /Same as last · 120 ml/.test(await text('#sheet .same-row')), `Ticked: one line with the last bottle (${await text('#sheet .same-row')})`);
 const rowH = await ev(() => document.querySelector('#sheet .same-row').getBoundingClientRect().height);
 check(rowH <= 64, `The row stays compact (${Math.round(rowH)} px)`);
 await A.click('#sheet [data-act="samebottle"]'); await sleep(500);
@@ -37,7 +37,7 @@ await sleep(300);
 // Breast milk: the bag list opens with the same amount.
 await ev(async () => { const db = await import('./js/db.js'), t = Date.now() - 60e3; db.saveEntry('b2f2', { type: 'feed', kind: 'bottle', source: 'breast', uses: [], start: t - 6e5, end: t, preparedMl: 90, ml: 90, leftoverMl: 0, targetMl: 90, by: 'Sergio', deleted: false }); });
 await until(async () => !!(await entry('b2f2'))); await home(); await A.click('[data-act="feed"]'); await sleep(300);
-check(/Breast milk · 90 ml/.test(await text('#sheet .same-row')) && /Pick bags/.test(await text('#sheet [data-act="samebottle"]')), 'Breast milk: "Pick bags ›"');
+check(/Same as last · 90 ml/.test(await text('#sheet .same-row')) && /Pick bags/.test(await text('#sheet [data-act="samebottle"]')), 'Breast milk: "Pick bags ›"');
 await A.click('#sheet [data-act="samebottle"]'); await sleep(300);
 check(await ev(async () => { const { S } = await import('./js/core.js'); return S.sheet.bottleOpen && S.sheet.source === 'breast' && S.sheet.target === 90; }), 'It opens the Bottle part with Breast milk and 90 ml');
 await ev(async () => { (await import('./js/opts.js')).setOpt('bottle', 'same', false); });

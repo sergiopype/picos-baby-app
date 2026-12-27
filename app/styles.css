@@ -2052,3 +2052,18 @@ body:not(:has(.tabbar)):has(.run-strip):not(:has(#sheet:not([hidden]))) #toast {
 input.pk-l::-webkit-datetime-edit { color: transparent; }
 input.pk-l { position: relative; }
 input.pk-l::before { content: attr(data-shown); position: absolute; left: 14px; top: 50%; transform: translateY(-50%); color: var(--text); pointer-events: none; white-space: nowrap; }
+
+/* Yellow skin check (first 2 weeks, Today above what is due) */
+.yellow-check { margin-bottom: 10px; }
+.yellow-check .yc-btns { display: flex; flex-direction: column; gap: 6px; flex: none; }
+
+.same-why { margin: -6px 2px 12px; }
+.same-why .linkbtn { display: inline; margin: 0; font-size: inherit; background: none; border: 0; padding: 0 2px; font: inherit; color: inherit; text-decoration: underline; cursor: pointer; }
+
+.call-how { display: block; font-weight: 600; opacity: .85; margin-top: 3px; font-size: var(--fs-small); }
+
+/* Watch for a reaction (Solid food, 2 h after a first allergen) */
+.allergen-watch .aw-btns { display: flex; flex-direction: column; gap: 6px; flex: none; }
+
+.gx-pct { margin-top: 6px; font-size: var(--fs-small); color: var(--muted); font-weight: 600; }
+.panel.baby-sex{margin-top:12px}

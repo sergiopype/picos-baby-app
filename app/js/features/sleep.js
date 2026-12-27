@@ -8,7 +8,7 @@ import * as L from '../logic.js';
 import { openPicker } from '../picker.js';
 import { defineOptions, opt } from '../opts.js';
 import { listOption, shownItems, nameOf } from '../ownlist.js';
-import { S, $, esc, initials, dur, ago, clock, clockTimer, whoTag, buzz, toast, logEntry, closeSheet, drawSheet, openSheet, openEdit, noteBlock, readNote, readAsk, readMile, hooks, all, pastLink, cancelLink, cancelRecords } from '../core.js';
+import { S, $, esc, initials, dur, ago, clock, clockTimer, whoTag, buzz, toast, logEntry, closeSheet, drawSheet, openSheet, openEdit, noteBlock, readNote, readAsk, readMile, hooks, all, pastLink, cancelLink, cancelRecords, confirmBox } from '../core.js';
 
 // The app's own sleep options: [stored value, label, emoji]. Labels also go to Notion as-is. Parents add their own,
 // rename, hide and order them on Sleep settings (ownlist.js: Places, Covers, Sounds); an own one is stored by name.
@@ -48,6 +48,19 @@ function stopSleep() {
     { label: 'Edit', fn: () => openEdit(running.id) },
   ]);
 }
+// A forgotten sleep (persona round 3: grandma's nap ran 3.5 h through a bottle and a diaper). When a feed or a diaper
+// is logged now while a sleep has run for 10 min or more, one question: end the sleep at that time, or keep it (a
+// dream feed, a diaper changed asleep). A past record (✍ logged afterwards) never asks.
+hooks.afterLog = e => {
+  if (e.manual || !(e.type === 'diaper' || (e.type === 'feed' && ['left', 'right', 'bottle'].includes(e.kind)))) return;
+  const s = all().find(x => x.type === 'sleep' && x.end == null && !x.deleted && e.start - x.start >= 10 * L.MIN);
+  if (!s || document.querySelector('.confirm')) return;
+  confirmBox(`Is the baby awake? End the sleep at ${clock(e.start)}`, 'End the sleep', () => {
+    db.saveEntry(s.id, { end: e.start });
+    toast(`Sleep ended at ${clock(e.start)} · slept ${dur(e.start - s.start)}`, [{ label: 'Undo', fn: () => db.saveEntry(s.id, { end: null }) }]);
+  }, { sub: `Asleep since ${clock(s.start)}.`, no: 'Still asleep' });
+};
+
 // Both parents tapped Sleep at about the same moment: two sleeps run for one baby. Keep the one that started first (with
 // any detail picked on the other) and take the other away. Both phones pick the same one, so it settles by itself.
 export function oneSleep(list) {

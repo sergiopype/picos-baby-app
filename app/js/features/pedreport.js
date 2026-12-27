@@ -17,7 +17,7 @@ import { dateText, chips, pageTop } from './kit.js';
 import { isOn } from '../features.js';
 import { defineOptions, opt } from '../opts.js';
 import { allergies } from './allergies.js';
-import { measurements, summary as growthSummary, changeLine } from './growth.js';
+import { measurements, summary as growthSummary, changeLine, pctLine } from './growth.js';
 import { plan as vacPlan, doses as vacDoses } from './vaccines.js';
 import { illnesses, records as illRecs, tempText, isFever, SYMPTOMS } from './illness.js';
 import { milestones, ageAt } from './milestones.js';
@@ -77,7 +77,7 @@ const sections = [], add = (icon, title, lines, cls = '') => { if (lines.length)
 
   if (isOn('growth') && sec('growth')) {
     const ms = measurements(list);
-    if (ms.length) add('📏', 'Growth', [`${growthSummary(ms[0])} on ${dateText(ms[0].start)}${ageAt(ms[0].start) ? ` (at ${ageAt(ms[0].start)})` : ''}`, changeLine(ms)].filter(Boolean));
+    if (ms.length) add('📏', 'Growth', [`${growthSummary(ms[0])} on ${dateText(ms[0].start)}${ageAt(ms[0].start) ? ` (at ${ageAt(ms[0].start)})` : ''}`, pctLine(ms[0]), changeLine(ms)].filter(Boolean));
   }
 
   // Formula (Formula used, ftypes.js): every formula given in the period, newest first, with its kind.
