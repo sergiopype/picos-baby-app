@@ -116,6 +116,10 @@ export function otherLines(now = Date.now()) {
     .map(({ b, s }) => `<button class="bb-line ${s.urgent ? 'urgent' : ''}" data-babygo="${b.id}">${avatar(b, 'xs')}<span class="m"><b>${esc(nameOf(b))}</b> · ${s.lines.length ? s.lines.map(esc).join(' · ') : 'nothing logged yet'}</span><span class="chev">›</span></button>`).join('') : '';
 }
 
+// Settings → Features: whose switches these are, one tap to the other baby's.
+export const babySwitches = () => (multi() ? `<div class="bb-pick" style="--n:${Math.min(3, S.babies.length)}">${S.babies.map(b => `<button class="${b.id === curId() ? 'on' : ''}" data-babygo="${b.id}" data-stay="1">${avatar(b)}<b>${esc(nameOf(b))}</b></button>`).join('')}</div>
+  <p class="fine">These switches are for ${esc(nameOf(S.baby))}. Pumping, colostrum, milk stock, supplies, medicines, contacts, reminders and night shifts are the same for ${everyWord().toLowerCase()}.</p>` : '');
+
 // ---------- The drop-down ----------
 export const dropOpen = () => !!document.querySelector('.bb-drop');
 export function closeDrop(fromBack = false) {

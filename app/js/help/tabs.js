@@ -61,7 +61,7 @@ export default {
     ],
     how: [
       ['Find a record from last week', ['Tap Activity.', 'Tap Filter and pick the days or types.']],
-      ['Switch a feature on or off', ['Tap ⚙️ Settings (the last Row) → Features.', 'Tap the Switch next to it. It changes both phones; records are kept.']],
+      ['Switch a feature on or off', ['Tap ⚙️ Settings (the last Row) → Features.', 'Tap the Switch next to it. It changes both phones; records are kept. With several babies, pick the baby on top: each has their own switches.']],
     ],
     know: ['Every settings page has the same parts: Simple or Detailed (this phone), Show (this phone), How it works (both phones) and Extras (both phones, off until you switch them on).', 'Arrange More is per phone.', 'Settings → ✨ Personalize has the tab bar (order and switches), the Arrange pages, the look, text size, units and clock, all for this phone only.'],
   },

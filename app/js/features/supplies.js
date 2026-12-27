@@ -19,12 +19,12 @@
 // shows in Activity, reports or Notion. Its page is a row on More; the switch in Settings hides it, items stay.
 
 import * as db from '../db.js';
-import { S, $, esc, toast, render, store, openSheet, closeSheet, drawSheet, onBaby, hooks } from '../core.js';
+import { S, $, esc, toast, render, store, openSheet, closeSheet, drawSheet, hooks } from '../core.js';
 import { isOn } from '../features.js';
 import * as DT from './dtypes.js';
 import * as FT from './ftypes.js';
 import { status as medStatus, expiryText, supTag, addMedicine, editMedicine } from './cabinet.js';
-import { setups as supSetups, ended as supEnded, daysLeft } from './supplement.js';
+import { setups as supSetups, ended as supEnded, daysLeft, buyLink } from './supplement.js';
 import { defineOptions, opt } from '../opts.js';
 import { listRow } from './kit.js';
 
@@ -92,14 +92,15 @@ function addLinked(link, name, cat) {
 // means it's done. A new item gets a fixed id from its link, so both phones adding it at once make one item.
 const LOW_DAYS = 3;
 let lowAt = 0;
-onBaby.push(() => { lowAt = 0; }); // the other baby's supplements
 export function autoLow(now = Date.now()) {
   if (!S.fid || opt('supplies', 'auto') === false || !isOn('supplies') || now - lowAt < 60e3 || !S.supplies) return [];
   lowAt = now;
   const want = [];
-  if (isOn('supplement')) for (const sp of supSetups().filter(x => !x.paused && !supEnded(x))) {
-    const d = daysLeft(sp); if (d != null && d <= LOW_DAYS) want.push([`sup:${sp.id}`, sp.name, MED, sp.bottleFrom || sp.createdAt || 0]);
-  }
+  // Every baby's supplements, whoever is on screen; a bottle they share is listed once.
+  const lowSups = () => { if (isOn('supplement')) for (const sp of supSetups().filter(x => !x.paused && !supEnded(x))) {
+    const d = daysLeft(sp), link = buyLink(sp); if (d != null && d <= LOW_DAYS && !want.some(w => w[0] === link)) want.push([link, sp.name, MED, sp.bottleFrom || sp.createdAt || 0]);
+  } };
+  lowSups(); for (const id of hooks.otherBabies()) hooks.withBaby(id, lowSups);
   if (isOn('cabinet')) for (const m of meds()) if (medStatus(m, now) === 'expired') {
     const [y, mo] = (m.expiry || '').split('-').map(Number); want.push([`med:${m.id}`, m.name, MED, y ? new Date(y, mo, 1).getTime() : 0]);
   }
@@ -125,7 +126,7 @@ function bought(x, n) {
   db.saveItem('supplies', x.id, { bought: true, boughtAt: Date.now() });
   const undo = { label: 'Undo', fn: () => db.saveItem('supplies', x.id, { bought: false, boughtAt: null }) };
   const [k, id] = (x.link || '').split(':'), cab = isOn('cabinet');
-  const medId = k === 'med' ? id : k === 'sup' ? (S.supplements || []).find(y => y.id === id)?.medId : '';
+  const medId = k === 'med' ? id : k === 'sup' ? [S.baby?.id || '', ...hooks.otherBabies()].map(b => hooks.withBaby(b, () => (S.supplements || []).find(y => y.id === id)?.medId)).find(Boolean) : '';
   if (cab && medId && (S.medicines || []).some(m => m.id === medId && !m.deleted)) return toast(`${n} ✓ got it`, [undo, { label: 'New expiry', fn: () => editMedicine(medId) }]);
   if (cab && !x.link && shownCat(x) === MED) return toast(`${n} ✓ got it`, [undo, { label: 'Add to cabinet', fn: () => addMedicine({ name: x.name, supplyId: x.id }) }]);
   toast(`${n} ✓ got it`, [undo]);

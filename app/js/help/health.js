@@ -14,7 +14,7 @@ export default {
       ['New supplement Card', 'The medicine on top (Change picks another), then Dose, How often (once, 2 or 3 times a day), an optional Due time (Due at) and an optional Until day.'],
       ['Until', 'For a course (e.g. 7 days of a prescription): after that day it stops by itself, like paused, and keeps its history.'],
       ['Paused', 'A paused supplement leaves Today but keeps its history.'],
-      ['Supplement settings', 'View (this phone): List or Tiles. Who gave it (initials, this phone, on). Extras: Suggestions when adding (☀️ Vitamin D 400 IU a day, one tap) and Drops left ("About 12 days left" from the doses in a bottle, ＋ To buy when low, New bottle to start counting again).'],
+      ['Supplement settings', 'View (this phone): List or Tiles. Who gave it (initials, this phone, on). Extras: Suggestions when adding (☀️ Vitamin D 400 IU a day, one tap) and Drops left ("About 12 days left" from the doses in a bottle, ＋ To buy when low, New bottle to start counting again; babies who take the same medicine from the cabinet share its bottle).'],
     ],
     how: [
       ['Give today\'s dose', ['On Today, tap Give.', 'With several supplements, tick the ones you gave.', 'Or tap Give on this page, under its time of day.']],

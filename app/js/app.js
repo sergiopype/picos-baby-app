@@ -12,7 +12,7 @@ import {
   h24, clockPick, hm, confirmBox,
 } from './core.js';
 import {
-  FEATURES, GROUPS, isOn, active, setOn, gotFeatures, ownerOf, shownRecords, sheetDef, viewDef, actionFn, collect,
+  FEATURES, GROUPS, isOn, active, setOn, gotFeatures, ownerOf, shownRecords, sheetDef, viewDef, actionFn, collect, HOUSE_FEATURES,
 } from './features.js';
 import { readTemp, optLabel } from './features/sleep.js';
 import { pooFlag } from './features/diaper.js';
@@ -34,7 +34,7 @@ import { reminderLink, remindersLine, dueBlock } from './features/reminders.js';
 import { ageAt } from './features/milestones.js';
 import { anniversaryBlock, annivActions, annivParty } from './anniversary.js';
 import { backLayer, stepBack } from './nav.js';
-import { watchBabies, startBaby, forgetBaby, headHtml, otherLines, babyPage, addPage, babyActions, babyTap, dropOpen, closeDrop, pageLeft, multi, nameOf } from './babies.js';
+import { babySwitches, watchBabies, startBaby, forgetBaby, headHtml, otherLines, babyPage, addPage, babyActions, babyTap, dropOpen, closeDrop, pageLeft, multi, nameOf } from './babies.js';
 import { decorate } from './corner.js'; // ⋮ in the top right corner of every page, tab and card
 import { handoffRows, totalsCtx, totalsShown, totalsLabel, soonHtml, activityOpensOn, summaryLine, whoKey } from './blocks.js'; // ❓ How this page works: entry points add themselves after each draw
 
@@ -599,7 +599,7 @@ function featuresPanel() {
       <span class="feat-emoji">${f.emoji}</span><span class="feat-text"><b>${esc(f.name)} <span class="chev">›</span></b><small>${esc(f.about || '')}</small></span></button>
       <button class="switch ${isOn(f.id) ? 'on' : ''}" role="switch" aria-checked="${isOn(f.id)}" aria-label="${esc(f.name)} on or off" data-feat="${f.id}"><span></span></button></div>`;
   const byId = id => FEATURES.find(f => f.id === id && f.toggle !== false);
-  return `<div class="panel features"><p style="margin-top:0">Switch features on or off for both phones. Tap a name for that feature's settings. Switching one off only hides it: its records are kept and come back when you switch it on again.</p>
+  return `<div class="panel features">${babySwitches()}<p style="margin-top:0">Switch features on or off for both phones. Tap a name for that feature's settings. Switching one off only hides it: its records are kept and come back when you switch it on again.</p>
       ${NEW_GROUPS.map(([g, ids]) => `<div class="section-label">${g}</div>${ids.map(byId).filter(Boolean).map(row).join('')}${g === 'Logs' ? later('📔 Baby journal', 'Coming later') : ''}`).join('')}</div>`;
 }
 
@@ -840,7 +840,7 @@ document.addEventListener('click', ev => {
     const on = !isOn(ds.feat), name = FEATURES.find(f => f.id === ds.feat).name; setOn(ds.feat, on);
     // All 4 big-button places taken: say so, and offer Arrange Today to swap one.
     if (on && buttonLeftOut(ds.feat, ctxNow())) toast(`${name} on · its button isn't on Today yet`, [{ label: 'Arrange', fn: () => { S.stack = [...(S.stack || []), S.view]; history.pushState({ view: 'arrange' }, ''); S.view = 'arrange'; window.scrollTo(0, 0); render(); } }]);
-    else toast(`${name} ${on ? 'on' : 'off'}`, []);
+    else toast(`${S.babies.length > 1 && !HOUSE_FEATURES.includes(ds.feat) ? `${S.baby?.name || 'Baby'} · ` : ''}${name} ${on ? 'on' : 'off'}`, []);
     return render();
   }
   if (layoutTap(ds, ctxNow())) return;

@@ -27,6 +27,7 @@ const SCHEMA = { // property names and options from Sergio's Notion databases
   '420f1d38-5f63-81c8-acd7-000b249f81a9': { Name: 0, Role: ['Pediatrician', 'Hospital', 'Emergency', 'Nurse line', 'Pharmacy', 'Family', 'Babysitter', 'Other'], Phone: 0, Email: 0, 'When to call': 0, Notes: 0 },
 };
 let fails = 0; const check = (ok, m) => { console.log((ok ? 'PASS ' : 'FAIL ') + m); if (!ok) fails++; };
+const REFUSES = '42cf1d38-5f63-812d-98cc-000b4ee38cad', schemaEdits = []; // Milestones: this Notion says no to a new column
 const pages = {}; let n = 0; const problems = [];
 function validate(ds, props) {
   const sch = SCHEMA[ds];
@@ -43,6 +44,11 @@ const server = http.createServer((req, res) => {
       validate(b.parent.data_source_id, b.properties);
       const id = 'page' + (++n); pages[id] = { ds: b.parent.data_source_id, props: b.properties, trash: false };
       res.end(JSON.stringify({ id }));
+    } else if (req.url.startsWith('/v1/data_sources/')) {
+      const ds = req.url.split('/').pop();
+      if (req.method === 'PATCH' && ds === REFUSES) { res.statusCode = 403; return res.end('{}'); }
+      if (req.method === 'PATCH') { schemaEdits.push(ds); for (const k in b.properties) SCHEMA[ds][k] = 0; }
+      res.end(JSON.stringify({ id: ds, properties: Object.fromEntries(Object.keys(SCHEMA[ds]).map(k => [k, { type: k === 'Baby' ? 'select' : 'other' }])) }));
     } else if (req.method === 'PATCH') {
       const id = req.url.split('/').pop(); const p = pages[id];
       if (b.properties) { validate(p.ds, b.properties); p.props = b.properties; }
@@ -207,5 +213,19 @@ check(P('CLR-002-C')?.Container.select.name === 'Other' && P('CLR-002-C').Notes.
 const cf1 = Object.values(pages).find(p => p.props.Type?.select?.name === 'Colostrum')?.props;
 check(cf1?.['Amount (ml)'].number === 0.5 && cf1['Milk used'].rich_text[0].text.content === 'CL-000-C (0.5 ml) · by syringe' && cf1.Entry.title[0].text.content === 'Colostrum · 0.5 ml', 'Colostrum feed goes to Feeds (Type Colostrum, milk used, by syringe)');
 check(Object.keys(pages).length === nb + 5, `"Colostrum is gone" is not copied (${Object.keys(pages).length - nb} new pages, want 5)`);
+// ── More than one baby ──
+check(!schemaEdits.length && !Object.values(pages).some(p => 'Baby' in p.props), 'One baby: no Baby column, nothing asked of Notion');
+await put('meta', 'baby', { name: 'Mia' }); await put('babies', 'b2', { name: 'Leo', deleted: false });
+const T = Date.now();
+await put('entries', 'tw1', { type: 'diaper', kind: 'wet', color: null, start: T, end: T, by: 'Sergio', note: 'tw-mia' });
+await put('entries', 'tw2', { type: 'diaper', kind: 'wet', start: T, end: T, by: 'Sergio', note: 'tw-leo', baby: 'b2' });
+await put('entries', 'tw3', { type: 'milestone', title: 'Rolls over', start: T, end: T, by: 'Sergio', note: 'tw-ms', baby: 'b2' });
+await put('entries', 'tw4', { type: 'pump', kind: 'left', start: T, end: T, ml: 10, code: 'TW-1', by: 'Ana Rita', note: 'tw-pump' });
+await run();
+const N = t => Object.values(pages).find(p => p.props.Notes?.rich_text[0]?.text.content === t)?.props;
+check(N('tw-mia')?.Baby.select.name === 'Mia' && N('tw-leo')?.Baby.select.name === 'Leo', "Two babies: each record says whose it is");
+check(schemaEdits.length === 1, 'The Baby column is added once, by the job itself');
+check(N('tw-ms')?.Entry.title[0].text.content === 'Leo · Rolls over' && !('Baby' in N('tw-ms')), 'No column possible: the name goes in the title');
+check(N('tw-pump') && !('Baby' in N('tw-pump')), 'Pumping belongs to the household: no name');
 check(problems.length === 0, 'Every property and option matches the real Notion databases' + (problems.length ? ': ' + problems.join('; ') : ''));
 server.close(); console.log(fails ? `\n${fails} FAILED` : '\nALL NOTION TESTS PASSED'); process.exit(fails ? 1 : 0);

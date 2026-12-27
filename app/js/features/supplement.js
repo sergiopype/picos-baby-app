@@ -18,7 +18,7 @@
 import * as L from '../logic.js';
 import * as db from '../db.js';
 import { fab, hrow, qbtn, listRow, inDay, today, dateText } from './kit.js';
-import { S, $, esc, clock, hm, toast, logEntry, closeSheet, drawSheet, openSheet, render, initials } from '../core.js';
+import { S, $, esc, clock, hm, toast, logEntry, closeSheet, drawSheet, openSheet, render, initials, hooks } from '../core.js';
 import { isOn } from '../features.js';
 import { defineOptions, opt } from '../opts.js';
 import { addToBuy } from './supplies.js';
@@ -141,15 +141,32 @@ function give(id, slot = '') {
 // bottle turns that line amber with "＋ To buy" (only on this page: Today's Give card doesn't change).
 // Drops left (Supplement settings → Extras, off): "About 12 days left" from the doses in a bottle (set on the
 // supplement) minus the doses given since it was opened; 5 days or less = amber with "＋ To buy".
-export function daysLeft(s, list = S.entries) {
-  if (!opt('supplement', 'left') || !(+s.bottleDoses > 0)) return null;
-  const from = s.bottleFrom || s.createdAt || 0;
-  const given = list.filter(e => e.type === 'supplement' && e.supId === s.id && !e.deleted && e.start >= from).length;
-  return Math.max(0, Math.floor((+s.bottleDoses - given) / perDay(s)));
+// Babies who take the same medicine from the cabinet share its bottle: everyone's doses count, and so do everyone's
+// doses a day. The phone keeps the last week live; the days before that count as given on schedule.
+export function sharing(s) {
+  const same = x => !x.deleted && (x.id === s.id || (s.medId && x.medId === s.medId)), pick = () => S.supplements.filter(same).map(x => ({ s: x, list: S.entries }));
+  const all = [...pick(), ...hooks.otherBabies().flatMap(id => hooks.withBaby(id, pick))];
+  return all.some(x => x.s.id === s.id) ? all : [{ s, list: S.entries }, ...all];
 }
+const bottleOf = all => all.map(x => x.s).filter(x => +x.bottleDoses > 0).sort((a, b) => (b.bottleFrom || b.createdAt || 0) - (a.bottleFrom || a.createdAt || 0))[0];
+export function daysLeft(s) {
+  if (!opt('supplement', 'left')) return null;
+  const all = sharing(s), bottle = bottleOf(all); if (!bottle) return null;
+  const opened = bottle.bottleFrom || bottle.createdAt || 0, live = S.since || 0;
+  let given = 0, rate = 0;
+  for (const { s: x, list } of all) {
+    const from = Math.max(opened, x.createdAt || 0), on = !x.paused && !ended(x);
+    given += list.filter(e => e.type === 'supplement' && e.supId === x.id && !e.deleted && e.start >= Math.max(from, live)).length;
+    if (on && from < live) given += Math.round((live - from) / L.DAY) * perDay(x);
+    if (on) rate += perDay(x);
+  }
+  return Math.max(0, Math.floor((+bottle.bottleDoses - given) / (rate || perDay(s))));
+}
+// The first supplement that shares this bottle and is on To buy already, so one bottle is listed once.
+export const buyLink = s => { const links = sharing(s).map(x => `sup:${x.s.id}`); return (S.supplies || []).find(x => !x.deleted && links.includes(x.link))?.link || links.sort()[0]; };
 function leftHtml(s) {
   const d = daysLeft(s); if (d == null) return '';
-  const low = d <= 5, listed = (S.supplies || []).some(x => !x.deleted && !x.bought && x.link === `sup:${s.id}`);
+  const low = d <= 5, listed = (S.supplies || []).some(x => !x.deleted && !x.bought && x.link === buyLink(s));
   return `<div class="sup-stock ${low ? 'warn' : ''}">🧴 ${d ? `About ${d} day${d === 1 ? '' : 's'} left` : 'Bottle probably empty'}${low && isOn('supplies') ? ` · ${listed ? 'on the To buy list' : `<button class="sup-buy" data-supbuy="${s.id}">＋ To buy</button>`}` : ''}
     <button class="sup-buy" data-supnewbottle="${s.id}">New bottle</button></div>`;
 }
@@ -281,6 +298,7 @@ function saveSetup() {
   if (!fields.name) return toast('Add a name first', []);
   if (d.isNew) Object.assign(fields, { createdAt: Date.now(), by: S.me });
   db.saveSupplement(d.id, fields);
+  if (fields.bottleDoses) for (const x of sharing({ ...d, ...fields })) if (x.s.id !== d.id && x.s.bottleDoses) db.saveSupplement(x.s.id, { bottleDoses: fields.bottleDoses }); // the same bottle
   const back = S.sheet.back;
   if (back) { back.onSup?.(d.id); S.sheet = back; drawSheet(); setTimeout(() => { if (S.sheet === back) drawSheet(); }, 150); } else closeSheet(); // again once it's in S
   toast(d.isNew ? `${fields.name} added` : 'Saved', []);
@@ -378,9 +396,10 @@ export default {
     if (ev.target.dataset?.givepick) { const p = new Set(S.sheet.picks || []), id = ev.target.dataset.givepick; ev.target.checked ? p.add(id) : p.delete(id); S.sheet.picks = [...p]; drawSheet(); return true; } return false; },
   tap(ds) {
     if (ds.give) { give(ds.give, ds.slot); return true; }
-    if (ds.supbuy) { const x = S.supplements.find(y => y.id === ds.supbuy); if (x) { addToBuy(nameOf(x), 'Medicine cabinet', `sup:${x.id}`); toast(`${nameOf(x)} on the To buy list`, []); render(); } return true; }
-    if (ds.supnewbottle) { const was = S.supplements.find(y => y.id === ds.supnewbottle)?.bottleFrom || null; db.saveSupplement(ds.supnewbottle, { bottleFrom: Date.now() });
-      toast('New bottle · counting from now', [{ label: 'Undo', fn: () => db.saveSupplement(ds.supnewbottle, { bottleFrom: was }) }]); return true; }
+    if (ds.supbuy) { const x = S.supplements.find(y => y.id === ds.supbuy); if (x) { addToBuy(nameOf(x), 'Medicine cabinet', buyLink(x)); toast(`${nameOf(x)} on the To buy list`, []); render(); } return true; }
+    if (ds.supnewbottle) { const s = S.supplements.find(y => y.id === ds.supnewbottle); if (!s) return true;
+      const all = sharing(s).map(x => [x.s.id, x.s.bottleFrom || null]), at = Date.now(); for (const [id] of all) db.saveSupplement(id, { bottleFrom: at }); // one bottle, whoever takes it
+      toast('New bottle · counting from now', [{ label: 'Undo', fn: () => all.forEach(([id, was]) => db.saveSupplement(id, { bottleFrom: was })) }]); return true; }
     if (ds.spPer) { keepSetup(); S.sheet.draft.perDay = +ds.spPer; drawSheet(); return true; }
     if (ds.sup) {
       const s = S.supplements.find(x => x.id === ds.sup);

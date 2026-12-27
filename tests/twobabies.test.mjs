@@ -148,6 +148,36 @@ check(/^Leo · Something saved/.test(await text('#toast .msg')), 'Every pop-up a
 await sleep(50); await A.evaluate(async () => { const db = await import('./js/db.js'), c = await import('./js/core.js'); db.saveItem('supplies', 's1', { bought: true }); c.toast('Wipes got it', []); });
 check(/^Wipes/.test(await text('#toast .msg')), 'A household pop-up names no baby');
 await toBaby('Mia'); await view('home');
+// ── Each baby's own switches ──
+await toBaby('Mia'); await view('set-features');
+const on = id => A.evaluate(async i => (await import('./js/features.js')).isOn(i), id), flip = async id => { await A.click(`[data-feat="${id}"]`); await sleep(300); };
+await A.evaluate(async () => { const f = await import('./js/features.js'); if (f.isOn('solid')) f.setOn('solid', false); }); await sleep(200);
+await flip('solid'); check(await on('solid'), 'Solids on for Mia');
+await A.click('.features .bb-pick [data-babygo]:has-text("Leo")'); await sleep(400);
+check(!(await on('solid')) && await shown('.features'), 'Leo keeps Solids off, and the page stays open');
+await flip('tummy'); const leoTummy = await on('tummy'); await flip('supplies'); const sup = await on('supplies');
+await A.click('.features .bb-pick [data-babygo]:has-text("Mia")'); await sleep(400);
+check((await on('tummy')) !== leoTummy, 'A switch flipped for Leo leaves Mia alone'); check((await on('supplies')) === sup, 'Supplies is one switch for the household');
+if (!sup) await flip('supplies');
+check(await until(() => B.evaluate(async () => (await import('./js/features.js')).isOn('solid') !== undefined && !!(await import('./js/core.js')).S.features.onB && Object.keys((await import('./js/core.js')).S.features.onB).length > 0)), 'The other phone gets both sets');
+// ── One vitamin bottle for both ──
+const low = await A.evaluate(async () => { const db = await import('./js/db.js'), c = await import('./js/core.js'), o = await import('./js/opts.js'), sp = await import('./js/features/supplement.js'), su = await import('./js/features/supplies.js');
+  const w = ms => new Promise(r => setTimeout(r, ms)), leo = c.S.babies[1].id, D = 864e5, t = Date.now(); o.setOpt('supplement', 'left', true);
+  db.saveItem('medicines', 'mvd', { name: 'Vitamin D', deleted: false });
+  const s = { name: 'Vitamin D', medId: 'mvd', perDay: 1, times: [''], paused: false, deleted: false, createdAt: t - 20 * D };
+  db.saveSupplement('sa', { ...s, baby: '', bottleDoses: 60, bottleFrom: t - 20 * D }); db.saveSupplement('sb', { ...s, baby: leo }); await w(700);
+  const get = () => c.S.supplements.find(x => x.medId === 'mvd'), full = sp.daysLeft(get());
+  const other = c.hooks.withBaby(leo, () => sp.daysLeft(get()));
+  db.saveSupplement('sa', { bottleDoses: 32 }); await w(400); const few = sp.daysLeft(get());
+  su.autoLow(t + 9e6); await w(500); su.autoLow(t + 18e6); await w(400);
+  return { full, other, few, list: (c.S.supplies || []).filter(x => !x.deleted && /^sup:/.test(x.link || '')).map(x => x.link) }; });
+check(low.full === low.other && low.full >= 14 && low.full <= 18, `A shared bottle of 60, 20 days open: both babies' doses count (${low.full} days left, the same for both)`);
+check(low.few <= 3 && low.list.length === 1, `Running low goes on To buy once, not once per baby (${low.few} days, ${low.list})`);
+const leoOnly = await A.evaluate(async () => { const db = await import('./js/db.js'), c = await import('./js/core.js'), su = await import('./js/features/supplies.js'), t = Date.now();
+  db.saveSupplement('sc', { name: 'Iron', medId: '', perDay: 1, times: [''], paused: false, deleted: false, createdAt: t - 864e5, bottleFrom: t - 864e5, bottleDoses: 2, baby: c.S.babies[1].id }); await new Promise(r => setTimeout(r, 600));
+  su.autoLow(t + 27e6); await new Promise(r => setTimeout(r, 500)); return [c.S.baby?.name, c.S.supplies.some(x => x.link === 'sup:sc')]; });
+check(leoOnly[0] === 'Mia' && leoOnly[1], "Leo's own supplement running low is listed while Mia is on screen");
+await view('home');
 // ── Remove ──
 await B.evaluate(async () => (await import('./js/core.js')).closeSheet()); await sleep(400); await view('set-baby', B); await B.click('[data-act="babydel"]'); await B.click('[data-cf="yes"]'); await sleep(900);
 check(!(await A.locator('.bb-head').count()) && (await text('.topbar h1', B).catch(() => '')) !== '', 'Removed on one phone: the switch goes on both');
