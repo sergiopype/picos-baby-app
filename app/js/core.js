@@ -52,7 +52,8 @@ export const hooks = { render: () => {}, drawSheet: () => {}, openEdit: () => {}
   mileOn: () => false, mileOf: () => null, linkMile: () => null,
   // More than one baby (set by babies.js)
   babyOnLog: () => ({ both: '', actions: [], undo: () => {} }), toastBaby: () => '', switchBaby: () => {}, withBaby: (id, fn) => fn(), otherBabies: () => [],
-  askHint: () => '' }; // 🩺 where a ticked question goes (set by Doctor visits)
+  askHint: () => '', // 🩺 where a ticked question goes (set by Doctor visits)
+  afterLog: () => {} }; // after a new record is saved (Sleep: "Is the baby awake?" when a feed or diaper comes during a sleep)
 // A pop-up belongs to the page it was shown on: going to another page closes it (persona round 3: a "Question added ·
 // Undo" pop-up followed the parent back to Today and covered Coming up). Not in its first moments, for an action
 // that shows its pop-up and then moves to another page itself.
@@ -166,6 +167,7 @@ export function logEntry(fields, { toastText, undo = true, extra = [], alsoUndo 
   if (fields.mile?.on && hooks.linkMile(e, fields.mile)) toastText += ' · ⭐ milestone added'; // ⭐ Milestone tick
   if (e.uses?.length) for (const u of e.uses) db.adjustMilk(u.id, -u.ml);
   buzz();
+  setTimeout(() => hooks.afterLog(e), 0); // after the pop-up below
   // With several babies: whose record it is goes first in the pop-up, and "Both babies" saves a copy for each.
   const more = hooks.babyOnLog(e, !!(S.sheet?.both || S.bothTick));
   if (more.both) toastText = `${more.both} · ${toastText}`;
@@ -230,7 +232,7 @@ export const stopToastTimer = () => clearTimeout(toastTimer);
 
 // A small in-app popup with Cancel and one action button.
 // Options: sub = a smaller line under the question, no = the label of the button that backs out, danger = red action button.
-export function confirmBox(text, okLabel, onOk, { sub = '', no = 'Cancel', danger = false } = {}) {
+export function confirmBox(text, okLabel, onOk, { sub = '', no = 'Cancel', danger = false, onNo = null } = {}) {
   const el = document.createElement('div');
   el.className = 'confirm';
   el.innerHTML = `<div class="confirm-box" role="dialog"><p>${esc(text)}</p>${sub ? `<p class="confirm-sub">${esc(sub)}</p>` : ''}
@@ -240,7 +242,7 @@ export function confirmBox(text, okLabel, onOk, { sub = '', no = 'Cancel', dange
     ev.stopPropagation();
     if (!b) return;
     el.remove();
-    if (b.dataset.cf === 'yes') onOk();
+    if (b.dataset.cf === 'yes') onOk(); else onNo?.();
   });
   document.body.appendChild(el);
 }

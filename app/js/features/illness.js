@@ -227,12 +227,13 @@ export function callLine(now = Date.now(), plain = false) {
   const ill = isOn('illness') ? active() : null, l = ill ? toCall(recordsOf(ill.id, S.entries), now) : []; if (!l.length) return '';
   if (plain) return `<div class="ill-warn red due-call">${esc(callWords(l, now))}</div>`;
   const p = pediatrician();
-  return `<div class="ill-warn red poo-warn due-call"><button class="call-t" data-nav="illness">${esc(callWords(l, now))}</button>
+  // How it clears (persona round 3: grandma logged a lower temperature and didn't know about ✓ Called).
+  return `<div class="ill-warn red poo-warn due-call"><button class="call-t" data-nav="illness">${esc(callWords(l, now))}<small class="call-how">Tap ✓ Called once you've spoken to the doctor.</small></button>
     <span class="poo-btns">${p ? `<a class="btn" href="tel:${esc(p.phone.replace(/[^\d+]/g, ''))}">📞 Call</a>` : '<button class="btn" data-nav="contacts">📇 Contacts</button>'}${calledBtn(l)}</span></div>`;
 }
 function callBanner(recs, now) {
   const l = toCall(recs, now);
-  return l.length ? `<div class="vx-part ill-call"><b>${esc(callWords(l, now))}</b>${calledBtn(l)}${callBtn() || '<small>Add your pediatrician in Contacts for a Call button.</small>'}</div>` : '';
+  return l.length ? `<div class="vx-part ill-call"><b>${esc(callWords(l, now))}</b><small class="call-how">Tap ✓ Called once you've spoken to the doctor.</small>${calledBtn(l)}${callBtn() || '<small>Add your pediatrician in Contacts for a Call button.</small>'}</div>` : '';
 }
 
 // Feeds and wet diapers in the last 24 h, against the average day before the illness started (days kept on the phone).
@@ -500,7 +501,7 @@ function planDraft(medId, name, keep = {}) {
   const rx = latestRx(medId), h = rx?.r.how;
   const fromRx = rx && keep.dose == null && keep.everyH == null ? { rxFrom: rx.v.id } : {};
   return { medId, name, dose: keep.dose ?? (h?.dose || last?.dose) ?? '', everyH: keep.everyH ?? everyOf(h) ?? last?.everyH ?? lastEvery(name) ?? null, ...fromRx,
-    days: keep.days ?? (h?.days || 0), remind: keep.remind ?? !h?.whenNeeded };
+    days: keep.days ?? (h?.days || 0), remind: keep.remind ?? !h?.whenNeeded, needed: keep.needed ?? !!h?.whenNeeded }; // needed: only when needed (from the doctor's how)
 }
 function planPick(back, idx, medId, keep) {
   const m = medById(medId) || S.medicines.find(x => x.id === medId);

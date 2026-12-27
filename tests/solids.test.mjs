@@ -66,7 +66,7 @@ await B.locator('#so-food').pressSequentially('pea,');
 check(await until(async () => (await text(B, '.so-picked')).includes('Pea NEW')), 'A comma adds the typed food: "Pea NEW"');
 check(!(await text(B, '.so-picked')).includes('Carrot NEW'), 'Carrot is not new any more');
 check((await text(B, '.so-wait')).includes('Carrot was a new food today'), `2–3 day note: "${await text(B, '.so-wait')}"`);
-check(!(await B.isVisible('[data-soreact]')), 'Reactions are folded inside + Add a note');
+check(await B.isVisible('[data-soreact]'), 'Any reaction? is always on the meal card (persona round 3)');
 await B.click('[data-act="soshownote"]'); await B.click('[data-soreact="rash"]'); await B.fill('#so-rnote', 'red cheeks');
 await B.click('[data-soamount="half"]');
 await B.click('[data-act="savesolid"]');

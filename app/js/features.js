@@ -138,8 +138,11 @@ export function gotFeatures(doc) {
 // ---------- Lookups ----------
 // The feature that owns a record (null when none does).
 export const ownerOf = e => FEATURES.find(f => f.owns?.(e)) || null;
-// Records of switched-on features only: what home and Activity show.
-export const shownRecords = list => list.filter(e => { const f = ownerOf(e); return !f || isOn(f.id); });
+// The records Today, Activity, Reports and the reports use. RULE (Sergio, Dec 27): switching a feature off hides its
+// buttons and cards, never its records: "records need to stay even if the features are turned off, because it
+// actually happened". Until then a formula family that switched off Breast feeding lost a week of feeds from Reports
+// and Activity (persona round 3). Kept as a function so every page goes through one place.
+export const shownRecords = list => list;
 
 export function sheetDef(kind) {
   for (const f of FEATURES) if (f.sheets?.[kind]) return f.sheets[kind];

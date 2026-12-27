@@ -7,6 +7,7 @@ import * as db from '../db.js';
 import { defineOptions, opt, setOpt } from '../opts.js';
 import { hoWhen } from '../blocks.js';
 import { hrow } from './kit.js';
+import { saveCurrentBaby } from '../babies.js';
 import { S, esc, ago, agoLong, whoTag, logEntry, closeSheet, drawSheet, openSheet, timeChips, noteBlock, readNote, readAsk, readMile, sheetStart, all, toast, render } from '../core.js';
 
 export const COLORS = { Yellow: '#e8c547', Green: '#6b8e3a', Brown: '#8a5a2b', Black: '#222', Red: '#c0392b', White: '#f4f4f4' };
@@ -32,6 +33,10 @@ function describe(e) {
 export const PALE = 'White';
 // Poo colours to tell the doctor about the same day (NHS, AAP). Black only after the first 4 days (before that it is meconium).
 const POO = { White: 'Pale or white poo', Red: 'Red in the poo', Black: 'Black poo' };
+// One line on why (persona round 3: "call your pediatrician today" alone scared without saying why).
+export const POO_WHY = { White: 'Pale poo can be a sign of a liver problem that is best checked early.', Red: 'It is often small and harmless (a tiny tear, swallowed blood from a sore nipple), but a doctor should look.', Black: 'After the first days, black poo can mean blood from higher up.' };
+// The first 4 days: black, sticky poo is meconium, the normal first poo (persona round 3: it sat under "Tell your doctor").
+export const meconiumDays = (birth = S.baby?.birth, at = Date.now()) => !!birth && at - new Date(`${birth}T00:00`).getTime() < 4 * L.DAY && at >= new Date(`${birth}T00:00`).getTime();
 export const pooFlag = (e, birth = S.baby?.birth) => e.type === 'diaper' && !e.deleted && e.kind !== 'wet' && POO[e.color]
   && !(e.color === 'Black' && birth && e.start - new Date(`${birth}T00:00`).getTime() < 4 * L.DAY);
 // Today (above what is due): one calm line for a pale, red or black poo logged in the last 24 h, until either parent taps
@@ -42,9 +47,26 @@ export function pooLine(list = S.entries || [], now = Date.now()) {
   const all = list.filter(x => pooFlag(x) && !x.colourSeen && x.start > now - L.DAY && x.start <= now).sort((a, b) => b.start - a.start), e = all[0];
   if (!e) return '';
   const more = all.length > 1 ? ` (${all.length} diapers)` : '';
-  return `<div class="ill-warn poo-warn"><span>🩺 ${POO[e.color]} ${agoLong(e.start)}${more}: call your pediatrician today.</span>
+  return `<div class="ill-warn poo-warn"><span>🩺 ${POO[e.color]} ${agoLong(e.start)}${more}: call your pediatrician today. <small>${POO_WHY[e.color] || ''}</small></span>
     <span class="poo-btns"><button class="btn" data-nav="contacts">📇 Contacts</button><button class="btn" data-poodone="${esc(all.map(x => x.id).join(','))}">✓ Done</button></span></div>`;
 }
+// Yellow skin (jaundice) check, the first 2 weeks (persona round 3: nothing for it). Once a day, by daylight only (yellow
+// can't be seen under lamps): "Looks fine" clears it for the day on both phones; "Looks yellow" turns it into a calm red
+// line to call the pediatrician (NHS: jaundice in the first 24 h, or yellow that spreads or lasts, needs a doctor).
+const ymd = t => { const d = new Date(t); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
+export function yellowLine(now = Date.now(), baby = S.baby) {
+  if (!baby?.birth) return '';
+  const age = (now - new Date(`${baby.birth}T00:00`).getTime()) / L.DAY;
+  if (age < 0 || age >= 14) return '';
+  const seen = baby.yellow?.day === ymd(now) ? baby.yellow.seen : '';
+  if (seen === 'ok' || seen === 'done') return '';
+  if (seen === 'yellow') return `<div class="ill-warn poo-warn"><span>🩺 Yellow skin today: call your pediatrician today. <small>Most newborn jaundice is mild, but the doctor decides if it needs a check.</small></span>
+    <span class="poo-btns"><button class="btn" data-nav="contacts">📇 Contacts</button><button class="btn" data-yellow="done">✓ Done</button></span></div>`;
+  if (L.isNightHour(new Date(now).getHours())) return '';
+  return `<div class="remind watch yellow-check"><span class="ic">🌕</span><span class="m"><b>Yellow skin check</b><small>In daylight, press a fingertip on the nose or chest for a second. Does the skin, or the white of the eyes, look yellow?</small></span>
+    <span class="yc-btns"><button class="chip" data-yellow="ok">✓ Looks fine</button><button class="chip" data-yellow="yellow">Looks yellow</button></span></div>`;
+}
+
 // Wet diaper check (an Extra, on): wet diapers to expect a day by day of life (NHS): 1 on day 1 rising to 6+ from day 5.
 // Shown for the first 8 weeks.
 export function wetGoal(birth, now = Date.now()) {
@@ -55,16 +77,19 @@ export function wetGoal(birth, now = Date.now()) {
 // The colours in two rows: the usual ones (yellow, green, brown), then the ones a doctor wants to hear about (black,
 // red, pale) under their own small label. Never folded or off-screen: hiding them is how they get missed.
 const WARN_C = new Set(['Black', 'Red', PALE]);
-const colourChip = (sh, n, c, attr) => `<button class="chip ${sh.color === n ? 'on' : ''}" ${attr}="${n}"><span class="swatch" style="background:${c}"></span>${n === PALE ? 'White / pale' : n}</button>`;
-export const colourRows = (sh, attr = 'data-color', pre = '') => { const all = Object.entries(COLORS);
-  return `<div class="timeline-chips wrap">${pre}${all.filter(([n]) => !WARN_C.has(n)).map(([n, c]) => colourChip(sh, n, c, attr)).join('')}</div>
-    <div class="colour-warn-lab">Tell your doctor about these</div><div class="timeline-chips wrap">${all.filter(([n]) => WARN_C.has(n)).map(([n, c]) => colourChip(sh, n, c, attr)).join('')}</div>`; };
+const colourChip = (sh, n, c, attr, mec) => `<button class="chip ${sh.color === n ? 'on' : ''}" ${attr}="${n}"><span class="swatch" style="background:${c}"></span>${n === PALE ? 'White / pale' : n === 'Black' && mec ? 'Black (meconium)' : n}</button>`;
+// In the first 4 days Black sits with the usual colours as "Black (meconium)".
+export const colourRows = (sh, attr = 'data-color', pre = '', at = sh.start || Date.now()) => { const all = Object.entries(COLORS), mec = meconiumDays(S.baby?.birth, at);
+  const warn = n => WARN_C.has(n) && !(mec && n === 'Black');
+  return `<div class="timeline-chips wrap">${pre}${all.filter(([n]) => !warn(n)).map(([n, c]) => colourChip(sh, n, c, attr, mec)).join('')}</div>
+    <div class="colour-warn-lab">Tell your doctor about these</div><div class="timeline-chips wrap">${all.filter(([n]) => warn(n)).map(([n, c]) => colourChip(sh, n, c, attr, mec)).join('')}</div>
+    ${mec ? '<p class="fine">Black, sticky poo in the first days is meconium, the normal first poo. It turns green, then yellow, by about day 5.</p>' : ''}`; };
 const colourChips = sh => colourRows(sh);
 function diaperBody() {
   const sh = S.sheet, ask = opt('diaper', 'colour'), extras = opt('diaper', 'extras') || sh.moreOpen || (sh.flags || []).length;
   const colour = ask === 'never' ? '' : ask === 'fold' && !sh.colourOpen && !sh.color
     ? '<button class="notebtn" data-act="dcolour">+ Colour</button>'
-    : `<div class="section-label">Colour (optional, pick before tapping)</div>${colourChips(sh)}${sh.color === PALE ? '<p class="fine pale">🩺 Pale or white poo: it goes on Ask the doctor. Call the doctor today.</p>' : ''}`;
+    : `<div class="section-label">Colour (optional, pick before tapping)</div>${colourChips(sh)}${sh.color === PALE ? `<p class="fine pale">🩺 Pale or white poo: it goes on Ask the doctor. Call the doctor today. ${POO_WHY.White}</p>` : ''}`;
   return `<div class="sheet-title"><h2>Diaper</h2><button class="iconbtn" data-act="close" aria-label="Close">✕</button></div>
       ${opt('diaper', 'cloth') ? '<div class="dt-line cloth"><span class="e">🧺</span><span class="t"><small>Diaper used</small><b>Cloth</b></span></div>' : DT.lineHtml(DT.current())}
       <div class="section-label">Changed diaper earlier?</div>
@@ -119,7 +144,7 @@ export default {
     kinds: [['wet', 'Wet'], ['dirty', 'Dirty'], ['both', 'Both']],
     hasEnd: false,
     after: `<div class="section-label">Colour</div>${colourRows(d, 'data-dcolor', `<button class="chip ${!d.color ? 'on' : ''}" data-dcolor="">None</button>`)}
-      ${d.kind !== 'wet' && POO[d.color] ? `<p class="fine pale">🩺 ${POO[d.color]}: call your pediatrician today.</p>` : ''}
+      ${pooFlag(d) ? `<p class="fine pale">🩺 ${POO[d.color]}: call your pediatrician today. ${POO_WHY[d.color]}</p>` : ''}
       ${DT.lineHtml(DT.fromEntry(d) ? { ...DT.fromEntry(d) } : null, 'data-dtedit="1"')}
       <div class="section-label">Anything else?</div>${flagChips(d.flags || [], 'data-deflag')}`,
     keys: ['flags', 'dtype', 'dbrand', 'dline', 'dsize'],
@@ -156,6 +181,8 @@ export default {
   tap(ds, list, { readEditInputs }) {
     if (ds.dtedit) { readEditInputs(); DT.openPicker(); return true; }
     if (DT.tap(ds)) return true;
+    if (ds.yellow) { const was = S.baby?.yellow || null; saveCurrentBaby({ yellow: { day: ymd(Date.now()), seen: ds.yellow, by: S.me } }); if (S.baby) S.baby.yellow = { day: ymd(Date.now()), seen: ds.yellow }; render();
+      if (ds.yellow === 'ok') toast('Yellow skin check · looks fine today', [{ label: 'Undo', fn: () => saveCurrentBaby({ yellow: was }) }]); return true; }
     if (ds.poodone) { const ids = ds.poodone.split(','); for (const id of ids) db.saveEntry(id, { colourSeen: true }); toast('Done · cleared on both phones', [{ label: 'Undo', fn: () => { for (const id of ids) db.saveEntry(id, { colourSeen: false }); } }]); return true; }
     if (ds.color) { S.sheet.color = S.sheet.color === ds.color ? null : ds.color; if (S.sheet.showNote) S.sheet.note = readNote(); drawSheet(); return true; }
     if (ds.dmore) { if (S.sheet.showNote) S.sheet.note = readNote(); S.sheet.moreOpen = true; drawSheet(); return true; }

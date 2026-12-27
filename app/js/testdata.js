@@ -576,7 +576,7 @@ export function makeTestData(now = Date.now(), AGE = DAYS, twin = 0) { // twin: 
     for (let tt = s + 4 * HOUR + 10 * MIN, i = 0; i < 4 && tt <= (active ? now - 6 * HOUR : s + 24 * HOUR); tt += 6.5 * HOUR, i++)
       rec(tt, { kind: 'med', medName: 'Paracetamol infant syrup', dose, medId: 'demo-med-para', everyH: 6, ...f });
     out.illnesses.push(tag({ id: ill, name: 'Fever after the vaccines', symptoms: ['fever', 'fussy', 'sleepy'], tempEveryH: everyH,
-      plan: [{ medId: 'demo-med-para', name: 'Paracetamol infant syrup', dose, everyH: 6, days: 2, remind: true }], startDay: ymd(s), endDay: active ? '' : ymd(s + 30 * HOUR),
+      plan: [{ medId: 'demo-med-para', name: 'Paracetamol infant syrup', dose, everyH: 6, days: 2, remind: true, needed: true }], startDay: ymd(s), endDay: active ? '' : ymd(s + 30 * HOUR),
       note: active ? 'Fever after the vaccines yesterday' : 'Fever after the vaccines', askDoc: false, createdAt: s + 5 * MIN, by: AR }));
   }
   if (AGE === 63) fever('demo-ill-fever', vAt(2), 38.2, '2.5 ml', true);

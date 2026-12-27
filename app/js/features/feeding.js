@@ -67,7 +67,10 @@ export function feedButton({ list, now }) {
 // "6 feeds · 40 min breast" in Today.
 export function feedsToday({ totals: t }) {
   const breast = isOn('breast') && t.breastMin ? ` · ${t.breastMin} min breast` : '';
-  return { slot: 'feeds', order: 10, html: `<b>${t.feeds}</b><span>feeds${breast}</span>` };
+  // With the Wet diaper check on, the first 4 weeks also say "3 of 8+" (newborns feed 8 to 12 times a day; persona round 3).
+  const b = S.baby?.birth ? (Date.now() - new Date(`${S.baby.birth}T00:00`).getTime()) / L.DAY : -1;
+  const goal = opt('diaper', 'wetcheck') && b >= 0 && b < 28 ? ` · ${Math.min(t.feeds, 99)} of 8+` : '';
+  return { slot: 'feeds', order: 10, html: `<b>${t.feeds}</b><span>feeds${goal}${breast}</span>` };
 }
 
 // ---------- Feed card ----------

@@ -28,10 +28,11 @@ const keys = await A.evaluate(async () => { const { anniversary } = await import
     end: [at('2026-10-31', 2026, 11, 30), at('2026-10-31', 2026, 12, 1), at('2026-10-31', 2026, 12, 31), at('2026-10-31', 2027, 2, 28), at('2026-10-31', 2027, 3, 1), at('2028-02-29', 2029, 2, 28), at('2028-02-29', 2029, 3, 1)],
     due: [at('2027-04-10', 2026, 12, 23), at('', 2026, 12, 23)] }; });
 const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
-check(same(keys.wk, ['', '', 'w1', 'w1', '', 'w2', 'w3', '']), `Weeks 1 to 3, all day, no week 4 (${keys.wk})`);
-check(same(keys.mo, ['m1', '', 'm3', '', 'm11']), `Months on the day only (${keys.mo})`);
+// Persona round 3 (Sergio: yes): the card also shows the day after, as "yesterday".
+check(same(keys.wk, ['', '', 'w1', 'w1', 'w1', 'w2', 'w3', '']), `Weeks 1 to 3, all day and the day after, no week 4 (${keys.wk})`);
+check(same(keys.mo, ['m1', '', 'm3', 'm3', 'm11']), `Months on the day and the day after (${keys.mo})`);
 check(same(keys.yr, ['y1', '', 'y3', 'y5']), `Birthdays, no months after the first year (${keys.yr})`);
-check(same(keys.end, ['m1', '', 'm2', 'm4', '', 'y1', '']), `Born on the 31st or Feb 29: the last day of a shorter month, once (${keys.end})`);
+check(same(keys.end, ['m1', 'm1', 'm2', 'm4', 'm4', 'y1', 'y1']), `Born on the 31st or Feb 29: the last day of a shorter month, and the day after (${keys.end})`);
 check(same(keys.due, ['', '']), 'Nothing before the birth, or without a date');
 const words = await A.evaluate(async () => { const { WORDS } = await import('./js/anniversary.js'); return Object.values(WORDS); });
 check(words.length === 18 && new Set(words.map(w => w[1])).size === 18, 'Every date has its own note');

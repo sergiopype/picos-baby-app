@@ -46,13 +46,13 @@ function quiet(at, urgent, until = Infinity) {
 // data: { meds, temp, sups, vaccines, visits, care, feed }, all optional. See each block for its fields.
 export function buildAlerts(data, now = Date.now()) {
   const out = [], day0 = L.startOfDay(now);
-  const add = (kind, k, at, title, detail, view, { until, demo, group } = {}) => {
+  const add = (kind, k, at, title, detail, view, { until, demo, group, needed } = {}) => {
     const urgent = kind === 'med' || kind === 'temp' || kind === 'feed';
-    out.push({ k: `${kind}:${k}`, kind, at, qat: quiet(at, urgent, until), title, detail, view, urgent, demo: !!demo, group });
+    out.push({ k: `${kind}:${k}`, kind, at, qat: quiet(at, urgent, until), title, detail, view, urgent, demo: !!demo, group, ...(needed ? { needed: true } : {}) });
   };
 
   // Medicines of the active treatment: { id, name, dose, last, at }. Nothing until the first dose is logged.
-  for (const m of data.meds || []) add('med', `${m.id}:${m.last}`, m.at, 'Medicine due', [m.name, m.dose].filter(Boolean).join(' · '), 'illness', { demo: m.demo, group: true });
+  for (const m of data.meds || []) add('med', `${m.id}:${m.last}`, m.at, m.needed ? 'Medicine, if needed' : 'Medicine due', [m.name, m.dose].filter(Boolean).join(' · '), 'illness', { demo: m.demo, group: true, needed: m.needed });
   // The next temperature check: { id, last, at }
   if (data.temp) add('temp', `${data.temp.id}:${data.temp.last}`, data.temp.at, 'Temperature check due', '', 'illness', { demo: data.temp.demo });
 
