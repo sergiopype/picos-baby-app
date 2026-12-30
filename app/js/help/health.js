@@ -30,7 +30,7 @@ export default {
       ['Round + button', 'Opens Add measurement.'],
       ['Record card', 'One per measurement, newest first. On top: the date and the baby\'s age then, Clinic or Home, and who added it (S or AR). The weight is the big number with its change since the one before as a chip: green ▲ = up, amber ▼ = down, and the grams a day under it. Length and head sit in two small boxes with their own chips. The newest one is outlined in blue. Tap one to fix or delete it.'],
       ['Add measurement Card', 'Date, Weight (kg), Length (cm), Head size (cm) and Measured at (Clinic or Home). Fill in only what was measured.'],
-      ['Growth settings', 'What you measure (Weight, Weight + length, All three) hides the boxes and graphs you never fill. Extras: Back to birth weight ("312 g to go" in the first 3 weeks, on) and WHO percentile lines (off; pick Boy or Girl).'],
+      ['Growth settings', 'What you measure (Weight, Weight + length, All three) hides the boxes and graphs you never fill. Extras: Back to birth weight ("312 g to go" in the first 3 weeks, on) and WHO percentile lines (off). Boy or Girl is set once in Settings → Baby: then each measurement on this page and the Pediatrician report says "Weight ~45th percentile (WHO)", up to 2 years.'],
     ],
     how: [
       ['Add today\'s weight', ['Tap ＋ (or ＋ Measure on Health).', 'Type the weight, pick Clinic or Home, Save.']],
@@ -42,7 +42,7 @@ export default {
     what: 'Weight, length and head size plotted by the baby\'s age.',
     parts: [
       ['Graphs', 'One per measure. Each dot is one measurement from the Growth page; along the bottom is the baby\'s age, with week marks (months from 3 months).'],
-      ['Tap a dot', 'The line under the graph says what it was: "5.1 kg · 8 wk". With the WHO percentile lines on (Growth settings → Extras, with Boy or Girl picked) it adds where it sits: "45th percentile (WHO)". Tap it again to hide it.'],
+      ['Tap a dot', 'The line under the graph says what it was: "5.1 kg · 8 wk". With the WHO percentile lines on (Growth settings → Extras, with Boy or Girl in Settings → Baby) it adds where it sits: "45th percentile (WHO)". Tap it again to hide it.'],
     ],
     how: [
       ['Add a dot', ['Add a measurement on the Growth page.']],
@@ -112,7 +112,7 @@ export default {
       ['Doctor visits', 'The visits for this illness: what the doctor said (the visit notes) and what they prescribed. Tap one to open it. ＋ Book opens a new appointment, already a Sick visit for this illness. A 🤒 Sick visit dated while the illness is going counts as for it by itself; a check-up, vaccines or other visit only when you pick the illness on it (change it on the visit). What a visit for it prescribes joins the Treatment by itself, with the doctor\'s dose and timing (Undo on the pop-up).'],
       ['Medicines', 'Any other medicine given during this illness (outside the Treatment), as history: its dose and when it was given, with no timer and no "can be given now". ＋ Add to treatment opens its dose and Give every (filled in from the last dose) and adds it to the Treatment, so 💊 Medicine can give it and Today shows its next time.'],
       ['Drinking', 'Feeds and wet diapers in the last 24 hours next to the usual number. Clearly fewer than usual is a reason to call the doctor.'],
-      ['Red call line', 'A temperature that needs a call to the pediatrician stays in red here and on Today for 24 hours, even after a lower reading. ✓ Called clears it on both phones.'],
+      ['Red call line', 'A temperature that needs a call to the pediatrician stays in red here and on Today for 24 hours, even after a lower reading. ✓ Called clears it on both phones, and the line says so.'],
       ['Temperature and Medicine buttons', 'Log a new reading or a dose. 🌡️ opens Check temperature (+ Add a note opens the Note box with 🩺 Ask the doctor and ⭐ Milestone). 💊 Medicine always opens Give medicine; with nothing planned yet it offers ＋ Add medicines. With a Treatment, 💊 Medicine opens Give medicine: one tick per planned medicine (the ones due are ticked), the dose filled in (Change opens a Dose this time box for only this dose; the plan keeps its dose), ＋ Add a medicine adds one more to this illness\'s Treatment (picked from the cabinet, then dose and Give every) and comes back with it ticked, and Gave medicine earlier? has the time chips (5, 10, 15 min or Pick a time; no Chip = now). Ticking one before its next time shows an amber Early warning and asks before it saves (Go back or Give anyway), also when the other parent gave it while this card was open. + Add a note adds one note to the doses. Other medicine (not in the plan) is for a one-off dose. Today shows the same two buttons while the baby is ill.'],
       ['Not in the cabinet · Add it', 'On the Medicine Card, when the name you type isn\'t in the Medicine cabinet. Add it opens Add medicine with the name filled in, then comes back. Nothing is added by itself.'],
       ['Better now: end this illness', 'Sets today as the end day. The illness moves to the past list and every record is kept.'],

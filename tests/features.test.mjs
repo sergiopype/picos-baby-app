@@ -53,7 +53,7 @@ const barW = await A.locator('.bar-inner').evaluate(e => e.getBoundingClientRect
 check(btns.length === 3 && btns.every(b => b[0] === btns[0][0]) && btns.every(b => b[1] > barW / 3 - 12), `Three buttons left: one row, each a third of the width (${JSON.stringify(btns)})`);
 await A.screenshot({ path: shots + '/v2-home-diaper-off.png' });
 await A.click('[data-tab="more"]'); await A.click('[data-nav="activity"]'); await A.locator('.activity-screen').waitFor();
-check(!(await A.locator('.row .ic').allTextContents()).includes('🧷'), 'Diaper off: its records are hidden in Activity');
+check((await A.locator('.row .ic').allTextContents()).includes('🧷'), 'Diaper off: its records stay in Activity (persona round 3: records stay)');
 await A.click('[data-act="filters"]');
 check(!(await visible(A, '[data-ftype="diaper"]')), 'Diaper off: no Diaper chip in the Activity filter');
 await toHome(A);

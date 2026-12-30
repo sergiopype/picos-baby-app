@@ -608,7 +608,7 @@ function renderSetPage(app, id) {
   const [, ic, title] = id === 'addbaby' ? [, '👶', 'Add a baby'] : SET_PAGES.find(x => x[0] === id) || [];
   const seg = (attr, opts, cur) => `<div class="seg">${opts.map(([v, l]) => `<button class="chip ${cur === v ? 'on' : ''}" data-${attr}="${v}">${l}</button>`).join('')}</div>`;
   const body = {
-    baby: () => `${babyPage()}<div class="panel opt-sec night-hours"><div class="opt-h"><h3>🌙 Night hours</h3><span class="opt-sc">Both phones</span></div>${optionRows('sleep', ['nightFrom', 'nightTo'])}</div><div class="list">${later('📷 Photo', 'Coming later')}</div>`,
+    baby: () => `${babyPage()}<div class="panel opt-sec baby-sex"><div class="opt-h"><h3>📈 Growth percentiles</h3><span class="opt-sc">Both phones</span></div>${optionRows('growth', ['sex'])}</div><div class="panel opt-sec night-hours"><div class="opt-h"><h3>🌙 Night hours</h3><span class="opt-sc">Both phones</span></div>${optionRows('sleep', ['nightFrom', 'nightTo'])}</div><div class="list">${later('📷 Photo', 'Coming later')}</div>`,
     addbaby: () => addPage(),
     family: () => `<div class="panel"><h3>This phone belongs to</h3>${seg('me', PEOPLE.map(p => [p, p]), S.me)}</div>
       <div class="panel"><h3>Add the other phone</h3>

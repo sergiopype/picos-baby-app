@@ -161,7 +161,7 @@ function body() {
   const recent = recentFoods(ms).filter(n => !d.foods.some(f => norm(f) === norm(n)));
   const isNew = n => !triedBefore(n, at, ms, d.id);
   const fresh = d.foods.filter(isNew), other = fresh.length ? recentNew(at, ms.filter(m => m.id !== d.id), fresh) : null;
-  const allergic = d.foods.map(n => [n, matchMedicine(n)]).filter(x => x[1]);
+  const allergic = d.foods.map(n => [n, matchMedicine(n)]).filter(x => x[1]), first = firstAllergen(d.foods, at, ms, d.id);
   return `<div class="sheet-title"><h2>${d.id ? 'Edit meal' : 'Solid food'}</h2><button class="iconbtn" data-act="close" aria-label="Close">✕</button></div>
     ${d.id ? `<label class="field"><span>When</span><input type="datetime-local" id="so-when" value="${esc(d.when)}"></label>` : `<div class="section-label">Ate earlier?</div>${timeChips()}`}
     <div class="section-label">What did the baby eat?</div>
@@ -173,12 +173,34 @@ function body() {
     ${other ? `<p class="so-wait">${esc(other.name)} was a new food ${esc(agoDays(at, other.first))}. You chose to wait ${opt('solid', 'wait')} days between new foods, so you can tell which one causes a reaction.</p>` : ''}
     ${opt('solid', 'amount') || d.amount ? `<div class="section-label">How much</div>${chips(amountChoices().concat(d.amount && !amountChoices().some(a => a[0] === d.amount) ? [[d.amount, label(ALL_AMOUNTS, d.amount)]] : []), d.amount, 'soamount')}` : ''}
     ${opt('solid', 'liked') || d.liked ? `<div class="section-label">Liked it?</div>${chips(LIKED, d.liked, 'soliked')}` : ''}
-    ${S.sheet.showNote ? `<div class="section-label">Any reaction?</div>${chips(REACTIONS, d.reactions, 'soreact')}
+    <div class="section-label">Any reaction?</div>${first ? `<p class="so-wait">${first[1]} First time for ${esc(first[0].toLowerCase())}, a common allergen. Today will remind you to watch for 2 hours.</p>` : ''}${chips(REACTIONS, d.reactions, 'soreact')}
     ${d.reactions.length ? `<label class="field"><span>What happened</span><input id="so-rnote" value="${esc(d.reactionNote)}" placeholder="e.g. red cheeks an hour later" autocomplete="off"></label>` : ''}
-    <label class="field"><span>Note (optional)</span><textarea id="so-note" placeholder="e.g. mashed with breast milk">${esc(d.note)}</textarea></label>${askDocBox(d.askDoc, { noteId: 'so-note' })}`
+    ${S.sheet.showNote ? `<label class="field"><span>Note (optional)</span><textarea id="so-note" placeholder="e.g. mashed with breast milk">${esc(d.note)}</textarea></label>${askDocBox(d.askDoc, { noteId: 'so-note' })}`
     : '<button class="notebtn" data-act="soshownote">+ Add a note</button>'}
     <div class="btn-row">${d.id ? delBtn('delsolid', S.sheet.confirmDelete) : ''}<button class="btn primary" data-act="savesolid">Save</button></div>`;
 }
+// The first time one of the 9 common allergens is eaten (persona round 3, Sergio: yes): [allergen, emoji] or null.
+export function firstAllergen(foodNames, at = Date.now(), ms = meals(), skipId = '') {
+  for (const n of foodNames) {
+    const a = ALLERGENS.find(([, , re]) => re.test(n)); if (!a) continue;
+    const before = ms.some(m => m.id !== skipId && m.start < at && (m.foods || []).some(f => a[2].test(f.name)));
+    if (!before) return [a[0], a[1]];
+  }
+  return null;
+}
+// Today › Coming up: for 2 hours after a meal with a first allergen, "Watch for a reaction" with ✓ All fine (clears it
+// on both phones) and ⚠️ Reaction (opens the meal at its reaction row). Like "Watch for fever" after a vaccine.
+export const WATCH_H = 2;
+function soon({ list, now }) {
+  const ms = meals(list);
+  return ms.filter(m => !m.watchOk && !(m.reactions || []).length && m.start <= now && now - m.start < WATCH_H * L.HOUR)
+    .map(m => [m, firstAllergen((m.foods || []).map(f => f.name), m.start, ms, m.id)]).filter(([, a]) => a).slice(0, 1)
+    .map(([m, [name, e]]) => { const left = m.start + WATCH_H * L.HOUR - now, h = Math.floor(left / L.HOUR), mn = Math.round((left % L.HOUR) / L.MIN);
+      return { order: -2, html: `<div class="remind watch allergen-watch"><span class="ic">${e}</span><span class="m"><b>Watch for a reaction</b>
+        <small>${esc((m.foods || []).map(f => f.name).join(', '))}, first ${esc(name.toLowerCase())} · ${h ? `${h} h ` : ''}${mn} min more · rash, vomiting, swelling</small></span>
+        <span class="aw-btns"><button class="chip" data-sowatch="${m.id}">✓ All fine</button><button class="chip" data-soreacted="${m.id}">⚠️ Reaction</button></span></div>` }; });
+}
+
 // Honey before 12 months: a gentle line (AAP / CDC advice), only for honey and only while the baby is under 1 year.
 export const honeyEarly = (foods, at = Date.now(), birth = S.baby?.birth) => !!birth && foods.some(n => /honey/i.test(n))
   && at < new Date(`${birth}T00:00`).setFullYear(new Date(`${birth}T00:00`).getFullYear() + 1);
@@ -254,6 +276,7 @@ export default {
   describe: e => ({ ic: '🥣', what: mealText(e) }),
   openRecord: e => (openMeal(e), true),
   card,
+  soon,
   tile: solidTile,
   // Arrange views: the List-view row on Today (＋ Meal opens the meal card).
   cardRow: ({ list, now }) => { const t = todays(list, now), n = foods(meals(list)).length;
@@ -280,6 +303,8 @@ export default {
     return true;
   },
   tap(ds) {
+    if (ds.sowatch) { const id = ds.sowatch; db.saveEntry(id, { watchOk: true }); toast('All fine · cleared on both phones', [{ label: 'Undo', fn: () => db.saveEntry(id, { watchOk: false }) }]); return true; }
+    if (ds.soreacted) { const m = meals().find(x => x.id === ds.soreacted); if (m) openMeal(m); return true; }
     const d = S.sheet?.kind === 'solid' ? S.sheet.draft : null;
     if (!d) return false;
     if (ds.sofood) { keep(); if (!d.foods.some(f => norm(f) === norm(ds.sofood))) d.foods.push(ds.sofood); drawSheet(); return true; }

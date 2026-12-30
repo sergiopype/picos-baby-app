@@ -17,7 +17,7 @@ import { active as illNow, planOf, planName, planNext, recordsOf, lastTemp, call
 import { plan as vaccinePlan } from './vaccines.js';
 import { upcoming } from './visits.js';
 import { ownItems, careRecords } from './care.js';
-import { pooLine } from './diaper.js';
+import { pooLine, yellowLine } from './diaper.js';
 
 // The feature each alert belongs to: switched off = no alert and no row.
 const FEAT = { med: 'illness', temp: 'illness', supp: 'supplement', vaccine: 'vaccines', visit: 'visits', care: 'careown', feed: 'breast' };
@@ -41,7 +41,7 @@ function gather(now) {
   if (ill) {
     const recs = recordsOf(ill.id, S.entries);
     d.meds = planOf(ill).map(p => ({ p, n: planNext(p, recs) })).filter(({ p, n }) => p.remind !== false && n.at && !n.done)
-      .map(({ p, n }) => ({ id: `${ill.id}/${p.medId || planName(p)}`, name: planName(p), dose: p.dose, last: n.last.start, at: n.at, demo: ill.demo }));
+      .map(({ p, n }) => ({ id: `${ill.id}/${p.medId || planName(p)}`, name: planName(p), dose: p.dose, last: n.last.start, at: n.at, demo: ill.demo, needed: !!p.needed }));
     const t = ill.tempEveryH ? lastTemp(recs) : null;
     if (t) d.temp = { id: ill.id, last: t.start, at: t.start + ill.tempEveryH * L.HOUR, demo: ill.demo };
   }
@@ -89,14 +89,17 @@ const short = a => ({ temp: 'Temperature', feed: 'Next feed' }[a.kind] || a.deta
 // A supplement's alert comes after its time: the time itself is the last HH:MM before the alert.
 const slotTime = (at, slot) => { const d = new Date(at), [h, m] = slot.split(':').map(Number); d.setHours(h, m, 0, 0); if (d.getTime() > at) d.setDate(d.getDate() - 1); return d.getTime(); };
 const since = (a, now) => { const slot = a.k.split('+')[0].match(/\d{1,2}:\d{2}$/)?.[0], t = slot && a.kind === 'supp' ? slotTime(a.at, slot) : a.at;
-  return `${{ med: 'can give since', temp: 'due since', feed: 'usual gap passed at' }[a.kind] || 'was due'} ${hm(t)}${L.startOfDay(t) < L.startOfDay(now) ? ' yesterday' : ''}`; };
+  const y = L.startOfDay(t) < L.startOfDay(now) ? ' yesterday' : '';
+  // A medicine given only when needed: allowed from then, not an order to give (persona round 3).
+  if (a.kind === 'med' && a.needed) return `can give from ${hm(t)}${y} if needed`;
+  return `${{ med: 'can give since', temp: 'due since', feed: 'usual gap passed at' }[a.kind] || 'was due'} ${hm(t)}${y}`; };
 // The button that logs it. A care item is logged at once (like its tile, with Undo); the others open their card.
 const GO = { med: ['Give', 'data-act="illgive"'], temp: ['Check', 'data-act="addtemp"'], supp: ['Give', 'data-act="supgive"'], feed: ['Feed', 'data-act="feed"'] };
 const goBtn = a => { const [l, at] = GO[a.kind] || ['Done', `data-care="own:${esc(parts(a)[0].split(':')[1])}"`]; return `<button class="due-go" ${at}>${l}</button>`; };
 // The red "call your pediatrician" line always comes above any reminder.
 let open = false;
 export function dueBlock(now = Date.now()) {
-  const list = dueNow(now).map(a => ({ a, z: snoozedTo(a, now) })), poo = isOn('diaper') ? pooLine(S.entries, now) : '';
+  const list = dueNow(now).map(a => ({ a, z: snoozedTo(a, now) })), poo = isOn('diaper') ? pooLine(S.entries, now) + yellowLine(now) : ''; // the poo and yellow skin lines (Diaper's newborn checks)
   if (!list.length) { open = false; return callLine(now) + poo; }
   const act = list.filter(x => !x.z), zz = list.filter(x => x.z), count = l => l.reduce((n, x) => n + x.a.n, 0);
   const title = act.length ? `${count(act)} due now` : `${count(zz)} snoozed`;
