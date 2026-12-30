@@ -31,6 +31,17 @@ check(await ev(async () => { const c = await import('./js/core.js'); const s = c
 // A past record never asks, and no sleep running = no question.
 await ev(async () => { const c = await import('./js/core.js'); c.logEntry({ type: 'diaper', kind: 'wet' }, { toastText: 'Wet', extra: () => [] }); }); await sleep(600);
 check(!(await A.locator('.confirm').count()), 'B. No running sleep: no question');
+// Dec 30 (Sergio): a sleep only 2 minutes old asks too, with a bottle timer running; a diaper from before the sleep doesn't.
+await ev(async () => { const db = await import('./js/db.js'), c = await import('./js/core.js'); db.saveEntry('s2', { id: 's2', type: 'sleep', start: Date.now() - 2 * 60e3, end: null, by: c.S.me, deleted: false });
+  db.saveEntry('b2', { id: 'b2', type: 'feed', kind: 'bottle', source: 'other', start: Date.now() - 60e3, end: null, ml: 120, by: c.S.me, deleted: false }); });
+await sleep(600);
+await ev(async () => { const c = await import('./js/core.js'); c.logEntry({ type: 'diaper', kind: 'wet', start: Date.now() - 5 * 60e3 }, { toastText: 'Wet', extra: () => [] }); }); await sleep(700);
+check(!(await A.locator('.confirm').count()), 'B. A diaper changed before the sleep started: no question');
+await ev(async () => { const c = await import('./js/core.js'); c.logEntry({ type: 'diaper', kind: 'wet' }, { toastText: 'Wet', extra: () => [] }); }); await sleep(700);
+check(/Is the baby awake\?/.test(await text('.confirm')), 'B. Sleep 2 min old, bottle running: the diaper asks too');
+await A.locator('.confirm button', { hasText: 'Still asleep' }).first().click().catch(() => {}); await sleep(500);
+check(await ev(async () => { const c = await import('./js/core.js'); return c.all().find(x => x.id === 's2')?.end == null; }), 'B. Still asleep: the sleep keeps running');
+await ev(async () => { const db = await import('./js/db.js'); db.saveEntry('s2', { deleted: true }); db.saveEntry('b2', { deleted: true }); }); await sleep(400);
 
 // B2. A side left over 45 min: Stop asks first.
 await home(); await sleep(300);

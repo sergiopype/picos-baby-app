@@ -107,6 +107,8 @@ await A.click('#sheet [data-act="shownote"]'); await sleep(200);
 check(await visible('#sheet #askdoc:not(:checked)'), '+ Add a note shows the "Ask the doctor" tick, off by default');
 await openNote(A); await A.fill('#note', 'Small red spots'); await openNote(A); await A.check('#askdoc');
 await A.click('#sheet [data-diaper="dirty"]'); await sleep(600);
+// The sleep from step 3 still runs, so the diaper asks "Is the baby awake?" (Dec 30): keep it.
+await A.click('.confirm button:has-text("Still asleep")').catch(() => {}); await sleep(300);
 const askId = await A.evaluate(async () => { const { S } = await import('./js/core.js'); return S.entries.find(e => e.note === 'Small red spots')?.id; });
 check(!!askId && await A.evaluate(async id => { const { S } = await import('./js/core.js'); return S.entries.find(e => e.id === id).askDoc === true; }, askId), 'Saved with askDoc');
 await A.click('.now.handoff .today'); await sleep(400);
