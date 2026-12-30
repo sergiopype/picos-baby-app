@@ -131,6 +131,9 @@ for (const p of [A, B]) await p.evaluate(async () => (await import('./js/core.js
 await sleep(400);
 // Dad's diaper on the wrong baby, fixed on mum's phone; dad's phone stays where it was
 await toBaby('Mia'); await A.click('.bar [data-act="diaper"]'); await sleep(200); await A.click('[data-diaper="dirty"]'); await sleep(700);
+// Mia is still asleep from above, so the diaper asks "Is the baby awake?" (Dec 30: any length of sleep).
+check(/Is the baby awake\?/.test(await text('body > .confirm').catch(() => '')), "Mia's diaper while Mia sleeps asks if she is awake");
+await A.click('.confirm button:has-text("Still asleep")').catch(() => {}); await sleep(300);
 const wrong = await S("S => S.entries.filter(e => e.type === 'diaper' && e.kind === 'dirty' && !e.deleted).sort((a, b) => b.start - a.start)[0].id");
 await toBaby('Mia', B); await until(() => S('(S, id) => S.entries.some(e => e.id === id)', wrong, B)); await B.evaluate(async id => (await import('./js/core.js')).openEdit(id), wrong); await sleep(300);
 await B.click('.sheet-title .forb'); await sleep(200); await B.click('.bb-pick button:has-text("Leo")'); await sleep(900);

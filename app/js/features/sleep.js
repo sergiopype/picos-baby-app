@@ -49,11 +49,12 @@ function stopSleep() {
   ]);
 }
 // A forgotten sleep (persona round 3: grandma's nap ran 3.5 h through a bottle and a diaper). When a feed or a diaper
-// is logged now while a sleep has run for 10 min or more, one question: end the sleep at that time, or keep it (a
-// dream feed, a diaper changed asleep). A past record (✍ logged afterwards) never asks.
+// is logged while a sleep runs, at a time after the sleep started, one question: end the sleep at that time, or keep
+// it (a dream feed, a diaper changed asleep). Any length of sleep: Sergio (Dec 30) changed a diaper minutes after
+// starting a sleep and got no question (it waited for 10 min). A past record (✍ logged afterwards) never asks.
 hooks.afterLog = e => {
   if (e.manual || !(e.type === 'diaper' || (e.type === 'feed' && ['left', 'right', 'bottle'].includes(e.kind)))) return;
-  const s = all().find(x => x.type === 'sleep' && x.end == null && !x.deleted && e.start - x.start >= 10 * L.MIN);
+  const s = all().find(x => x.type === 'sleep' && x.end == null && !x.deleted && e.start > x.start);
   if (!s || document.querySelector('.confirm')) return;
   confirmBox(`Is the baby awake? End the sleep at ${clock(e.start)}`, 'End the sleep', () => {
     db.saveEntry(s.id, { end: e.start });

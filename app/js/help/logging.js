@@ -68,7 +68,7 @@ export default {
       ['Both tapped Sleep', 'If both of you start the same sleep within 5 minutes, one timer is kept: the first one.'],
       ['😌 Woke briefly, back asleep', 'Only if you tick "Woke briefly" button in Sleep settings → How it works (both phones, off at first). One tap notes the time and the same sleep carries on: "Woke 2× in this sleep · 11:20 PM, 1:05 AM" under it. The Pop-up has Undo. The sleep shows "woke 2×", and Night shifts counts them.'],
       ['🌤️ Baby woke up', 'Ends the sleep and saves it. The Pop-up has Undo and Edit.'],
-      ['Forgot to end a sleep?', 'If a feed or a diaper is logged while a sleep has run 10 minutes or more, a Pop-up asks "Is the baby awake? End the sleep at …". Still asleep keeps it (a dream feed, a change in their sleep).'],
+      ['Forgot to end a sleep?', 'If a feed or a diaper is logged while a sleep is running (at a time after the sleep started), a Pop-up asks "Is the baby awake? End the sleep at …". Still asleep keeps it (a dream feed, a change in their sleep).'],
       ['Two helpers, off at first', 'In Sleep settings → How it works (both phones): "Woke briefly" button (one tap when the baby stirs and goes back to sleep; Night shifts counts the wakes) and "Start with the last sleep\'s choices" (Where, Cover and Sound as last time).'],
       ['Close · keep timer running', 'Under 🌤️ Baby woke up: closes the Card. The sleep keeps running and changes are already saved. ← in the top left does the same.'],
       ['⋮', 'In the top right: opens Sleep settings on top of the Card, with ⓘ for this help. ← brings the Card back.'],
