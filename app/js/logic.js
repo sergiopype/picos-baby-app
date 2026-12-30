@@ -502,27 +502,54 @@ export function supDayStart(now = Date.now(), times = []) {
 export const supGroup = t => { if (!t) return 'any'; const m = dueMin(t), h = Math.floor(m / 60); return isEarly(m) ? 'morning' : isNightHour(h) ? 'night' : h < 12 ? 'morning' : 'evening'; };
 export const supGroupNow = (now = Date.now()) => { const h = new Date(now).getHours(); return isNightHour(h) ? 'night' : h < 12 ? 'morning' : 'evening'; };
 
-// One supplement's doses today, one slot each, in the order of its day: { t: 'HH:MM' | '', at, group, dose }.
+// "2026-12-30" for a time, on this phone's calendar: the day of a skipped dose ({ d, t: 'HH:MM', by }).
+export const dayKey = t => { const d = new Date(t); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
+export const skipOf = (skips, at, t) => (skips || []).find(x => x.t === t && x.d === dayKey(at)) || null;
+// An open one stops asking when the next one's time comes, or the next one is done: only the latest asks (Sergio, Dec 30).
+const markOld = (slots, now) => slots.forEach(x => { x.old = !x.dose && !x.skip && x.at != null && slots.some(y => y.at != null && y.at > x.at && (y.at <= now || y.dose)); });
+
+// One supplement's doses today, one slot each, in the order of its day: { t: 'HH:MM' | '', at, group, dose, skip, old }.
+// skip = the parents won't give it (never counts as given); old = missed, a later one took its place.
 // doses = its dose records, any order. A dose fills the slot it was given for (e.slot), else the nearest free one.
 // The last 3 hours before the day turns also count for the new day (Vitamin D at 6:50 AM isn't due again at 7).
-export function supSlots(times, doses, now = Date.now()) {
+export function supSlots(times, doses, now = Date.now(), skips = []) {
   const from = supDayStart(now, times), day0 = startOfDay(from);
   const slots = times.map(t => {
     if (!t) return { t: '', at: null, group: 'any', dose: null };
     const same = atMin(day0, dueMin(t)), at = same >= from ? same : atMin(startOfDay(day0 + DAY + 2 * HOUR), dueMin(t));
-    return { t, at, group: supGroup(t), dose: null };
+    return { t, at, group: supGroup(t), dose: null, skip: skipOf(skips, at, t) };
   }).sort((a, b) => (a.at ?? Infinity) - (b.at ?? Infinity));
   const first = slots[0], early = e => !!first && first.group !== 'night' && e.start >= from - EARLY_DOSE && (!e.slot || e.slot === first.t);
   const today = doses.filter(e => e.start <= now + HOUR && (e.start >= from || early(e))).sort((a, b) => a.start - b.start);
   const rest = today.filter(e => { const s = e.slot && slots.find(x => !x.dose && x.t === e.slot); if (s) s.dose = e; return !s; });
   for (const e of rest) {
-    const free = slots.filter(x => !x.dose).sort((a, b) => (a.at == null ? Infinity : Math.abs(a.at - e.start)) - (b.at == null ? Infinity : Math.abs(b.at - e.start)));
+    const free = slots.filter(x => !x.dose && !x.skip).sort((a, b) => (a.at == null ? Infinity : Math.abs(a.at - e.start)) - (b.at == null ? Infinity : Math.abs(b.at - e.start)));
     if (free[0]) free[0].dose = e;
   }
+  markOld(slots, now);
   return { slots, doses: today.reverse() };
 }
+// Nothing left to do for this dose: given, skipped, or missed with a later one in its place.
+export const supClosed = x => !!(x.dose || x.skip || x.old);
+// Which dose a Give without a row of its own is for (Today's card, "Which were given?"): the one within the hour, else
+// the latest one due, else the next one. '' = no due time, or the last hours of the day, where it may be tomorrow's.
+export function supTarget(times, slots, now = Date.now()) {
+  if (now >= supDayStart(supDayStart(now, times) + 26 * HOUR, times) - EARLY_DOSE) return '';
+  const open = slots.filter(x => !supClosed(x) && x.at != null);
+  return (open.find(x => x.at > now && x.at <= now + HOUR) || open.filter(x => x.at <= now).pop() || open[0])?.t || '';
+}
+// The two times of a twice-a-day care item, today. done = [{ start, slot }] (or just times). A time logged from its own
+// row fills that row; any other fills the latest one due by then (an hour early counts), else the first free one.
+export function careSlots(times, done, now = Date.now(), skips = []) {
+  const day0 = startOfDay(now), slots = [0, 1].map(i => { const t = times?.[i] || '', at = t ? atMin(day0, dueMin(t)) : null; return { t, at, dose: null, skip: t ? skipOf(skips, at, t) : null }; });
+  const today = done.map(x => (typeof x === 'number' ? { start: x } : x)).filter(x => x.start >= day0).sort((a, b) => a.start - b.start);
+  const rest = today.filter(e => { const s = e.slot && slots.find(x => !x.dose && x.t === e.slot); if (s) s.dose = e; return !s; });
+  for (const e of rest) { const free = slots.filter(x => !x.dose && !x.skip), s = free.filter(x => x.at != null && x.at <= e.start + HOUR).pop() || free[0]; if (s) s.dose = e; }
+  markOld(slots, now);
+  return slots;
+}
 // A dose not given this long after its time reads "was due" (amber).
-export const supMissed = (slot, now = Date.now()) => !slot.dose && slot.at != null && now > slot.at + 30 * MIN;
+export const supMissed = (slot, now = Date.now()) => !supClosed(slot) && slot.at != null && now > slot.at + 30 * MIN;
 
 // The page's groups, in the order to read them. rows = [{ slot, … }]. Returns [{ key, tag, rows, given, missed, done }]:
 // the current group on top (tag 'now'); once it's done or empty the next one with something to give (tag 'next');
@@ -530,8 +557,8 @@ export const supMissed = (slot, now = Date.now()) => !slot.dose && slot.at != nu
 export function supOrder(rows, now = Date.now()) {
   const cur = supGroupNow(now);
   const groups = ['morning', 'evening', 'night', 'any'].map(key => {
-    const r = rows.filter(x => x.slot.group === key), open = r.filter(x => !x.slot.dose);
-    return { key, tag: '', rows: r, given: r.length - open.length, done: !open.length, missed: key === cur ? 0 : open.filter(x => supMissed(x.slot, now)).length };
+    const r = rows.filter(x => x.slot.group === key), open = r.filter(x => !x.slot.dose && !x.slot.skip), n = k => r.filter(x => !x.slot.dose && x.slot[k]).length;
+    return { key, tag: '', rows: r, given: r.filter(x => x.slot.dose).length, skipped: n('skip'), old: n('old'), done: !open.length, missed: key === cur ? 0 : open.filter(x => x.slot.old || supMissed(x.slot, now)).length };
   }).filter(g => g.rows.length);
   const top = groups.find(g => g.key === cur && !g.done) || groups.find(g => g.key !== 'any' && !g.done && !g.missed);
   if (top) top.tag = top.key === cur ? 'now' : 'next';

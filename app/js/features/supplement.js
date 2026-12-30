@@ -40,27 +40,40 @@ const perDay = s => Math.min(3, Math.max(1, Number(s.perDay) || 1));
 
 // Its due times, one per dose ('' = no time set).
 const timesOf = s => Array.from({ length: perDay(s) }, (_, i) => (/^\d{1,2}:\d{2}$/.test(s.times?.[i] || '') ? s.times[i] : ''));
-const slotsOf = (list, s, now) => L.supSlots(timesOf(s), list.filter(e => e.type === 'supplement' && e.supId === s.id && !e.deleted), now);
+const slotsOf = (list, s, now) => L.supSlots(timesOf(s), list.filter(e => e.type === 'supplement' && e.supId === s.id && !e.deleted), now, s.skips);
 // Today's doses of one supplement, newest first (its day ends when the night ends).
 export const dosesToday = (list, s, now = Date.now()) => slotsOf(list, s, now).doses;
 // Up to date: every dose whose time has come is given (a 9 PM dose isn't missing at 3 PM). Persona round 3: the Today
 // tile said "1 of 2" and the Health handoff "still due" while the page showed everything given so far.
-const upToDate = (list, s, now = Date.now()) => slotsOf(list, s, now).slots.every(x => x.dose || (x.at != null && x.at > now));
+const upToDate = (list, s, now = Date.now()) => slotsOf(list, s, now).slots.every(x => L.supClosed(x) || (x.at != null && x.at > now));
+// Nothing left to give today: every dose is given, skipped or missed.
+const closedToday = (list, s, now = Date.now()) => slotsOf(list, s, now).slots.every(L.supClosed);
+// The dose a Give without its own row is for.
+const targetOf = (s, now = Date.now()) => L.supTarget(timesOf(s), slotsOf(S.entries, s, now).slots, now);
+// Skip a dose nobody will give: kept on the supplement for both phones (the last 2 weeks), never a dose record.
+export function setSkip(id, d, t, on) {
+  const s = S.supplements.find(x => x.id === id); if (!s) return '';
+  const from = L.dayKey(Date.now() - 14 * L.DAY), rest = (s.skips || []).filter(x => x.d >= from && !(x.d === d && x.t === t));
+  db.saveSupplement(id, { skips: on ? [...rest, { d, t, by: S.me }] : rest });
+  return nameOf(s);
+}
 // The next dose still to give today ("9:00 PM"), or ''.
-const nextLater = (list, s, now = Date.now()) => { const x = slotsOf(list, s, now).slots.find(y => !y.dose && y.at != null && y.at > now); return x ? dueText(x.t) : ''; };
+const nextLater = (list, s, now = Date.now()) => { const x = slotsOf(list, s, now).slots.find(y => !L.supClosed(y) && y.at != null && y.at > now); return x ? dueText(x.t) : ''; };
 // "9:00 AM" or "09:00" (Settings → Clock) for a saved "09:00".
 const dueText = t => { const [h, m] = t.split(':').map(Number); return hm(new Date(2000, 0, 1, h, m)); };
 
 // The line under the name: "not given today · due 9:00 AM", "1 of 2 today · next 9:00 PM", "given 8:12 AM by S".
 export function statusText(s, list, now = Date.now()) {
   const { slots, doses } = slotsOf(list, s, now), n = doses.length, want = perDay(s);
-  const open = slots.filter(x => !x.dose && x.t), next = open.find(x => !L.supMissed(x, now));
+  const open = slots.filter(x => !L.supClosed(x) && x.t), next = open.find(x => !L.supMissed(x, now));
   // A dose whose time has passed comes first, so this line says the same as "due now" on Today ("was due 6:39 PM · next 9:00 PM").
   const late = open.find(x => L.supMissed(x, now)), when = nx => `${late ? ` · was due ${dueText(late.t)}` : ''}${next ? ` · ${late ? 'next' : nx} ${dueText(next.t)}` : ''}`;
-  if (!n) return `not given today${when('due')}`;
+  const skipped = slots.filter(x => !x.dose && x.skip).length, missed = slots.filter(x => x.old).length;
+  const lost = `${missed ? ` · ${missed} missed` : ''}${skipped ? ` · ${skipped} skipped` : ''}`;
+  if (!n) return slots.every(L.supClosed) ? `not given today${lost}` : `not given today${when('due')}`;
   const last = doses[0];
   if (want === 1) return `given ${hm(last.start)}${last.by && short(last.by) ? ` by ${short(last.by)}` : ''}`;
-  if (n < want) return `${n} of ${want} today${when('next')}`;
+  if (n < want) return `${n} of ${want} today${lost}${when('next')}`;
   return `${n} of ${want} today · last ${hm(last.start)}${short(last.by) ? ` ${short(last.by)}` : ''}`;
 }
 
@@ -104,15 +117,15 @@ function cardHtml({ list, now }) {
   }
   // More than one: one button that opens a card to tick which were given (Dec 9); it shows the status.
   if (sups.length > 1) {
-    const done = sups.filter(s => upToDate(list, s, now)).length, full = sups.every(s => dosesToday(list, s, now).length >= perDay(s)), all = done === sups.length;
+    const done = sups.filter(s => upToDate(list, s, now)).length, full = sups.every(s => closedToday(list, s, now)), all = done === sups.length;
     const later = all && !full ? sups.map(s => nextLater(list, s, now)).filter(Boolean)[0] : '';
     return `<div class="dc supcard multi"><button class="sup-manage" data-nav="supplements" aria-label="Manage supplements"><span class="dc-e">💊</span>
       <span class="dc-t">Supplements</span></button><span class="dc-s">${esc(sups.map(nameOf).join(' · '))}</span>
       <button class="sup-btn ${all ? 'done' : ''}" data-act="supgive">${all ? (later ? `✓ Next ${later}` : '✓ Given') : done ? `${done} of ${sups.length}` : 'Give'}</button></div>`;
   }
   const rows = sups.map(s => {
-    const doses = dosesToday(list, s, now), done = doses.length >= perDay(s);
-    const btn = done
+    const doses = dosesToday(list, s, now), done = closedToday(list, s, now);
+    const btn = done && !doses.length ? '<button class="sup-btn done" data-nav="supplements">Skipped</button>' : done
       ? `<button class="sup-btn done" data-edit="${doses[0].id}" aria-label="Given · tap to edit">✓ Given</button>`
       : `<button class="sup-btn" data-give="${s.id}">Give</button>`;
     return `<div class="suprow ${done ? 'done' : ''}" data-sup-row="${s.id}"><span class="sup-text"><b>${esc(nameOf(s))}</b>${s.dose ? ` <span class="sup-dose">· ${esc(s.dose)}</span>` : ''}
@@ -137,10 +150,10 @@ function askAgain(list, onOk) {
   confirmBox(said.join(' '), 'Yes, a second dose', onOk, { sub: said.length > 1 ? 'Did you give these again?' : 'Did you give it again?', no: 'No, go back' });
 }
 function giveBody() {
-  const sh = S.sheet, list = S.entries, now = Date.now(), open = active().filter(s => dosesToday(list, s, now).length < perDay(s)).map(s => s.id);
+  const sh = S.sheet, list = S.entries, now = Date.now(), open = active().filter(s => !closedToday(list, s, now)).map(s => s.id);
   const on = new Set(sh.picks = (sh.picks || []).filter(id => open.includes(id))); // given on the other phone meanwhile: no longer to tick
   const rows = active().map(s => {
-    const doses = dosesToday(list, s, now), done = doses.length >= perDay(s);
+    const done = closedToday(list, s, now);
     return `<label class="check givepick ${done ? 'done' : ''}"><input type="checkbox" data-givepick="${s.id}" ${done || on.has(s.id) ? 'checked' : ''} ${done ? 'disabled' : ''}>
       <span><b>${esc(nameOf(s))}</b>${s.dose ? ` · ${esc(s.dose)}` : ''}<small>${esc(statusText(s, list, now))}</small></span></label>`;
   }).join('');
@@ -151,10 +164,12 @@ function giveBody() {
 }
 
 // slot: the due time it was given for, from its own Give button on the page ('' = the nearest one).
-function give(id, slot = '') {
+function give(id, slot = '', late = false) {
   const s = S.supplements.find(x => x.id === id);
   if (!s) return;
-  askAgain([s], () => logEntry({ type: 'supplement', supId: s.id, name: nameOf(s), dose: s.dose || '', ...(slot ? { more: { slot } } : {}) }, { toastText: `${nameOf(s)} given`, extra: () => [] }));
+  slot ||= targetOf(s);
+  // Given late: it may have been given hours ago, so the pop-up offers its time.
+  askAgain([s], () => logEntry({ type: 'supplement', supId: s.id, name: nameOf(s), dose: s.dose || '', ...(slot ? { more: { slot } } : {}) }, { toastText: `${nameOf(s)} given`, extra: id => (late ? [{ label: 'Time', fn: () => hooks.openEdit(id) }] : []) }));
 }
 
 // ---------- Manage page ----------
@@ -223,8 +238,11 @@ const GROUP = { morning: ['🌅', 'Morning'], evening: ['🌇', 'Evening'], nigh
 // One dose: a List row or a Tile. Tapping it opens the supplement; Give logs this dose, ✓ Given opens its record.
 function doseHtml({ s, slot, stock }, now, tiles) {
   const { e, k, kb } = lookOf(s), d = slot.dose, late = L.supMissed(slot, now), who = d && short(d.by);
-  const when = d ? `${hm(d.start)}${who ? ` · ${esc(who)}` : ''}` : late ? `<span class="late">was due ${dueText(slot.t)}</span>` : slot.t ? `due ${dueText(slot.t)}` : 'not given yet';
+  const by = !d && slot.skip && opt('supplement', 'who') ? short(slot.skip.by) : '';
+  const when = d ? `${hm(d.start)}${who ? ` · ${esc(who)}` : ''}` : slot.skip ? `Skipped · ${dueText(slot.t)}${by ? ` · ${esc(by)}` : ''}` : slot.old ? `Missed · ${dueText(slot.t)}` : late ? `<span class="late">was due ${dueText(slot.t)}</span>` : slot.t ? `due ${dueText(slot.t)}` : 'not given yet';
   const btn = d ? `<button class="sp-give done" data-edit="${d.id}" aria-label="${esc(nameOf(s))} given, tap to fix">✓ Given</button>`
+    : slot.skip ? `<button class="sp-give quiet" data-supunskip="${s.id}|${slot.skip.d}|${slot.skip.t}" aria-label="Undo skip, ${esc(nameOf(s))}">Undo</button>`
+    : slot.old ? `<button class="sp-give line" data-give="${s.id}" data-slot="${esc(slot.t)}" data-late="1" aria-label="${esc(nameOf(s))} was given late">Given late</button>`
     : `<button class="sp-give" data-give="${s.id}" data-slot="${esc(slot.t)}" aria-label="Give ${esc(nameOf(s))}">Give</button>`;
   return `<div class="${tiles ? 'sp-tile' : 'sp-row'}" data-sup="${s.id}" role="button" tabindex="0" style="--k:${k};--kb:${kb};--pc:${k}">
     ${tiles ? `<span class="sp-e">${e}</span>` : `<span class="ictile">${e}</span>`}
@@ -232,6 +250,7 @@ function doseHtml({ s, slot, stock }, now, tiles) {
 }
 // Under the name only when it needs something: Show days left (an Extra), an expired bottle, or gone from the cabinet.
 const stockAlert = s => leftHtml(s) + (cabOn() && s.medId && (!medById(s.medId) || medStatus(medById(s.medId)) === 'expired') ? cabStock(s) : '');
+const headText = g => [g.given || !(g.old || g.skipped) ? `${g.given} of ${g.rows.length} given` : '', g.old ? `${g.old} missed` : '', g.skipped ? `${g.skipped} skipped` : ''].filter(Boolean).join(' · ');
 function renderPage(app) {
   const now = Date.now(), tiles = opt('supplement', 'view') === 'tiles', act = active(), rest = setups().filter(s => s.paused || ended(s));
   const rows = act.flatMap(s => slotsOf(S.entries, s, now).slots.map(slot => ({ s, slot, stock: '' })));
@@ -240,7 +259,7 @@ function renderPage(app) {
   const group = g => {
     const [e, name] = GROUP[g.key];
     const head = `<div class="sp-h">${g.tag ? `<span class="sp-now">${g.tag === 'now' ? 'Now' : 'Next'}</span>` : ''}<span>${e} ${name}</span>
-      <em class="${g.missed ? 'late' : ''}">${g.missed ? `${g.missed} not given` : `${g.given} of ${g.rows.length} given`}</em></div>`;
+      <em class="${g.missed > g.old ? 'late' : ''}">${g.missed > g.old ? `${g.missed - g.old} not given` : headText(g)}</em></div>`;
     return `<section class="sp-g ${g.tag ? 'top' : ''}" data-spg="${g.key}">${head}<div class="${tiles ? 'sp-tiles' : 'sp-list'}">${g.rows.map(r => doseHtml(r, now, tiles)).join('')}</div></section>`;
   };
   const open = S.supRest || !act.length;
@@ -404,7 +423,7 @@ export default {
       if (!list.length) return drawSheet();
       askAgain(list, () => { closeSheet();
       const made = list
-        .map(s => logEntry({ type: 'supplement', supId: s.id, name: nameOf(s), dose: s.dose || '' }, { undo: false, extra: () => [] }));
+        .map(s => logEntry({ type: 'supplement', supId: s.id, name: nameOf(s), dose: s.dose || '', more: { slot: targetOf(s) || null } }, { undo: false, extra: () => [] }));
       toast(list.length === 1 ? `${nameOf(list[0])} given` : `${made.length} given`, [{ label: 'Undo', fn: () => made.forEach(id => db.saveEntry(id, { deleted: true })) }]); });
     },
     savesup: () => saveSetup(),
@@ -418,7 +437,8 @@ export default {
   change(ev) {
     if (ev.target.dataset?.givepick) { const p = new Set(S.sheet.picks || []), id = ev.target.dataset.givepick; ev.target.checked ? p.add(id) : p.delete(id); S.sheet.picks = [...p]; drawSheet(); return true; } return false; },
   tap(ds) {
-    if (ds.give) { give(ds.give, ds.slot); return true; }
+    if (ds.give) { give(ds.give, ds.slot, !!ds.late); return true; }
+    if (ds.supunskip) { const [id, d, t] = ds.supunskip.split('|'); setSkip(id, d, t, false); render(); return true; }
     if (ds.supbuy) { const x = S.supplements.find(y => y.id === ds.supbuy); if (x) { addToBuy(nameOf(x), 'Medicine cabinet', buyLink(x)); toast(`${nameOf(x)} on the To buy list`, []); render(); } return true; }
     if (ds.supnewbottle) { const s = S.supplements.find(y => y.id === ds.supnewbottle); if (!s) return true;
       const all = sharing(s).map(x => [x.s.id, x.s.bottleFrom || null]), at = Date.now(); for (const [id] of all) db.saveSupplement(id, { bottleFrom: at }); // one bottle, whoever takes it

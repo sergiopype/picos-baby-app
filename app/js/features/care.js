@@ -109,17 +109,31 @@ export const ownItems = () => (Array.isArray(opt('care', 'own')) ? opt('care', '
 const saveOwn = items => setOpt('care', 'own', items);
 const ownById = id => ownItems().find(x => x.id === id);
 const kindOf = x => `own:${x.id}`;
+// Skip one time of an item (both phones, the last 2 weeks kept): not a record, so it never counts as done.
+export function setOwnSkip(id, d, t, on) {
+  const x = ownById(id); if (!x) return '';
+  const from = L.dayKey(Date.now() - 14 * L.DAY), rest = (x.skips || []).filter(s => s.d >= from && !(s.d === d && s.t === t));
+  saveOwn(ownItems().map(y => (y.id === id ? { ...y, skips: on ? [...rest, { d, t, by: S.me }] : rest } : y)));
+  return x.n;
+}
 
 // What an own tile says. Twice a day: "1 of 2 today", due once the morning has gone (none yet) or the evening has
 // come (only one). When needed: never due.
 export function ownStatus(x, list, now = Date.now()) {
   const recs = careRecords(list, kindOf(x)), last = recs[0];
+  // Skipped from Due now: not due again until its next day.
+  const lastSkip = x.often === 'twice' ? '' : (x.skips || []).map(s => s.d).sort().pop(), ago = lastSkip ? daysBetween(new Date(`${lastSkip}T12:00`).getTime(), now) : Infinity;
   if (x.often === 'twice') {
     const n = recs.filter(e => e.start >= L.startOfDay(now)).length, h = new Date(now).getHours();
     if (n >= 2) return { text: 'today ✓✓', due: false, done: true };
+    if (x.times?.every(Boolean) && x.times.length > 1) { // with its own times: only the latest one asks
+      const slots = L.careSlots(x.times, recs, now, x.skips), closed = slots.every(L.supClosed);
+      return { text: n ? '1 of 2 today' : closed ? 'skipped today' : last ? 'not yet today' : 'not yet', due: slots.some(s => !L.supClosed(s) && s.at <= now), done: closed && !!n };
+    }
     return { text: n ? '1 of 2 today' : last ? 'not yet today' : 'not yet', due: n === 0 ? h >= 12 : h >= 18 };
   }
   const st = careStatus(last, x.often === 'need' ? Infinity : +x.often || 1, now);
+  if (!st.done && ago < (+x.often || 1)) return { ...st, due: false, text: ago === 0 ? 'skipped today' : st.text };
   return x.often === 'need' ? { ...st, due: false } : st;
 }
 
@@ -171,7 +185,7 @@ export const careown = {
     ownsave: () => {
       keepOwn(); const d = S.sheet.draft, n = String(d.n || '').trim().replace(/\s+/g, ' ');
       if (!n) { toast('Type a name first', []); return; }
-      const x = { id: d.id, n, e: String(d.e || '').trim(), often: d.often, how: String(d.how || '').trim(), show: d.show !== false, times: d.often === 'need' ? [] : (d.times || []).slice(0, d.often === 'twice' ? 2 : 1), ...(d.tod ? { tod: d.tod } : {}) };
+      const x = { id: d.id, n, e: String(d.e || '').trim(), often: d.often, how: String(d.how || '').trim(), show: d.show !== false, times: d.often === 'need' ? [] : (d.times || []).slice(0, d.often === 'twice' ? 2 : 1), ...(d.tod ? { tod: d.tod } : {}), ...(ownById(d.id)?.skips ? { skips: ownById(d.id).skips } : {}) };
       const items = ownItems().filter(y => y.id !== x.id), i = ownItems().findIndex(y => y.id === x.id);
       i >= 0 ? items.splice(i, 0, x) : items.push(x);
       saveOwn(items); closeSheet(); toast(`${x.e ? `${x.e} ` : ''}${n} saved`, []); render();
@@ -188,7 +202,7 @@ export const careown = {
     if (ds.ownoften) { keepOwn(); const v = ds.ownoften; S.sheet.draft.often = /^\d+$/.test(v) ? +v : v; drawSheet(); return true; }
     if (ds.care?.startsWith('own:')) {
       const x = ownById(ds.care.slice(4)); if (!x) return true;
-      logEntry({ type: 'care', kind: ds.care, start: Date.now(), end: Date.now(), more: { name: x.n } }, { toastText: `${x.n} logged`, extra: () => [] });
+      logEntry({ type: 'care', kind: ds.care, start: Date.now(), end: Date.now(), more: { name: x.n, ...(ds.slot ? { slot: ds.slot } : {}) } }, { toastText: `${x.n} logged`, extra: () => [] });
       return true;
     }
     return false;
