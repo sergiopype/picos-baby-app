@@ -44,7 +44,8 @@ function quiet(at, urgent, until = Infinity) {
 }
 
 // data: { meds, temp, sups, vaccines, visits, care, feed }, all optional. See each block for its fields.
-export function buildAlerts(data, now = Date.now()) {
+// split: one alert per supplement, for the rows on Today (each has its own Give and Skip).
+export function buildAlerts(data, now = Date.now(), { split = false } = {}) {
   const out = [], day0 = L.startOfDay(now);
   const add = (kind, k, at, title, detail, view, { until, demo, group, needed } = {}) => {
     const urgent = kind === 'med' || kind === 'temp' || kind === 'feed';
@@ -60,16 +61,16 @@ export function buildAlerts(data, now = Date.now()) {
   // working when nobody opens the app. Doses with no time never ring.
   for (const s of data.sups || []) {
     const times = s.times.map(t => (hhmm(t) ? t : ''));
-    const today = L.supSlots(times, s.doses || [], now).slots.filter(x => x.at != null);
+    const today = L.supSlots(times, s.doses || [], now, s.skips).slots.filter(x => x.at != null);
     for (let n = 0; n < WEEK; n++) for (const slot of today) {
-      if (n === 0 && slot.dose) continue;
+      if (n === 0 && L.supClosed(slot)) continue;
       const due = dayAt(addDays(L.startOfDay(slot.at), n), ...hhmm(slot.t)), day = ymd(due);
       if (s.until && day > s.until) continue;
       // The same supplement day ends when the night ends: after that, waiting makes no sense.
       const from = L.supDayStart(due, times), next = L.supDayStart(from + 26 * L.HOUR, times);
       // Due just before the quiet hours: rings a little earlier instead of waiting for the morning.
       const late = due + LATE, at = !inNight(due) && inNight(late) ? Math.max(due, nightStart(due) - 5 * L.MIN) : late;
-      add('supp', `${s.id}:${day}:${slot.t}`, at, 'Supplement not logged yet', [s.name, s.dose].filter(Boolean).join(' · '), 'supplements', { until: next, demo: s.demo, group: true });
+      add('supp', `${s.id}:${day}:${slot.t}`, at, 'Supplement not logged yet', [s.name, s.dose].filter(Boolean).join(' · '), 'supplements', { until: next, demo: s.demo, group: !split });
     }
   }
 
@@ -87,16 +88,18 @@ export function buildAlerts(data, now = Date.now()) {
     if (v.hasTime) add('visit', `${v.id}:${v.at}:2h`, v.at - 2 * L.HOUR, 'Doctor visit in 2 hours', info, 'visits', { until: end, demo: v.demo });
   }
 
-  // Your own care items with a time: { id, name, e, often: 'twice' | days, times: ['18:00', ''], done: [times logged] }
+  // Your own care items with a time: { id, name, e, often: 'twice' | days, times: ['18:00', ''], done: [{ start, slot }], skips }
   for (const c of data.care || []) {
     if (c.often === 'need') continue;
-    const twice = c.often === 'twice', gap = twice ? 1 : +c.often || 1, last = Math.max(-Infinity, ...(c.done || []));
-    const n0 = (c.done || []).filter(t => t >= day0).length;
+    const twice = c.often === 'twice', gap = twice ? 1 : +c.often || 1, done = c.done || [];
+    // A skipped day counts like a done one here: "every 3 days" asks again 3 days later.
+    const last = Math.max(-Infinity, ...done.map(x => x.start ?? x), ...(c.skips || []).map(x => new Date(`${x.d}T12:00`).getTime()));
+    const today = twice ? L.careSlots(c.times, done, now, c.skips) : [];
     for (let n = 0; n < WEEK; n++) {
       const d = addDays(day0, n), since = last === -Infinity ? Infinity : Math.round((d - L.startOfDay(last)) / L.DAY);
       if (!twice && since < gap) continue;
       (twice ? c.times.slice(0, 2) : c.times.slice(0, 1)).forEach((t, i) => {
-        if (!hhmm(t) || (twice && n === 0 && n0 > i)) return;
+        if (!hhmm(t) || (twice && n === 0 && L.supClosed(today[i]))) return;
         add('care', `${c.id}:${ymd(d)}:${t}`, dayAt(d, ...hhmm(t)), 'Baby care reminder', `${c.e ? `${c.e} ` : ''}${c.name}`, 'home', { until: addDays(d, 1), demo: c.demo });
       });
     }

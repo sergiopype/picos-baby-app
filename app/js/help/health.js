@@ -2,12 +2,13 @@
 const checked = 'version 95 · Dec 17';
 const ask = '🩺 Ask the doctor';
 export default {
-  supplements: { title: 'How Supplements works', checked: 'version 101 · Dec 22',
+  supplements: { title: 'How Supplements works', checked: 'version 118 · Dec 30',
     what: 'Vitamins and drops given every day (Vitamin D, iron…), with a Give button so both parents know if today\'s dose is done. The medicine itself lives in the Medicine cabinet; only the dose and schedule are set here.',
     parts: [
       ['Supplements card', 'On Today, in Daily checks: each supplement with a Give button that turns green once the doses due so far are given ("1 of 2", then "✓ Next 9:00 PM" while a later dose is still to come). If a dose was given in the last hour, or today\'s are all in (maybe on the other phone), it asks before saving a second one.'],
       ['This page', 'Every dose of the day under 🌅 Morning (until 12 PM), 🌇 Evening (from 12 PM until the night), 🌙 Night (the night hours in Settings → Baby) or 🕑 Any time (no Due time). One given twice a day shows in both groups. Give logs that dose; ✓ Given opens it, to fix a wrong tap. Tap a supplement to change or pause it; ＋ adds a new one.'],
       ['Now and Next', 'The current group is on top with the Now tag. Once it is done, the next one with something to give takes its place with the Next tag. An earlier dose not given stays right under it in amber ("was due 9:00 AM"); finished groups go last.'],
+      ['Missed and Skipped', 'When the next dose comes due, one nobody gave reads Missed and stops asking. Given late logs it after all (Time on the pop-up sets when). Skipped = you chose Skip on Today, with who did; Undo brings it back. Neither counts as given.'],
       ['Paused and ended', 'Folded at the bottom: tap to open it, tap a supplement to bring it back.'],
       ['Medicine cabinet', 'Above ← Back, when the Medicine cabinet is on. An expired bottle shows amber under its supplement with ＋ To buy.'],
       ['Pick from the cabinet', '＋ first shows the medicines in your Medicine cabinet (vitamins first). One that is already a supplement can\'t be picked twice. ＋ New medicine adds it to the cabinet, then comes back.'],

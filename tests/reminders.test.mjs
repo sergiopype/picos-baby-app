@@ -47,6 +47,23 @@ check(first({ care: [care({ done: [at(10)] })] }, at(12)).at === at(18, 0, 11), 
 check(first({ care: [care({ often: 3, done: [at(18, 0, 9)] })] }, at(12)).at === at(18, 0, 12), 'Every 3 days counts from the last time');
 check(same(buildAlerts({ care: [care({ often: 'twice', times: ['08:00', '18:00'], done: [at(8, 5)] })] }, at(9)).slice(0, 2).map(a => a.at), [at(18), at(8, 0, 11)]), 'Twice a day: the second one is left');
 check(buildAlerts({ care: [care({ often: 'need' })] }, at(9)).length === 0, 'When needed never rings');
+// ── Missed and skipped (Sergio, Dec 30: one Give must clear one alert) ──
+const dueAt = (data, now) => buildAlerts(data, now).filter(a => a.at <= now).map(a => a.k.slice(-5));
+const tw = f => ({ sups: [sup({ times: ['09:00', '18:00'], ...f })] }), dd = (h, m, slot) => ({ id: `${h}${m}`, start: at(h, m), ...(slot ? { slot } : {}) });
+check(same(dueAt(tw(), at(14)), ['09:00']) && same(dueAt(tw(), at(18, 40)), ['18:00']), 'The 9 AM dose stops asking once the 6 PM one is due');
+check(same(dueAt(tw({ doses: [dd(14, 0, '09:00')] }), at(14, 1)), []) && same(dueAt(tw({ doses: [dd(14, 0, '09:00')] }), at(18, 40)), ['18:00']), 'Give on the 9 AM row at 2 PM clears it, and 6 PM still asks');
+check(same(dueAt(tw({ doses: [dd(18, 35, '18:00')] }), at(18, 40)), []), 'Evening given: nothing left, no false second dose needed');
+const sk = [{ d: '2026-12-10', t: '09:00', by: 'S' }];
+check(same(dueAt(tw({ skips: sk }), at(14)), []) && same(dueAt(tw({ skips: sk }), at(18, 40)), ['18:00']), 'Skipped: quiet, the next one still asks');
+check(L.supSlots(['09:00', '18:00'], [], at(14), sk).doses.length === 0, 'Skipped never counts as given');
+check(L.supSlots(['09:00', '18:00'], [dd(10, 0)], at(14), sk).slots[0].dose === null, 'A dose with no row does not fill a skipped one');
+check(dueAt({ sups: [sup({ skips: sk })] }, at(10, 0, 11)).length === 1, 'Skipped today: tomorrow asks again');
+const target = (h, m, doses = [], skips) => { const t = ['09:00', '18:00'], n = at(h, m); return L.supTarget(t, L.supSlots(t, doses, n, skips).slots, n); };
+check(target(14, 0) === '09:00' && target(17, 30) === '18:00' && target(18, 40) === '18:00' && target(6, 30) === '', "Today's Give: the one due, or the one within the hour");
+const ct = f => ({ care: [care({ often: 'twice', times: ['08:00', '18:00'], ...f })] });
+check(same(dueAt(ct(), at(18, 30)), ['18:00']) && same(dueAt(ct({ done: [{ start: at(18, 30), slot: '18:00' }] }), at(18, 31)), []), 'Twice-a-day care: one Done in the evening clears it');
+check(same(dueAt(ct({ skips: [{ d: '2026-12-10', t: '08:00' }] }), at(9)), []), 'A care time can be skipped');
+check(first({ care: [care({ often: 3, skips: [{ d: '2026-12-10', t: '18:00' }] })] }, at(19)).at === at(18, 0, 13), 'Every 3 days, skipped: asks 3 days later');
 const feed = buildAlerts({ feed: { last: at(20), at: at(23), asleep: true } }, at(21));
 check(feed[0].qat === at(23) && feed[0].title.includes('asleep'), 'Feed rings at night and says the baby is asleep');
 const defs = { kinds: Object.fromEntries(KINDS.map(k => [k[0], k[4]])), quiet: true };
@@ -121,5 +138,20 @@ await A.click('[data-act="rmpopopen"]'); check(await visible('#sheet:has-text("T
 await A.evaluate(async () => (await import('./js/core.js')).closeSheet());
 await put('t2', { type: 'illness', kind: 'temp', tempC: 37, illnessId: 'i1', start: Date.now(), end: Date.now(), note: '', by: 'Sergio', createdAt: Date.now(), deleted: false });
 check(await until(async () => !(await A.locator('.due-now').count())), 'Logged: the line is gone');
+// Skip, Undo and Give on a row, at 2 PM with the morning dose missed.
+const B = await (await browser.newContext({ viewport: { width: 360, height: 780 }, colorScheme: 'light', serviceWorkers: 'block' })).newPage(); B.on('pageerror', e => { console.log('pageerror', e.message); fails++; });
+await B.clock.install({ time: new Date(2026, 11, 30, 14, 0) }); await B.goto('http://localhost:5173/?emu=1'); await B.fill('#su-name', 'Test baby'); await B.click('[data-setup="Sergio"]'); await B.locator('.now').waitFor();
+await B.evaluate(async () => (await import('./js/db.js')).saveSupplement('s1', { name: 'Vitamin D', dose: '1 drop', perDay: 2, times: ['09:00', '18:00'], paused: false, deleted: false, createdAt: 1 }));
+const sees = sel => until(() => B.locator(sel).first().isVisible()), gone = sel => until(async () => !(await B.locator(sel).count()));
+const to = v => B.evaluate(async v => { const c = await import('./js/core.js'); c.S.view = v; c.render(); }, v);
+await sees('.due-line'); await B.click('.due-line'); await B.click('.due-later'); check(await sees('[data-rmskip]') && !(await B.locator('.due-row .due-go').count()), 'Not now shows 15 min and Skip');
+await B.click('.due-row button.m'); check(await sees('.due-row .due-go'), 'Tapping the name goes back');
+await B.click('.due-later'); await B.click('[data-rmskip]'); check(await gone('.due-now'), 'Skip clears the line');
+await to('supplements'); check(await sees('.sp-row:has-text("Skipped · 9:00 AM")'), 'Supplements says Skipped');
+await B.click('[data-supunskip]'); await to('home'); check(await sees('.due-line'), 'Undo brings it back');
+if (!(await B.locator('.due-row').count())) await B.click('.due-line'); await B.click('.due-row .due-go'); check(await gone('.due-now'), 'One tap on Give clears that row');
+check(await B.evaluate(async () => { const { S } = await import('./js/core.js'); return S.entries.filter(e => e.type === 'supplement' && !e.deleted).map(e => e.slot).join(); }) === '09:00', 'One dose, saved for 9 AM');
+await B.evaluate(async () => { const { S } = await import('./js/core.js'), db = await import('./js/db.js'); for (const e of S.entries.filter(x => x.type === 'supplement')) db.saveEntry(e.id, { deleted: true }); });
+await B.clock.setSystemTime(new Date(2026, 11, 30, 18, 40)); await to('supplements'); check(await sees('.sp-row:has-text("Missed · 9:00 AM") .sp-give:has-text("Given late")'), 'At 6:40 PM the 9 AM dose reads Missed');
 await browser.close();
 console.log(fails ? `\n${fails} FAILED` : '\nAll good'); process.exit(fails ? 1 : 0);

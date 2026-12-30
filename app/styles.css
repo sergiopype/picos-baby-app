@@ -1892,6 +1892,8 @@ button.opt-h.opt-fold { width: 100%; text-align: left; padding: 0; min-height: 4
 .sp-e { font-size: 24px; line-height: 1.1; margin-bottom: 5px; }
 .sp-tile .sp-give { margin-top: 9px; background: var(--kb); color: #fff; }
 .sp-tile .sp-give.done { background: var(--card); color: #157a3f; }
+.sup-page .sp-give.line { padding: 8px 11px; background: none; box-shadow: inset 0 0 0 1.5px var(--line); color: var(--text); }
+.sup-page .sp-give.quiet { padding: 8px 6px; background: none; color: var(--muted); }
 [data-theme="dark"] .sp-give.done { color: var(--ok); }
 .sp-tile:last-child:nth-child(odd) { grid-column: 1 / -1; flex-direction: row; align-items: center; gap: 12px; min-height: 0; }
 .sp-tile:last-child:nth-child(odd) .sp-e, .sp-tile:last-child:nth-child(odd) .sp-give { margin: 0; }
@@ -1926,9 +1928,12 @@ button.opt-h.opt-fold { width: 100%; text-align: left; padding: 0; min-height: 4
 .due-row { display: flex; align-items: center; gap: 8px; padding: 8px 10px 8px 12px; border-top: 1px solid var(--line); }
 .due-row .m small { color: var(--warn); font-weight: 700; }
 .due-row.zz .m, .due-row.zz .ic { opacity: .6; } .due-row.zz .m small { color: var(--muted); }
-.due-go { flex: none; min-width: 68px; min-height: 46px; padding: 0 10px; border-radius: var(--r-m); background: var(--text); color: var(--bg); font-weight: 800; font-size: var(--fs-body); }
-.due-zz { flex: none; min-width: 48px; min-height: 46px; padding: 2px 4px; border-radius: var(--r-m); background: var(--card-2); display: flex; flex-direction: column; align-items: center; justify-content: center; font-size: var(--fs-text); line-height: 1.2; }
-.due-zz small { font-size: var(--fs-xs); font-weight: 700; color: var(--muted); white-space: nowrap; }
+.due-go, .due-zz, .due-later { flex: none; position: relative; min-height: 38px; border-radius: var(--r-m); font-weight: 800; font-size: var(--fs-small); white-space: nowrap; }
+.due-go::after, .due-zz::after, .due-later::after { content: ''; position: absolute; inset: -5px 0; } /* small to look at, still easy to hit */
+.due-go { min-width: 60px; padding: 0 13px; background: var(--text); color: var(--bg); }
+.due-zz { min-width: 48px; padding: 0 11px; background: var(--card-2); color: var(--text); }
+.due-later { padding: 0 6px; background: none; color: var(--muted); }
+.due-now button.m { padding: 0; background: none; color: inherit; text-align: left; font: inherit; }
 .due-call { display: block; width: 100%; margin: 0 0 10px; text-align: left; }
 .rm-pop { position: fixed; z-index: 25; top: calc(10px + env(safe-area-inset-top)); left: 10px; right: 10px; max-width: 540px; margin: 0 auto; background: var(--card); border: 1px solid var(--line);
   border-radius: var(--r-3xl); padding: 14px; box-shadow: 0 10px 34px rgb(0 0 0 / .32); animation: rmpop .22s ease-out; }

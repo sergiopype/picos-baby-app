@@ -12,11 +12,11 @@ import { isOn, actionFn } from '../features.js';
 import { opt, setOpt, optionsOf } from '../opts.js';
 import { infoBtn } from '../pagesettings.js';
 import { KINDS, buildAlerts, forPhone } from '../alertrules.js';
-import { setups, ended, nameOf } from './supplement.js';
+import { setups, ended, nameOf, setSkip } from './supplement.js';
 import { active as illNow, planOf, planName, planNext, recordsOf, lastTemp, callLine } from './illness.js';
 import { plan as vaccinePlan } from './vaccines.js';
 import { upcoming } from './visits.js';
-import { ownItems, careRecords } from './care.js';
+import { ownItems, careRecords, setOwnSkip } from './care.js';
 import { pooLine, yellowLine } from './diaper.js';
 
 // The feature each alert belongs to: switched off = no alert and no row.
@@ -45,11 +45,11 @@ function gather(now) {
     const t = ill.tempEveryH ? lastTemp(recs) : null;
     if (t) d.temp = { id: ill.id, last: t.start, at: t.start + ill.tempEveryH * L.HOUR, demo: ill.demo };
   }
-  if (isOn('supplement')) d.sups = setups().filter(s => !s.paused && !ended(s)).map(s => ({ id: s.id, name: nameOf(s), dose: s.dose, until: s.until || '', demo: s.demo,
+  if (isOn('supplement')) d.sups = setups().filter(s => !s.paused && !ended(s)).map(s => ({ id: s.id, name: nameOf(s), dose: s.dose, until: s.until || '', demo: s.demo, skips: s.skips,
     times: Array.from({ length: Math.min(3, Math.max(1, +s.perDay || 1)) }, (_, i) => s.times?.[i] || ''), doses: list.filter(e => e.type === 'supplement' && e.supId === s.id) }));
   if (isOn('vaccines')) d.vaccines = vaccinePlan(S.entries, now).filter(v => !v.dose && v.date && v.due != null && !v.visit).map(v => ({ id: v.id, name: v.name, day: v.due, demo: v.demo }));
   if (isOn('visits')) d.visits = upcoming(S.entries, now).map(v => ({ id: v.from.id, title: v.title, at: v.at, hasTime: !!v.time, timeText: v.time ? hm(v.at) : '', place: v.location, demo: v.from.demo }));
-  d.care = ownItems().filter(x => x.times?.some(Boolean)).map(x => ({ id: x.id, name: x.n, e: x.e, often: x.often, times: x.times, demo: x.demo, done: careRecords(S.entries, `own:${x.id}`).map(e => e.start) }));
+  d.care = ownItems().filter(x => x.times?.some(Boolean)).map(x => ({ id: x.id, name: x.n, e: x.e, often: x.often, times: x.times, demo: x.demo, skips: x.skips, done: careRecords(S.entries, `own:${x.id}`) }));
   if ((isOn('breast') || isOn('bottle')) && !L.openFeed(list, now) && !L.runningBottle(list)) {
     const last = L.feedStarts(list).at(-1), at = L.feedAgainAt(list, +opt('breast', 'againGap') || 0, now);
     if (at) d.feed = { last, at, asleep: !!L.runningSleep(list), demo: list.find(L.isBreast)?.demo || list.find(L.isBottle)?.demo };
@@ -57,7 +57,7 @@ function gather(now) {
   return d;
 }
 // Each alert's key starts with its baby (nothing for the first one), so two babies' care items never clear each other.
-export const alertsNow = (now = Date.now()) => { const l = buildAlerts(gather(now), now), id = S.baby?.id; return id ? l.map(a => ({ ...a, k: parts(a).map(k => `${id}~${k}`).join('+') })) : l; };
+export const alertsNow = (now = Date.now(), how) => { const l = buildAlerts(gather(now), now, how), id = S.baby?.id; return id ? l.map(a => ({ ...a, k: parts(a).map(k => `${id}~${k}`).join('+') })) : l; };
 // The other babies' too, for the pop-up: what is due must not hide behind the switch.
 const everyAlert = now => [...alertsNow(now).map(a => (S.babies.length > 1 ? { ...a, baby: S.baby?.id || '', title: `${S.baby?.name || 'Baby'} · ${a.title}` } : a)), ...hooks.otherBabies().flatMap(id => hooks.withBaby(id, () => alertsNow(now).map(a => ({ ...a, baby: id, title: `${S.baby?.name || 'Baby'} · ${a.title}` }))))];
 
@@ -79,7 +79,7 @@ function snooze(list) {
 // Due and not logged. Vaccines and visits are not here: Coming up already has them.
 // Baby care waits for the morning in the night look (it's never urgent at 3 AM).
 const dark = () => document.documentElement.dataset.theme === 'dark';
-export const dueNow = now => forPhone(alertsNow(now), prefs()).filter(a => a.at <= now && a.kind !== 'visit' && a.kind !== 'vaccine' && !(a.kind === 'care' && dark())).sort((a, b) => b.urgent - a.urgent || a.at - b.at);
+export const dueNow = now => forPhone(alertsNow(now, { split: true }), prefs()).filter(a => a.at <= now && a.kind !== 'visit' && a.kind !== 'vaccine' && !(a.kind === 'care' && dark())).sort((a, b) => b.urgent - a.urgent || a.at - b.at);
 // For the line about the baby that isn't on screen: how much is due (not snoozed here) and the urgent one by name.
 export function dueForLine(now = Date.now()) {
   const l = dueNow(now).filter(a => a.kind !== 'feed' && !snoozedTo(a, now)), top = l.find(a => a.urgent);
@@ -95,7 +95,18 @@ const since = (a, now) => { const slot = a.k.split('+')[0].match(/\d{1,2}:\d{2}$
   return `${{ med: 'can give since', temp: 'due since', feed: 'usual gap passed at' }[a.kind] || 'was due'} ${hm(t)}${y}`; };
 // The button that logs it. A care item is logged at once (like its tile, with Undo); the others open their card.
 const GO = { med: ['Give', 'data-act="illgive"'], temp: ['Check', 'data-act="addtemp"'], supp: ['Give', 'data-act="supgive"'], feed: ['Feed', 'data-act="feed"'] };
-const goBtn = a => { const [l, at] = GO[a.kind] || ['Done', `data-care="own:${esc(parts(a)[0].split(':')[1])}"`]; return `<button class="due-go" ${at}>${l}</button>`; };
+// A supplement or care item says which time it is for, so the row that was tapped is the one that clears.
+const slotKey = k => { const m = k.match(/^(?:.*~)?(supp|care):(.+):(\d{4}-\d{2}-\d{2}):(\d{1,2}:\d{2})$/); return m ? { kind: m[1], id: m[2], d: m[3], t: m[4] } : null; };
+const goBtn = a => { const s = slotKey(a.k), [l, at] = s ? (s.kind === 'supp' ? ['Give', `data-give="${esc(s.id)}" data-slot="${s.t}"`] : ['Done', `data-care="own:${esc(s.id)}" data-slot="${s.t}"`]) : GO[a.kind];
+  return `<button class="due-go" ${at}>${l}</button>`; };
+// Not now: the row's buttons change to 💤 15 min and Skip, for a few seconds. Medicines, temperature checks and feeds
+// can only be snoozed: nobody should switch those off with one tap.
+let later = { k: '', at: 0 };
+function skip(k) {
+  const s = slotKey(k); if (!s) return;
+  const set = s.kind === 'supp' ? setSkip : setOwnSkip, name = set(s.id, s.d, s.t, true); later.k = ''; render();
+  toast(`${name} skipped`, [{ label: 'Undo', fn: () => { set(s.id, s.d, s.t, false); render(); } }]);
+}
 // The red "call your pediatrician" line always comes above any reminder.
 let open = false;
 export function dueBlock(now = Date.now()) {
@@ -104,10 +115,12 @@ export function dueBlock(now = Date.now()) {
   const act = list.filter(x => !x.z), zz = list.filter(x => x.z), count = l => l.reduce((n, x) => n + x.a.n, 0);
   const title = act.length ? `${count(act)} due now` : `${count(zz)} snoozed`;
   const sub = act.length ? act.map(x => short(x.a).split(', ').map(n => n.split(' · ')[0]).join(', ')).join(', ') : `Until ${hm(Math.min(...zz.map(x => x.z)))}`;
-  const row = ({ a, z }) => { const own = a.kind === 'care' && short(a).match(/^(\p{Extended_Pictographic}\S*) (.+)$/u); // its own emoji is the icon
+  if (Date.now() - later.at > 20000) later.k = '';
+  const row = ({ a, z }) => { const zzBtn = `<button class="due-zz" data-rmsnooze="${esc(a.k)}" aria-label="Snooze ${esc(short(a))} for 15 minutes">💤 15 min</button>`, own = a.kind === 'care' && short(a).match(/^(\p{Extended_Pictographic}\S*) (.+)$/u); // its own emoji is the icon
     return `<div class="due-row ${z ? 'zz' : ''}" data-due="${a.kind}"><span class="ic">${own ? esc(own[1]) : icon(a.kind)}</span>
-      <span class="m"><b>${esc(own ? own[2] : short(a))}</b><small>${z ? `snoozed until ${hm(z)}` : since(a, now)}</small></span>
-      ${z ? '' : `<button class="due-zz" data-rmsnooze="${esc(a.k)}" aria-label="Snooze ${esc(short(a))} for 15 minutes">💤<small>15 min</small></button>`}${goBtn(a)}</div>`; };
+      ${later.k === a.k && !z ? `<button class="m" data-rmlater="" aria-label="Back to ${esc(short(a))}">` : '<span class="m">'}<b>${esc(own ? own[2] : short(a))}</b><small>${z ? `snoozed until ${hm(z)}` : since(a, now)}</small>${later.k === a.k && !z ? '</button>' : '</span>'}
+      ${z ? goBtn(a) : !slotKey(a.k) ? zzBtn + goBtn(a) : later.k === a.k ? `${zzBtn}<button class="due-zz" data-rmskip="${esc(a.k)}" aria-label="Skip ${esc(short(a))}">Skip</button>`
+    : `<button class="due-later" data-rmlater="${esc(a.k)}" aria-label="Not now, ${esc(short(a))}">Not now</button>${goBtn(a)}`}</div>`; };
   return `${callLine(now)}${poo}<div class="due-now ${act.length ? '' : 'quiet'}"><button class="due-line" data-act="duefold" aria-expanded="${open}"><span class="ic">${act.length ? '🔔' : '💤'}</span>
       <span class="m"><b>${title}</b>${open && act.length ? '' : `<small>${esc(sub)}</small>`}</span><span class="chev">${open ? '▴' : '▾'}</span></button>
     ${open ? [...act, ...zz].map(row).join('') : ''}</div>`;
@@ -206,7 +219,9 @@ export default {
   actions: { rmmore: () => { more = !more; render(); }, duefold: () => { open = !open; render(); }, rmpopopen: () => openPop(),
     rmpopzz: () => { const l = pop?.list || []; hidePop(); snooze(l); } },
   tap(ds) {
-    if (ds.rmsnooze) { snooze([{ k: ds.rmsnooze }]); return true; }
+    if (ds.rmsnooze) { later.k = ''; snooze([{ k: ds.rmsnooze }]); return true; }
+    if (ds.rmlater != null) { later = { k: ds.rmlater, at: Date.now() }; render(); return true; }
+    if (ds.rmskip) { skip(ds.rmskip); return true; }
     if (ds.rmkind) { setPrefs({ kinds: { [ds.rmkind]: !prefs().kinds[ds.rmkind] } }); render(); return true; }
     if (ds.rmquiet) { setPrefs({ quiet: !prefs().quiet }); render(); return true; }
     if (ds.rmgap != null) { setOpt('breast', 'againGap', +ds.rmgap); render(); return true; }
