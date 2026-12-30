@@ -56,8 +56,9 @@ export function feedButton({ list, now }) {
   else if (of?.running) { const k = of.running.kind; html = `<button class="act feed running" data-act="feed"><span class="emoji">🤱</span>Feeding<span class="hint" data-timer="${now - of[k]}">${side(k)} ${clockTimer(of[k])}</span></button>`; }
   else if (of && breastOn) { const k = of.parts.filter(L.isBreast).pop()?.kind ?? 'left'; html = btn('running paused', '⏸️', 'Paused', `${side(k)} ${dur(of[k])}`); }
   else {
-    // Breast settings → "Feed again around" (an Extra): a quiet line under the time since the last feed.
-    const at = opt('breast', 'again') ? L.feedAgainAt(list, opt('breast', 'againGap'), now) : null, word = L.againHint(at, now);
+    // Breast settings → "Feed again around" (an Extra): a quiet line under the time since the last feed. Only while
+    // Breast feeding is on: its setting lives there (persona round 3: with Breast off it showed a time from bottles alone).
+    const at = breastOn && opt('breast', 'again') ? L.feedAgainAt(list, opt('breast', 'againGap'), now) : null, word = L.againHint(at, now);
     html = `<button class="act feed" data-act="feed"><span class="emoji">🍼</span>Feed<span class="hint" ${sess ? `data-ago="${sess.start}"` : ''}>${sess ? agoLong(sess.start) : 'none yet'}</span>${word ? `<span class="feed-hint">${word} ~${clock(at)}</span>` : ''}</button>`;
   }
   return { slot: 'feed', order: 10, html };

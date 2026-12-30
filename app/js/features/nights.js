@@ -1,6 +1,6 @@
 // Night shifts: who was up last night, with no extra taps.
 //
-// While the app is on screen at night (10 PM to 6 AM), each phone saves a short "awake" mark whenever its
+// While the app is on screen at night (the night hours, L.NIGHT), each phone saves a short "awake" mark whenever its
 // person touches, scrolls or opens it: at most one every 2 minutes, and nothing at all in the background
 // (no timers run, so no battery cost). The marks live only in the family's database
 // (families/<id>/awake/<night>_<person>, field t = { minute of the night: true }); Notion never copies them.

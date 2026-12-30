@@ -620,7 +620,7 @@ function renderSetPage(app, id) {
     personalize: () => `${tabBarPanel()}
       <div class="section-label">Arrange each tab</div><div class="list">${navRow('arrange', '✏️', 'Arrange Today', 'Big buttons, and the order of Happened today, Baby care, Daily checks and Coming up')}${navRow('arrange-health', '🩺', 'Arrange Health', 'Health handoff, Coming up and the health records · Tiles or List')}${navRow('arrange-more', '☰', 'Arrange More', 'Activity, Reports and the feature pages · Tiles or List')}</div>
       <div class="section-label">Appearance</div><div class="panel"><h3>Theme</h3>${seg('look', LOOKS, lookPick()).replace('class="seg"', 'class="seg look-seg"')}
-      <p style="margin:8px 0 0">${{ auto: 'Light by day. From 10 PM to 6 AM the screen turns dim and warm by itself.', phone: 'Follows the phone\'s own light or dark setting.', light: 'Always light, day and night.', night: 'Always the dim, warm night look.' }[lookPick()]}</p>
+      <p style="margin:8px 0 0">${{ auto: `Light by day. At night (${L.nightText()}, set in Settings → Baby) the screen turns dim and warm by itself.`, phone: 'Follows the phone\'s own light or dark setting.', light: 'Always light, day and night.', night: 'Always the dim, warm night look.' }[lookPick()]}</p>
 </div>${textSizePanel()}
       <div class="section-label">General</div><div class="panel"><h3>Units</h3>${seg('units', [['metric', 'Metric'], ['imperial', 'Imperial']], units())}
       <p style="margin:8px 0 0">${imperial() ? 'oz for milk, lb and oz for weight, inches for length, °F for temperature.' : 'ml for milk, kg for weight, cm for length, °C for temperature.'}</p></div>
@@ -859,7 +859,8 @@ document.addEventListener('click', ev => {
     S.sheet.lenOther = false; d.end = d.start + +ds.len * L.MIN; return drawSheet(); }
   if (ds.lenstep && S.sheet?.kind === 'edit') { readEditInputs(); const d = S.sheet.draft, m = Math.round((d.end - d.start) / L.MIN);
     d.end = d.start + Math.max(1, m + +ds.lenstep) * L.MIN; return drawSheet(); }
-  if (ds.kind) { readEditInputs(); S.sheet.draft.kind = ds.kind; if (L.isBreast(S.sheet.draft) && S.sheet.draft.end === S.sheet.draft.start) S.sheet.draft.end = S.sheet.draft.start + 10 * L.MIN; return drawSheet(); }
+  if (ds.kind) { readEditInputs(); S.sheet.draft.kind = ds.kind; if (S.sheet.draft.type === 'diaper' && ds.kind === 'wet') S.sheet.draft.color = null; // a wet diaper has no poo colour
+    if (L.isBreast(S.sheet.draft) && S.sheet.draft.end === S.sheet.draft.start) S.sheet.draft.end = S.sheet.draft.start + 10 * L.MIN; return drawSheet(); }
   for (const f of FEATURES) if (f.tap?.(ds, list, { readEditInputs })) return;
 
   if (annivActions[ds.act]) return annivActions[ds.act]();

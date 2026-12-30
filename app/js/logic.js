@@ -92,7 +92,8 @@ export function feedStarts(list) {
 export function usualFeedGap(list, now = Date.now()) {
   const starts = feedStarts(list).filter(t => t > now - 3 * DAY);
   const gaps = starts.slice(1).map((t, i) => t - starts[i]).sort((a, b) => a - b);
-  return gaps.length >= 3 ? gaps[Math.floor(gaps.length / 2)] : null;
+  const mid = gaps.length >= 3 ? gaps[Math.floor(gaps.length / 2)] : null;
+  return mid && mid <= 8 * HOUR ? mid : null; // more than 8 h apart: too few feeds logged to guess
 }
 export function feedAgainAt(list, gapMin = 0, now = Date.now()) {
   const starts = feedStarts(list), last = starts.at(-1);

@@ -97,16 +97,39 @@ export function plan(list = [], now = Date.now(), { vaccines = S.vaccines, birth
     const visit = dose ? null : (S.visits || []).filter(e => !e.deleted && e.start > now && (e.vacIds || []).includes(v.id)).sort((a, b) => a.start - b.start)[0] || null;
     return { ...v, due, days: n, dose, status, visit };
   });
+  series(rows, now);
   const todo = rows.filter(r => !r.dose).sort((a, b) => (a.due ?? Infinity) - (b.due ?? Infinity) || (a.createdAt || 0) - (b.createdAt || 0));
   const done = rows.filter(r => r.dose).sort((a, b) => b.dose.start - a.dose.start);
   return [...todo, ...done];
 }
+
+// Doses of one vaccine ("MenB, dose 1", "MenB, dose 2"): a later dose keeps its distance from the one before
+// (persona round 3: dose 1 overdue while dose 2 still said "in 5 days"). The distance is the gap between their planned
+// dates. Dose 1 not given yet: dose 2 waits ('after', not on Coming up). Dose 1 given late: dose 2 moves by as much.
+export const doseOf = name => { const m = /^(.*?)[,\s]*dose\s*(\d+)\s*$/i.exec(name || ''); return m ? { base: m[1].trim().toLowerCase(), n: +m[2] } : null; };
+function series(rows, now) {
+  const key = r => doseOf(r.name);
+  for (const r of rows.filter(x => !x.dose && key(x)).sort((a, b) => key(a).n - key(b).n)) {
+    const k = key(r); if (k.n < 2) continue;
+    const prev = rows.find(x => key(x)?.base === k.base && key(x).n === k.n - 1); if (!prev) continue;
+    const gap = r.due != null && prev.due != null ? Math.max(0, r.due - prev.due) : null; if (gap == null) continue;
+    if (!prev.dose) { // still to give: dose 2 waits for it
+      const from = prev.status === 'after' ? prev.due : Math.max(prev.due, L.startOfDay(now));
+      Object.assign(r, { due: from + gap, days: daysUntil(from + gap, now), status: r.visit ? r.status : 'after', after: prev.name, gapDays: Math.round(gap / L.DAY) });
+      continue;
+    }
+    const due = Math.max(r.due, L.startOfDay(prev.dose.start) + gap);
+    if (due !== r.due) { const n = daysUntil(due, now); Object.assign(r, { due, days: n, status: r.visit ? r.status : n < 0 ? 'overdue' : n <= soonDays() ? 'soon' : 'later', moved: true }); }
+  }
+}
+const gapText = d => (d >= 56 && d % 7 ? `${Math.round(d / 30.4)} months` : d >= 14 && d % 7 === 0 ? `${d / 7} weeks` : `${d} day${d === 1 ? '' : 's'}`);
 
 // What a vaccine's line says: "Overdue · was due 3 Feb (5 days ago)", "Due 12 Feb · in 8 days", "✓ Given 4 Feb · Clinic".
 export function dueText(r) {
   if (r.dose) return `✓ Given ${dateText(r.dose.start)}${r.dose.place ? ` · ${placeName(r.dose.place)}` : ''}`;
   if (r.visit) return `Planned at the visit on ${dateText(r.visit.start, false)}${r.visit.location ? ` · ${r.visit.location}` : ''}`;
   if (r.status === 'nodate') return 'Add the birth date in Settings to see the date';
+  if (r.status === 'after') return `${r.gapDays ? `${gapText(r.gapDays)} after` : 'After'} ${r.after} · about ${dateText(r.due, false)}`;
   if (r.status === 'overdue') return `Overdue · was due ${dateText(r.due)} (${relDays(r.days)})`;
   if (r.status === 'soon') return `Due ${dateText(r.due, false)} · ${relDays(r.days)}`;
   return `Due ${dateText(r.due)}`;
@@ -115,7 +138,7 @@ export function dueText(r) {
 // ---------- Health tab ----------
 function card({ list, now }) {
   const rows = plan(list, now), todo = rows.filter(r => !r.dose), given = rows.length - todo.length;
-  const late = todo.filter(r => r.status === 'overdue').length, next = todo.find(r => r.status !== 'overdue' && r.due != null);
+  const late = todo.filter(r => r.status === 'overdue').length, next = todo.find(r => r.status !== 'overdue' && r.status !== 'after' && r.due != null);
   let sub = 'Add the vaccines you choose';
   if (rows.length && !todo.length) sub = `All ${rows.length} given`;
   else if (late) sub = `${given} given · ${late} overdue`;

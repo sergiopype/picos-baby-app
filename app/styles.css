@@ -2047,3 +2047,8 @@ body:not(:has(.tabbar)):has(.run-strip):not(:has(#sheet:not([hidden]))) #toast {
 .ill-pin + .anniv-line { margin-top: 12px; }
 .anniv-line b { flex: 1; }
 .anniv-line small { color: var(--muted); font-size: var(--fs-small); }
+
+/* Date and time boxes show the app's own text (dd/mm/yyyy by region, the app's clock) over the phone's (picker.js). */
+input.pk-l::-webkit-datetime-edit { color: transparent; }
+input.pk-l { position: relative; }
+input.pk-l::before { content: attr(data-shown); position: absolute; left: 14px; top: 50%; transform: translateY(-50%); color: var(--text); pointer-events: none; white-space: nowrap; }

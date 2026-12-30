@@ -53,7 +53,16 @@ export const hooks = { render: () => {}, drawSheet: () => {}, openEdit: () => {}
   // More than one baby (set by babies.js)
   babyOnLog: () => ({ both: '', actions: [], undo: () => {} }), toastBaby: () => '', switchBaby: () => {}, withBaby: (id, fn) => fn(), otherBabies: () => [],
   askHint: () => '' }; // 🩺 where a ticked question goes (set by Doctor visits)
-export const render = () => hooks.render();
+// A pop-up belongs to the page it was shown on: going to another page closes it (persona round 3: a "Question added ·
+// Undo" pop-up followed the parent back to Today and covered Coming up). Not in its first moments, for an action
+// that shows its pop-up and then moves to another page itself.
+let toastPage = '';
+const pageKey = () => `${S.view || ''}|${S.tab || ''}`;
+export const render = () => {
+  const el = document.getElementById('toast');
+  if (el && !el.hidden && toastPage && pageKey() !== toastPage && performance.now() - toastAt > 400) hideToast();
+  hooks.render();
+};
 export const drawSheet = () => hooks.drawSheet();
 export const openEdit = (id, focusNote) => hooks.openEdit(id, focusNote);
 
@@ -104,9 +113,10 @@ export const longDate = t => `${new Date(t).toLocaleDateString([], { weekday: 'l
 export const shortDate = t => new Date(t).toLocaleDateString([], { weekday: 'short', day: 'numeric', month: 'short' });
 // "in 3 d", "in 5 h", "expired 2 h ago", "in 4 months"
 export function untilText(t, now = Date.now()) {
-  const ms = t - now, a = Math.abs(ms);
-  const s = a < L.HOUR ? `${Math.max(1, Math.round(a / L.MIN))} min` : a < 2 * L.DAY ? `${Math.round(a / L.HOUR)} h`
-    : a < 60 * L.DAY ? `${Math.round(a / L.DAY)} d` : `${Math.round(a / (30.44 * L.DAY))} months`;
+  // Time left rounds down, like the bag's own page ("16 days" there, never "17 d" here: persona round 3).
+  const ms = t - now, a = Math.abs(ms), r = ms > 0 ? Math.floor : Math.round;
+  const s = a < L.HOUR ? `${Math.max(1, r(a / L.MIN))} min` : a < 2 * L.DAY ? `${r(a / L.HOUR)} h`
+    : a < 60 * L.DAY ? `${r(a / L.DAY)} d` : `${r(a / (30.44 * L.DAY))} months`;
   return ms > 0 ? `use within ${s}` : `expired ${s} ago`;
 }
 // A list row that opens a page (More, Reports): icon, title, note, ›.
@@ -208,7 +218,7 @@ export function toast(text, actions = []) {
   toastActions = actions;
   el.innerHTML = `<span class="msg">${esc(text)}</span>${actions.map((a, i) => `<button data-toast="${i}">${esc(a.label)}</button>`).join('')}`;
   el.style.transform = ''; el.style.opacity = ''; el.classList.remove('leaving');
-  el.hidden = false; document.body.classList.add('toast-on'); toastAt = performance.now();
+  el.hidden = false; document.body.classList.add('toast-on'); toastAt = performance.now(); toastPage = pageKey();
   toastAutoHide(actions.length ? 7000 : 2500);
 }
 export function toastAutoHide(ms) { clearTimeout(toastTimer); toastTimer = setTimeout(hideToast, ms); }

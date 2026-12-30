@@ -25,7 +25,7 @@
 
 import * as db from '../db.js';
 import { plan as vacPlan, doses as vacDoses } from './vaccines.js';
-import { S, $, esc, buzz, toast, closeSheet, drawSheet, openSheet, render, logEntry, hooks, store, initials } from '../core.js';
+import { S, $, esc, buzz, toast, closeSheet, drawSheet, openSheet, render, logEntry, hooks, store, initials, hm } from '../core.js';
 import { ownerOf, isOn } from '../features.js';
 import { items as cabItems, medById, status as medStatus, stockLine, supFor, addMedicine, howText, TIMES, everyOf } from './cabinet.js';
 import { newSupplement } from './supplement.js';
@@ -99,7 +99,9 @@ const L_startOfDay = t => { const d = new Date(t); d.setHours(0, 0, 0, 0); retur
 // Past = marked done (✓ Visit done, or "Already happened" when it was added), or dated before today. A visit dated today
 // and not done is today's visit (Next visit, Coming up) until midnight, whatever its time.
 export const past = (list = S.entries, now = Date.now()) => visits(list).filter(v => !isUndated(v) && (v.done || atOf(v) < L_startOfDay(now)));
-const whenText = (at, time, year = true) => `${dateText(at, year)}${time ? ` at ${time}` : ''}`;
+// The time follows Settings → Clock like the rest of the app ("9:30 AM", not "09:30": persona round 3).
+const timeText = t => { const [h, m] = String(t).split(':').map(Number); return Number.isFinite(h) ? hm(new Date(2000, 0, 1, h, m || 0)) : t; };
+const whenText = (at, time, year = true) => `${dateText(at, year)}${time ? ` at ${timeText(time)}` : ''}`;
 const pill = c => `<span class="vpill ${c ? 'ok' : ''}">${c ? 'Confirmed' : 'Planned'}</span>`;
 const tbPill = v => `<span class="vpill ${bookSoon(v) ? 'soon' : 'tb'}">To book</span>`;
 

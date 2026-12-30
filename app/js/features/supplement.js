@@ -43,6 +43,11 @@ const timesOf = s => Array.from({ length: perDay(s) }, (_, i) => (/^\d{1,2}:\d{2
 const slotsOf = (list, s, now) => L.supSlots(timesOf(s), list.filter(e => e.type === 'supplement' && e.supId === s.id && !e.deleted), now);
 // Today's doses of one supplement, newest first (its day ends when the night ends).
 export const dosesToday = (list, s, now = Date.now()) => slotsOf(list, s, now).doses;
+// Up to date: every dose whose time has come is given (a 9 PM dose isn't missing at 3 PM). Persona round 3: the Today
+// tile said "1 of 2" and the Health handoff "still due" while the page showed everything given so far.
+const upToDate = (list, s, now = Date.now()) => slotsOf(list, s, now).slots.every(x => x.dose || (x.at != null && x.at > now));
+// The next dose still to give today ("9:00 PM"), or ''.
+const nextLater = (list, s, now = Date.now()) => { const x = slotsOf(list, s, now).slots.find(y => !y.dose && y.at != null && y.at > now); return x ? dueText(x.t) : ''; };
 // "9:00 AM" or "09:00" (Settings → Clock) for a saved "09:00".
 const dueText = t => { const [h, m] = t.split(':').map(Number); return hm(new Date(2000, 0, 1, h, m)); };
 
@@ -70,17 +75,18 @@ function healthRow({ list, now }) {
 // Arrange views: the Health handoff row, the quick Give button, and the List-view row on Today.
 function hand({ list, now }) {
   const sups = active(); if (!sups.length) return '';
-  const given = sups.map(s => ({ s, d: dosesToday(list, s, now) })).filter(x => x.d.length), due = sups.filter(s => dosesToday(list, s, now).length < perDay(s));
+  const given = sups.map(s => ({ s, d: dosesToday(list, s, now) })).filter(x => x.d.length), due = sups.filter(s => !upToDate(list, s, now));
   const last = given.map(x => x.d[0]).sort((a, b) => b.start - a.start)[0];
   const g = given.map(x => `${esc(nameOf(x.s))} <b>${clock(x.d[0].start)}</b>`).join(', ');
   const d = due.length ? esc(due.map(nameOf).join(', ')) : '';
-  const text = g ? `${g}${d ? ` <span class="m">· ${d} still due</span>` : ''}` : `${d} <b>still due</b>`;
+  const later = !due.length ? sups.map(s => [s, nextLater(list, s, now)]).find(x => x[1]) : null;
+  const text = g ? `${g}${d ? ` <span class="m">· ${d} still due</span>` : later ? ` <span class="m">· next ${esc(nameOf(later[0]))} ${later[1]}</span>` : ''}` : d ? `${d} <b>still due</b>` : later ? `${esc(nameOf(later[0]))} <span class="m">next ${later[1]}</span>` : 'Nothing due yet';
   return { order: 10, html: hrow(due.length ? 'var(--warn)' : 'var(--ok)', `💊 ${text}`, last?.by) };
 }
 function quick({ list, now }) {
   const sups = active();
   if (!sups.length) return qbtn('＋ Add', 'data-act="addsup"');
-  const due = sups.filter(s => dosesToday(list, s, now).length < perDay(s));
+  const due = sups.filter(s => !upToDate(list, s, now));
   if (!due.length) return qbtn('✓ Given', 'data-nav="supplements"', 'done');
   return sups.length > 1 ? qbtn('Give', 'data-act="supgive"', 'go') : qbtn('Give', `data-give="${due[0].id}"`, 'go');
 }
@@ -98,10 +104,11 @@ function cardHtml({ list, now }) {
   }
   // More than one: one button that opens a card to tick which were given (Dec 9); it shows the status.
   if (sups.length > 1) {
-    const done = sups.filter(s => dosesToday(list, s, now).length >= perDay(s)).length, all = done === sups.length;
+    const done = sups.filter(s => upToDate(list, s, now)).length, full = sups.every(s => dosesToday(list, s, now).length >= perDay(s)), all = done === sups.length;
+    const later = all && !full ? sups.map(s => nextLater(list, s, now)).filter(Boolean)[0] : '';
     return `<div class="dc supcard multi"><button class="sup-manage" data-nav="supplements" aria-label="Manage supplements"><span class="dc-e">💊</span>
       <span class="dc-t">Supplements</span></button><span class="dc-s">${esc(sups.map(nameOf).join(' · '))}</span>
-      <button class="sup-btn ${all ? 'done' : ''}" data-act="supgive">${all ? '✓ Given' : done ? `${done} of ${sups.length}` : 'Give'}</button></div>`;
+      <button class="sup-btn ${all ? 'done' : ''}" data-act="supgive">${all ? (later ? `✓ Next ${later}` : '✓ Given') : done ? `${done} of ${sups.length}` : 'Give'}</button></div>`;
   }
   const rows = sups.map(s => {
     const doses = dosesToday(list, s, now), done = doses.length >= perDay(s);

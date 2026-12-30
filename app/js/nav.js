@@ -42,7 +42,10 @@ function decorateCard() {
     back.textContent = '←'; back.classList.add('navback'); back.setAttribute('aria-label', 'Back');
     head.prepend(back);
   }
-  titleOf.set(S.sheet, head.querySelector('h2')?.textContent.trim() || '');
+  // The title without its grey line (<small>): "Back to 4-month check-up", not "…check-upTap the card to change the details".
+  const h2 = head.querySelector('h2')?.cloneNode(true);
+  h2?.querySelectorAll('small').forEach(x => x.remove());
+  titleOf.set(S.sheet, h2?.textContent.trim() || '');
   if (sh.querySelector('.navbottom')) return; // already done for this draw
   const step = !!S.sheet.back;
   const proxy = (label, cls = '') => `<button class="btn navbottom ${cls}" data-navproxy="card">${esc(label)}</button>`;
@@ -65,8 +68,12 @@ function decorateCard() {
   // A row of buttons at the bottom with no main one (← Back | Edit): made 50/50 in CSS.
   const lastRow = [...sh.querySelectorAll('.btn-row')].filter(r => shown(r) && btns(r).length > 1 && !r.closest('.confirm, .pk')).pop();
   if (lastRow && lastRow.querySelector('[data-act="close"], .btn.primary')) { lastRow.classList.add('navpair'); return; }
-  // Nothing to save: one full-width ← Back (a step names the card it goes back to).
   const to = step ? titleOf.get(S.sheet.back) : '';
+  // A picking step (questions, vaccines, prescribed medicines for a visit) has its own Done, which already goes back:
+  // no second button; on a step Done names where it goes ("Done · back to 4-month check-up", persona round 3).
+  const done = [...sh.querySelectorAll('.vx-done')].filter(shown).pop();
+  if (done) { if (to && done.textContent !== `Done · back to ${to}`) done.textContent = `Done · back to ${to}`; return; }
+  // Nothing to save: one full-width ← Back (a step names the card it goes back to).
   sh.insertAdjacentHTML('beforeend', proxy(to ? `← Back to ${to}` : '← Back', 'navone navend'));
 }
 

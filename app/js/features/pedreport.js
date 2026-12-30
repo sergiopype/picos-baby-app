@@ -12,7 +12,7 @@ import { vol } from '../units.js';
 import * as db from '../db.js';
 import * as L from '../logic.js';
 import * as FT from './ftypes.js';
-import { S, esc, toast, render, all, dur, navRow, onBaby } from '../core.js';
+import { S, esc, toast, render, all, dur, navRow, onBaby, hm } from '../core.js';
 import { dateText, chips, pageTop } from './kit.js';
 import { isOn } from '../features.js';
 import { defineOptions, opt } from '../opts.js';
@@ -67,7 +67,10 @@ export function dailyAverages(list, from, now = Date.now()) {
 export function build(kind = S.pedPeriod || opt('pedreport', 'period'), now = Date.now()) {
   const sec = k => opt('pedreport', `sec_${k}`) !== false;
   const p = periodOf(kind, now), list = everything(), inP = e => e.start >= p.from && e.start <= now;
-  const sections = [], add = (icon, title, lines, cls = '') => { if (lines.length) sections.push({ icon, title, lines, cls }); };
+  // Lines are joined from what the parents typed, so "…2 h after" + " after Scrambled egg" and "if needed." + "." can meet
+// (persona round 3): one tidy pass on every line.
+const tidy = t => (typeof t === 'string' ? t.replace(/\.(\s*\.)+/g, '.').replace(/\b(after|before|with|and|or|the|a|of|on|at|to) \1\b/gi, '$1').replace(/,\s*,/g, ',').replace(/\s+([.,])/g, '$1') : t);
+const sections = [], add = (icon, title, lines, cls = '') => { if (lines.length) sections.push({ icon, title, lines: lines.map(tidy), cls }); };
   const name = S.baby?.name || 'Baby', age = S.baby?.birth ? ageAt(now) : '';
 
   if (isOn('allergies') && sec('allergies')) add('⚠️', 'Allergies / Reactions', allergies().map(a => `${a.name}${a.reaction ? `: ${a.reaction}` : ''}${a.serious ? ' (serious)' : ''}`), 'warn');
@@ -139,7 +142,7 @@ export function build(kind = S.pedPeriod || opt('pedreport', 'period'), now = Da
   if (isOn('visits')) {
     const last = pastVisits(list, now)[0], next = nextAppointment(list, now);
     add('🩺', 'Doctor visits', [last && `Last: ${last.title || 'Visit'} on ${dateText(last.start)}${last.doctor ? ` with ${last.doctor}` : ''}${last.note ? `. ${last.note}` : ''}${rxText(last) ? `. Prescribed: ${rxText(last)}` : ''}`,
-      next && `Next appointment: ${dateText(next.at)}${next.time ? ` at ${next.time}` : ''}`].filter(Boolean));
+      next && `Next appointment: ${next.legacy ? '' : `${next.title} on `}${dateText(next.at)}${next.time ? ` at ${hm(next.at)}` : ''}${next.doctor ? ` with ${next.doctor}` : ''}`].filter(Boolean));
   }
   const qs = asks();
   if (qs.length && sec('asks')) add('❓', 'To ask the doctor', qs.map(e => `${askText(e)} (${askLine(e)}${visitOf(e) ? ` · for ${visitOf(e).title}` : ''})`));

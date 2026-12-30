@@ -92,7 +92,11 @@ export function reactionAsk(m) {
 export const reactionText = m => [...(m.reactions || []).map(r => label(REACTIONS, r).toLowerCase()), m.reactionNote].filter(Boolean).join(', ');
 
 // Was this food eaten in any meal before `before` (other than meal `skipId`)?
-const triedBefore = (name, before, ms, skipId) => ms.some(m => m.id !== skipId && m.start < before && (m.foods || []).some(f => norm(f.name) === norm(name)));
+// The food itself, without how it was made: "Scrambled egg" and "Egg (hard-boiled, mashed)" are both "egg", so the
+// second isn't NEW (persona round 3). Only cooking words go: "Sweet potato" stays apart from "Potato".
+const PREP = /\b(scrambled|boiled|hard-boiled|soft-boiled|mashed|pur[eé]e[ds]?|steamed|roasted|baked|fried|poached|grilled|cooked|raw|grated|sliced|chopped|diced|thinned|fingers?|strips?|pieces?|wedges?|soft|ripe|fresh|frozen|plain|homemade|blended|stewed|smooth|whole)\b/g;
+export const foodKey = n => norm(n).replace(/\(.*?\)/g, ' ').replace(PREP, ' ').replace(/[^a-z\u00c0-\u024f\s-]/g, ' ').replace(/\s+/g, ' ').trim().replace(/(?<=\w{3})s$/, '') || norm(n);
+const triedBefore = (name, before, ms, skipId) => ms.some(m => m.id !== skipId && m.start < before && (m.foods || []).some(f => foodKey(f.name) === foodKey(name)));
 
 // The other new food started in the WAIT_DAYS before `at` (most recent), or null.
 export function recentNew(at, ms = meals(), skip = []) {

@@ -166,7 +166,7 @@ function discardMilk() {
 // The milk is the household's, so every baby's bottles count.
 export function dailyBottleMl(list = L.visible(S.babies.length > 1 ? db.everyBaby() : all()), now = Date.now()) {
   const from = L.startOfDay(now) - 7 * L.DAY, to = L.startOfDay(now);
-  const ml = list.filter(e => e.type === 'bottle' && e.start >= from && e.start < to && !isOther(e)).reduce((a, e) => a + (e.ml || 0), 0);
+  const ml = list.filter(e => L.isBottle(e) && !e.deleted && e.end != null && e.start >= from && e.start < to && !isOther(e)).reduce((a, e) => a + (e.ml || 0), 0);
   return ml / 7;
 }
 // Stash goal (Extra, off): "2.1 of 3 days' worth" from what's in the fridge and freezer and the bottles of the last 7 days.
